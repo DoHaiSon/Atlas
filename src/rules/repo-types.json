@@ -311,13 +311,13 @@
     }
   },
   {
-    "id": "api-service",
-    "label": "API service",
+    "id": "api-backend",
+    "label": "API backend",
     "shape": "circle",
     "priority": 56,
     "minScore": 1.0,
     "signals": {
-      "descRegex": "(rest api|graphql api|backend service|microservice|webhook server)",
+      "descRegex": "(rest api|graphql api|backend|microservice|webhook server)",
       "depPackages": ["fastapi", "flask", "django", "express", "fastify", "hono", "nestjs", "actix-web", "axum", "gin"]
     }
   },

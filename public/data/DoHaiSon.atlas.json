@@ -1,12 +1,160 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "username": "DoHaiSon",
-  "generatedAt": "2026-12-21T16:50:43.667Z",
+  "generatedAt": "2026-12-21T18:11:58.841Z",
   "embeddingModel": "Xenova/all-MiniLM-L6-v2",
   "usedEmbeddings": true,
-  "disclaimerVi": "Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối.",
-  "summaryVi": "Suy từ văn bản cho DoHaiSon: 10 repo về blockchain, detection, smart, 9 repo về estimation, channel, matlab, 7 repo về student, template, uet.",
+  "method": "embeddings+tfidf",
+  "seed": 42,
+  "rateLimit": null,
+  "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+  "summary": "Inferred from text for DoHaiSon: 10 repos on blockchain, detection, smart, 9 repos on estimation, channel, matlab, 7 repos on student, template, uet.",
   "repoCount": 26,
+  "stats": {
+    "followers": {
+      "value": 23,
+      "source": "export",
+      "complete": true
+    },
+    "publicRepos": {
+      "value": 28,
+      "source": "export",
+      "complete": true
+    },
+    "accountCreatedAt": {
+      "value": "2019-04-27T11:22:57Z",
+      "source": "export",
+      "complete": true
+    },
+    "totalStars": {
+      "value": 175,
+      "source": "export",
+      "complete": true
+    },
+    "totalForks": {
+      "value": 25,
+      "source": "export",
+      "complete": true
+    },
+    "repoCount": {
+      "value": 26,
+      "source": "export",
+      "complete": true
+    },
+    "totalPRs": {
+      "value": 144,
+      "source": "export",
+      "complete": true
+    },
+    "mergedPRs": {
+      "value": 139,
+      "source": "export",
+      "complete": true
+    },
+    "totalIssues": {
+      "value": 68,
+      "source": "export",
+      "complete": true
+    },
+    "openIssues": {
+      "value": 15,
+      "source": "export",
+      "complete": true
+    },
+    "totalCommits": {
+      "value": 455,
+      "source": "export",
+      "complete": true
+    },
+    "totalReviews": {
+      "value": 1,
+      "source": "export",
+      "complete": true
+    },
+    "currentStreak": {
+      "value": 5,
+      "source": "export",
+      "complete": true
+    },
+    "longestStreak": {
+      "value": 35,
+      "source": "export",
+      "complete": true
+    },
+    "contributionsByYear": {
+      "value": {
+        "2025": 8,
+        "2026": 2157
+      },
+      "source": "export",
+      "complete": true
+    },
+    "languages": {
+      "value": {
+        "Python": 52270,
+        "JavaScript": 14901,
+        "HTML": 197894,
+        "C++": 27261,
+        "C": 90278,
+        "Jupyter Notebook": 19496,
+        "MATLAB": 50705,
+        "TeX": 81749,
+        "Go": 190283,
+        "AMPL": 735784,
+        "CMake": 46459
+      },
+      "source": "export",
+      "complete": false
+    },
+    "topLanguages": [
+      {
+        "name": "AMPL",
+        "bytes": 735784,
+        "share": 0.4882
+      },
+      {
+        "name": "HTML",
+        "bytes": 197894,
+        "share": 0.1313
+      },
+      {
+        "name": "Go",
+        "bytes": 190283,
+        "share": 0.1263
+      },
+      {
+        "name": "C",
+        "bytes": 90278,
+        "share": 0.0599
+      },
+      {
+        "name": "TeX",
+        "bytes": 81749,
+        "share": 0.0542
+      },
+      {
+        "name": "Python",
+        "bytes": 52270,
+        "share": 0.0347
+      },
+      {
+        "name": "MATLAB",
+        "bytes": 50705,
+        "share": 0.0336
+      },
+      {
+        "name": "CMake",
+        "bytes": 46459,
+        "share": 0.0308
+      }
+    ],
+    "rank": {
+      "available": true,
+      "level": "A+",
+      "percentile": 25.21,
+      "reason": null
+    }
+  },
   "nodes": [
     {
       "repoName": "cfp",
@@ -19,10 +167,10 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "course-materials",
-      "typeLabelVi": "Tài liệu khóa học",
+      "typeLabel": "Course materials",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -46,7 +194,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/cfp",
-      "pushedAt": "2026-12-21T05:38:57Z"
+      "pushedAt": "2026-12-21T05:38:57Z",
+      "description": "Calendar of calls for papers for conferences and workshops.",
+      "stars": 1,
+      "forks": 0,
+      "openIssues": 1,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Calls For Papers Tracker Calls for papers of conferences and workshops on one calendar. Open Calls For Papers Tracker · About · Research purpose · Data model · Disclaimer Features 📅 One calendar: abstract, submission, notification and camera ready deadlines and the conference dates, in a month and a year view. ⏳ Deadline history: every change to a date is kept, so you see when and how often a deadline was extended. "
     },
     {
       "repoName": "reachable",
@@ -59,11 +214,11 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Có file index.html",
-        "Thư viện vite"
+        "Has file index.html",
+        "Uses package vite"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -83,7 +238,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/reachable",
-      "pushedAt": "2026-12-20T16:25:37Z"
+      "pushedAt": "2026-12-20T16:25:37Z",
+      "description": "Check which services your network lets through, right in your browser.",
+      "stars": 0,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Reachable Check which services your network lets through, right in your browser. Open Reachable · How it works · About · Disclaimer How it works Open Reachable and it starts checking automatically. Results are a guide based on what your browser can reach, not final proof. Privacy Static site on GitHub Pages with no backend, no account, and no logs, and results stay on your device. Probed services and your network adm"
     },
     {
       "repoName": "dohaison.github.io",
@@ -96,10 +258,10 @@
       "shape": "triangle",
       "language": "HTML",
       "typeId": "notebook-experiments",
-      "typeLabelVi": "Sổ tay thí nghiệm",
+      "typeLabel": "Experiment notebook",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -116,7 +278,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/dohaison.github.io",
-      "pushedAt": "2026-12-20T15:44:34Z"
+      "pushedAt": "2026-12-20T15:44:34Z",
+      "description": "My Homepage",
+      "stars": 5,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "Do Hai Son – personal academic homepage Source code of dohaison.github.io: research, publications, projects, blog posts, teaching and CV. The site is a Jekyll site built on the al folio theme, with a few additions of its own: Liquid Glass look : translucent glass panels with bright edges on top of al folio, in light and dark mode. Tracking background : on wide screens, the empty side margins show a live multi object "
     },
     {
       "repoName": "filedrop",
@@ -129,11 +298,11 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Có file .github/workflows/pages.yml",
-        "Thư viện vite"
+        "Has file .github/workflows/pages.yml",
+        "Uses package vite"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -158,7 +327,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/filedrop",
-      "pushedAt": "2026-12-17T04:04:32Z"
+      "pushedAt": "2026-12-17T04:04:32Z",
+      "description": "Send files directly between two browsers by scanning a QR code.",
+      "stars": 1,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "File Drop Scan a QR code, send files straight from one browser to another. Open File Drop · How it works · Security · About Features ⚡ Direct: device to device over WebRTC, same network first, then direct, then a relay. 🔒 End to end encrypted: fresh keys every session and a 6 digit code to compare. ♾️ No account, no upload, no size limit. 👥 Many senders at once to one QR code, and more files can join the queue whil"
     },
     {
       "repoName": "RACNN",
@@ -171,10 +347,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -187,7 +363,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/RACNN",
-      "pushedAt": "2026-09-03T10:15:31Z"
+      "pushedAt": "2026-09-03T10:15:31Z",
+      "description": "RACNN: Near-field Channel Estimation for 6G using Residual Attention CNN",
+      "stars": 20,
+      "forks": 4,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "RACNN: Near field Channel Estimation for 6G using Residual Attention CNN RACNN (Residual Attention CNN) is a deep learning model designed for near field channel estimation in 6G wireless communications. The model implements a novel architecture combining residual networks with attention mechanisms to improve channel estimation accuracy. Environment Setup Requirements Python 3.8+ TensorFlow 2.10.0 MATLAB (for data gen"
     },
     {
       "repoName": "gr-ofdm_testbed",
@@ -200,10 +383,10 @@
       "shape": "circle",
       "language": "C++",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -216,7 +399,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/gr-ofdm_testbed",
-      "pushedAt": "2026-06-10T14:51:50Z"
+      "pushedAt": "2026-06-10T14:51:50Z",
+      "description": "gr-ofdm_testbed: OFDM Transceiver Testbed OOT Module",
+      "stars": 4,
+      "forks": 3,
+      "openIssues": 3,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "gr ofdm testbed: OFDM Transceiver Testbed OOT Module is an out of tree (OOT) digital signal processing module for GNU Radio 3.10 designed to prototype, simulate, and deploy Orthogonal Frequency Division Multiplexing (OFDM) physical layers. The module facilitates testing channel estimation methods, frame synchronization, and closed loop Frequency Division Duplexing (FDD) flow control both in simulation and over the ai"
     },
     {
       "repoName": "DoHaiSon",
@@ -229,10 +419,10 @@
       "shape": "diamond",
       "language": null,
       "typeId": "profile-readme",
-      "typeLabelVi": "Hồ sơ cá nhân",
+      "typeLabel": "Profile README",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Tên repo trùng tên tài khoản"
+        "Profile repository"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -245,7 +435,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/DoHaiSon",
-      "pushedAt": "2026-04-14T16:03:30Z"
+      "pushedAt": "2026-04-14T16:03:30Z",
+      "description": "GitHub Profile README 😀",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Hi 👋, I am Do Hai Son. 🔭 I’m currently working on Cyber Security, Wireless Communication, and recently Multi Object Tracking areas 🌱 I’m currently learning Random Finite Set theory 👯 I’m looking to collaborate on Education & Research partners 🤔 I’m looking for help with Mathematics (Optimization & Deep Learning) 📫 How to reach me: dohaison1998@gmail.com ⚡ Fun fact: Luck is probability"
     },
     {
       "repoName": "ViT_NLP",
@@ -258,11 +455,11 @@
       "shape": "square",
       "language": "Python",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -275,7 +472,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/ViT_NLP",
-      "pushedAt": "2025-12-31T07:03:26Z"
+      "pushedAt": "2025-12-31T07:03:26Z",
+      "description": "Code for: \"Vision-Based Learning for Cyberattack Detection in Blockchain Smart Contracts and Transactions,\" ISCIT, 2025.",
+      "stars": 3,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Vision Based Learning for Cyberattack Detection in Blockchain This repository contains the implementation of vision based learning models for detecting cyberattacks in blockchain smart contracts and transactions. Installation To install the required dependencies, use the provided file to create a conda environment: Usage Basic Training Custom Configuration Create your own YAML config file or modify existing ones in t"
     },
     {
       "repoName": "SDR_NC",
@@ -288,10 +492,10 @@
       "shape": "square",
       "language": "C",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -304,7 +508,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/SDR_NC",
-      "pushedAt": "2025-07-31T03:03:30Z"
+      "pushedAt": "2025-07-31T03:03:30Z",
+      "description": "Code for \"Network Coding with Multimedia Transmission and Cognitive Networking: An Implementation based on Software-Defined Radio\", REV Journal, 2020.",
+      "stars": 6,
+      "forks": 5,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "Implementation of Network Coding, SDR, GNU Radio and BladeRF x115. Installation & Usage: please check documents folder. We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Tran Thi Thuy Quynh, Ngo Khac Hoang, Nguyen Van Ly, Nguyen Linh Trung, Nguyen Quoc Tuan, Ejder Bastug, Sylvain Azarian, Le Vu Ha, Vo Nguyen Quoc Bao, Tran Xuan Nam, Merouane Debbah"
     },
     {
       "repoName": "ISDNN",
@@ -313,14 +524,14 @@
       "x": -0.3186,
       "y": 0.3872,
       "size": 5.645,
-      "brightness": 0.272,
+      "brightness": 0.271,
       "shape": "square",
       "language": "Jupyter Notebook",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -333,7 +544,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/ISDNN",
-      "pushedAt": "2025-01-16T16:11:15Z"
+      "pushedAt": "2025-01-16T16:11:15Z",
+      "description": "Code for \"ISDNN: A Deep Neural Network for Channel Estimation in Massive MIMO systems,\" Hanoi University of Industry Journal of Science and Technology, vol. 60, no. 11, pp. 48-54, Nov. 2024.",
+      "stars": 16,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Simulation MATLAB and Python programs of Iterative Sequential DNN for Channel Estimation in Massive MIMO Systems We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Do Hai Son, Vu Tung Lam, and Tran Thi Thuy Quynh, \"ISDNN: A Deep Neural Network for Channel Estimation in Massive MIMO systems,\" Hanoi University of Industry Journal of Science and Techno"
     },
     {
       "repoName": "InSI",
@@ -346,7 +564,7 @@
       "shape": "circle",
       "language": "MATLAB",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -360,7 +578,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/InSI",
-      "pushedAt": "2024-12-19T06:53:23Z"
+      "pushedAt": "2024-12-19T06:53:23Z",
+      "description": "InSI: A MatLab Toolbox for Informed System Identification in Wireless Communications.",
+      "stars": 9,
+      "forks": 1,
+      "openIssues": 9,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "InSI A MatLab Toolbox for Informed System Identification in Wireless Communications [ ][matlab] What is it? InSI provides a set of tools to analyse, evaluate and design complicated systems, specially in wireless communication. In particular, the toolbox presents some informed system identification techniques, aiming to obtain higher performance levels not allowed by the blind processing. To this end, those techniques"
     },
     {
       "repoName": "BNaT",
@@ -373,10 +598,10 @@
       "shape": "ring",
       "language": null,
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -389,7 +614,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/BNaT",
-      "pushedAt": "2024-12-13T05:12:35Z"
+      "pushedAt": "2024-12-13T05:12:35Z",
+      "description": "BNaT: Blockchain Network Attack Traffic Dataset",
+      "stars": 7,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "GPL-2.0",
+      "archived": false,
+      "readmeExcerpt": "BNaT: Blockchain Network Attack Traffic dataset The Synthesis Blockchain Intrusion Detection System dataset We encourage you to also perform reproducible research! . If you use this dataset, please acknowledge the following paper. Tran Viet Khoa, Do Hai Son, Dinh Thai Hoang, Nguyen Linh Trung, Tran Thi Thuy Quynh, Diep N. Nguyen, Nguyen Viet Ha, Eryk Dutkiewicz, \"Collaborative Learning for Cyberattack Detection in Bl"
     },
     {
       "repoName": "Beamer_template",
@@ -402,12 +634,12 @@
       "shape": "diamond",
       "language": "TeX",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Khớp mô tả",
-        "Có file figures/example_tikz.tex"
+        "Matches repo name",
+        "Matches description",
+        "Has file figures/example_tikz.tex"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -420,7 +652,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Beamer_template",
-      "pushedAt": "2024-12-01T08:35:01Z"
+      "pushedAt": "2024-12-01T08:35:01Z",
+      "description": "A LaTeX Beamer template for creating clean and professional presentation slides.",
+      "stars": 5,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "LaTeX Beamer Theme Custom Madrid Template This is a custom LaTeX Beamer theme based on the popular Madrid theme. It provides a clean, professional layout with a polished design suitable for academic and research presentations. Features Primary Color: Custom blue ( ) for a sleek, professional look. Foot/Head Customization: White text on a blue background for consistency and clarity. No Navigation Buttons: Simplified p"
     },
     {
       "repoName": "CRB_of_3D_Antenna_Arrays_on_Performance_of_Semi-blind_Structured_Channel_Estimation",
@@ -433,11 +672,11 @@
       "shape": "square",
       "language": "MATLAB",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -450,7 +689,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/CRB_of_3D_Antenna_Arrays_on_Performance_of_Semi-blind_Structured_Channel_Estimation",
-      "pushedAt": "2024-10-07T17:22:26Z"
+      "pushedAt": "2024-10-07T17:22:26Z",
+      "description": "Code for \"Impact Analysis of Antenna Array Geometry on Performance of Semi-blind Structured Channel Estimation for massive MIMO-OFDM systems\", IEEE SSP, Hanoi, Vietnam, Jul. 2023",
+      "stars": 18,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Simulation MATLAB program for CRB of 3D Antenna arrays on Performance of Semi blind Structured Channel Estimation We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Do Hai Son and Tran Thi Thuy Quynh, \"Impact Analysis of Antenna Array Geometry on Performance of Semi blind Structured Channel Estimation for massive MIMO OFDM systems,\" in IEEE Statisti"
     },
     {
       "repoName": "BTAT",
@@ -463,10 +709,10 @@
       "shape": "ring",
       "language": null,
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -479,7 +725,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/BTAT",
-      "pushedAt": "2024-08-09T12:02:44Z"
+      "pushedAt": "2024-08-09T12:02:44Z",
+      "description": "BTAT: Blockchain Transaction-based Attacks Dataset",
+      "stars": 7,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "BTAT: Blockchain Transaction based Attacks Dataset The Synthesis Blockchain Intrusion Detection System dataset We encourage you to also perform reproducible research! . If you use this dataset, please acknowledge the following paper. Tran Viet Khoa, Do Hai Son, Chi Hieu Nguyen, Dinh Thai Hoang, Diep N. Nguyen, Nguyen Linh Trung, Tran Thi Thuy Quynh, Trong Minh Hoang, Nguyen Viet Ha, Eryk Dutkiewicz, and Mohammad Abu "
     },
     {
       "repoName": "W2E_smart_contract",
@@ -492,10 +745,10 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -530,7 +783,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/W2E_smart_contract",
-      "pushedAt": "2024-08-07T15:46:58Z"
+      "pushedAt": "2024-08-07T15:46:58Z",
+      "description": "Smart contracts for \"W2E (Workout to Earn): A Low Cost DApp based on ERC-20 and ERC-721 standards\", ICDV, Hanoi, Vietnam, Jun. 2024.",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Etherscan verification Then, copy the deployment address and paste it in to replace in this command: We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following papers: 1. Do Hai Son, Nguyen Danh Hao, Tran Thi Thuy Quynh, and Le Quang Minh, “W2E (Workout to Earn): A Low Cost DApp based on ERC 20 and ERC 721 standards,” in 9th International Conference on Integrated "
     },
     {
       "repoName": "DAE-MLP",
@@ -543,11 +803,11 @@
       "shape": "square",
       "language": "Jupyter Notebook",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -571,7 +831,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/DAE-MLP",
-      "pushedAt": "2024-07-23T06:34:16Z"
+      "pushedAt": "2024-07-23T06:34:16Z",
+      "description": "Code for \"Semi-Supervised Learning for Anomaly Detection in Blockchain-Based Supply Chains\", ISCIT, Bangkok, Thailand, Sept. 2024",
+      "stars": 5,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "DAE MLP (Deep AutoEncoder Multilayer Perceptron) semi supervised network for Anomaly Detection in Blockchain based Supply Chains We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Do Hai Son, Bui Duc Manh, Tran Viet Khoa, Nguyen Linh Trung, Dinh Thai Hoang, Hoang Trong Minh, Yibeltal Alem, and Le Quang Minh, \"Semi Supervised Learning for Anomaly Det"
     },
     {
       "repoName": "SmartFac_ETH",
@@ -584,10 +851,10 @@
       "shape": "square",
       "language": "Go",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -600,7 +867,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/SmartFac_ETH",
-      "pushedAt": "2024-05-09T15:09:07Z"
+      "pushedAt": "2024-05-09T15:09:07Z",
+      "description": "Code for \"An effective framework of private Ethereum blockchain network for smart grid\", ATC, 2021.",
+      "stars": 4,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "SmartFac ETH We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following papers: 1. Do Hai Son, Tran Thi Thuy Quynh, Tran Viet Khoa, Dinh Thai Hoang, Nguyen Linh Trung, Nguyen Viet Ha, Dusit Niyato, Diep N. Nguyen, and Eryk Dutkiewicz, “An effective framework of private Ethereum blockchain network for smart grid,” in International Conference on Advanced Technologie"
     },
     {
       "repoName": "Semi-blind_Mutually_Referenced_Equalizers",
@@ -613,11 +887,11 @@
       "shape": "square",
       "language": "MATLAB",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -630,7 +904,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Semi-blind_Mutually_Referenced_Equalizers",
-      "pushedAt": "2023-11-12T10:08:54Z"
+      "pushedAt": "2023-11-12T10:08:54Z",
+      "description": "Code for \"On the Semi-Blind Mutually Referenced Equalizers for MIMO Systems\", APSIPA ASC, Taipei, Taiwan, Nov. 2023",
+      "stars": 9,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Simulation MATLAB program for Semi blind Mutually Referenced Equalizers (MRE) We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Do Hai Son, Karim Abed Meraim, Tran Trong Duy, Nguyen Linh Trung, and Tran Thi Thuy Quynh, \"On the Semi Blind Mutually Referenced Equalizers for MIMO Systems,\" in Asia Pacific Signal and Information Processing Association "
     },
     {
       "repoName": "Master_Thesis",
@@ -643,11 +924,11 @@
       "shape": "diamond",
       "language": "TeX",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file chapters/Chap0_Intro.tex"
+        "Matches description",
+        "Has file chapters/Chap0_Intro.tex"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -660,7 +941,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Master_Thesis",
-      "pushedAt": "2023-06-16T09:29:55Z"
+      "pushedAt": "2023-06-16T09:29:55Z",
+      "description": "Latex template for VNU-UET Master thesis in Vietnamese.",
+      "stars": 7,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Master Thesis Latex template for VNU UET Master thesis in Vietnamese. I strongly recommend users that upload and use this template on Overleaf (online) or TexStudio (offline). Main file: main.tex Compiler version (TeX Live version): 2018."
     },
     {
       "repoName": "Student_Research",
@@ -673,11 +961,11 @@
       "shape": "diamond",
       "language": "TeX",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file chapter/Appendix.tex"
+        "Matches description",
+        "Has file chapter/Appendix.tex"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -690,7 +978,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Student_Research",
-      "pushedAt": "2023-03-26T18:41:44Z"
+      "pushedAt": "2023-03-26T18:41:44Z",
+      "description": "Latex template for VNU-UET Student Research Competition in Vietnamese/English.",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "Student Research Latex template for VNU UET Student Research Competition in Vietnamese/English. I strongly recommend users that upload and use this template on Overleaf (online) or TexStudio (offline). Main file: main.tex Compiler version (TeX Live version): 2018."
     },
     {
       "repoName": "Graduate_Thesis",
@@ -703,11 +998,11 @@
       "shape": "diamond",
       "language": "TeX",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file chapter/Chap0_Introduction.tex"
+        "Matches description",
+        "Has file chapter/Chap0_Introduction.tex"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -720,7 +1015,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Graduate_Thesis",
-      "pushedAt": "2023-03-18T09:55:04Z"
+      "pushedAt": "2023-03-18T09:55:04Z",
+      "description": "Latex template for VNU-UET Student thesis in Vietnamese.",
+      "stars": 14,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "My Graduate Thesis by Latex 2020 Latex template for VNU UET Student thesis in Vietnamese. I strongly recommend users that upload and use this template on Overleaf (online) or TexStudio (offline). Latex main file: main.tex For Microsoft Word (thanks to Mr. Le Quoc Anh): Word template.docx"
     },
     {
       "repoName": "Master_student",
@@ -733,7 +1035,7 @@
       "shape": "circle",
       "language": "AMPL",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -746,7 +1048,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Master_student",
-      "pushedAt": "2022-06-22T15:28:50Z"
+      "pushedAt": "2022-06-22T15:28:50Z",
+      "description": "",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Master Student at UET VNU"
     },
     {
       "repoName": "WPS",
@@ -759,11 +1068,11 @@
       "shape": "square",
       "language": "C++",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file paper.pdf"
+        "Matches description",
+        "Has file paper.pdf"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -776,7 +1085,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/WPS",
-      "pushedAt": "2022-02-28T11:12:35Z"
+      "pushedAt": "2022-02-28T11:12:35Z",
+      "description": "Code for \"Dinh vi robot di dong trong nha dua tren tin hieu WiFi\", REV-ECIT, 2019.",
+      "stars": 7,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "WPS WiFi Map Indoor Positioning System We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following papers: Do Hai Son, Tran Duc Manh, and Tran Thi Thuy Quynh, \"Dinh vi robot di dong trong nha dua tren tin hieu WiFi,\" in Hoi nghi Quoc Gia lan thu XXII ve Dien tu, Truyen thong va Cong nghe thong tin, REV ECIT , Hanoi, Vietnam 2019. WPS is a geolocation system that us"
     },
     {
       "repoName": "gr-DoA_BladeRF",
@@ -789,10 +1105,10 @@
       "shape": "square",
       "language": "CMake",
       "typeId": "paper-code",
-      "typeLabelVi": "Mã đi kèm bài báo",
+      "typeLabel": "Paper code",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -805,7 +1121,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/gr-DoA_BladeRF",
-      "pushedAt": "2022-02-28T11:10:26Z"
+      "pushedAt": "2022-02-28T11:10:26Z",
+      "description": "Code for \"Đồng bộ nhiều SDR trong thực thi thuật toán ước lượng hướng sóng đến MUSIC\", REV-ECIT, 2021.",
+      "stars": 8,
+      "forks": 6,
+      "openIssues": 2,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "gr DoA BladeRF Blocks for GNU Radio to DoA by BladeRF Project made by Do Hai Son in 2020. (Tested on BladeRF x115). Installation The description of the installation is focussed on Ubuntu distribution and its flavours. First make sure that you have all required packages (checked on Ubuntu 16.04 and 18.04): GNU Radio 3.7 ( I'll convert to 3.8 if someone needs it). BladeRF lib, client: FPGA lastest loaded BladeRF. To co"
     },
     {
       "repoName": "Mirai_Botnet",
@@ -818,10 +1141,10 @@
       "shape": "triangle",
       "language": "C",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -834,7 +1157,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/DoHaiSon/Mirai_Botnet",
-      "pushedAt": "2021-08-17T09:14:39Z"
+      "pushedAt": "2021-08-17T09:14:39Z",
+      "description": "Mirai botnet implemation in local_PC for education purposes",
+      "stars": 3,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "GPL-3.0",
+      "archived": false,
+      "readmeExcerpt": "MINIMUM REQUERIMENTS 2/3 Server (VPS) or (VPS OFFSHORE BOX) Install: Winscp Putty or MobaXterm & Putty + for links use google.com USE THE OFFICIAL WEBSITE NO OTHERS ../Mirai Source code/mirai code: NO MORE CODE STOP HERE AND READ NOTE [Step4] Continue... If you did this command before step 2 & 3 you would get an error about the Mysql and sql drivers, since that's what alot of people have had trouble with. This fixes "
     }
   ],
   "clusters": [
@@ -849,7 +1179,7 @@
         "systems",
         "signal"
       ],
-      "labelVi": "estimation, channel, matlab",
+      "label": "estimation, channel, matlab",
       "confidence": 0.33,
       "keywordCoverage": 0.78,
       "keywordDocCounts": {
@@ -889,7 +1219,7 @@
         "viet",
         "minh"
       ],
-      "labelVi": "blockchain, detection, smart",
+      "label": "blockchain, detection, smart",
       "confidence": 0.26,
       "keywordCoverage": 0.8,
       "keywordDocCounts": {
@@ -930,7 +1260,7 @@
         "vnu",
         "te"
       ],
-      "labelVi": "student, template, uet",
+      "label": "student, template, uet",
       "confidence": 0.37,
       "keywordCoverage": 0.71,
       "keywordDocCounts": {
@@ -1066,31 +1396,39 @@
     {
       "id": "summary",
       "kind": "summary",
-      "titleVi": "Tóm tắt cấu trúc hồ sơ",
-      "descriptionVi": "Suy từ văn bản cho DoHaiSon: 10 repo về blockchain, detection, smart, 9 repo về estimation, channel, matlab, 7 repo về student, template, uet.",
+      "title": "Profile structure summary",
+      "description": "Inferred from text for DoHaiSon: 10 repos on blockchain, detection, smart, 9 repos on estimation, channel, matlab, 7 repos on student, template, uet.",
       "relatedRepos": [],
       "relatedClusterIds": [
         0,
         1,
         2
+      ],
+      "evidence": [
+        "blockchain, detection, smart: 10 repos (26% confidence)",
+        "estimation, channel, matlab: 9 repos (33% confidence)",
+        "student, template, uet: 7 repos (37% confidence)"
       ]
     },
     {
       "id": "dup-Master_Thesis-Graduate_Thesis",
       "kind": "duplicate",
-      "titleVi": "Cặp repo rất gần nhau",
-      "descriptionVi": "Master_Thesis và Graduate_Thesis có độ giống 0.797.",
+      "title": "Very similar repo pair",
+      "description": "Master_Thesis and Graduate_Thesis share a similarity of 0.797.",
       "relatedRepos": [
         "Master_Thesis",
         "Graduate_Thesis"
       ],
-      "relatedClusterIds": []
+      "relatedClusterIds": [],
+      "evidence": [
+        "Pairwise similarity: 0.797"
+      ]
     },
     {
       "id": "topic-shift",
       "kind": "shift",
-      "titleVi": "Dòng chảy chủ đề 2021–2026",
-      "descriptionVi": "Năm 2026, nhóm nổi bật nhất là \"blockchain, detection, smart\" chiếm 43% repo hoạt động.",
+      "title": "Topic flow 2021-2026",
+      "description": "In 2026, the leading cluster was \"blockchain, detection, smart\" with 43% of active repos.",
       "relatedRepos": [
         "cfp",
         "reachable",
@@ -1105,6 +1443,10 @@
       ],
       "relatedClusterIds": [
         1
+      ],
+      "evidence": [
+        "Active repos in 2026: 7",
+        "Share of \"blockchain, detection, smart\": 43%"
       ]
     }
   ],

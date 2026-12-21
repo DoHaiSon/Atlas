@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AtlasProfileInput",
+  "description": "Offline profile snapshot exported via gh CLI for Atlas Mode C.",
+  "type": "object",
+  "required": ["username", "repos"],
+  "properties": {
+    "username": { "type": "string", "minLength": 1 },
+    "exported_at": { "type": "string" },
+    "user": {
+      "type": "object",
+      "properties": {
+        "login": { "type": "string" },
+        "followers": { "type": "number" },
+        "public_repos": { "type": "number" },
+        "created_at": { "type": "string" }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "totalCommits": { "type": ["number", "null"] },
+        "totalPRs": { "type": ["number", "null"] },
+        "mergedPRs": { "type": ["number", "null"] },
+        "totalIssues": { "type": ["number", "null"] },
+        "totalReviews": { "type": ["number", "null"] },
+        "calendarDays": { "type": "array" },
+        "contributionsByYear": { "type": "object" }
+      }
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": ["string", "null"] },
+          "language": { "type": ["string", "null"] },
+          "topics": { "type": "array", "items": { "type": "string" } },
+          "fork": { "type": "boolean" },
+          "archived": { "type": "boolean" },
+          "created_at": { "type": "string" },
+          "pushed_at": { "type": "string" },
+          "size": { "type": "number" },
+          "stargazers_count": { "type": "number" },
+          "forks_count": { "type": "number" },
+          "open_issues_count": { "type": "number" },
+          "license": { "type": ["string", "null"] },
+          "readme": { "type": "string" },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "manifests": { "type": "object" },
+          "languages": { "type": "object" }
+        }
+      }
+    }
+  }
+}

@@ -1,12 +1,160 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "username": "karpathy",
-  "generatedAt": "2026-12-21T16:50:38.153Z",
+  "generatedAt": "2026-12-21T18:12:03.280Z",
   "embeddingModel": "Xenova/all-MiniLM-L6-v2",
   "usedEmbeddings": true,
-  "disclaimerVi": "Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối.",
-  "summaryVi": "Suy từ văn bản cho karpathy: 14 repo về gpt, model, nano, 11 repo về neural, torch, notebook, 10 repo về papers, paper, vectors.",
+  "method": "embeddings+tfidf",
+  "seed": 42,
+  "rateLimit": null,
+  "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+  "summary": "Inferred from text for karpathy: 14 repos on gpt, model, nano, 11 repos on neural, torch, notebook, 10 repos on papers, paper, vectors.",
   "repoCount": 54,
+  "stats": {
+    "followers": {
+      "value": 239001,
+      "source": "export",
+      "complete": true
+    },
+    "publicRepos": {
+      "value": 63,
+      "source": "export",
+      "complete": true
+    },
+    "accountCreatedAt": {
+      "value": "2010-04-10T17:55:32Z",
+      "source": "export",
+      "complete": true
+    },
+    "totalStars": {
+      "value": 515130,
+      "source": "export",
+      "complete": true
+    },
+    "totalForks": {
+      "value": 75279,
+      "source": "export",
+      "complete": true
+    },
+    "repoCount": {
+      "value": 54,
+      "source": "export",
+      "complete": true
+    },
+    "totalPRs": {
+      "value": 79,
+      "source": "export",
+      "complete": true
+    },
+    "mergedPRs": {
+      "value": 63,
+      "source": "export",
+      "complete": true
+    },
+    "totalIssues": {
+      "value": 39,
+      "source": "export",
+      "complete": true
+    },
+    "openIssues": {
+      "value": 2417,
+      "source": "export",
+      "complete": true
+    },
+    "totalCommits": {
+      "value": 232,
+      "source": "export",
+      "complete": true
+    },
+    "totalReviews": {
+      "value": 0,
+      "source": "export",
+      "complete": true
+    },
+    "currentStreak": {
+      "value": 0,
+      "source": "export",
+      "complete": true
+    },
+    "longestStreak": {
+      "value": 13,
+      "source": "export",
+      "complete": true
+    },
+    "contributionsByYear": {
+      "value": {
+        "2025": 15,
+        "2026": 362
+      },
+      "source": "export",
+      "complete": true
+    },
+    "languages": {
+      "value": {
+        "Python": 28103,
+        "Jupyter Notebook": 4432,
+        "CSS": 27267,
+        "HTML": 4545,
+        "Rust": 35,
+        "Cuda": 2151,
+        "C": 1275,
+        "Lua": 13412,
+        "JavaScript": 28351,
+        "C++": 196,
+        "Matlab": 158
+      },
+      "source": "export",
+      "complete": false
+    },
+    "topLanguages": [
+      {
+        "name": "JavaScript",
+        "bytes": 28351,
+        "share": 0.2579
+      },
+      {
+        "name": "Python",
+        "bytes": 28103,
+        "share": 0.2557
+      },
+      {
+        "name": "CSS",
+        "bytes": 27267,
+        "share": 0.2481
+      },
+      {
+        "name": "Lua",
+        "bytes": 13412,
+        "share": 0.122
+      },
+      {
+        "name": "HTML",
+        "bytes": 4545,
+        "share": 0.0413
+      },
+      {
+        "name": "Jupyter Notebook",
+        "bytes": 4432,
+        "share": 0.0403
+      },
+      {
+        "name": "Cuda",
+        "bytes": 2151,
+        "share": 0.0196
+      },
+      {
+        "name": "C",
+        "bytes": 1275,
+        "share": 0.0116
+      }
+    ],
+    "rank": {
+      "available": true,
+      "level": "A+",
+      "percentile": 28.28,
+      "reason": null
+    }
+  },
   "nodes": [
     {
       "repoName": "nanochat",
@@ -19,10 +167,10 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp tên repo"
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -45,7 +193,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/nanochat",
-      "pushedAt": "2026-09-07T20:06:43Z"
+      "pushedAt": "2026-09-07T20:06:43Z",
+      "description": "The best ChatGPT that $100 can buy.",
+      "stars": 61451,
+      "forks": 8636,
+      "openIssues": 149,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "nanochat nanochat is the simplest experimental harness for training LLMs. It is designed to run on a single GPU node, the code is minimal/hackable, and it covers all major LLM stages including tokenization, pretraining, finetuning, evaluation, and inference. For example, you can train your own GPT 2 capability LLM (which cost $43,000 to train in 2019) for only $48 ( 2 hours of 8XH100 GPU node) and then talk to it ove"
     },
     {
       "repoName": "micrograd",
@@ -58,12 +213,12 @@
       "shape": "circle",
       "language": "Jupyter Notebook",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches description",
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -76,7 +231,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/micrograd",
-      "pushedAt": "2026-08-03T04:04:05Z"
+      "pushedAt": "2026-08-03T04:04:05Z",
+      "description": "A tiny scalar-valued autograd engine and a neural net library on top of it with PyTorch-like API",
+      "stars": 19472,
+      "forks": 3095,
+      "openIssues": 85,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "micrograd A tiny Autograd engine (with a bite! :)). Implements backpropagation (reverse mode autodiff) over a dynamically built DAG and a small neural networks library on top of it with a PyTorch like API. Both are tiny, with about 100 and 50 lines of code respectively. The DAG only operates over scalar values, so e.g. we chop up each neuron into all of its individual tiny adds and multiplies. However, this is enough"
     },
     {
       "repoName": "karpathy.github.io",
@@ -89,10 +251,10 @@
       "shape": "triangle",
       "language": "CSS",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp tên repo"
+        "Matches repo name"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -102,7 +264,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/karpathy.github.io",
-      "pushedAt": "2026-04-10T23:50:09Z"
+      "pushedAt": "2026-04-10T23:50:09Z",
+      "description": "my blog",
+      "stars": 2016,
+      "forks": 315,
+      "openIssues": 38,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "autoresearch",
@@ -115,10 +284,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file pyproject.toml"
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -141,7 +310,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/autoresearch",
-      "pushedAt": "2026-03-26T00:07:37Z"
+      "pushedAt": "2026-03-26T00:07:37Z",
+      "description": "AI agents running research on single-GPU nanochat training automatically",
+      "stars": 102705,
+      "forks": 14010,
+      "openIssues": 200,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "autoresearch One day, frontier AI research used to be done by meat computers in between eating, sleeping, having other fun, and synchronizing once in a while using sound wave interconnect in the ritual of \"group meeting\". That era is long gone. Research is now entirely the domain of autonomous swarms of AI agents running across compute cluster megastructures in the skies. The agents claim that we are now in the 10,20"
     },
     {
       "repoName": "jobs",
@@ -154,10 +330,10 @@
       "shape": "diamond",
       "language": "HTML",
       "typeId": "book-or-notes",
-      "typeLabelVi": "Sách hoặc ghi chép",
+      "typeLabel": "Book or notes",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -175,7 +351,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/jobs",
-      "pushedAt": "2026-03-16T04:05:24Z"
+      "pushedAt": "2026-03-16T04:05:24Z",
+      "description": "A research tool for visually exploring Bureau of Labor Statistics Occupational Outlook Handbook data. This is not a report, a paper, or a serious economic publication — it is a development tool for exploring BLS data visually.",
+      "stars": 2084,
+      "forks": 390,
+      "openIssues": 13,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "US Job Market Visualizer A research tool for visually exploring Bureau of Labor Statistics Occupational Outlook Handbook data. This is not a report, a paper, or a serious economic publication — it is a development tool for exploring BLS data visually. Live demo: karpathy.ai/jobs What's here The BLS OOH covers 342 occupations spanning every sector of the US economy, with detailed data on job duties, work environment, "
     },
     {
       "repoName": "rustbpe",
@@ -188,11 +371,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -215,7 +398,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/rustbpe",
-      "pushedAt": "2026-01-03T22:24:54Z"
+      "pushedAt": "2026-01-03T22:24:54Z",
+      "description": "The missing tiktoken training code",
+      "stars": 547,
+      "forks": 69,
+      "openIssues": 8,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "rustbpe The missing tiktoken training code A lightweight Rust library for training GPT style BPE tokenizers. The tiktoken library is excellent for inference but doesn't support training. The HuggingFace tokenizers library supports training but carries significant complexity from years of accumulated tokenizer variants. My minbpe library handles both training and inference, but only in Python and not optimized for spe"
     },
     {
       "repoName": "hn-time-capsule",
@@ -228,10 +418,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file pyproject.toml"
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -248,7 +438,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/hn-time-capsule",
-      "pushedAt": "2025-12-10T16:59:29Z"
+      "pushedAt": "2025-12-10T16:59:29Z",
+      "description": "Analyzing Hacker News discussions from a decade ago in hindsight with LLMs",
+      "stars": 704,
+      "forks": 76,
+      "openIssues": 12,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "HN Time Capsule A Hacker News time capsule project that pulls the HN frontpage from exactly 10 years ago, analyzes articles and discussions using an LLM to evaluate prescience with the benefit of hindsight, and generates an HTML report. Also see my short blog post about this repo for more context. What it does 1. Fetches the HN frontpage from 10 years ago (e.g., ) 2. For each article, fetches the original article con"
     },
     {
       "repoName": "llm-council",
@@ -261,10 +458,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp tên repo"
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -280,7 +477,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/llm-council",
-      "pushedAt": "2025-11-22T23:35:21Z"
+      "pushedAt": "2025-11-22T23:35:21Z",
+      "description": "LLM Council works together to answer your hardest questions",
+      "stars": 27829,
+      "forks": 4641,
+      "openIssues": 150,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "LLM Council The idea of this repo is that instead of asking a question to your favorite LLM provider (e.g. OpenAI GPT 5.1, Google Gemini 3.0 Pro, Anthropic Claude Sonnet 4.5, xAI Grok 4, eg.c), you can group them into your \"LLM Council\". This repo is a simple, local web app that essentially looks like ChatGPT except it uses OpenRouter to send your query to multiple LLMs, it then asks them to review and rank each othe"
     },
     {
       "repoName": "reader3",
@@ -292,11 +496,11 @@
       "brightness": 0.478,
       "shape": "circle",
       "language": "Python",
-      "typeId": "api-service",
-      "typeLabelVi": "Dịch vụ API và backend",
+      "typeId": "api-backend",
+      "typeLabel": "API backend",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Thư viện fastapi"
+        "Uses package fastapi"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -315,7 +519,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/reader3",
-      "pushedAt": "2025-11-18T02:37:51Z"
+      "pushedAt": "2025-11-18T02:37:51Z",
+      "description": "Quick illustration of how one can easily read books together with LLMs. It's great and I highly recommend it.",
+      "stars": 3943,
+      "forks": 490,
+      "openIssues": 17,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "reader 3 A lightweight, self hosted EPUB reader that lets you read through EPUB books one chapter at a time. This makes it very easy to copy paste the contents of a chapter to an LLM, to read along. Basically get epub books (e.g. Project Gutenberg has many), open them up in this reader, copy paste text around to your favorite LLM, and read together and along. This project was 90% vibe coded just to illustrate how one"
     },
     {
       "repoName": "nanoGPT",
@@ -328,11 +539,11 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -345,7 +556,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/nanoGPT",
-      "pushedAt": "2025-11-12T19:52:34Z"
+      "pushedAt": "2025-11-12T19:52:34Z",
+      "description": "The simplest, fastest repository for training/finetuning medium-sized GPTs.",
+      "stars": 65781,
+      "forks": 11290,
+      "openIssues": 369,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "nanoGPT Update Nov 2025 nanoGPT has a new and improved cousin called nanochat. It is very likely you meant to use/find nanochat instead. nanoGPT (this repo) is now very old and deprecated but I will leave it up for posterity. The simplest, fastest repository for training/finetuning medium sized GPTs. It is a rewrite of minGPT that prioritizes teeth over education. Still under active development, but currently the fil"
     },
     {
       "repoName": "rendergit",
@@ -358,11 +576,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -378,7 +596,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/rendergit",
-      "pushedAt": "2025-08-21T19:12:34Z"
+      "pushedAt": "2025-08-21T19:12:34Z",
+      "description": "Render any git repo into a single static HTML page for humans or LLMs",
+      "stars": 2537,
+      "forks": 275,
+      "openIssues": 16,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "rendergit Just show me the code. Tired of clicking around complex file hierarchies of GitHub repos? Do you just want to see all of the code on a single page? Enter . Flatten any GitHub repository into a single, static HTML page with syntax highlighting, markdown rendering, and a clean sidebar navigation. Perfect for code review, exploration, and an instant Ctrl+F experience. Basic usage Install and use easily with uv"
     },
     {
       "repoName": "llm.c",
@@ -391,10 +616,10 @@
       "shape": "triangle",
       "language": "Cuda",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -415,7 +640,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/llm.c",
-      "pushedAt": "2025-06-26T17:03:40Z"
+      "pushedAt": "2025-06-26T17:03:40Z",
+      "description": "LLM training in simple, raw C/CUDA",
+      "stars": 31760,
+      "forks": 3862,
+      "openIssues": 237,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "llm.c LLMs in simple, pure C/CUDA with no need for 245MB of PyTorch or 107MB of cPython. Current focus is on pretraining, in particular reproducing the GPT 2 and GPT 3 miniseries, along with a parallel PyTorch reference implementation in train gpt2.py. You'll recognize this file as a slightly tweaked nanoGPT, an earlier project of mine. Currently, llm.c is a bit faster than PyTorch Nightly (by about 7%). In addition "
     },
     {
       "repoName": "nn-zero-to-hero",
@@ -428,12 +660,12 @@
       "shape": "triangle",
       "language": "Jupyter Notebook",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches repo name",
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -446,7 +678,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/nn-zero-to-hero",
-      "pushedAt": "2024-08-18T12:16:26Z"
+      "pushedAt": "2024-08-18T12:16:26Z",
+      "description": "Neural Networks: Zero to Hero",
+      "stars": 26638,
+      "forks": 3854,
+      "openIssues": 56,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "Neural Networks: Zero to Hero A course on neural networks that starts all the way at the basics. The course is a series of YouTube videos where we code and train neural networks together. The Jupyter notebooks we build in the videos are then captured here inside the lectures directory. Every lecture also has a set of exercises included in the video description. (This may grow into something more respectable). Lecture"
     },
     {
       "repoName": "minGPT",
@@ -459,11 +698,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -476,7 +715,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/minGPT",
-      "pushedAt": "2024-08-15T04:09:40Z"
+      "pushedAt": "2024-08-15T04:09:40Z",
+      "description": "A minimal PyTorch re-implementation of the OpenAI GPT (Generative Pretrained Transformer) training",
+      "stars": 25125,
+      "forks": 3340,
+      "openIssues": 83,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "minGPT A PyTorch re implementation of GPT, both training and inference. minGPT tries to be small, clean, interpretable and educational, as most of the currently available GPT model implementations can a bit sprawling. GPT is not a complicated model and this implementation is appropriately about 300 lines of code (see mingpt/model.py). All that's going on is that a sequence of indices feeds into a Transformer, and a p"
     },
     {
       "repoName": "build-nanogpt",
@@ -489,11 +735,11 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -506,7 +752,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/build-nanogpt",
-      "pushedAt": "2024-08-13T12:28:52Z"
+      "pushedAt": "2024-08-13T12:28:52Z",
+      "description": "Video+code lecture on building nanoGPT from scratch",
+      "stars": 5696,
+      "forks": 922,
+      "openIssues": 35,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "build nanoGPT This repo holds the from scratch reproduction of nanoGPT. The git commits were specifically kept step by step and clean so that one can easily walk through the git commit history to see it built slowly. Additionally, there is an accompanying video lecture on YouTube where you can see me introduce each commit and explain the pieces along the way. We basically start from an empty file and work our way to "
     },
     {
       "repoName": "llama2.c",
@@ -519,10 +772,10 @@
       "shape": "triangle",
       "language": "C",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -543,7 +796,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/llama2.c",
-      "pushedAt": "2024-08-06T09:44:40Z"
+      "pushedAt": "2024-08-06T09:44:40Z",
+      "description": "Inference Llama 2 in one file of pure C",
+      "stars": 20584,
+      "forks": 2712,
+      "openIssues": 198,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "llama2.c Have you ever wanted to inference a baby Llama 2 model in pure C? No? Well, now you can! Train the Llama 2 LLM architecture in PyTorch then inference it with one simple 700 line C file (run.c). You might think that you need many billion parameter LLMs to do anything useful, but in fact very small LLMs can have surprisingly strong performance if you make the domain narrow enough (ref: TinyStories paper). This"
     },
     {
       "repoName": "LLM101n",
@@ -556,10 +816,10 @@
       "shape": "triangle",
       "language": null,
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -572,7 +832,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/LLM101n",
-      "pushedAt": "2024-08-01T01:20:33Z"
+      "pushedAt": "2024-08-01T01:20:33Z",
+      "description": "LLM101n: Let's build a Storyteller",
+      "stars": 37491,
+      "forks": 2085,
+      "openIssues": 19,
+      "license": null,
+      "archived": true,
+      "readmeExcerpt": "LLM101n: Let's build a Storyteller !!! NOTE: this course does not yet exist. It is current being developed by Eureka Labs. Until it is ready I am archiving this repo !!! What I cannot create, I do not understand. Richard Feynman In this course we will build a Storyteller AI Large Language Model (LLM). Hand in hand, you'll be able to create, refine and illustrate little stories with the AI. We are going to build every"
     },
     {
       "repoName": "minbpe",
@@ -585,7 +852,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -602,7 +869,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/minbpe",
-      "pushedAt": "2024-07-01T14:20:22Z"
+      "pushedAt": "2024-07-01T14:20:22Z",
+      "description": "Minimal, clean code for the Byte Pair Encoding (BPE) algorithm commonly used in LLM tokenization.",
+      "stars": 11154,
+      "forks": 1180,
+      "openIssues": 65,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "minbpe Minimal, clean code for the (byte level) Byte Pair Encoding (BPE) algorithm commonly used in LLM tokenization. The BPE algorithm is \"byte level\" because it runs on UTF 8 encoded strings. This algorithm was popularized for LLMs by the GPT 2 paper and the associated GPT 2 code release from OpenAI. Sennrich et al. 2015 is cited as the original reference for the use of BPE in NLP applications. Today, all modern LL"
     },
     {
       "repoName": "makemore",
@@ -615,10 +889,10 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -631,7 +905,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/makemore",
-      "pushedAt": "2024-06-04T19:32:27Z"
+      "pushedAt": "2024-06-04T19:32:27Z",
+      "description": "An autoregressive character-level language model for making more things",
+      "stars": 4661,
+      "forks": 1099,
+      "openIssues": 22,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "makemore makemore takes one text file as input, where each line is assumed to be one training thing, and generates more things like it. Under the hood, it is an autoregressive character level language model, with a wide choice of models from bigrams all the way to a Transformer (exactly as seen in GPT). For example, we can feed it a database of names, and makemore will generate cool baby name ideas that all sound nam"
     },
     {
       "repoName": "calorie",
@@ -644,11 +925,11 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file index.html"
+        "Matches description",
+        "Has file index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -661,7 +942,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/calorie",
-      "pushedAt": "2024-05-30T18:08:16Z"
+      "pushedAt": "2024-05-30T18:08:16Z",
+      "description": "nice and effective super simple calorie counter web app",
+      "stars": 178,
+      "forks": 21,
+      "openIssues": 4,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "calorie Calorie deficit tracking web app. You burn calories at a certain rate just by living this is your base metabolic rate. For example for me that's roughly 2000 kcal/day. You can find calculators online. So, by default, your body will burn e.g. 2000 kcal/day. Then if you eat food you take in calories. And if you exercise you burn calories. If you are in a net deficit, you lose weight. On top of that, you have a "
     },
     {
       "repoName": "lecun1989-repro",
@@ -674,7 +962,7 @@
       "shape": "circle",
       "language": "Jupyter Notebook",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -688,7 +976,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/lecun1989-repro",
-      "pushedAt": "2024-02-03T23:42:16Z"
+      "pushedAt": "2024-02-03T23:42:16Z",
+      "description": "Reproducing Yann LeCun 1989 paper \"Backpropagation Applied to Handwritten Zip Code Recognition\", to my knowledge the earliest real-world application of a neural net trained with backpropagation.",
+      "stars": 798,
+      "forks": 92,
+      "openIssues": 3,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "lecun1989 repro This code tries to reproduce the 1989 Yann LeCun et al. paper: Backpropagation Applied to Handwritten Zip Code Recognition. To my knowledge this is the earliest real world application of a neural net trained with backpropagation (now 33 years ago). run Since we don't have the exact dataset that was used in the paper, we take MNIST and randomly pick examples from it to generate an approximation of the "
     },
     {
       "repoName": "ng-video-lecture",
@@ -701,10 +996,10 @@
       "shape": "triangle",
       "language": "Python",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -717,7 +1012,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/ng-video-lecture",
-      "pushedAt": "2024-01-31T13:43:36Z"
+      "pushedAt": "2024-01-31T13:43:36Z",
+      "description": "",
+      "stars": 5167,
+      "forks": 1402,
+      "openIssues": 45,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "nanogpt lecture Code created in the Neural Networks: Zero To Hero video lecture series, specifically on the first lecture on nanoGPT. Publishing here as a Github repo so people can easily hack it, walk through the history of it, etc. NOTE: sadly I did not go too much into model initialization in the video lecture, but it is quite important for good performance. The current code will train and work fine, but its conve"
     },
     {
       "repoName": "char-rnn",
@@ -730,7 +1032,7 @@
       "shape": "circle",
       "language": "Lua",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -744,7 +1046,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/char-rnn",
-      "pushedAt": "2023-10-24T17:15:27Z"
+      "pushedAt": "2023-10-24T17:15:27Z",
+      "description": "Multi-layer Recurrent Neural Networks (LSTM, GRU, RNN) for character-level language models in Torch",
+      "stars": 12164,
+      "forks": 2620,
+      "openIssues": 112,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "notpygamejs",
@@ -757,10 +1066,10 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -773,7 +1082,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/notpygamejs",
-      "pushedAt": "2023-10-17T14:11:25Z"
+      "pushedAt": "2023-10-17T14:11:25Z",
+      "description": "Game making library for using Canvas element",
+      "stars": 121,
+      "forks": 22,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "researchpooler",
@@ -786,10 +1102,10 @@
       "shape": "ring",
       "language": "Python",
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -802,7 +1118,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/researchpooler",
-      "pushedAt": "2023-09-01T20:21:55Z"
+      "pushedAt": "2023-09-01T20:21:55Z",
+      "description": "Automating research publications discovery and analysis. For example, ever wish your computer could automatically open papers that are most similar to a paper at an arbitrary url? How about finding all papers that report results on some dataset? Let's re-imagine literature review.",
+      "stars": 538,
+      "forks": 93,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "karpathy",
@@ -815,10 +1138,10 @@
       "shape": "diamond",
       "language": null,
       "typeId": "profile-readme",
-      "typeLabelVi": "Hồ sơ cá nhân",
+      "typeLabel": "Profile README",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Tên repo trùng tên tài khoản"
+        "Profile repository"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -831,7 +1154,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/karpathy",
-      "pushedAt": "2023-07-25T02:26:54Z"
+      "pushedAt": "2023-07-25T02:26:54Z",
+      "description": "root repo",
+      "stars": 217,
+      "forks": 28,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "I like deep neural nets."
     },
     {
       "repoName": "arxiv-sanity-lite",
@@ -843,11 +1173,11 @@
       "brightness": 0.093,
       "shape": "circle",
       "language": "Python",
-      "typeId": "api-service",
-      "typeLabelVi": "Dịch vụ API và backend",
+      "typeId": "api-backend",
+      "typeLabel": "API backend",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Thư viện flask"
+        "Uses package flask"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -866,7 +1196,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/arxiv-sanity-lite",
-      "pushedAt": "2023-06-19T16:23:02Z"
+      "pushedAt": "2023-06-19T16:23:02Z",
+      "description": "arxiv-sanity lite: tag arxiv papers of interest get recommendations of similar papers in a nice UI using SVMs over tfidf feature vectors based on paper abstracts.",
+      "stars": 1736,
+      "forks": 205,
+      "openIssues": 18,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "arxiv sanity lite A much lighter weight arxiv sanity from scratch re write. Periodically polls arxiv API for new papers. Then allows users to tag papers of interest, and recommends new papers for each tag based on SVMs over tfidf features of paper abstracts. Allows one to search, rank, sort, slice and dice these results in a pretty web UI. Lastly, arxiv sanity lite can send you daily emails with recommendations of ne"
     },
     {
       "repoName": "randomfun",
@@ -879,10 +1216,10 @@
       "shape": "triangle",
       "language": "Jupyter Notebook",
       "typeId": "notebook-experiments",
-      "typeLabelVi": "Sổ tay thí nghiệm",
+      "typeLabel": "Experiment notebook",
       "typeConfidence": 0.6,
       "typeEvidence": [
-        "70% file thuộc loại .ipynb"
+        "70% files match .ipynb"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -895,7 +1232,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/randomfun",
-      "pushedAt": "2023-04-18T17:49:08Z"
+      "pushedAt": "2023-04-18T17:49:08Z",
+      "description": "Notebooks and various random fun",
+      "stars": 1188,
+      "forks": 150,
+      "openIssues": 5,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Random fun Repo for random scripts and notebooks. License BSD."
     },
     {
       "repoName": "convnetjs",
@@ -908,7 +1252,7 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -922,7 +1266,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/convnetjs",
-      "pushedAt": "2023-01-07T21:33:23Z"
+      "pushedAt": "2023-01-07T21:33:23Z",
+      "description": "Deep Learning in Javascript. Train Convolutional Neural Networks (or ordinary ones) in your browser.",
+      "stars": 11222,
+      "forks": 2064,
+      "openIssues": 76,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "arxiv-sanity-preserver",
@@ -934,11 +1285,11 @@
       "brightness": 0.033,
       "shape": "circle",
       "language": "Python",
-      "typeId": "api-service",
-      "typeLabelVi": "Dịch vụ API và backend",
+      "typeId": "api-backend",
+      "typeLabel": "API backend",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Thư viện flask"
+        "Uses package flask"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -963,7 +1314,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/arxiv-sanity-preserver",
-      "pushedAt": "2021-11-27T22:20:55Z"
+      "pushedAt": "2021-11-27T22:20:55Z",
+      "description": "Web interface for browsing, search and filtering recent arxiv submissions",
+      "stars": 5821,
+      "forks": 1353,
+      "openIssues": 89,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "arxiv sanity preserver Update Nov 27, 2021 : you may wish to look at my from scratch re write of arxiv sanity: arxiv sanity lite. It is a smaller version of arxiv sanity that focuses on the core value proposition, is significantly less likely to ever go down, scales better, and has a few additional goodies such as multiple possible tags per account, regular emails of new papers of interest, etc. It is also running li"
     },
     {
       "repoName": "deep-vector-quantization",
@@ -976,7 +1334,7 @@
       "shape": "circle",
       "language": "Jupyter Notebook",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -995,7 +1353,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/deep-vector-quantization",
-      "pushedAt": "2021-11-20T19:01:41Z"
+      "pushedAt": "2021-11-20T19:01:41Z",
+      "description": "VQVAEs, GumbelSoftmaxes and friends",
+      "stars": 663,
+      "forks": 61,
+      "openIssues": 4,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "deep vector quantization Implements training code for VQVAE's, i.e. autoencoders with categorical latent variable bottlenecks, which are then easy to subsequently plug into existing infrastructure for modeling sequences of discrete variables (GPT and friends). is the entry point of the training script and a small training run can be called e.g. as: This will reproduce the original DeepMind VQVAE paper (see references"
     },
     {
       "repoName": "cryptos",
@@ -1008,11 +1373,11 @@
       "shape": "triangle",
       "language": "Jupyter Notebook",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1025,7 +1390,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/cryptos",
-      "pushedAt": "2021-06-21T04:53:12Z"
+      "pushedAt": "2021-06-21T04:53:12Z",
+      "description": "Pure Python from-scratch zero-dependency implementation of Bitcoin for educational purposes",
+      "stars": 1948,
+      "forks": 332,
+      "openIssues": 5,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "cryptos Just me developing a pure Python from scratch zero dependency implementation of Bitcoin for educational purposes, including all of the under the hood crypto primitives such as SHA 256 and elliptic curves over finite fields math. SHA 256 My pure Python SHA 256 implementation closely following the NIST FIPS 180 4 spec, in . Since this is a from scratch pure Python implementation it is slow and obviously not to "
     },
     {
       "repoName": "neuraltalk",
@@ -1038,10 +1410,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Thư viện argparse"
+        "Uses package argparse"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -1058,7 +1430,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/neuraltalk",
-      "pushedAt": "2020-12-22T22:26:36Z"
+      "pushedAt": "2020-12-22T22:26:36Z",
+      "description": "NeuralTalk is a Python+numpy project for learning Multimodal Recurrent Neural Networks that describe images with sentences.",
+      "stars": 5514,
+      "forks": 1330,
+      "openIssues": 31,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "ulogme",
@@ -1071,10 +1450,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file render/index.html"
+        "Has file render/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1087,7 +1466,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/ulogme",
-      "pushedAt": "2020-09-17T23:08:59Z"
+      "pushedAt": "2020-09-17T23:08:59Z",
+      "description": "Automatically collect and visualize usage statistics in Ubuntu/OSX environments.",
+      "stars": 1181,
+      "forks": 210,
+      "openIssues": 31,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "ulogme How productive were you today? How much code have you written? Where did your time go? Keep track of your computer activity throughout the day: visualize your active window titles and the number of keystrokes in beautiful HTML timelines. Current features: Records your active window title throughout the day Records the frequency of key presses throughout the day Record custom note annotations for particular tim"
     },
     {
       "repoName": "covid-sanity",
@@ -1099,11 +1485,11 @@
       "brightness": 0.011,
       "shape": "circle",
       "language": "Python",
-      "typeId": "api-service",
-      "typeLabelVi": "Dịch vụ API và backend",
+      "typeId": "api-backend",
+      "typeLabel": "API backend",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Thư viện flask"
+        "Uses package flask"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1122,7 +1508,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/covid-sanity",
-      "pushedAt": "2020-05-03T17:51:52Z"
+      "pushedAt": "2020-05-03T17:51:52Z",
+      "description": "Aspires to help the influx of bioRxiv / medRxiv papers on COVID-19",
+      "stars": 398,
+      "forks": 55,
+      "openIssues": 3,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "covid sanity This project organizes COVID 19 SARS CoV 2 preprints from medRxiv and bioRxiv. The raw data comes from the bioRxiv page, but this project makes the data searchable, sortable, etc. The \"most similar\" search uses an exemplar SVM trained on tfidf feature vectors from the abstracts of these papers. The project is running live on biomed sanity.com. (I could not register covid sanity.com because the term is \"p"
     },
     {
       "repoName": "gitstats",
@@ -1135,10 +1528,10 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file deploy/index.html"
+        "Has file deploy/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1153,7 +1546,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/gitstats",
-      "pushedAt": "2020-04-02T02:16:46Z"
+      "pushedAt": "2020-04-02T02:16:46Z",
+      "description": "A lightweight/pretty visualizer for recent work on a git code base in multiple branches. Helps stay up to date with teams working on one git repo in many branches.",
+      "stars": 157,
+      "forks": 16,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "gitstats Reads any git repository and produces a nice and colorful summary for all of ongoing work in the repository, and convenient links to JIRA/BitBucket etc. To get working: 1. create a repos json configuration file by following the example in example repos.json 2. cd into the git repo of interest and git pull 3. run to process all the commits and write json files of output to directory 4. 5. 6. visit the web bro"
     },
     {
       "repoName": "pytorch-normalizing-flows",
@@ -1166,7 +1566,7 @@
       "shape": "circle",
       "language": "Jupyter Notebook",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1180,7 +1580,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/pytorch-normalizing-flows",
-      "pushedAt": "2020-01-27T18:37:10Z"
+      "pushedAt": "2020-01-27T18:37:10Z",
+      "description": "Normalizing flows in PyTorch. Current intended use is education not production.",
+      "stars": 925,
+      "forks": 103,
+      "openIssues": 9,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "tsnejs",
@@ -1193,7 +1600,7 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1207,7 +1614,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/tsnejs",
-      "pushedAt": "2019-03-15T22:30:16Z"
+      "pushedAt": "2019-03-15T22:30:16Z",
+      "description": "Implementation of t-SNE visualization algorithm in Javascript.",
+      "stars": 911,
+      "forks": 160,
+      "openIssues": 8,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "reinforcejs",
@@ -1220,10 +1634,10 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file index.html"
+        "Has file index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1236,7 +1650,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/reinforcejs",
-      "pushedAt": "2019-02-18T20:11:56Z"
+      "pushedAt": "2019-02-18T20:11:56Z",
+      "description": "Reinforcement Learning Agents in Javascript (Dynamic Programming, Temporal Difference, Deep Q-Learning, Stochastic/Deterministic Policy Gradients)",
+      "stars": 1493,
+      "forks": 361,
+      "openIssues": 24,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "REINFORCEjs REINFORCEjs is a Reinforcement Learning library that implements several common RL algorithms, all with web demos. In particular, the library currently includes: Dynamic Programming methods (Tabular) Temporal Difference Learning (SARSA/Q Learning) Deep Q Learning for Q Learning with function approximation with Neural Networks Stochastic/Deterministic Policy Gradients and Actor Critic architectures for deal"
     },
     {
       "repoName": "pytorch-made",
@@ -1249,10 +1670,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1265,7 +1686,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/pytorch-made",
-      "pushedAt": "2018-12-08T16:36:26Z"
+      "pushedAt": "2018-12-08T16:36:26Z",
+      "description": "MADE (Masked Autoencoder Density Estimation) implementation in PyTorch",
+      "stars": 598,
+      "forks": 92,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "pytorch made This code is an implementation of \"Masked AutoEncoder for Density Estimation\" by Germain et al., 2015. The core idea is that you can turn an auto encoder into an autoregressive density model just by appropriately masking the connections in the MLP, ordering the input dimensions in some way and making sure that all outputs only depend on inputs earlier in the list. Like other autoregressive models (char r"
     },
     {
       "repoName": "svmjs",
@@ -1278,10 +1706,10 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "game-or-demo",
-      "typeLabelVi": "Trò chơi hoặc demo đồ họa",
+      "typeLabel": "Game or demo",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1294,7 +1722,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/svmjs",
-      "pushedAt": "2018-04-14T01:03:04Z"
+      "pushedAt": "2018-04-14T01:03:04Z",
+      "description": "Support Vector Machine in Javascript (SMO algorithm, supports arbitrary kernels) + GUI demo",
+      "stars": 713,
+      "forks": 156,
+      "openIssues": 3,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "svmjs Andrej Karpathy July 2012 svmjs is a lightweight implementation of the SMO algorithm to train a binary Support Vector Machine. As this uses the dual formulation, it also supports arbitrary kernels. Correctness test, together with MATLAB reference code are in /test. Online GUI demo Can be found here: Corresponding code is inside /demo directory. Usage The simplest use case: Here, and are a 2D, NxD array of float"
     },
     {
       "repoName": "find-birds",
@@ -1307,10 +1742,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "bot-automation",
-      "typeLabelVi": "Bot và tự động hóa",
+      "typeLabel": "Bot or automation",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Thư viện tweepy"
+        "Uses package tweepy"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1325,7 +1760,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/find-birds",
-      "pushedAt": "2018-04-01T15:32:33Z"
+      "pushedAt": "2018-04-01T15:32:33Z",
+      "description": "Find people you should follow on Twitter based on who the people you follow follow",
+      "stars": 379,
+      "forks": 31,
+      "openIssues": 3,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "find birds The goal is to find people on Twitter (\"birds\", haha) who you should follow. The source of signal is that the people you follow follow other people you probably should follow but so far do not. installation The code base uses tweepy library to interact with the Twitter API: You will have to set up oauth access to Twitter API. Follow this great tutorial to set that up. You'll then want to enter your consume"
     },
     {
       "repoName": "neuraltalk2",
@@ -1338,10 +1780,10 @@
       "shape": "triangle",
       "language": "Jupyter Notebook",
       "typeId": "learning-impl",
-      "typeLabelVi": "Cài đặt để học",
+      "typeLabel": "Learning implementation",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1354,7 +1796,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/neuraltalk2",
-      "pushedAt": "2017-11-07T05:59:20Z"
+      "pushedAt": "2017-11-07T05:59:20Z",
+      "description": "Efficient Image Captioning code in Torch, runs on GPU",
+      "stars": 5604,
+      "forks": 1267,
+      "openIssues": 143,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "NeuralTalk2 Update (September 22, 2016) : The Google Brain team has released the image captioning model of Vinyals et al. (2015). The core model is very similar to NeuralTalk2 (a CNN followed by RNN), but the Google release should work significantly better as a result of better CNN, some tricks, and more careful engineering. Find it under im2txt repo in tensorflow. I'll leave this code base up for educational purpose"
     },
     {
       "repoName": "tf-agent",
@@ -1367,7 +1816,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1381,7 +1830,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/tf-agent",
-      "pushedAt": "2017-07-21T23:23:54Z"
+      "pushedAt": "2017-07-21T23:23:54Z",
+      "description": "tensorflow reinforcement learning agents for OpenAI gym environments",
+      "stars": 150,
+      "forks": 35,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "tf agent Some RL agents code for OpenAI gym envs."
     },
     {
       "repoName": "nipspreview",
@@ -1394,7 +1850,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1408,7 +1864,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/nipspreview",
-      "pushedAt": "2017-06-21T18:25:08Z"
+      "pushedAt": "2017-06-21T18:25:08Z",
+      "description": "Scripts that generate .html to more easily see NIPS papers",
+      "stars": 190,
+      "forks": 65,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "paper-notes",
@@ -1421,10 +1884,10 @@
       "shape": "diamond",
       "language": null,
       "typeId": "book-or-notes",
-      "typeLabelVi": "Sách hoặc ghi chép",
+      "typeLabel": "Book or notes",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -1437,7 +1900,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/paper-notes",
-      "pushedAt": "2017-04-17T19:19:04Z"
+      "pushedAt": "2017-04-17T19:19:04Z",
+      "description": "Random notes on papers, likely a short-term repo.",
+      "stars": 717,
+      "forks": 88,
+      "openIssues": 4,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "recurrentjs",
@@ -1450,7 +1920,7 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1464,7 +1934,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/recurrentjs",
-      "pushedAt": "2016-11-04T15:42:55Z"
+      "pushedAt": "2016-11-04T15:42:55Z",
+      "description": "Deep Recurrent Neural Networks and LSTMs in Javascript. More generally also arbitrary expression graphs with automatic differentiation.",
+      "stars": 988,
+      "forks": 188,
+      "openIssues": 5,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "EigenLibSVM",
@@ -1477,10 +1954,10 @@
       "shape": "circle",
       "language": "C++",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -1493,7 +1970,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/EigenLibSVM",
-      "pushedAt": "2016-03-29T13:29:21Z"
+      "pushedAt": "2016-03-29T13:29:21Z",
+      "description": "A wrapper for LibSVM that lets you train SVM's directly on Eigen library matrices in C++",
+      "stars": 117,
+      "forks": 36,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "scholaroctopus",
@@ -1506,10 +1990,10 @@
       "shape": "circle",
       "language": null,
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file render/index.html"
+        "Has file render/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1522,7 +2006,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/scholaroctopus",
-      "pushedAt": "2014-08-11T22:20:24Z"
+      "pushedAt": "2014-08-11T22:20:24Z",
+      "description": "A set of tools/pages that help explore academic literature",
+      "stars": 98,
+      "forks": 20,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "ScholarOctopus ScholarOctopus is a set of tools/pages that help explore academic literature. Currently, ScholarOctopus is a collection of pointers to 7000 papers from 34 Computer Vision and Machine Learning conferences (CVPR/ICCV/NIPS/ICML/ECCV/BMVC) between 2006 and 2014. Visualizations The first visualization I wrote for this data is to compute bigram tfidf vectors and embed them with t SNE in 2D. The visualization"
     },
     {
       "repoName": "Random-Forest-Matlab",
@@ -1535,7 +2026,7 @@
       "shape": "circle",
       "language": "Matlab",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1549,7 +2040,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/Random-Forest-Matlab",
-      "pushedAt": "2014-02-27T22:56:10Z"
+      "pushedAt": "2014-02-27T22:56:10Z",
+      "description": "A Random Forest implementation for MATLAB. Supports arbitrary weak learners that you can define.",
+      "stars": 234,
+      "forks": 125,
+      "openIssues": 3,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "researchlei",
@@ -1562,10 +2060,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file client/index.html"
+        "Has file client/index.html"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -1578,7 +2076,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/researchlei",
-      "pushedAt": "2013-05-03T19:26:12Z"
+      "pushedAt": "2013-05-03T19:26:12Z",
+      "description": "An Academic Papers Management and Discovery System",
+      "stars": 289,
+      "forks": 65,
+      "openIssues": 3,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "twoolpy",
@@ -1591,10 +2096,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1607,7 +2112,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/twoolpy",
-      "pushedAt": "2012-11-29T01:23:07Z"
+      "pushedAt": "2012-11-29T01:23:07Z",
+      "description": "useful scripts to work with Twitter + Python. Requires the tweepy library.",
+      "stars": 97,
+      "forks": 15,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Twoolpy Twitter API fun scripts using Tweepy in Python. I'm hoping people can use these examples as repository to draw on when they develop their own scripts. Scripts 1. : gives recommendations to user 'blahblah' on who to follow, based on their social graph on twitter. It looks for people who are very often followed by blahblah's followers, but who 'blahblah' doesn't follow. 2. : prints authenticated user's timeline"
     },
     {
       "repoName": "forestjs",
@@ -1620,10 +2132,10 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "game-or-demo",
-      "typeLabelVi": "Trò chơi hoặc demo đồ họa",
+      "typeLabel": "Game or demo",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1636,7 +2148,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/forestjs",
-      "pushedAt": "2012-10-04T11:01:00Z"
+      "pushedAt": "2012-10-04T11:01:00Z",
+      "description": "Random Forest implementation for JavaScript. Supports arbitrary weak learners. Includes interactive demo.",
+      "stars": 346,
+      "forks": 57,
+      "openIssues": 1,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "forestjs Andrej Karpathy July 2012 forestjs is a Random Forest implementation for Javascript. Currently only binary classification is supported. You can also define your own weak learners to use in the decision trees. Online GUI demo Can be found here: Corresponding code is inside /demo directory. Usage The simplest use case: The library supports arbitrary weak learners. Currently implemented are a decision stump (1 "
     },
     {
       "repoName": "MatlabWrapper",
@@ -1649,7 +2168,7 @@
       "shape": "circle",
       "language": "C++",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1663,7 +2182,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/karpathy/MatlabWrapper",
-      "pushedAt": "2012-08-27T08:36:58Z"
+      "pushedAt": "2012-08-27T08:36:58Z",
+      "description": "C++ convenience class to communicate with a Matlab instance. Send matrices back and forth, execute arbitrary Matlab commands, or drop into interactive Matlab session right in the middle of your C++ code.",
+      "stars": 92,
+      "forks": 20,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     }
   ],
   "clusters": [
@@ -1678,7 +2204,7 @@
         "training",
         "bpe"
       ],
-      "labelVi": "gpt, model, nano",
+      "label": "gpt, model, nano",
       "confidence": 0.39,
       "keywordCoverage": 0.86,
       "keywordDocCounts": {
@@ -1723,7 +2249,7 @@
         "directory",
         "browser"
       ],
-      "labelVi": "blog, html, go",
+      "label": "blog, html, go",
       "confidence": 0.25,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -1761,7 +2287,7 @@
         "networks",
         "neural"
       ],
-      "labelVi": "javascript, java, script",
+      "label": "javascript, java, script",
       "confidence": 0.25,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -1798,7 +2324,7 @@
         "like",
         "training"
       ],
-      "labelVi": "neural, torch, notebook",
+      "label": "neural, torch, notebook",
       "confidence": 0.33,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -1840,7 +2366,7 @@
         "server",
         "python"
       ],
-      "labelVi": "papers, paper, vectors",
+      "label": "papers, paper, vectors",
       "confidence": 0.29,
       "keywordCoverage": 0.9,
       "keywordDocCounts": {
@@ -1881,7 +2407,7 @@
         "people",
         "secret"
       ],
-      "labelVi": "follow, access, twitter",
+      "label": "follow, access, twitter",
       "confidence": 0.83,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -1914,7 +2440,7 @@
         "wrapper",
         "supports"
       ],
-      "labelVi": "matlab, arbitrary, svm",
+      "label": "matlab, arbitrary, svm",
       "confidence": 0.3,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2477,8 +3003,8 @@
     {
       "id": "summary",
       "kind": "summary",
-      "titleVi": "Tóm tắt cấu trúc hồ sơ",
-      "descriptionVi": "Suy từ văn bản cho karpathy: 14 repo về gpt, model, nano, 11 repo về neural, torch, notebook, 10 repo về papers, paper, vectors.",
+      "title": "Profile structure summary",
+      "description": "Inferred from text for karpathy: 14 repos on gpt, model, nano, 11 repos on neural, torch, notebook, 10 repos on papers, paper, vectors.",
       "relatedRepos": [],
       "relatedClusterIds": [
         0,
@@ -2488,52 +3014,69 @@
         4,
         5,
         6
+      ],
+      "evidence": [
+        "gpt, model, nano: 14 repos (39% confidence)",
+        "neural, torch, notebook: 11 repos (33% confidence)",
+        "papers, paper, vectors: 10 repos (29% confidence)"
       ]
     },
     {
       "id": "bridge-nn-zero-to-hero",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: nn-zero-to-hero",
-      "descriptionVi": "Nằm giữa chòm \"neural, torch, notebook\" (0.33) và chòm \"gpt, model, nano\" (0.306).",
+      "title": "Bridge repo: nn-zero-to-hero",
+      "description": "Sits between \"neural, torch, notebook\" (0.33) and \"gpt, model, nano\" (0.306).",
       "relatedRepos": [
         "nn-zero-to-hero"
       ],
       "relatedClusterIds": [
         3,
         0
+      ],
+      "evidence": [
+        "Primary similarity to \"neural, torch, notebook\": 0.33",
+        "Secondary similarity to \"gpt, model, nano\": 0.306"
       ]
     },
     {
       "id": "bridge-micrograd",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: micrograd",
-      "descriptionVi": "Nằm giữa chòm \"neural, torch, notebook\" (0.305) và chòm \"gpt, model, nano\" (0.283).",
+      "title": "Bridge repo: micrograd",
+      "description": "Sits between \"neural, torch, notebook\" (0.305) and \"gpt, model, nano\" (0.283).",
       "relatedRepos": [
         "micrograd"
       ],
       "relatedClusterIds": [
         3,
         0
+      ],
+      "evidence": [
+        "Primary similarity to \"neural, torch, notebook\": 0.305",
+        "Secondary similarity to \"gpt, model, nano\": 0.283"
       ]
     },
     {
       "id": "bridge-LLM101n",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: LLM101n",
-      "descriptionVi": "Nằm giữa chòm \"gpt, model, nano\" (0.291) và chòm \"neural, torch, notebook\" (0.271).",
+      "title": "Bridge repo: LLM101n",
+      "description": "Sits between \"gpt, model, nano\" (0.291) and \"neural, torch, notebook\" (0.271).",
       "relatedRepos": [
         "LLM101n"
       ],
       "relatedClusterIds": [
         0,
         3
+      ],
+      "evidence": [
+        "Primary similarity to \"gpt, model, nano\": 0.291",
+        "Secondary similarity to \"neural, torch, notebook\": 0.271"
       ]
     },
     {
       "id": "dormant-2",
       "kind": "dormant",
-      "titleVi": "Chòm sao đã tạm lắng: javascript, java, script",
-      "descriptionVi": "Cụm gồm 6 repo, lần cập nhật gần nhất vào 2023-10.",
+      "title": "Dormant cluster: javascript, java, script",
+      "description": "Contains 6 repos, last updated in 2023-10.",
       "relatedRepos": [
         "notpygamejs",
         "convnetjs",
@@ -2544,26 +3087,34 @@
       ],
       "relatedClusterIds": [
         2
+      ],
+      "evidence": [
+        "Last push date: 2023-10",
+        "Cluster size: 6 repos"
       ]
     },
     {
       "id": "dormant-5",
       "kind": "dormant",
-      "titleVi": "Chòm sao đã tạm lắng: follow, access, twitter",
-      "descriptionVi": "Cụm gồm 2 repo, lần cập nhật gần nhất vào 2018-04.",
+      "title": "Dormant cluster: follow, access, twitter",
+      "description": "Contains 2 repos, last updated in 2018-04.",
       "relatedRepos": [
         "find-birds",
         "twoolpy"
       ],
       "relatedClusterIds": [
         5
+      ],
+      "evidence": [
+        "Last push date: 2018-04",
+        "Cluster size: 2 repos"
       ]
     },
     {
       "id": "dormant-6",
       "kind": "dormant",
-      "titleVi": "Chòm sao đã tạm lắng: matlab, arbitrary, svm",
-      "descriptionVi": "Cụm gồm 4 repo, lần cập nhật gần nhất vào 2018-04.",
+      "title": "Dormant cluster: matlab, arbitrary, svm",
+      "description": "Contains 4 repos, last updated in 2018-04.",
       "relatedRepos": [
         "svmjs",
         "EigenLibSVM",
@@ -2572,13 +3123,17 @@
       ],
       "relatedClusterIds": [
         6
+      ],
+      "evidence": [
+        "Last push date: 2018-04",
+        "Cluster size: 4 repos"
       ]
     },
     {
       "id": "topic-shift",
       "kind": "shift",
-      "titleVi": "Dòng chảy chủ đề 2012–2026",
-      "descriptionVi": "Năm 2026, nhóm nổi bật nhất là \"gpt, model, nano\" chiếm 50% repo hoạt động.",
+      "title": "Topic flow 2012-2026",
+      "description": "In 2026, the leading cluster was \"gpt, model, nano\" with 50% of active repos.",
       "relatedRepos": [
         "nanochat",
         "autoresearch",
@@ -2597,6 +3152,10 @@
       ],
       "relatedClusterIds": [
         0
+      ],
+      "evidence": [
+        "Active repos in 2026: 6",
+        "Share of \"gpt, model, nano\": 50%"
       ]
     }
   ],

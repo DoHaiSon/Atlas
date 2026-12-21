@@ -1,12 +1,151 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "username": "BurntSushi",
-  "generatedAt": "2026-12-21T16:50:42.861Z",
+  "generatedAt": "2026-12-21T18:12:15.205Z",
   "embeddingModel": "Xenova/all-MiniLM-L6-v2",
   "usedEmbeddings": true,
-  "disclaimerVi": "Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối.",
-  "summaryVi": "Suy từ văn bản cho BurntSushi: 14 repo về crate, minimum, rust, 12 repo về rust, blog, pcre2, 12 repo về benchmark, tool, benchmarks.",
+  "method": "embeddings+tfidf",
+  "seed": 42,
+  "rateLimit": null,
+  "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+  "summary": "Inferred from text for BurntSushi: 14 repos on crate, minimum, rust, 12 repos on rust, blog, pcre2, 12 repos on benchmark, tool, benchmarks.",
   "repoCount": 62,
+  "stats": {
+    "followers": {
+      "value": 13918,
+      "source": "export",
+      "complete": true
+    },
+    "publicRepos": {
+      "value": 182,
+      "source": "export",
+      "complete": true
+    },
+    "accountCreatedAt": {
+      "value": "2010-10-27T16:54:30Z",
+      "source": "export",
+      "complete": true
+    },
+    "totalStars": {
+      "value": 117417,
+      "source": "export",
+      "complete": true
+    },
+    "totalForks": {
+      "value": 7284,
+      "source": "export",
+      "complete": true
+    },
+    "repoCount": {
+      "value": 62,
+      "source": "export",
+      "complete": true
+    },
+    "totalPRs": {
+      "value": 1160,
+      "source": "export",
+      "complete": true
+    },
+    "mergedPRs": {
+      "value": 1085,
+      "source": "export",
+      "complete": true
+    },
+    "totalIssues": {
+      "value": 629,
+      "source": "export",
+      "complete": true
+    },
+    "openIssues": {
+      "value": 1243,
+      "source": "export",
+      "complete": true
+    },
+    "totalCommits": {
+      "value": 717,
+      "source": "export",
+      "complete": true
+    },
+    "totalReviews": {
+      "value": 223,
+      "source": "export",
+      "complete": true
+    },
+    "currentStreak": {
+      "value": 1,
+      "source": "export",
+      "complete": true
+    },
+    "longestStreak": {
+      "value": 26,
+      "source": "export",
+      "complete": true
+    },
+    "contributionsByYear": {
+      "value": {
+        "2025": 58,
+        "2026": 1187
+      },
+      "source": "export",
+      "complete": true
+    },
+    "languages": {
+      "value": {
+        "Rust": 97494,
+        "Vim Script": 1102,
+        "HTML": 1076,
+        "Go": 12065,
+        "Python": 101678,
+        "C": 1328,
+        "Haskell": 309
+      },
+      "source": "export",
+      "complete": false
+    },
+    "topLanguages": [
+      {
+        "name": "Python",
+        "bytes": 101678,
+        "share": 0.4728
+      },
+      {
+        "name": "Rust",
+        "bytes": 97494,
+        "share": 0.4534
+      },
+      {
+        "name": "Go",
+        "bytes": 12065,
+        "share": 0.0561
+      },
+      {
+        "name": "C",
+        "bytes": 1328,
+        "share": 0.0062
+      },
+      {
+        "name": "Vim Script",
+        "bytes": 1102,
+        "share": 0.0051
+      },
+      {
+        "name": "HTML",
+        "bytes": 1076,
+        "share": 0.005
+      },
+      {
+        "name": "Haskell",
+        "bytes": 309,
+        "share": 0.0014
+      }
+    ],
+    "rank": {
+      "available": true,
+      "level": "S",
+      "percentile": 2.3,
+      "reason": null
+    }
+  },
   "nodes": [
     {
       "repoName": "jiff",
@@ -19,12 +158,12 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file bench/Cargo.toml"
+        "Matches description",
+        "Matches README",
+        "Has file bench/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -37,7 +176,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/jiff",
-      "pushedAt": "2026-12-20T19:46:02Z"
+      "pushedAt": "2026-12-20T19:46:02Z",
+      "description": "A datetime library for Rust that encourages you to jump into the pit of success.",
+      "stars": 3378,
+      "forks": 152,
+      "openIssues": 18,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "Jiff Jiff is a datetime library for Rust that encourages you to jump into the pit of success. The focus of this library is providing high level datetime primitives that are difficult to misuse and have reasonable performance. Jiff supports automatic and seamless integration with the Time Zone Database, DST aware arithmetic and rounding, formatting and parsing zone aware datetimes losslessly, opt in Serde support and "
     },
     {
       "repoName": "walkdir",
@@ -50,12 +196,12 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches description",
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -70,7 +216,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/walkdir",
-      "pushedAt": "2026-12-12T11:27:13Z"
+      "pushedAt": "2026-12-12T11:27:13Z",
+      "description": "Rust library for walking directories recursively.",
+      "stars": 1614,
+      "forks": 136,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "walkdir A cross platform Rust library for efficiently walking a directory recursively. Comes with support for following symbolic links, controlling the number of open file descriptors and efficient mechanisms for pruning the entries in the directory tree. This library is also robust with respect to Time Of Check Time Of Use (TOCTOU) errors. Dual licensed under MIT or the UNLICENSE. Documentation docs.rs/walkdir Usage"
     },
     {
       "repoName": "memchr",
@@ -83,10 +236,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file benchmarks/engines/libc/Cargo.toml"
+        "Has file benchmarks/engines/libc/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -102,7 +255,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/memchr",
-      "pushedAt": "2026-12-06T02:05:58Z"
+      "pushedAt": "2026-12-06T02:05:58Z",
+      "description": "Optimized string search routines for Rust.",
+      "stars": 1626,
+      "forks": 161,
+      "openIssues": 43,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "memchr This library provides heavily optimized routines for string search primitives. Dual licensed under MIT or the UNLICENSE. Documentation Overview The top level module provides routines for searching for 1, 2 or 3 bytes in the forward or reverse direction. When searching for more than one byte, positions are considered a match if the byte at that position matches any of the bytes. The sub module provides forward "
     },
     {
       "repoName": "byteorder",
@@ -115,11 +275,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file Cargo.toml"
+        "Matches description",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -132,7 +292,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/byteorder",
-      "pushedAt": "2026-12-01T13:36:13Z"
+      "pushedAt": "2026-12-01T13:36:13Z",
+      "description": "Rust library for reading/writing numbers in big-endian and little-endian.",
+      "stars": 1107,
+      "forks": 165,
+      "openIssues": 21,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "byteorder This crate provides convenience methods for encoding and decoding numbers in either big endian or little endian order. Dual licensed under MIT or the UNLICENSE. Documentation Installation This crate works with Cargo and is on crates.io. Add it to your like so: If you want to augment existing and traits, then import the extension methods like so: For example: crates This crate has a feature, , that is enable"
     },
     {
       "repoName": "ripgrep",
@@ -145,10 +312,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -171,7 +338,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/ripgrep",
-      "pushedAt": "2026-11-24T14:57:01Z"
+      "pushedAt": "2026-11-24T14:57:01Z",
+      "description": "ripgrep recursively searches directories for a regex pattern while respecting your gitignore",
+      "stars": 71215,
+      "forks": 3118,
+      "openIssues": 112,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "ripgrep (rg) ripgrep is a line oriented search tool that recursively searches the current directory for a regex pattern. By default, ripgrep will respect gitignore rules and automatically skip hidden files/directories and binary files. (To disable all automatic filtering by default, use .) ripgrep has first class support on Windows, macOS and Linux, with binary downloads available for every release. ripgrep is simila"
     },
     {
       "repoName": "bttf",
@@ -184,10 +358,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -220,7 +394,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/bttf",
-      "pushedAt": "2026-11-22T21:04:01Z"
+      "pushedAt": "2026-11-22T21:04:01Z",
+      "description": "A command line tool for datetime arithmetic, parsing, formatting and more.",
+      "stars": 783,
+      "forks": 14,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "bttf A command line tool for datetime arithmetic, parsing, formatting and more. Dual licensed under MIT or the UNLICENSE. Documentation The [user guide] should be your first stop for understanding the high level concepts that bttf deals with. Otherwise, consult or for more specific details. Alternatively, there is a [comparison] between other similar tools that might give you a quick sense of what bttf is like. [!TIP"
     },
     {
       "repoName": "same-file",
@@ -233,11 +414,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file Cargo.toml"
+        "Matches description",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -250,7 +431,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/same-file",
-      "pushedAt": "2026-11-21T23:15:40Z"
+      "pushedAt": "2026-11-21T23:15:40Z",
+      "description": "Cross platform Rust library for checking whether two file paths are the same file.",
+      "stars": 126,
+      "forks": 29,
+      "openIssues": 12,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "same file A safe and cross platform crate to determine whether two files or directories are the same. Dual licensed under MIT or the UNLICENSE. Documentation Usage Add this to your : Example The simplest use of this crate is to use the function, which takes two file paths and returns true if and only if they refer to the same file: Minimum Rust version policy This crate's minimum supported version is . The current po"
     },
     {
       "repoName": "dotfiles",
@@ -263,11 +451,11 @@
       "shape": "diamond",
       "language": "Vim Script",
       "typeId": "dotfiles-config",
-      "typeLabelVi": "Cấu hình cá nhân",
+      "typeLabel": "Personal dotfiles",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .bashrc"
+        "Matches repo name",
+        "Has file .bashrc"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -280,7 +468,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/dotfiles",
-      "pushedAt": "2026-11-21T01:59:20Z"
+      "pushedAt": "2026-11-21T01:59:20Z",
+      "description": "My configuration files and personal collection of scripts.",
+      "stars": 198,
+      "forks": 11,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "bstr",
@@ -293,11 +488,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file bench/Cargo.toml"
+        "Matches README",
+        "Has file bench/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -313,7 +508,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/bstr",
-      "pushedAt": "2026-11-18T21:21:22Z"
+      "pushedAt": "2026-11-18T21:21:22Z",
+      "description": "A string type for Rust that is not required to be valid UTF-8.",
+      "stars": 1150,
+      "forks": 84,
+      "openIssues": 40,
+      "license": "NOASSERTION",
+      "archived": false,
+      "readmeExcerpt": "bstr This crate provides extension traits for and that enable their use as byte strings, where byte strings are conventionally UTF 8. This differs from the standard library's and types in that they are not required to be valid UTF 8, but may be fully or partially valid UTF 8. Documentation When should I use byte strings? See this part of the documentation for more details: . The short story is that byte strings are u"
     },
     {
       "repoName": "ucd-generate",
@@ -326,10 +528,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -347,7 +549,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/ucd-generate",
-      "pushedAt": "2026-11-18T21:00:07Z"
+      "pushedAt": "2026-11-18T21:00:07Z",
+      "description": "A command line tool to generate Unicode tables as source code.",
+      "stars": 121,
+      "forks": 26,
+      "openIssues": 10,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "ucd generate A command line tool to generate Unicode tables in Rust source code. Tables can typically be generated in one of three formats: a sorted sequence of character ranges, a finite state transducer or a compressed trie. Full support for name canonicalization is also provided. Installation Since this is mostly intended as a developer tool for use while writing Rust programs, the principle method of installation"
     },
     {
       "repoName": "present",
@@ -360,7 +569,7 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -374,7 +583,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/present",
-      "pushedAt": "2026-11-18T20:15:51Z"
+      "pushedAt": "2026-11-18T20:15:51Z",
+      "description": "My presentations.",
+      "stars": 5,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "My presentations. Presentations can be viewed using gitpitch.com. Just go to ."
     },
     {
       "repoName": "blog",
@@ -387,10 +603,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file code/rust-error-handling/src/bin/error-def.rs"
+        "Has file code/rust-error-handling/src/bin/error-def.rs"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -403,7 +619,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/blog",
-      "pushedAt": "2026-11-15T22:14:20Z"
+      "pushedAt": "2026-11-15T22:14:20Z",
+      "description": "My blog.",
+      "stars": 63,
+      "forks": 20,
+      "openIssues": 4,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This is my blog build with Hugo. You can see my blog at Dual licensed under MIT or the UNLICENSE."
     },
     {
       "repoName": "toml",
@@ -412,15 +635,15 @@
       "x": 0.2824,
       "y": -0.2481,
       "size": 6.762,
-      "brightness": 0.794,
+      "brightness": 0.793,
       "shape": "circle",
       "language": "Go",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file go.mod"
+        "Matches README",
+        "Has file go.mod"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -433,7 +656,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/toml",
-      "pushedAt": "2026-08-18T20:04:59Z"
+      "pushedAt": "2026-08-18T20:04:59Z",
+      "description": "TOML parser for Golang with reflection.",
+      "stars": 5037,
+      "forks": 589,
+      "openIssues": 33,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "TOML stands for Tom's Obvious, Minimal Language. This Go package provides a reflection interface similar to Go's standard library and packages. Compatible with TOML version v1.1.0. Documentation: See the releases page for a changelog; this information is also in the git tag annotations (e.g. ). This library requires Go 1.19 or newer; add it to your go.mod with: % go get github.com/BurntSushi/toml@latest It also comes"
     },
     {
       "repoName": "aho-corasick",
@@ -446,11 +676,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file aho-corasick-debug/Cargo.toml"
+        "Matches README",
+        "Has file aho-corasick-debug/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -466,7 +696,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/aho-corasick",
-      "pushedAt": "2026-08-10T12:06:53Z"
+      "pushedAt": "2026-08-10T12:06:53Z",
+      "description": "A fast implementation of Aho-Corasick in Rust.",
+      "stars": 1324,
+      "forks": 128,
+      "openIssues": 25,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "aho corasick A library for finding occurrences of many patterns at once with SIMD acceleration in some cases. This library provides multiple pattern search principally through an implementation of the Aho Corasick algorithm, which builds a finite state machine for executing searches in linear time. Features include case insensitive matching, overlapping matches, fast searching via SIMD and optional full DFA construct"
     },
     {
       "repoName": "encoding_rs_io",
@@ -479,10 +716,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -497,7 +734,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/encoding_rs_io",
-      "pushedAt": "2026-08-04T12:47:32Z"
+      "pushedAt": "2026-08-04T12:47:32Z",
+      "description": "Streaming I/O adapters for the encoding_rs crate.",
+      "stars": 31,
+      "forks": 10,
+      "openIssues": 9,
+      "license": "NOASSERTION",
+      "archived": false,
+      "readmeExcerpt": "encoding rs io This crate provides streaming adapters for the crate. Adapters implement the standard library I/O traits and provide streaming transcoding support. Documentation Usage Add this to your : and this to your crate root: Example This example shows how to create a decoder that transcodes UTF 16LE (the source, indicated by a BOM) to UTF 8 (the destination). Future work Currently, this crate only provides a wa"
     },
     {
       "repoName": "rust-csv",
@@ -510,11 +754,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -532,7 +776,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-csv",
-      "pushedAt": "2026-08-04T10:45:35Z"
+      "pushedAt": "2026-08-04T10:45:35Z",
+      "description": "A CSV parser for Rust, with Serde support.",
+      "stars": 1973,
+      "forks": 275,
+      "openIssues": 117,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "csv A fast and flexible CSV reader and writer for Rust, with support for Serde. Dual licensed under MIT or the UNLICENSE. Documentation If you're new to Rust, the tutorial is a good place to start. Usage To bring this crate into your repository, either add to your , or run . Example This example shows how to read CSV data from stdin and print each record to stdout. There are more examples in the cookbook. The above e"
     },
     {
       "repoName": "rust-snappy",
@@ -545,10 +796,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Tiền tố nhóm rust-*"
+        "Group prefix rust-*"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -561,7 +812,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-snappy",
-      "pushedAt": "2026-07-15T11:40:47Z"
+      "pushedAt": "2026-07-15T11:40:47Z",
+      "description": "Snappy compression implemented in Rust (including the Snappy frame format).",
+      "stars": 515,
+      "forks": 53,
+      "openIssues": 15,
+      "license": "BSD-3-Clause",
+      "archived": false,
+      "readmeExcerpt": "snap A pure Rust implementation of the Snappy compression algorithm. Includes streaming compression and decompression using the Snappy frame format. This implementation is ported from both the reference C++ implementation and the Go implementation. Licensed under the BSD 3 Clause. Documentation Usage Add this to your : Example: compress data on This program reads data from , compresses it and emits it to . This examp"
     },
     {
       "repoName": "mempool",
@@ -574,10 +832,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -590,7 +848,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/mempool",
-      "pushedAt": "2026-06-29T12:24:50Z"
+      "pushedAt": "2026-06-29T12:24:50Z",
+      "description": "A fast thread safe memory pool for reusing allocations.",
+      "stars": 33,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": true,
+      "readmeExcerpt": "THIS CRATE IS DEPRECATED . Instead, you should prefer the crate. In particular, the should replace the pool in this crate (still optimizing for the single thread case, but also being much faster in the multithreaded case). mempool This crate provides a fast thread safe memory pool for reusing allocations. It aggressively optimizes for the single threaded use case, but gracefully supports access from multiple threads "
     },
     {
       "repoName": "rust-cbor",
@@ -603,10 +868,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Tiền tố nhóm rust-*"
+        "Group prefix rust-*"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -622,7 +887,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-cbor",
-      "pushedAt": "2026-06-29T11:22:23Z"
+      "pushedAt": "2026-06-29T11:22:23Z",
+      "description": "CBOR (binary JSON) for Rust with automatic type based decoding and encoding.",
+      "stars": 149,
+      "forks": 20,
+      "openIssues": 4,
+      "license": "Unlicense",
+      "archived": true,
+      "readmeExcerpt": "THIS PROJECT IS UNMAINTAINED. USE INSTEAD. This crate provides an implementation of RFC 7049, which specifies Concise Binary Object Representation (CBOR). CBOR adopts and modestly builds on the data model used by JSON, except the encoding is in binary form. Its primary goals include a balance of implementation size, message size and extensibility. Dual licensed under MIT or the UNLICENSE. Documentation The API is ful"
     },
     {
       "repoName": "rebar",
@@ -635,7 +907,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -649,7 +921,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rebar",
-      "pushedAt": "2026-06-28T00:05:51Z"
+      "pushedAt": "2026-06-28T00:05:51Z",
+      "description": "A biased barometer for gauging the relative speed of some regex engines on a curated set of tasks.",
+      "stars": 333,
+      "forks": 35,
+      "openIssues": 23,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "rebar A biased barometer for gauging the relative speed of some regex engines on a curated set of tasks. Links METHODOLOGY describes the motivation, design, benchmark selection and evaluation protocol used by rebar. BUILD describes how to build and the regex engines it measures. TUTORIAL provides a guided exploration of some of the most useful sub commands. CONTRIBUTING describes how to add new benchmarks and how to "
     },
     {
       "repoName": "wingo",
@@ -662,11 +941,11 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file go.mod"
+        "Matches README",
+        "Has file go.mod"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -688,7 +967,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/wingo",
-      "pushedAt": "2026-05-19T02:31:18Z"
+      "pushedAt": "2026-05-19T02:31:18Z",
+      "description": "A fully-featured window manager written in Go.",
+      "stars": 1025,
+      "forks": 110,
+      "openIssues": 73,
+      "license": "WTFPL",
+      "archived": false,
+      "readmeExcerpt": "NOTE: This repository is in maintenance mode. Wingo is still used every day, but because there are no tests, it is impossible to add new functionality. Therefore, I will only be doing work on Wingo required to make it work. Wingo is an X window manager written in pure Go. All of its dependencies, from communicating with X up to drawing text on windows, are also in Go. Wingo is mostly ICCCM and EWMH compliant (see COM"
     },
     {
       "repoName": "quickcheck",
@@ -701,10 +987,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -721,7 +1007,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/quickcheck",
-      "pushedAt": "2026-04-03T00:52:54Z"
+      "pushedAt": "2026-04-03T00:52:54Z",
+      "description": "Automated property based testing for Rust (with shrinking).",
+      "stars": 2823,
+      "forks": 167,
+      "openIssues": 35,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "quickcheck QuickCheck is a way to do property based testing using randomly generated input. This crate comes with the ability to randomly generate and shrink integers, floats, tuples, booleans, lists, strings, options and results. All QuickCheck needs is a property function—it will then randomly generate inputs to that function and call the property for each set of inputs. If the property fails (whether by a runtime "
     },
     {
       "repoName": "notes",
@@ -734,7 +1027,7 @@
       "shape": "circle",
       "language": null,
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -748,7 +1041,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/notes",
-      "pushedAt": "2026-01-26T17:31:03Z"
+      "pushedAt": "2026-01-26T17:31:03Z",
+      "description": "A collection of small notes that aren't appropriate for my blog.",
+      "stars": 39,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "CC0-1.0",
+      "archived": false,
+      "readmeExcerpt": "notes This repository is meant to serve as a collection of less rigorous posts or \"notes\" that I've written. They might otherwise be blog posts, but they lack the quality, thought, editing or content that I otherwise strive for in my blog. They may also be here simply because I consider them off topic for my blog, which I try to keep focused on technical topics. Licensed under the CC0."
     },
     {
       "repoName": "ripgrep-release-test",
@@ -761,10 +1061,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -787,7 +1087,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/ripgrep-release-test",
-      "pushedAt": "2025-10-16T02:40:57Z"
+      "pushedAt": "2025-10-16T02:40:57Z",
+      "description": "Testing ground for ripgrep releases. Note that I rewrite history on `master` in this repo!",
+      "stars": 1,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "ripgrep (rg) ripgrep is a line oriented search tool that recursively searches the current directory for a regex pattern. By default, ripgrep will respect gitignore rules and automatically skip hidden files/directories and binary files. (To disable all automatic filtering by default, use .) ripgrep has first class support on Windows, macOS and Linux, with binary downloads available for every release. ripgrep is simila"
     },
     {
       "repoName": "rust-pcre2",
@@ -800,11 +1107,11 @@
       "shape": "circle",
       "language": "C",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -821,7 +1128,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-pcre2",
-      "pushedAt": "2025-09-25T18:28:14Z"
+      "pushedAt": "2025-09-25T18:28:14Z",
+      "description": "High level Rust bindings to PCRE2.",
+      "stars": 65,
+      "forks": 45,
+      "openIssues": 16,
+      "license": "NOASSERTION",
+      "archived": false,
+      "readmeExcerpt": "pcre2 A high level Rust wrapper library for PCRE2. Dual licensed under MIT or the UNLICENSE. Documentation Usage Run to add this crate to your file. Notes Currently, this is a fairly light layer around PCRE2 itself and does not even come close to covering all of its functionality. There are no specific plans in place to build out the wrapper further, but PRs for making more of PCRE2 available are welcome, although my"
     },
     {
       "repoName": "tabwriter",
@@ -834,10 +1148,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -852,7 +1166,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/tabwriter",
-      "pushedAt": "2025-09-21T15:20:45Z"
+      "pushedAt": "2025-09-21T15:20:45Z",
+      "description": "Elastic tabstops for Rust.",
+      "stars": 274,
+      "forks": 26,
+      "openIssues": 6,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "tabwriter is a crate that implements elastic tabstops. It provides both a library for wrapping Rust s and a small program that exposes the same functionality at the command line. Dual licensed under MIT or the UNLICENSE. Simple example of library You can see an example of real use in my CSV toolkit. Simple example of command line utility Notice that once a column block is broken, alignment starts over again. Document"
     },
     {
       "repoName": "winapi-util",
@@ -865,11 +1186,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -882,7 +1203,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/winapi-util",
-      "pushedAt": "2025-09-07T12:24:36Z"
+      "pushedAt": "2025-09-07T12:24:36Z",
+      "description": "Safe wrappers for various Windows specific APIs.",
+      "stars": 77,
+      "forks": 23,
+      "openIssues": 16,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "winapi util This crate provides a smattering of safe wrappers around various parts of the windows sys crate. Dual licensed under MIT or the UNLICENSE. Documentation Usage Run to add this dependency to your file. Notes This crate was born out of frustration with having to write lots of little ffi utility bindings in a variety of crates in order to get Windows support. Eventually, I started needing to copy & paste a lo"
     },
     {
       "repoName": "xsv",
@@ -895,11 +1223,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file Cargo.toml"
+        "Matches description",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -927,7 +1255,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/xsv",
-      "pushedAt": "2025-04-24T13:09:22Z"
+      "pushedAt": "2025-04-24T13:09:22Z",
+      "description": "A fast CSV command line toolkit written in Rust.",
+      "stars": 10823,
+      "forks": 416,
+      "openIssues": 164,
+      "license": "Unlicense",
+      "archived": true,
+      "readmeExcerpt": "is now unmaintained In lieu of , I'd recommend either qsv or xan. xsv is a command line program for indexing, slicing, analyzing, splitting and joining CSV files. Commands should be simple, fast and composable: 1. Simple tasks should be easy. 2. Performance trade offs should be exposed in the CLI interface. 3. Composition should not come at the expense of performance. This README contains information on how to instal"
     },
     {
       "repoName": "go-sumtype",
@@ -940,11 +1275,11 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file go.mod"
+        "Matches README",
+        "Has file go.mod"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -964,7 +1299,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/go-sumtype",
-      "pushedAt": "2025-03-21T15:25:30Z"
+      "pushedAt": "2025-03-21T15:25:30Z",
+      "description": "A simple utility for running exhaustiveness checks on Go \"sum types.\"",
+      "stars": 456,
+      "forks": 24,
+      "openIssues": 10,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "go sumtype A simple utility for running exhaustiveness checks on type switch statements. Exhaustiveness checks are only run on interfaces that are declared to be \"sum types.\" Dual licensed under MIT or the UNLICENSE. This work was inspired by our code at Diffeo. Installation For usage info, just run the command: Typical usage might look like this: Usage go sumtype takes a list of Go package paths or files and looks f"
     },
     {
       "repoName": "rg-cratesio-typosquat",
@@ -973,14 +1315,14 @@
       "x": -0.3979,
       "y": 0.1928,
       "size": 2.079,
-      "brightness": 0.301,
+      "brightness": 0.3,
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -993,7 +1335,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rg-cratesio-typosquat",
-      "pushedAt": "2025-03-12T11:33:09Z"
+      "pushedAt": "2025-03-12T11:33:09Z",
+      "description": "The source code of the 'rg' crate. It is an intentional typo-squat that redirects folks to 'ripgrep'.",
+      "stars": 16,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This is the [ crate][rgcrate] that always fails to compile and suggests that folks run instead. Namely, while is the command name of ripgrep, is the proper crate name. Note that if you did run , then since it results in a compilation error, there is no need to uninstall the crate first. FAQ Why not make just install ripgrep? Having two different but slightly similar crate names install the same tool leads to auditing"
     },
     {
       "repoName": "duration-unit-lookup",
@@ -1006,10 +1355,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1028,7 +1377,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/duration-unit-lookup",
-      "pushedAt": "2025-01-27T13:27:19Z"
+      "pushedAt": "2025-01-27T13:27:19Z",
+      "description": "How fast can we recognize a word from a small pre-determined set?",
+      "stars": 87,
+      "forks": 3,
+      "openIssues": 1,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "Benchmarks for parsing human readable durations This repository measures a number of different techniques for recognizing a short string from a small set (around 50) of short strings. This came up as part of the work in parsing a new duration format that I was adding to Jiff. Specifically, I wanted to support a \"human friendly\" duration format similar to what the crate supports. While Jiff had already supported ISO 8"
     },
     {
       "repoName": "termcolor",
@@ -1041,11 +1397,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Cargo.toml"
+        "Matches README",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1058,7 +1414,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/termcolor",
-      "pushedAt": "2024-12-31T13:59:34Z"
+      "pushedAt": "2024-12-31T13:59:34Z",
+      "description": "Cross platform terminal colors for Rust.",
+      "stars": 491,
+      "forks": 58,
+      "openIssues": 17,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "termcolor A simple cross platform library for writing colored text to a terminal. This library writes colored text either using standard ANSI escape sequences or by interacting with the Windows console. Several convenient abstractions are provided for use in single threaded or multi threaded command line applications. Dual licensed under MIT or the UNLICENSE. Documentation Usage Run to add this dependency to your fil"
     },
     {
       "repoName": "rust-cmail",
@@ -1071,11 +1434,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1095,7 +1458,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-cmail",
-      "pushedAt": "2024-12-26T21:53:49Z"
+      "pushedAt": "2024-12-26T21:53:49Z",
+      "description": "A simple command line utility for periodically sending email containing the output of long-running commands.",
+      "stars": 23,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "A command line utility for sending periodic email with the output of long running commands. Dual licensed under MIT or the UNLICENSE. Installation Currently, you have to build with Cargo, Rust's package manager. I'll hopefully release binaries soon. Usage responds gracefully to signals or if the command being run is terminated unexpectedly. Internally, uses to send email. Examples Send whatever is on stdin: Report al"
     },
     {
       "repoName": "critcmp",
@@ -1108,11 +1478,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1135,7 +1505,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/critcmp",
-      "pushedAt": "2024-09-25T20:47:24Z"
+      "pushedAt": "2024-09-25T20:47:24Z",
+      "description": "A command line tool for comparing benchmarks run by Criterion.",
+      "stars": 271,
+      "forks": 20,
+      "openIssues": 7,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "critcmp A command line tool to for comparing benchmarks run by Criterion. This supports comparing benchmarks both across and inside baselines, where a \"baseline\" is a collection of benchmark data produced by Criterion for a single run. Dual licensed under MIT or the UNLICENSE. Installation Since this tool is primarily for use with the Criterion benchmark harness for Rust, you should install it with Cargo: critcmp's m"
     },
     {
       "repoName": "imdb-rename",
@@ -1148,11 +1525,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Thư viện clap"
+        "Matches description",
+        "Uses package clap"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1177,7 +1554,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/imdb-rename",
-      "pushedAt": "2024-09-25T20:47:03Z"
+      "pushedAt": "2024-09-25T20:47:03Z",
+      "description": "A command line tool to rename media files based on titles from IMDb.",
+      "stars": 253,
+      "forks": 22,
+      "openIssues": 10,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "imdb rename A command line tool to rename media files based on titles from IMDb. imdb rename downloads the official IMDb data set and creates a local index to use for fast fuzzy searching. Dual licensed under MIT or the UNLICENSE. Installation Archives of precompiled binaries for imdb rename are available for Windows, macOS and Linux. Otherwise, users are expected to compile imdb rename from source: Alternatively, if"
     },
     {
       "repoName": "fst",
@@ -1190,10 +1574,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file bench/Cargo.toml"
+        "Has file bench/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1208,7 +1592,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/fst",
-      "pushedAt": "2024-09-25T20:46:04Z"
+      "pushedAt": "2024-09-25T20:46:04Z",
+      "description": "Represent large sets and maps compactly with finite state transducers.",
+      "stars": 2133,
+      "forks": 154,
+      "openIssues": 43,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "fst This crate provides a fast implementation of ordered sets and maps using finite state machines. In particular, it makes use of finite state transducers to map keys to values as the machine is executed. Using finite state machines as data structures enables us to store keys in a compact format that is also easily searchable. For example, this crate leverages memory maps to make range queries very fast. Check out m"
     },
     {
       "repoName": "erd",
@@ -1221,11 +1612,11 @@
       "shape": "circle",
       "language": "Haskell",
       "typeId": "iac-devops",
-      "typeLabelVi": "Hạ tầng và triển khai",
+      "typeLabel": "Infrastructure & DevOps",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file Dockerfile"
+        "Matches README",
+        "Has file Dockerfile"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1238,7 +1629,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/erd",
-      "pushedAt": "2024-09-09T12:30:17Z"
+      "pushedAt": "2024-09-09T12:30:17Z",
+      "description": "Translates a plain text description of a relational database schema to a graphical entity-relationship diagram.",
+      "stars": 1859,
+      "forks": 153,
+      "openIssues": 19,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This utility takes a plain text description of entities, their attributes and the relationships between entities and produces a visual diagram modeling the description. The visualization is produced by using Dot with GraphViz. There are limited options for specifying color and font information. Also, can output graphs in a variety of formats, including but not limited to: pdf, svg, eps, png, jpg, plain text and dot. "
     },
     {
       "repoName": "cargo-benchcmp",
@@ -1247,15 +1645,15 @@
       "x": 0.1069,
       "y": -0.0253,
       "size": 5.717,
-      "brightness": 0.21,
+      "brightness": 0.209,
       "shape": "square",
       "language": "Rust",
       "typeId": "benchmark-eval",
-      "typeLabelVi": "Đánh giá và chuẩn đo",
+      "typeLabel": "Benchmark or eval",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1274,7 +1672,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/cargo-benchcmp",
-      "pushedAt": "2024-08-29T16:45:27Z"
+      "pushedAt": "2024-08-29T16:45:27Z",
+      "description": "A small utility to compare Rust micro-benchmarks.",
+      "stars": 367,
+      "forks": 20,
+      "openIssues": 9,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "cargo benchcmp A small utility for comparing micro benchmarks produced by . The utility takes as input two sets of micro benchmarks (one \"old\" and the other \"new\") and shows as output a comparison between each benchmark. Dual licensed under MIT or the UNLICENSE. Installation can be installed with : The resulting binary should then be in . Criterion support This tool only supports the standard benchmark output emitted"
     },
     {
       "repoName": "globset",
@@ -1287,11 +1692,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file Cargo.toml"
+        "Matches description",
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1310,7 +1715,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/globset",
-      "pushedAt": "2024-01-25T16:46:40Z"
+      "pushedAt": "2024-01-25T16:46:40Z",
+      "description": "A globbing library for Rust.",
+      "stars": 47,
+      "forks": 7,
+      "openIssues": 2,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This repository is not maintained. globset is maintained in ripgrep. globset Cross platform single glob and glob set matching. Glob set matching is the process of matching one or more glob patterns against a single candidate path simultaneously, and returning all of the globs that matched. Dual licensed under MIT or the UNLICENSE."
     },
     {
       "repoName": "rure-go",
@@ -1323,11 +1735,11 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file go.mod"
+        "Matches README",
+        "Has file go.mod"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1342,7 +1754,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rure-go",
-      "pushedAt": "2023-12-11T18:50:14Z"
+      "pushedAt": "2023-12-11T18:50:14Z",
+      "description": "Go bindings to Rust's regex engine.",
+      "stars": 261,
+      "forks": 18,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "Go bindings to RUst's REgex engine This package provides cgo bindings to Rust's regex engine using its C API. Dual licensed under MIT or the UNLICENSE. Documentation godoc.org/github.com/BurntSushi/rure go The primary documentation for the Rust library, including a definition of the syntax, can be found here: Install You'll need to install Rust (you'll need at least Rust 1.9, which is the current beta release) and ha"
     },
     {
       "repoName": "memchr-2.6-mov-regression",
@@ -1355,10 +1774,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1374,7 +1793,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/memchr-2.6-mov-regression",
-      "pushedAt": "2023-11-14T22:17:52Z"
+      "pushedAt": "2023-11-14T22:17:52Z",
+      "description": "",
+      "stars": 3,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "To compile and run the benchmark: Profiling the execution (e.g., on Linux) should reveal a hot loop where most of the time is being spent on : This is where the code should be spending most of its time. But if you change the dependency on to be , then the hot loop should now look like this: Notice that there are two fewer instructions here. Specifically, the two instructions are now gone. This appears to be a result "
     },
     {
       "repoName": "rsc-regexp",
@@ -1387,10 +1813,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file dumb-translation/Cargo.toml"
+        "Has file dumb-translation/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1403,7 +1829,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rsc-regexp",
-      "pushedAt": "2023-11-03T20:23:02Z"
+      "pushedAt": "2023-11-03T20:23:02Z",
+      "description": "Translations of a simple C program to Rust.",
+      "stars": 141,
+      "forks": 4,
+      "openIssues": 0,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "Translations of a simple C program to Rust This repository contains several translations of [Russ Cox's Thompson NFA C program][c nfa] to Rust. Cox's program features as one of a few supporting programs in his article \"[Regular Expression Matching Can Be Simple And Fast][regexp1].\" I was motivated to do this exercise by [Andy Chu's][andy chu] (of [Oil][oil] fame) [questioning of whether Cox's program could be modeled"
     },
     {
       "repoName": "suffix",
@@ -1416,10 +1849,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1432,7 +1865,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/suffix",
-      "pushedAt": "2023-10-10T13:44:22Z"
+      "pushedAt": "2023-10-10T13:44:22Z",
+      "description": "Fast suffix arrays for Rust (with Unicode support).",
+      "stars": 281,
+      "forks": 30,
+      "openIssues": 5,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "suffix Fast linear time & space suffix arrays for Rust. Supports Unicode! Dual licensed under MIT or the UNLICENSE. Documentation If you just want the details on how construction algorithm used, see the documentation for the type. This is where you'll find info on exactly how much overhead is required. Installation This crate works with Cargo and is on crates.io. The package is regularly updated. Add it to your like "
     },
     {
       "repoName": "regex-automata",
@@ -1445,11 +1885,11 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file bench/Cargo.toml"
+        "Matches description",
+        "Has file bench/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1467,7 +1907,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/regex-automata",
-      "pushedAt": "2023-07-07T17:20:14Z"
+      "pushedAt": "2023-07-07T17:20:14Z",
+      "description": "A low level regular expression library that uses deterministic finite automata.",
+      "stars": 344,
+      "forks": 27,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": true,
+      "readmeExcerpt": "WARNING : This repository is now archived. The crate now resides at regex automata A low level regular expression library that uses deterministic finite automata. It supports a rich syntax with Unicode support, has extensive options for configuring the best space vs time trade off for your use case and provides support for cheap deserialization of automata for use in environments. Dual licensed under MIT or the UNLIC"
     },
     {
       "repoName": "graphics-go",
@@ -1480,7 +1927,7 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1494,7 +1941,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/graphics-go",
-      "pushedAt": "2023-05-05T08:43:55Z"
+      "pushedAt": "2023-05-05T08:43:55Z",
+      "description": "Automatically exported from code.google.com/p/graphics-go",
+      "stars": 60,
+      "forks": 38,
+      "openIssues": 6,
+      "license": "BSD-3-Clause",
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "rust-stats",
@@ -1507,10 +1961,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Tiền tố nhóm rust-*"
+        "Group prefix rust-*"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1525,7 +1979,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-stats",
-      "pushedAt": "2022-12-20T23:25:19Z"
+      "pushedAt": "2022-12-20T23:25:19Z",
+      "description": "Basic statistical functions on streams for Rust.",
+      "stars": 89,
+      "forks": 18,
+      "openIssues": 5,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "An experimental library that provides some common statistical functions with some support for computing them efficiently on streams of data. The intent is to permit parallel computation of statistics on large data sets. Dual licensed under MIT or the UNLICENSE. Documentation Some documentation exists here: Installation Simply add as a dependency to your project's :"
     },
     {
       "repoName": "utf8-ranges",
@@ -1538,10 +1999,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1554,7 +2015,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/utf8-ranges",
-      "pushedAt": "2022-04-04T18:56:54Z"
+      "pushedAt": "2022-04-04T18:56:54Z",
+      "description": "Convert contiguous ranges of Unicode codepoints to UTF-8 byte ranges.",
+      "stars": 44,
+      "forks": 10,
+      "openIssues": 2,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "DEPRECATED: This crate has been folded into the and is now deprecated. utf8 ranges This crate converts contiguous ranges of Unicode scalar values to UTF 8 byte ranges. This is useful when constructing byte based automata from Unicode. Stated differently, this lets one embed UTF 8 decoding as part of one's automaton. Dual licensed under MIT or the UNLICENSE. Documentation Example This shows how to convert a scalar val"
     },
     {
       "repoName": "xgb",
@@ -1567,7 +2035,7 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1581,7 +2049,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/xgb",
-      "pushedAt": "2022-02-12T02:29:16Z"
+      "pushedAt": "2022-02-12T02:29:16Z",
+      "description": "The X Go Binding is a low-level API to communicate with the X server. It is modeled on XCB and supports many X extensions.",
+      "stars": 516,
+      "forks": 77,
+      "openIssues": 26,
+      "license": "NOASSERTION",
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "advent-of-code",
@@ -1594,10 +2069,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file aoc01/Cargo.toml"
+        "Has file aoc01/Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1610,7 +2085,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/advent-of-code",
-      "pushedAt": "2021-06-16T14:04:29Z"
+      "pushedAt": "2021-06-16T14:04:29Z",
+      "description": "Rust solutions to AoC 2018",
+      "stars": 477,
+      "forks": 27,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "BurntSushi's 2018 Advent of Code solutions I chose to write this year's solutions in Rust. I don't have any particularly ambitious goals, but I am trying to write the solutions using idiomatic code. In particular, it should not be possible for any input to cause one of the solutions to panic. I have not spent any time benchmarking the code. To run a solution, into its directory and invoke the program with Cargo: If y"
     },
     {
       "repoName": "chan",
@@ -1623,10 +2105,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1641,7 +2123,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/chan",
-      "pushedAt": "2021-05-16T13:01:32Z"
+      "pushedAt": "2021-05-16T13:01:32Z",
+      "description": "Multi-producer, multi-consumer concurrent channel for Rust.",
+      "stars": 394,
+      "forks": 14,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This crate has reached its end of life and is now deprecated. The intended successor of this crate is the crate. Its API is strikingly similar, but comes with a much better macro, better performance, a better test suite and an all around better implementation. If you were previously using this crate because of , then it is simple to reproduce a similar API with and the crate. For example, here's 's function: This cra"
     },
     {
       "repoName": "nfldb",
@@ -1654,11 +2143,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.88,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file setup.py"
+        "Matches description",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1671,7 +2160,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/nfldb",
-      "pushedAt": "2021-01-26T18:55:56Z"
+      "pushedAt": "2021-01-26T18:55:56Z",
+      "description": "A library to manage and update NFL data in a relational database.",
+      "stars": 1077,
+      "forks": 253,
+      "openIssues": 116,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "THIS PROJECT IS UNMAINTAINED. nfldb is a relational database bundled with a Python module to quickly and conveniently query and update the database with data from active games. Data is imported from nflgame, which in turn gets its data from a JSON feed on NFL.com's live GameCenter pages. This data includes, but is not limited to, game schedules, scores, rosters and play by play data for every preseason, regular seaso"
     },
     {
       "repoName": "nakala",
@@ -1684,10 +2180,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1702,7 +2198,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/nakala",
-      "pushedAt": "2020-12-10T19:07:43Z"
+      "pushedAt": "2020-12-10T19:07:43Z",
+      "description": "A low level embedded information retrieval system.",
+      "stars": 46,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "THIS IS A WORK IN PROGRESS Please see the PLAN document for current design work. nakala A low level information retrieval library. Dual licensed under MIT or the UNLICENSE. Documentation Usage Add this to your :"
     },
     {
       "repoName": "rum",
@@ -1715,10 +2218,10 @@
       "shape": "circle",
       "language": null,
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1734,7 +2237,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rum",
-      "pushedAt": "2020-05-07T01:51:56Z"
+      "pushedAt": "2020-05-07T01:51:56Z",
+      "description": "A Rust implementation of the infamous ICFP 2006 \"Universal Machine\"",
+      "stars": 2,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "This is a Rust implementation of the Universal Machine from ICFP 2006. I thank jgrillo for his Rust implementation (UM 32) which helped me figure out some sticking points."
     },
     {
       "repoName": "xgbutil",
@@ -1747,10 +2257,10 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -1763,7 +2273,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/xgbutil",
-      "pushedAt": "2019-12-20T16:38:53Z"
+      "pushedAt": "2019-12-20T16:38:53Z",
+      "description": "A utility library to make use of the X Go Binding easier. (Implements EWMH and ICCCM specs, key binding support, etc.)",
+      "stars": 203,
+      "forks": 45,
+      "openIssues": 25,
+      "license": "WTFPL",
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "gohead",
@@ -1776,7 +2293,7 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1790,7 +2307,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/gohead",
-      "pushedAt": "2019-12-11T23:40:24Z"
+      "pushedAt": "2019-12-11T23:40:24Z",
+      "description": "An xrandr wrapper script to manage multi-monitor configurations. With hooks.",
+      "stars": 13,
+      "forks": 2,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "gribble",
@@ -1803,7 +2327,7 @@
       "shape": "circle",
       "language": "Go",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -1817,7 +2341,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/gribble",
-      "pushedAt": "2019-11-10T06:17:58Z"
+      "pushedAt": "2019-11-10T06:17:58Z",
+      "description": "A command oriented language whose environment is defined through Go struct types by reflection.",
+      "stars": 28,
+      "forks": 5,
+      "openIssues": 1,
+      "license": "WTFPL",
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "nflgame",
@@ -1830,10 +2361,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file setup.py"
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1846,7 +2377,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/nflgame",
-      "pushedAt": "2019-10-23T05:16:51Z"
+      "pushedAt": "2019-10-23T05:16:51Z",
+      "description": "An API to retrieve and read NFL Game Center JSON data. It can work with real-time data, which can be used for fantasy football.",
+      "stars": 1309,
+      "forks": 402,
+      "openIssues": 140,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "THIS PROJECT IS UNMAINTAINED. Please see the actively maintained fork"
     },
     {
       "repoName": "crev-proofs",
@@ -1859,7 +2397,7 @@
       "shape": "circle",
       "language": null,
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1872,7 +2410,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/crev-proofs",
-      "pushedAt": "2019-08-29T00:38:31Z"
+      "pushedAt": "2019-08-29T00:38:31Z",
+      "description": "My crev reviews.",
+      "stars": 11,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Proof Repository This git repository is used a Crev Proof Repository."
     },
     {
       "repoName": "chan-signal",
@@ -1885,10 +2430,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file Cargo.toml"
+        "Has file Cargo.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1906,7 +2451,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/chan-signal",
-      "pushedAt": "2019-08-03T13:22:06Z"
+      "pushedAt": "2019-08-03T13:22:06Z",
+      "description": "Respond to OS signals with channels.",
+      "stars": 127,
+      "forks": 13,
+      "openIssues": 0,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "This crate has reached its end of life and is now deprecated. The intended successor of the crate is the crate. Its API is strikingly similar, but comes with a much better macro, better performance, a better test suite and an all around better implementation. If you were previously using this crate for signal handling, then it is simple to reproduce a similar API with and the crate. For example, here's 's function: T"
     },
     {
       "repoName": "xpybutil",
@@ -1919,11 +2471,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1936,7 +2488,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/xpybutil",
-      "pushedAt": "2019-07-22T01:01:31Z"
+      "pushedAt": "2019-07-22T01:01:31Z",
+      "description": "An incomplete xcb-util port plus some extras",
+      "stars": 62,
+      "forks": 14,
+      "openIssues": 2,
+      "license": "WTFPL",
+      "archived": false,
+      "readmeExcerpt": "Introduction xpybutil is an abstraction over the X Python Binding (xpyb the Python version of XCB). It exists because xpyb is a very low level library that communicates with X. The most mature portions of xpybutil are the ICCCM and EWMH modules. Each implement their respective specifications of the same name. The EWMH module also implements the ' NET WM WINDOW OPACITY' and ' NET VISIBLE DESKTOPS' non standard feature"
     },
     {
       "repoName": "pcre2-mirror",
@@ -1949,7 +2508,7 @@
       "shape": "circle",
       "language": null,
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1963,7 +2522,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/pcre2-mirror",
-      "pushedAt": "2019-04-14T18:00:48Z"
+      "pushedAt": "2019-04-14T18:00:48Z",
+      "description": "A git mirror for PCRE2's SVN repository at svn://vcs.exim.org/pcre2/code",
+      "stars": 2,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "A git mirror of the PCRE2 repository. The master branch of this repository is intentionally empty. Instead, this repository contains a branch for each release of PCRE2 that is tracked. This mirrors releases found in PCRE2's svn repository:"
     },
     {
       "repoName": "rust-error-handling-case-study",
@@ -1976,10 +2542,10 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Tiền tố nhóm rust-*"
+        "Group prefix rust-*"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1996,7 +2562,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/BurntSushi/rust-error-handling-case-study",
-      "pushedAt": "2018-08-19T12:35:32Z"
+      "pushedAt": "2018-08-19T12:35:32Z",
+      "description": "Code for the case study in my blog post: http://blog.burntsushi.net/rust-error-handling",
+      "stars": 16,
+      "forks": 3,
+      "openIssues": 1,
+      "license": "Unlicense",
+      "archived": false,
+      "readmeExcerpt": "The code for the case study in my blog post about Error Handling in Rust."
     }
   ],
   "clusters": [
@@ -2011,7 +2584,7 @@
         "policy",
         "require"
       ],
-      "labelVi": "crate, minimum, rust",
+      "label": "crate, minimum, rust",
       "confidence": 0.38,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2056,7 +2629,7 @@
         "presentations",
         "crev"
       ],
-      "labelVi": "rust, blog, pcre2",
+      "label": "rust, blog, pcre2",
       "confidence": 0.25,
       "keywordCoverage": 0.92,
       "keywordDocCounts": {
@@ -2099,7 +2672,7 @@
         "results",
         "command"
       ],
-      "labelVi": "benchmark, tool, benchmarks",
+      "label": "benchmark, tool, benchmarks",
       "confidence": 0.39,
       "keywordCoverage": 0.83,
       "keywordDocCounts": {
@@ -2142,7 +2715,7 @@
         "rust",
         "either"
       ],
-      "labelVi": "randomly, quick, index",
+      "label": "randomly, quick, index",
       "confidence": 0.45,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2176,7 +2749,7 @@
         "state",
         "finite"
       ],
-      "labelVi": "unicode, byte, character",
+      "label": "unicode, byte, character",
       "confidence": 0.47,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2217,7 +2790,7 @@
         "graphics",
         "xcb"
       ],
-      "labelVi": "go, binding, ewmh",
+      "label": "go, binding, ewmh",
       "confidence": 0.27,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2254,7 +2827,7 @@
         "types",
         "defined"
       ],
-      "labelVi": "go, language, reflection",
+      "label": "go, language, reflection",
       "confidence": 0.38,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -2288,7 +2861,7 @@
         "json",
         "python"
       ],
-      "labelVi": "nfl, game, nflgame",
+      "label": "nfl, game, nflgame",
       "confidence": 0.72,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3322,8 +3895,8 @@
     {
       "id": "summary",
       "kind": "summary",
-      "titleVi": "Tóm tắt cấu trúc hồ sơ",
-      "descriptionVi": "Suy từ văn bản cho BurntSushi: 14 repo về crate, minimum, rust, 12 repo về rust, blog, pcre2, 12 repo về benchmark, tool, benchmarks.",
+      "title": "Profile structure summary",
+      "description": "Inferred from text for BurntSushi: 14 repos on crate, minimum, rust, 12 repos on rust, blog, pcre2, 12 repos on benchmark, tool, benchmarks.",
       "relatedRepos": [],
       "relatedClusterIds": [
         0,
@@ -3334,76 +3907,100 @@
         5,
         6,
         7
+      ],
+      "evidence": [
+        "crate, minimum, rust: 14 repos (38% confidence)",
+        "rust, blog, pcre2: 12 repos (25% confidence)",
+        "benchmark, tool, benchmarks: 12 repos (39% confidence)"
       ]
     },
     {
       "id": "bridge-rust-csv",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: rust-csv",
-      "descriptionVi": "Nằm giữa chòm \"crate, minimum, rust\" (0.278) và chòm \"randomly, quick, index\" (0.392).",
+      "title": "Bridge repo: rust-csv",
+      "description": "Sits between \"crate, minimum, rust\" (0.278) and \"randomly, quick, index\" (0.392).",
       "relatedRepos": [
         "rust-csv"
       ],
       "relatedClusterIds": [
         0,
         3
+      ],
+      "evidence": [
+        "Primary similarity to \"crate, minimum, rust\": 0.278",
+        "Secondary similarity to \"randomly, quick, index\": 0.392"
       ]
     },
     {
       "id": "bridge-rure-go",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: rure-go",
-      "descriptionVi": "Nằm giữa chòm \"benchmark, tool, benchmarks\" (0.298) và chòm \"unicode, byte, character\" (0.346).",
+      "title": "Bridge repo: rure-go",
+      "description": "Sits between \"benchmark, tool, benchmarks\" (0.298) and \"unicode, byte, character\" (0.346).",
       "relatedRepos": [
         "rure-go"
       ],
       "relatedClusterIds": [
         2,
         4
+      ],
+      "evidence": [
+        "Primary similarity to \"benchmark, tool, benchmarks\": 0.298",
+        "Secondary similarity to \"unicode, byte, character\": 0.346"
       ]
     },
     {
       "id": "bridge-cargo-benchcmp",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: cargo-benchcmp",
-      "descriptionVi": "Nằm giữa chòm \"benchmark, tool, benchmarks\" (0.344) và chòm \"randomly, quick, index\" (0.345).",
+      "title": "Bridge repo: cargo-benchcmp",
+      "description": "Sits between \"benchmark, tool, benchmarks\" (0.344) and \"randomly, quick, index\" (0.345).",
       "relatedRepos": [
         "cargo-benchcmp"
       ],
       "relatedClusterIds": [
         2,
         3
+      ],
+      "evidence": [
+        "Primary similarity to \"benchmark, tool, benchmarks\": 0.344",
+        "Secondary similarity to \"randomly, quick, index\": 0.345"
       ]
     },
     {
       "id": "dormant-7",
       "kind": "dormant",
-      "titleVi": "Chòm sao đã tạm lắng: nfl, game, nflgame",
-      "descriptionVi": "Cụm gồm 2 repo, lần cập nhật gần nhất vào 2021-01.",
+      "title": "Dormant cluster: nfl, game, nflgame",
+      "description": "Contains 2 repos, last updated in 2021-01.",
       "relatedRepos": [
         "nfldb",
         "nflgame"
       ],
       "relatedClusterIds": [
         7
+      ],
+      "evidence": [
+        "Last push date: 2021-01",
+        "Cluster size: 2 repos"
       ]
     },
     {
       "id": "dup-ripgrep-ripgrep-release-test",
       "kind": "duplicate",
-      "titleVi": "Cặp repo rất gần nhau",
-      "descriptionVi": "ripgrep và ripgrep-release-test có độ giống 0.932.",
+      "title": "Very similar repo pair",
+      "description": "ripgrep and ripgrep-release-test share a similarity of 0.932.",
       "relatedRepos": [
         "ripgrep",
         "ripgrep-release-test"
       ],
-      "relatedClusterIds": []
+      "relatedClusterIds": [],
+      "evidence": [
+        "Pairwise similarity: 0.932"
+      ]
     },
     {
       "id": "topic-shift",
       "kind": "shift",
-      "titleVi": "Dòng chảy chủ đề 2018–2026",
-      "descriptionVi": "Năm 2026, nhóm nổi bật nhất là \"crate, minimum, rust\" chiếm 35% repo hoạt động.",
+      "title": "Topic flow 2018-2026",
+      "description": "In 2026, the leading cluster was \"crate, minimum, rust\" with 35% of active repos.",
       "relatedRepos": [
         "walkdir",
         "byteorder",
@@ -3422,6 +4019,10 @@
       ],
       "relatedClusterIds": [
         0
+      ],
+      "evidence": [
+        "Active repos in 2026: 23",
+        "Share of \"crate, minimum, rust\": 35%"
       ]
     }
   ],

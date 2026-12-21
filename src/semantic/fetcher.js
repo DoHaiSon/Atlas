@@ -145,22 +145,24 @@ async function mapWithConcurrency(items, limit, fn) {
  *     Default branch name to read from.
  * fetchImpl
  *     Fetch function used to perform the request.
+ * signal
+ *     Optional AbortSignal for cancellation.
  *
  * Returns
  * -------
  * readme
  *     README text contents, or an empty string when unavailable.
  */
-async function fetchReadme(username, repoName, branch, fetchImpl) {
+async function fetchReadme(username, repoName, branch, fetchImpl, signal) {
   for (const filename of ["README.md", "readme.md", "README.rst"]) {
     const url = `https://raw.githubusercontent.com/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}/${encodeURIComponent(branch)}/${filename}`;
     try {
-      const res = await safeFetch(url, {}, fetchImpl);
+      const res = await safeFetch(url, { signal }, fetchImpl);
       if (res.ok) {
         return await res.text();
       }
-    } catch {
-      // Skip missing or unreachable README variants
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
     }
   }
   return "";
@@ -179,16 +181,18 @@ async function fetchReadme(username, repoName, branch, fetchImpl) {
  *     Default branch name to inspect.
  * fetchImpl
  *     Fetch function used to perform the request.
+ * signal
+ *     Optional AbortSignal for cancellation.
  *
  * Returns
  * -------
  * tree
  *     Object containing normalized file paths and a treeAvailable flag.
  */
-async function fetchFileTree(username, repoName, branch, fetchImpl) {
+async function fetchFileTree(username, repoName, branch, fetchImpl, signal) {
   const url = `https://data.jsdelivr.com/v1/packages/gh/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}@${encodeURIComponent(branch)}?structure=flat`;
   try {
-    const res = await safeFetch(url, {}, fetchImpl);
+    const res = await safeFetch(url, { signal }, fetchImpl);
     if (!res.ok) {
       return { files: [], treeAvailable: false };
     }
@@ -199,7 +203,8 @@ async function fetchFileTree(username, repoName, branch, fetchImpl) {
           .filter(Boolean)
       : [];
     return { files, treeAvailable: true };
-  } catch {
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
     return { files: [], treeAvailable: false };
   }
 }
@@ -221,6 +226,8 @@ async function fetchFileTree(username, repoName, branch, fetchImpl) {
  *     Whether the repository file tree lookup succeeded.
  * fetchImpl
  *     Fetch function used to perform the request.
+ * signal
+ *     Optional AbortSignal for cancellation.
  *
  * Returns
  * -------
@@ -234,6 +241,7 @@ async function fetchManifests(
   files,
   treeAvailable,
   fetchImpl,
+  signal,
 ) {
   const manifests = {};
   const fileSet = new Set(files.map((file) => file.toLowerCase()));
@@ -249,19 +257,177 @@ async function fetchManifests(
     const encodedPath = matchedPath.split("/").map(encodeURIComponent).join("/");
     const url = `https://raw.githubusercontent.com/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}/${encodeURIComponent(branch)}/${encodedPath}`;
     try {
-      const res = await safeFetch(url, {}, fetchImpl);
+      const res = await safeFetch(url, { signal }, fetchImpl);
       if (res.ok) {
         manifests[manifest] = await res.text();
       }
-    } catch {
-      // Ignore unreachable manifest files
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
     }
   }
   return manifests;
 }
 
 /**
- * Fetch public repository metadata, READMEs, file lists, and manifests for a user.
+ * Fetch basic GitHub user profile metadata.
+ *
+ * Parameters
+ * ----------
+ * username
+ *     GitHub username.
+ * apiHeaders
+ *     Headers for api.github.com.
+ * fetchImpl
+ *     Fetch function.
+ * signal
+ *     Optional AbortSignal.
+ *
+ * Returns
+ * -------
+ * Object with ``user`` and updated ``rateLimit``.
+ */
+async function fetchUserProfile(username, apiHeaders, fetchImpl, signal) {
+  const url = `https://api.github.com/users/${encodeURIComponent(username)}`;
+  try {
+    const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
+    const rl = parseRateLimit(res.headers);
+    if (!res.ok) {
+      return { user: null, rateLimit: rl };
+    }
+    return { user: await res.json(), rateLimit: rl };
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return { user: null, rateLimit: null };
+  }
+}
+
+/**
+ * Fetch approximate search totals in public mode without failing on rate limits.
+ *
+ * Parameters
+ * ----------
+ * username
+ *     GitHub username.
+ * apiHeaders
+ *     Headers for api.github.com.
+ * fetchImpl
+ *     Fetch function.
+ * signal
+ *     Optional AbortSignal.
+ *
+ * Returns
+ * -------
+ * Object with nullable ``prs``, ``mergedPRs``, ``issues``, and ``commits``.
+ */
+async function fetchPublicSearchCounts(username, apiHeaders, fetchImpl, signal) {
+  const queries = {
+    prs: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:pr&per_page=1`,
+    mergedPRs: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:pr+is:merged&per_page=1`,
+    issues: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:issue&per_page=1`,
+    commits: `https://api.github.com/search/commits?q=author:${encodeURIComponent(username)}&per_page=1`,
+  };
+  const out = { prs: null, mergedPRs: null, issues: null, commits: null };
+  for (const [key, url] of Object.entries(queries)) {
+    try {
+      const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
+      if (res.ok) {
+        const json = await res.json();
+        if (typeof json?.total_count === "number") {
+          out[key] = json.total_count;
+        }
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+    }
+  }
+  return out;
+}
+
+/**
+ * Fetch full contribution statistics via GitHub GraphQL when a token is present.
+ *
+ * Parameters
+ * ----------
+ * username
+ *     GitHub username.
+ * apiHeaders
+ *     Headers including Authorization Bearer token.
+ * fetchImpl
+ *     Fetch function.
+ * signal
+ *     Optional AbortSignal.
+ *
+ * Returns
+ * -------
+ * Parsed GraphQL stats object or null when unavailable.
+ */
+async function fetchGraphqlStats(username, apiHeaders, fetchImpl, signal) {
+  const query = `query($login: String!) {
+    user(login: $login) {
+      pullRequests { totalCount }
+      mergedPRs: pullRequests(states: MERGED) { totalCount }
+      issues { totalCount }
+      contributionsCollection {
+        totalCommitContributions
+        totalPullRequestReviewContributions
+        contributionCalendar {
+          weeks {
+            contributionDays {
+              date
+              contributionCount
+            }
+          }
+        }
+      }
+    }
+  }`;
+  try {
+    const res = await safeFetch(
+      "https://api.github.com/graphql",
+      {
+        method: "POST",
+        headers: { ...apiHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables: { login: username } }),
+        signal,
+      },
+      fetchImpl,
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const u = json?.data?.user;
+    if (!u) return null;
+    const cc = u.contributionsCollection || {};
+    const weeks = cc.contributionCalendar?.weeks || [];
+    const calendarDays = [];
+    const contributionsByYear = {};
+    for (const w of weeks) {
+      for (const d of w.contributionDays || []) {
+        const count = Number(d.contributionCount || 0);
+        const date = d.date || "";
+        calendarDays.push({ date, count });
+        if (date.length >= 4) {
+          const yr = date.slice(0, 4);
+          contributionsByYear[yr] = (contributionsByYear[yr] || 0) + count;
+        }
+      }
+    }
+    return {
+      totalCommits: Number(cc.totalCommitContributions || 0),
+      totalPRs: Number(u.pullRequests?.totalCount || 0),
+      mergedPRs: Number(u.mergedPRs?.totalCount || 0),
+      totalIssues: Number(u.issues?.totalCount || 0),
+      totalReviews: Number(cc.totalPullRequestReviewContributions || 0),
+      calendarDays,
+      contributionsByYear,
+    };
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return null;
+  }
+}
+
+/**
+ * Fetch repository metadata, READMEs, file lists, manifests, and stats.
  *
  * The optional GitHub token is only sent to api.github.com and never attached
  * to requests targeting raw.githubusercontent.com or data.jsdelivr.com.
@@ -271,20 +437,23 @@ async function fetchManifests(
  * username
  *     GitHub username to inspect.
  * options
- *     Optional settings including token, includeForks, maxRepos, concurrency, and fetchImpl.
+ *     Optional settings including token, includeForks, maxRepos, concurrency,
+ *     fetchImpl, signal, and onProgress.
  *
  * Returns
  * -------
  * profileData
- *     Object with normalized repos array and latest API rateLimit snapshot.
+ *     Object with repos, user, searchCounts, graphqlStats, languageBytes, and rateLimit.
  */
 export async function fetchProfileData(username, options = {}) {
   const {
     token,
     includeForks = false,
-    maxRepos = 200,
+    maxRepos = 100,
     concurrency = 6,
     fetchImpl = fetch,
+    signal,
+    onProgress,
   } = options;
 
   const apiHeaders = {
@@ -294,12 +463,15 @@ export async function fetchProfileData(username, options = {}) {
     apiHeaders.Authorization = `Bearer ${token}`;
   }
 
+  onProgress?.("repos", "running", { username });
+
   const allItems = [];
   let rateLimit = null;
 
-  for (let page = 1; page <= 2; page += 1) {
+  const pageLimit = maxRepos > 100 ? 2 : 1;
+  for (let page = 1; page <= pageLimit; page += 1) {
     const url = `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&page=${page}`;
-    const res = await safeFetch(url, { headers: apiHeaders }, fetchImpl);
+    const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
     const pageRateLimit = parseRateLimit(res.headers);
     if (pageRateLimit) {
       rateLimit = pageRateLimit;
@@ -329,11 +501,20 @@ export async function fetchProfileData(username, options = {}) {
       .slice(0, maxRepos);
   }
 
-  const repos = await mapWithConcurrency(filtered, concurrency, async (item) => {
+  onProgress?.("repos", "done", { count: filtered.length, rateLimit });
+  onProgress?.("readmes", "running", { count: filtered.length });
+
+  const userRes = await fetchUserProfile(username, apiHeaders, fetchImpl, signal);
+  if (userRes.rateLimit) rateLimit = userRes.rateLimit;
+
+  const langCap = token ? filtered.length : Math.min(15, filtered.length);
+  const languageBytes = {};
+
+  const repos = await mapWithConcurrency(filtered, concurrency, async (item, idx) => {
     const branch = item.default_branch || "main";
     const [readme, tree] = await Promise.all([
-      fetchReadme(username, item.name, branch, fetchImpl),
-      fetchFileTree(username, item.name, branch, fetchImpl),
+      fetchReadme(username, item.name, branch, fetchImpl, signal),
+      fetchFileTree(username, item.name, branch, fetchImpl, signal),
     ]);
     const manifests = await fetchManifests(
       username,
@@ -342,7 +523,25 @@ export async function fetchProfileData(username, options = {}) {
       tree.files,
       tree.treeAvailable,
       fetchImpl,
+      signal,
     );
+
+    let repoLangs = {};
+    if (idx < langCap) {
+      try {
+        const langUrl = `https://api.github.com/repos/${encodeURIComponent(username)}/${encodeURIComponent(item.name)}/languages`;
+        const lRes = await safeFetch(langUrl, { headers: apiHeaders, signal }, fetchImpl);
+        if (lRes.ok) {
+          repoLangs = (await lRes.json()) || {};
+          for (const [k, v] of Object.entries(repoLangs)) {
+            languageBytes[k] = (languageBytes[k] || 0) + Number(v || 0);
+          }
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+      }
+    }
+
     return {
       name: item.name,
       fullName: item.full_name,
@@ -350,17 +549,39 @@ export async function fetchProfileData(username, options = {}) {
       language: item.language ?? null,
       topics: Array.isArray(item.topics) ? item.topics : [],
       fork: Boolean(item.fork),
+      archived: Boolean(item.archived),
       defaultBranch: branch,
       sizeKB: item.size ?? 0,
       stargazersCount: item.stargazers_count ?? 0,
+      forksCount: item.forks_count ?? 0,
+      openIssuesCount: item.open_issues_count ?? 0,
+      license: item.license?.spdx_id ?? null,
       createdAt: item.created_at,
       pushedAt: item.pushed_at,
       htmlUrl: item.html_url,
       readme,
       files: tree.files,
       manifests,
+      languages: repoLangs,
     };
   });
 
-  return { repos, rateLimit };
+  let searchCounts = null;
+  let graphqlStats = null;
+  if (token) {
+    graphqlStats = await fetchGraphqlStats(username, apiHeaders, fetchImpl, signal);
+  } else if (rateLimit === null || rateLimit.remaining === null || rateLimit.remaining > 4) {
+    searchCounts = await fetchPublicSearchCounts(username, apiHeaders, fetchImpl, signal);
+  }
+
+  onProgress?.("readmes", "done", { count: repos.length });
+
+  return {
+    repos,
+    user: userRes.user,
+    searchCounts,
+    graphqlStats,
+    languageBytes,
+    rateLimit,
+  };
 }

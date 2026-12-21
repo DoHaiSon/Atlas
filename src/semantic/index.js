@@ -30,6 +30,7 @@ import {
   generateFindings,
 } from "./findings.js";
 import { compareProfiles } from "./compare.js";
+import { buildProfileStats, calculateRank, computeStreaks } from "./stats.js";
 
 const DEFAULT_DISCLAIMER =
   "Inferred from public GitHub text. Accuracy is not absolute.";
@@ -38,7 +39,7 @@ const DEFAULT_DISCLAIMER =
  * Build a complete AtlasData structure from already-fetched raw repositories.
  *
  * Supports deterministic layout seeding, optional embedding disabling, custom
- * model identifiers, and custom similarity blend weights.
+ * model identifiers, custom similarity blend weights, and ProfileStats.
  *
  * Parameters
  * ----------
@@ -47,7 +48,9 @@ const DEFAULT_DISCLAIMER =
  * rawRepos
  *     Array of normalized raw repository records with README, files, and manifests.
  * options
- *     Optional pipeline settings including seed, disableEmbeddings, modelId, cacheDir, blendWeights, and rateLimit.
+ *     Optional pipeline settings including seed, disableEmbeddings, modelId,
+ *     cacheDir, blendWeights, rateLimit, user, searchCounts, graphqlStats,
+ *     languageBytes, and statsSource.
  *
  * Returns
  * -------
@@ -58,7 +61,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
   const seed = options.seed ?? 42;
   const activePrefixes = detectPrefixGroups(rawRepos.map((repo) => repo.name));
   const newestPushMs = Math.max(
-    ...rawRepos.map((repo) => new Date(repo.pushedAt || 0).getTime()),
+    ...rawRepos.map((repo) => new Date(repo.pushedAt || repo.pushed_at || 0).getTime()),
     Date.now(),
   );
 
@@ -72,7 +75,14 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       manifests: repo.manifests ?? {},
       language: repo.language ?? null,
       fork: Boolean(repo.fork),
-      sizeKB: repo.sizeKB ?? 0,
+      archived: Boolean(repo.archived),
+      sizeKB: repo.sizeKB ?? repo.size ?? 0,
+      stargazersCount: repo.stargazersCount ?? repo.stargazers_count ?? 0,
+      forksCount: repo.forksCount ?? repo.forks_count ?? 0,
+      openIssuesCount: repo.openIssuesCount ?? repo.open_issues_count ?? 0,
+      createdAt: repo.createdAt ?? repo.created_at ?? "",
+      pushedAt: repo.pushedAt ?? repo.pushed_at ?? "",
+      htmlUrl: repo.htmlUrl ?? repo.html_url ?? `https://github.com/${username}/${repo.name}`,
     };
 
     const dependencies = parseManifests(normalizedRepo.manifests);
@@ -99,11 +109,12 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     return {
       index,
       name: normalizedRepo.name,
-      fullName: normalizedRepo.fullName,
+      fullName: normalizedRepo.fullName || `${username}/${normalizedRepo.name}`,
       description: normalizedRepo.description,
       language: normalizedRepo.language,
       topics: normalizedRepo.topics,
       fork: normalizedRepo.fork,
+      archived: normalizedRepo.archived,
       hasReadme: normalizedRepo.readme.trim().length > 0,
       cleanedReadme,
       embeddingText,
@@ -113,6 +124,10 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       repoType,
       sizeMetric: +sizeMetric.toFixed(3),
       recencyScore,
+      stars: normalizedRepo.stargazersCount,
+      forks: normalizedRepo.forksCount,
+      openIssues: normalizedRepo.openIssuesCount,
+      license: normalizedRepo.license ?? null,
       createdAt: normalizedRepo.createdAt,
       pushedAt: normalizedRepo.pushedAt,
       htmlUrl: normalizedRepo.htmlUrl,
@@ -151,7 +166,17 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     isUncertainFlags,
     positions,
     tfidf.vectors,
-  );
+  ).map((node, i) => ({
+    ...node,
+    description: docs[i].description,
+    stars: docs[i].stars,
+    forks: docs[i].forks,
+    openIssues: docs[i].openIssues,
+    license: docs[i].license,
+    archived: docs[i].archived,
+    readmeExcerpt: docs[i].cleanedReadme.slice(0, 420),
+  }));
+
   const bridgeRepos = detectBridgeRepos(docs, assignments, clusters, sim);
   const duplicatePairs = detectDuplicates(docs, sim);
   const topicFlow = computeTopicFlow(docs, assignments);
@@ -163,8 +188,17 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     topicFlow,
   );
 
+  const stats = buildProfileStats({
+    user: options.user ?? null,
+    repos: rawRepos,
+    searchCounts: options.searchCounts ?? null,
+    graphqlStats: options.graphqlStats ?? null,
+    languageBytes: options.languageBytes ?? null,
+    source: options.statsSource ?? (options.token ? "token" : "public"),
+  });
+
   return {
-    schemaVersion: "1.0.0",
+    schemaVersion: "1.1.0",
     username,
     generatedAt: new Date().toISOString(),
     embeddingModel: embResult ? embResult.modelId : null,
@@ -175,6 +209,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     disclaimer: DEFAULT_DISCLAIMER,
     summary: buildTemplateSummary(username, clusters),
     repoCount: docs.length,
+    stats,
     nodes,
     clusters,
     dependencyEdges: deps.edges,
@@ -187,7 +222,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
 }
 
 /**
- * Fetch a GitHub user's public repositories and build their AtlasData map.
+ * Fetch a GitHub user's repositories and build their AtlasData map.
  *
  * Parameters
  * ----------
@@ -199,11 +234,22 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
  * Returns
  * -------
  * atlas
- *     Promise resolving to the generated AtlasData object including rateLimit metadata.
+ *     Promise resolving to the generated AtlasData object including rateLimit and stats.
  */
 export async function buildAtlas(username, options = {}) {
-  const { repos, rateLimit } = await fetchProfileData(username, options);
-  return buildAtlasFromRaw(username, repos, { ...options, rateLimit });
+  const fetched = await fetchProfileData(username, options);
+  options.onProgress?.("grouping", "running", { count: fetched.repos.length });
+  const atlas = await buildAtlasFromRaw(username, fetched.repos, {
+    ...options,
+    rateLimit: fetched.rateLimit,
+    user: fetched.user,
+    searchCounts: fetched.searchCounts,
+    graphqlStats: fetched.graphqlStats,
+    languageBytes: fetched.languageBytes,
+    statsSource: options.token ? "token" : "public",
+  });
+  options.onProgress?.("grouping", "done", { clusters: atlas.clusters.length });
+  return atlas;
 }
 
 export {
@@ -214,8 +260,10 @@ export {
   assertAllowedUrl,
   blendSimilarityMatrices,
   buildClusterNodes,
+  buildProfileStats,
   buildStopwordSet,
   buildTemplateSummary,
+  calculateRank,
   classifyRepoType,
   cleanReadme,
   clusterDocuments,
@@ -224,6 +272,7 @@ export {
   computeEmbeddings,
   computeSeededLayout,
   computeSilhouette,
+  computeStreaks,
   computeTfidf,
   computeTopicFlow,
   cosineDot,

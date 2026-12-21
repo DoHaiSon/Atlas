@@ -1,12 +1,160 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "username": "simonw",
-  "generatedAt": "2026-12-21T16:50:41.094Z",
+  "generatedAt": "2026-12-21T18:12:10.051Z",
   "embeddingModel": "Xenova/all-MiniLM-L6-v2",
   "usedEmbeddings": true,
-  "disclaimerVi": "Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối.",
-  "summaryVi": "Suy từ văn bản cho simonw: 25 repo về datasette, plugin, database, 20 repo về scraping, hub, time, 20 repo về llm, models, model.",
+  "method": "embeddings+tfidf",
+  "seed": 42,
+  "rateLimit": null,
+  "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+  "summary": "Inferred from text for simonw: 25 repos on datasette, plugin, database, 20 repos on scraping, hub, time, 20 repos on llm, models, model.",
   "repoCount": 95,
+  "stats": {
+    "followers": {
+      "value": 18520,
+      "source": "export",
+      "complete": true
+    },
+    "publicRepos": {
+      "value": 1007,
+      "source": "export",
+      "complete": true
+    },
+    "accountCreatedAt": {
+      "value": "2008-05-07T17:22:14Z",
+      "source": "export",
+      "complete": true
+    },
+    "totalStars": {
+      "value": 40535,
+      "source": "export",
+      "complete": true
+    },
+    "totalForks": {
+      "value": 3916,
+      "source": "export",
+      "complete": true
+    },
+    "repoCount": {
+      "value": 95,
+      "source": "export",
+      "complete": true
+    },
+    "totalPRs": {
+      "value": 2082,
+      "source": "export",
+      "complete": true
+    },
+    "mergedPRs": {
+      "value": 1800,
+      "source": "export",
+      "complete": true
+    },
+    "totalIssues": {
+      "value": 7566,
+      "source": "export",
+      "complete": true
+    },
+    "openIssues": {
+      "value": 2504,
+      "source": "export",
+      "complete": true
+    },
+    "totalCommits": {
+      "value": 5970,
+      "source": "export",
+      "complete": true
+    },
+    "totalReviews": {
+      "value": 103,
+      "source": "export",
+      "complete": true
+    },
+    "currentStreak": {
+      "value": 54,
+      "source": "export",
+      "complete": true
+    },
+    "longestStreak": {
+      "value": 102,
+      "source": "export",
+      "complete": true
+    },
+    "contributionsByYear": {
+      "value": {
+        "2025": 364,
+        "2026": 13958
+      },
+      "source": "export",
+      "complete": true
+    },
+    "languages": {
+      "value": {
+        "Python": 897449,
+        "HTML": 71089,
+        "Rust": 53892,
+        "Shell": 14454,
+        "JavaScript": 4455,
+        "CMake": 13,
+        "TypeScript": 136870,
+        "C++": 27939,
+        "Zig": 134,
+        "C": 313,
+        "WebAssembly": 6822
+      },
+      "source": "export",
+      "complete": false
+    },
+    "topLanguages": [
+      {
+        "name": "Python",
+        "bytes": 897449,
+        "share": 0.7396
+      },
+      {
+        "name": "TypeScript",
+        "bytes": 136870,
+        "share": 0.1128
+      },
+      {
+        "name": "HTML",
+        "bytes": 71089,
+        "share": 0.0586
+      },
+      {
+        "name": "Rust",
+        "bytes": 53892,
+        "share": 0.0444
+      },
+      {
+        "name": "C++",
+        "bytes": 27939,
+        "share": 0.023
+      },
+      {
+        "name": "Shell",
+        "bytes": 14454,
+        "share": 0.0119
+      },
+      {
+        "name": "WebAssembly",
+        "bytes": 6822,
+        "share": 0.0056
+      },
+      {
+        "name": "JavaScript",
+        "bytes": 4455,
+        "share": 0.0037
+      }
+    ],
+    "rank": {
+      "available": true,
+      "level": "S+",
+      "percentile": 0.05,
+      "reason": null
+    }
+  },
   "nodes": [
     {
       "repoName": "scrape-florida-outages",
@@ -19,11 +167,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": false,
       "topTerms": [
@@ -34,7 +182,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-florida-outages",
-      "pushedAt": "2026-12-21T16:43:13Z"
+      "pushedAt": "2026-12-21T16:43:13Z",
+      "description": "",
+      "stars": 15,
+      "forks": 2,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "pge-outages",
@@ -47,10 +202,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -65,7 +220,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/pge-outages",
-      "pushedAt": "2026-12-21T16:43:04Z"
+      "pushedAt": "2026-12-21T16:43:04Z",
+      "description": "Tracking PG&E power outages",
+      "stars": 31,
+      "forks": 4,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "pge outages This repository tracks outages reported on the PG&E outages map over time, using Git scraping. This repository started tracking outages on 4th February 2024. The scraper is implemented in fetch outages.py, scheduled by .github/workflows/fetch.yml. The most recently tracked outages are in outages.json. The commit history of that file shows outages recorded over time. A previous version of this repository r"
     },
     {
       "repoName": "scrape-fema-shelters",
@@ -78,11 +240,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -95,7 +257,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-fema-shelters",
-      "pushedAt": "2026-12-21T16:36:07Z"
+      "pushedAt": "2026-12-21T16:36:07Z",
+      "description": "",
+      "stars": 18,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape fema shelters A Git scraper tracking the official feed of FEMA emergency shelters. To convert this to SQLite using git history:"
     },
     {
       "repoName": "usgs-scraper",
@@ -108,11 +277,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -122,7 +291,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/usgs-scraper",
-      "pushedAt": "2026-12-21T16:00:39Z"
+      "pushedAt": "2026-12-21T16:00:39Z",
+      "description": "",
+      "stars": 16,
+      "forks": 2,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "usgs scraper"
     },
     {
       "repoName": "package-stats",
@@ -135,10 +311,10 @@
       "shape": "ring",
       "language": "Python",
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "98% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv"
+        "98% files match .csv,.json,.jsonl,.parquet,.tsv"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -154,7 +330,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/package-stats",
-      "pushedAt": "2026-12-21T15:50:22Z"
+      "pushedAt": "2026-12-21T15:50:22Z",
+      "description": "Download statistics for my PyPI packages",
+      "stars": 12,
+      "forks": 2,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "package stats Uses a GitHub Action to fetch download stats for my Python packages from Data from this repo is published as a database table here: How it works The workflow runs once an hour. Each run fetches stats for the 1/24 of the packages that were fetched longest ago, as recorded in , so every package is refreshed roughly once a day. The list of packages comes from and in simonw/datasette.io."
     },
     {
       "repoName": "scrape-fediverse",
@@ -167,11 +350,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -183,7 +366,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-fediverse",
-      "pushedAt": "2026-12-21T15:11:15Z"
+      "pushedAt": "2026-12-21T15:11:15Z",
+      "description": "Git scrapers for scraping the fediverse",
+      "stars": 26,
+      "forks": 0,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape fediverse Git scrapers for scraping the fediverse"
     },
     {
       "repoName": "recent-california-brown-pelicans",
@@ -196,10 +386,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/scrape.yml"
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -212,7 +402,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/recent-california-brown-pelicans",
-      "pushedAt": "2026-12-21T12:31:07Z"
+      "pushedAt": "2026-12-21T12:31:07Z",
+      "description": "Publishing an atom feed of recent California Brown Pelican sightings from iNaturalist",
+      "stars": 13,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Recent sightings of California Brown Pelicans This repo pulls data from the iNaturalist API and publishes it as an Atom feed so I can subscribe to new pelican photos in NetNewsWire. See Building and deploying a custom site using GitHub Actions and GitHub Pages for implementation details. iNaturalist has atom feeds too I built this before I found out iNaturalist have their own Atom feeds:"
     },
     {
       "repoName": "scrape-roads-dot-ca-gov",
@@ -225,11 +422,11 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -242,7 +439,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-roads-dot-ca-gov",
-      "pushedAt": "2026-12-21T09:13:29Z"
+      "pushedAt": "2026-12-21T09:13:29Z",
+      "description": "Scrape highway information from https://roads.dot.ca.gov/",
+      "stars": 14,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape roads dot ca gov Scrape highway information from for specific highways. An implementation of the Git scraping pattern."
     },
     {
       "repoName": "simonw",
@@ -255,10 +459,10 @@
       "shape": "diamond",
       "language": "Python",
       "typeId": "profile-readme",
-      "typeLabelVi": "Hồ sơ cá nhân",
+      "typeLabel": "Profile README",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Tên repo trùng tên tài khoản"
+        "Profile repository"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -275,7 +479,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/simonw",
-      "pushedAt": "2026-12-21T08:22:04Z"
+      "pushedAt": "2026-12-21T08:22:04Z",
+      "description": "https://simonwillison.net/2020/Jul/10/self-updating-profile-readme/",
+      "stars": 449,
+      "forks": 145,
+      "openIssues": 5,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "Currently working on Datasette, LLM and associated projects. Read my blog, subscribe to my newsletter, follow me on Mastodon or on Bluesky. Recent releases datasette lite Datasette Lite v0.1.0 alpha.3 2026 12 20 datasette import from url 0.1a1 2026 12 18 datasette open data search 0.1a0 2026 12 18 ijson pyodide 3.6.0.post1 2026 12 18 datasette enrichments json 0.1a0 2026 12 18 datasette unsafe root for all 0.1a0 2026"
     },
     {
       "repoName": "research",
@@ -288,7 +499,7 @@
       "shape": "circle",
       "language": "Rust",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -306,7 +517,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/research",
-      "pushedAt": "2026-12-21T07:17:35Z"
+      "pushedAt": "2026-12-21T07:17:35Z",
+      "description": "Research projects",
+      "stars": 811,
+      "forks": 56,
+      "openIssues": 16,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Research projects carried out by AI tools Each directory in this repo is a separate research project carried out by an LLM tool usually Claude Code. Every single line of text and code was written by an LLM. See Code research projects with async coding agents like Claude Code and Codex for more details on how this works. I try to include prompts and links to transcripts in the PRs that added each report, or in the com"
     },
     {
       "repoName": "ollama-models-atom-feed",
@@ -319,10 +537,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/scrape.yml"
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -340,7 +558,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/ollama-models-atom-feed",
-      "pushedAt": "2026-12-21T06:43:25Z"
+      "pushedAt": "2026-12-21T06:43:25Z",
+      "description": "https://ollama.com/search?o=newest",
+      "stars": 37,
+      "forks": 5,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "ollama models atom feed For Publishes an Atom feed at If you just want the most recent 20 items (as opposed to all items) use this feed instead:"
     },
     {
       "repoName": "usgs-demo",
@@ -353,10 +578,10 @@
       "shape": "circle",
       "language": "Shell",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/scrape.yml"
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -369,7 +594,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/usgs-demo",
-      "pushedAt": "2026-12-21T06:42:10Z"
+      "pushedAt": "2026-12-21T06:42:10Z",
+      "description": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson",
+      "stars": 3,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Scheduled scraper For"
     },
     {
       "repoName": "scrape-hacker-news-by-domain",
@@ -382,11 +614,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -401,7 +633,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-hacker-news-by-domain",
-      "pushedAt": "2026-12-21T04:25:34Z"
+      "pushedAt": "2026-12-21T04:25:34Z",
+      "description": "Scrape HN to track links from specific domains",
+      "stars": 91,
+      "forks": 12,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape hacker news by domain Track Hacker News submissions from specific domains, using the Algolia HN Search API. This originally scraped using shot scraper see Scraping web pages from the command line with shot scraper for details of how that worked. Recently scraped data from this repo is also published to this Datasette table: More about how that works in Datasette’s new JSON write API: The first alpha of Dataset"
     },
     {
       "repoName": "simonwillisonblog-backup",
@@ -414,10 +653,10 @@
       "shape": "ring",
       "language": "Python",
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "45% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv"
+        "45% files match .csv,.json,.jsonl,.parquet,.tsv"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -440,7 +679,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/simonwillisonblog-backup",
-      "pushedAt": "2026-12-21T00:49:47Z"
+      "pushedAt": "2026-12-21T00:49:47Z",
+      "description": "Backups of the database for simonwillison.net",
+      "stars": 50,
+      "forks": 2,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "simonwillisonblog backup Uses db to sqlite and sqlite diffable to pull a backup of the Heroku PostgreSQL database running and store it as newline delimited JSON in this GitHub repository. Runs as a GitHub Actions workflow, see .github/workflows/backup.yml. Deploys a Datasette instance to Datasette deployment The deployed runtime and plugin versions are specified in requirements datasette.txt. GraphQL 3.0a1 and search"
     },
     {
       "repoName": "datasette.io",
@@ -453,11 +699,11 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file templates/index.html"
+        "Matches description",
+        "Has file templates/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -502,7 +748,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette.io",
-      "pushedAt": "2026-12-20T23:03:39Z"
+      "pushedAt": "2026-12-20T23:03:39Z",
+      "description": "The official project website for Datasette",
+      "stars": 149,
+      "forks": 31,
+      "openIssues": 43,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "datasette.io The official project website for Datasette. The site is itself a customized installation of Datasette, using custom templates and plugins to implement the site's functionality. Take a look at .github/workflows/deploy.yml to see how the site is built and deployed to Google Cloud Run using GitHub Actions. More background: datasette.io, an official project website for Datasette Building a search engine for "
     },
     {
       "repoName": "datasette-lite",
@@ -511,15 +764,15 @@
       "x": -0.2816,
       "y": -0.1989,
       "size": 7.169,
-      "brightness": 0.999,
+      "brightness": 0.998,
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo"
+        "Group prefix datasette-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -532,7 +785,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-lite",
-      "pushedAt": "2026-12-20T22:15:40Z"
+      "pushedAt": "2026-12-20T22:15:40Z",
+      "description": "Datasette running in your browser using WebAssembly and Pyodide",
+      "stars": 425,
+      "forks": 44,
+      "openIssues": 19,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "Datasette Lite Datasette running in your browser using WebAssembly and Pyodide Live tool: More about this project: Datasette Lite: a server side Python web application running in a browser Joining CSV files in your browser using Datasette Lite Plugin support for Datasette Lite Embed Datasette Lite in another page Try the two line HTML example to explore the Central Park Squirrel Census on your own page. The datasette"
     },
     {
       "repoName": "free-threaded-wheels-results",
@@ -545,10 +805,10 @@
       "shape": "circle",
       "language": "Shell",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/scrape.yml"
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -561,7 +821,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/free-threaded-wheels-results",
-      "pushedAt": "2026-12-20T18:17:52Z"
+      "pushedAt": "2026-12-20T18:17:52Z",
+      "description": "https://hugovk.github.io/free-threaded-wheels/results.json",
+      "stars": 5,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Archiving results.json from free threaded wheels This repository archives from to track changes to the number of free threaded wheels over time."
     },
     {
       "repoName": "scrape-github-actions-package-versions",
@@ -574,11 +841,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Có file .github/workflows/scrape.yml"
+        "Matches repo name",
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -591,7 +858,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-github-actions-package-versions",
-      "pushedAt": "2026-12-20T17:14:26Z"
+      "pushedAt": "2026-12-20T17:14:26Z",
+      "description": "Git scraper recording the package versions installed on the defaul GitHub Actions ubuntu-latest worker",
+      "stars": 11,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape github actions package versions Git scraper recording the package versions installed on the defaul GitHub Actions ubuntu latest worker Once a day this repo runs the following command: apt list installed ubuntu latest installed.txt And commits any changes back to the repository."
     },
     {
       "repoName": "docs-for-llms",
@@ -604,7 +878,7 @@
       "shape": "circle",
       "language": "Shell",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -621,7 +895,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/docs-for-llms",
-      "pushedAt": "2026-12-20T03:53:39Z"
+      "pushedAt": "2026-12-20T03:53:39Z",
+      "description": "Concatenated documentation for use with LLMs",
+      "stars": 62,
+      "forks": 3,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "docs for llms This repo contains single file concatenated documentation for every released version of LLM and several other tools. It's designed to work with the llm docs plugin: Asking more questions about the same documentation or asking follow up questions using or even will benefit from OpenAI's token cache pricing. Projects represented here: datasette (this is a large one) is the subset of that documentation nee"
     },
     {
       "repoName": "inaturalist-clumps",
@@ -634,7 +915,7 @@
       "shape": "circle",
       "language": null,
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -648,7 +929,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/inaturalist-clumps",
-      "pushedAt": "2026-12-20T00:32:32Z"
+      "pushedAt": "2026-12-20T00:32:32Z",
+      "description": "Runs inaturalist-clumper",
+      "stars": 3,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "inaturalist clumps Runs inaturalist clumper See the results here: Trigger workflow"
     },
     {
       "repoName": "scrape-faa-releasable-aircraft",
@@ -661,10 +949,10 @@
       "shape": "circle",
       "language": null,
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.53,
       "typeEvidence": [
-        "Tiền tố nhóm scrape-*"
+        "Group prefix scrape-*"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -677,7 +965,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/scrape-faa-releasable-aircraft",
-      "pushedAt": "2026-12-19T06:11:01Z"
+      "pushedAt": "2026-12-19T06:11:01Z",
+      "description": "",
+      "stars": 19,
+      "forks": 5,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "scrape faa releasable aircraft The data in the download is refreshed daily at 11:30 pm central time. The download is delivered in a Comma Separated Value (.csv extension) format or often referred to as Comma Delimited. Zip file is at"
     },
     {
       "repoName": "pypi-datasette-packages",
@@ -690,11 +985,11 @@
       "shape": "ring",
       "language": "Shell",
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "99% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv"
+        "Matches description",
+        "99% files match .csv,.json,.jsonl,.parquet,.tsv"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -707,7 +1002,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/pypi-datasette-packages",
-      "pushedAt": "2026-12-19T03:56:55Z"
+      "pushedAt": "2026-12-19T03:56:55Z",
+      "description": "Archive PyPI JSON information for all Datasette related packages",
+      "stars": 6,
+      "forks": 4,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "pypi datasette packages Archive PyPI JSON information for all Datasette related packages"
     },
     {
       "repoName": "ijson-pyodide",
@@ -716,14 +1018,14 @@
       "x": -0.0217,
       "y": -0.0956,
       "size": 2.639,
-      "brightness": 0.995,
+      "brightness": 0.994,
       "shape": "circle",
       "language": "CMake",
-      "typeId": "library",
-      "typeLabelVi": "Thư viện",
-      "typeConfidence": 0.57,
+      "typeId": "api-backend",
+      "typeLabel": "API backend",
+      "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file pyproject.toml"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -738,7 +1040,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/ijson-pyodide",
-      "pushedAt": "2026-12-18T17:30:38Z"
+      "pushedAt": "2026-12-18T17:30:38Z",
+      "description": "ijson with the YAJL C backend compiled to WebAssembly for Pyodide",
+      "stars": 1,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "NOASSERTION",
+      "archived": false,
+      "readmeExcerpt": "ijson pyodide ijson is a streaming JSON parser. Each wheel bundles its extension and YAJL in a single WebAssembly module for Pyodide. Install in Pyodide With loaded in Pyodide, install from PyPI and import it as . For native Python, install . Both distributions provide the same module. If your project supports both runtimes, use environment markers in to select the right package. Supported runtimes Each wheel targets"
     },
     {
       "repoName": "datasette",
@@ -751,11 +1060,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -775,7 +1084,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette",
-      "pushedAt": "2026-12-18T16:07:56Z"
+      "pushedAt": "2026-12-18T16:07:56Z",
+      "description": "An open source multi-tool for exploring and publishing data",
+      "stars": 11841,
+      "forks": 1043,
+      "openIssues": 694,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "An open source multi tool for exploring and publishing data Datasette is a tool for exploring and publishing data. It helps people take data of any shape or size and publish that as an interactive, explorable website and accompanying API. Datasette is aimed at data journalists, museum curators, archivists, local governments, scientists, researchers and anyone else who has data that they wish to share with the world. "
     },
     {
       "repoName": "llm-openai-via-codex",
@@ -788,12 +1104,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -809,7 +1125,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-openai-via-codex",
-      "pushedAt": "2026-12-18T07:10:12Z"
+      "pushedAt": "2026-12-18T07:10:12Z",
+      "description": "Access OpenAI models via an existing Codex subscription",
+      "stars": 118,
+      "forks": 9,
+      "openIssues": 7,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm openai via codex Access OpenAI models via an existing Codex subscription Apparently this is OK! There's more background on my blog. Installation Install this plugin in the same environment as LLM. Usage First, make sure you have installed and authenticated OpenAI Codex CLI. To see the models available via your Codex subscription run: To run a prompt against one of those models: Use to set the reasoning level for "
     },
     {
       "repoName": "uv-init-demos",
@@ -822,10 +1145,10 @@
       "shape": "circle",
       "language": "Shell",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/update.yml"
+        "Has file .github/workflows/update.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -838,7 +1161,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/uv-init-demos",
-      "pushedAt": "2026-12-18T03:58:48Z"
+      "pushedAt": "2026-12-18T03:58:48Z",
+      "description": "What you get when you run different uv init commands",
+      "stars": 65,
+      "forks": 4,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "uv init demos This repository contains examples of projects created with different arguments. Generated using: uv 0.14.0 (x86 64 unknown linux gnu) Projects uv init Files: uv init package Files: uv init no package Files: uv init app Files: uv init lib Files: uv init bare Files:"
     },
     {
       "repoName": "tools",
@@ -851,10 +1181,10 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file .github/workflows/pages.yml"
+        "Has file .github/workflows/pages.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -877,7 +1207,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/tools",
-      "pushedAt": "2026-12-17T23:57:56Z"
+      "pushedAt": "2026-12-17T23:57:56Z",
+      "description": "Assorted useful tools, almost entirely generated using LLMs",
+      "stars": 1957,
+      "forks": 202,
+      "openIssues": 64,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "tools.simonwillison.net Miscellaneous HTML+JavaScript tools built mostly with the help of LLMs. See also /python/ for tools written using Python. This collection is an experiment in prompt driven development with very low stakes. The colophon lists commit messages and transcripts for every tool. The code lives in simonw/tools and many tools used the Claude custom instructions described here."
     },
     {
       "repoName": "re2-pyodide",
@@ -890,10 +1227,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file pyproject.toml"
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -908,7 +1245,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/re2-pyodide",
-      "pushedAt": "2026-12-17T00:42:41Z"
+      "pushedAt": "2026-12-17T00:42:41Z",
+      "description": "google-re2 compiled to WebAssembly for Pyodide",
+      "stars": 2,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "re2 pyodide Google RE2 and the google re2 Python bindings compiled to WebAssembly for Pyodide. The wheel bundles RE2 and Abseil and uses the original Python API. Install in Pyodide With loaded in Pyodide, install the distribution as and import it as . This release targets Python 3.14 with the platform tag and is tested on Pyodide 314.0.8. For native Python use . Both distributions provide the same module. If your pro"
     },
     {
       "repoName": "sqlite-utils",
@@ -917,16 +1261,16 @@
       "x": 0.3457,
       "y": -0.4534,
       "size": 8.014,
-      "brightness": 0.988,
+      "brightness": 0.987,
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches description",
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -939,7 +1283,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/sqlite-utils",
-      "pushedAt": "2026-12-14T22:41:58Z"
+      "pushedAt": "2026-12-14T22:41:58Z",
+      "description": "Python CLI utility and library for manipulating SQLite databases",
+      "stars": 2293,
+      "forks": 307,
+      "openIssues": 256,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "sqlite utils Python CLI utility and library for manipulating SQLite databases. Some feature highlights Pipe JSON (or CSV or TSV) directly into a new SQLite database file, automatically creating a table with the appropriate schema Run in memory SQL queries, including joins, directly against data in CSV, TSV or JSON files and view the results Configure SQLite full text search against your database tables and run search"
     },
     {
       "repoName": "llm",
@@ -952,11 +1303,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Thư viện click"
+        "Matches description",
+        "Uses package click"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -986,7 +1337,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm",
-      "pushedAt": "2026-12-14T15:48:15Z"
+      "pushedAt": "2026-12-14T15:48:15Z",
+      "description": "Access large language models from the command-line",
+      "stars": 12980,
+      "forks": 1198,
+      "openIssues": 940,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "LLM A CLI tool and Python library for interacting with OpenAI , Anthropic’s Claude , Google’s Gemini , Qwen , Gemma , Kimi , DeepSeek , Mistral , and dozens of other Large Language Models, both via remote APIs and with models that can be installed and run on your own machine. Watch Language models on the command line on YouTube for a demo or read the accompanying detailed notes. With LLM you can: Run prompts from the"
     },
     {
       "repoName": "llm-openrouter",
@@ -999,12 +1357,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1021,7 +1379,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-openrouter",
-      "pushedAt": "2026-12-14T14:36:03Z"
+      "pushedAt": "2026-12-14T14:36:03Z",
+      "description": "LLM plugin for models hosted by OpenRouter",
+      "stars": 389,
+      "forks": 58,
+      "openIssues": 31,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm openrouter LLM plugin for models hosted by OpenRouter Installation First, install the LLM command line utility. Now install this plugin in the same environment as LLM. Configuration You will need an API key from OpenRouter. You can obtain one here. You can set that as an environment variable called , or add it to the set of saved keys using: Usage To list available models, run: You should see a list that looks so"
     },
     {
       "repoName": "sf-tree-history",
@@ -1034,7 +1399,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1050,7 +1415,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/sf-tree-history",
-      "pushedAt": "2026-12-13T11:28:00Z"
+      "pushedAt": "2026-12-13T11:28:00Z",
+      "description": "Tracking the history of trees in San Francisco",
+      "stars": 52,
+      "forks": 5,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "sf tree history Tracking the history of trees in San Francisco. Background: Generating a commit log for San Francisco’s official list of trees. See also Git Scraping for a description of the general technique. This repository uses GitHub Actions to retrieve the official CSV file of trees in San Francisco once a day and track any changes to it over time using the git commit history. It uses csv diff to generate human "
     },
     {
       "repoName": "battledrones",
@@ -1063,10 +1435,10 @@
       "shape": "circle",
       "language": "TypeScript",
       "typeId": "game-or-demo",
-      "typeLabelVi": "Trò chơi hoặc demo đồ họa",
+      "typeLabel": "Game or demo",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Thư viện three"
+        "Uses package three"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1089,7 +1461,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/battledrones",
-      "pushedAt": "2026-12-13T03:01:26Z"
+      "pushedAt": "2026-12-13T03:01:26Z",
+      "description": "A mobile web RTS",
+      "stars": 81,
+      "forks": 19,
+      "openIssues": 6,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "Battle Drones Battle Drones is a mobile friendly real time strategy (RTS) game inspired by Command & Conquer: two armies of drones — flying and ground based — battle for territory and resources. Read Battle Drones—a vibe coded RTS with audio based multiplayer for background details on this project and how it was built. Play it here: The rest of this README is written by Claude. Duel a friend online Play a 1v1 skirmis"
     },
     {
       "repoName": "zero-likes",
@@ -1102,7 +1481,7 @@
       "shape": "circle",
       "language": "C++",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1116,7 +1495,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/zero-likes",
-      "pushedAt": "2026-12-12T19:42:06Z"
+      "pushedAt": "2026-12-12T19:42:06Z",
+      "description": "",
+      "stars": 19,
+      "forks": 3,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Zero Likes The scripts used by GPT 6.3 Astra Ultra in response to this prompt: Originally run in \"Work\" mode in the ChatGPT iOS app, which injected additional context that included a reference to the pelican on a bicycle benchmark. Resulting video: The six prompts Astra used to generate the artwork Astra's own README follows: A 30 second animated short rendered on the CPU from six AI generated triptychs. The artwork,"
     },
     {
       "repoName": "datasette-graphql",
@@ -1129,12 +1515,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1147,7 +1533,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-graphql",
-      "pushedAt": "2026-12-11T21:16:05Z"
+      "pushedAt": "2026-12-11T21:16:05Z",
+      "description": "Datasette plugin providing an automatic GraphQL API for your SQLite databases",
+      "stars": 113,
+      "forks": 9,
+      "openIssues": 6,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette graphql Datasette plugin providing an automatic GraphQL API for your SQLite databases Read more about this project: GraphQL in Datasette with the new datasette graphql plugin Try out a live demo in Datasette Lite, running against a database of this repository's own GitHub issues, commits and stargazers. Installation Configuration Usage Querying for tables and columns Fetching a single record Accessing neste"
     },
     {
       "repoName": "llm-prices",
@@ -1160,11 +1553,11 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo"
+        "Group prefix llm-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1177,7 +1570,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-prices",
-      "pushedAt": "2026-12-11T21:06:33Z"
+      "pushedAt": "2026-12-11T21:06:33Z",
+      "description": "Prices of various LLMs",
+      "stars": 202,
+      "forks": 67,
+      "openIssues": 36,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "llm prices Site is published to using Cloudflare Pages. Background on this project JSON APIs The pricing data is available as JSON at the following URLs: Current prices An object containing: : Date when the pricing data was last updated (ISO 8601 format) : Array of objects representing the pricing effective on the day the JSON is built Each price object contains: : Unique identifier for the model : The vendor/provide"
     },
     {
       "repoName": "simonwillisonblog",
@@ -1186,14 +1586,14 @@
       "x": -0.3725,
       "y": 0.2756,
       "size": 8.28,
-      "brightness": 0.981,
+      "brightness": 0.98,
       "shape": "circle",
       "language": "Python",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file templates/projects/index.html"
+        "Has file templates/projects/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1206,7 +1606,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/simonwillisonblog",
-      "pushedAt": "2026-12-11T01:58:25Z"
+      "pushedAt": "2026-12-11T01:58:25Z",
+      "description": "The source code behind my blog",
+      "stars": 436,
+      "forks": 32,
+      "openIssues": 25,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "simonwillisonblog The code that runs my weblog, Development Development tasks run through just, which uses uv to manage dependencies. They are declared in and pinned in , and selects Python 3.13. There is no , and no need to create or activate a virtual environment: the first command creates and later ones keep it in sync with . You need just, uv, a local PostgreSQL server and a database. The sets to for you: The rec"
     },
     {
       "repoName": "cohere-transcribe-ui",
@@ -1219,10 +1626,10 @@
       "shape": "circle",
       "language": "Zig",
       "typeId": "iac-devops",
-      "typeLabelVi": "Hạ tầng và triển khai",
+      "typeLabel": "Infrastructure & DevOps",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file fly/Dockerfile"
+        "Has file fly/Dockerfile"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1235,7 +1642,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/cohere-transcribe-ui",
-      "pushedAt": "2026-12-10T01:09:50Z"
+      "pushedAt": "2026-12-10T01:09:50Z",
+      "description": "A web UI for running the Cohere Transcribe 2 models on a Mac",
+      "stars": 105,
+      "forks": 17,
+      "openIssues": 2,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "cohere transcribe ui A local web UI for the Cohere Transcribe 2 speech recognition models: Nano (450M) and Full (2B). Here's background on this project and a video demo on YouTube. Requirements Python 3.11+ (tested on 3.12, 3.14 and 3.15) and uv on your An Apple Silicon Mac or NVIDIA GPU is recommended; CPU works but is slower Install The models need the branch of until the next release: Run Then open This serves the"
     },
     {
       "repoName": "shot-scraper",
@@ -1248,11 +1662,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1265,7 +1679,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/shot-scraper",
-      "pushedAt": "2026-12-07T21:52:16Z"
+      "pushedAt": "2026-12-07T21:52:16Z",
+      "description": "A CLI utility for taking screenshots of websites, recording video demos and scraping sites using JavaScript",
+      "stars": 2647,
+      "forks": 141,
+      "openIssues": 67,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "shot scraper A CLI utility for taking screenshots of websites, recording video demos and scraping sites using JavaScript For background on this project see shot scraper: automated screenshots for documentation, built on Playwright. Documentation Full documentation for shot scraper Tutorial: Automating screenshots for the Datasette documentation using shot scraper Release notes Get started with GitHub Actions To get s"
     },
     {
       "repoName": "datasette-auth-github",
@@ -1278,11 +1699,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo"
+        "Group prefix datasette-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1295,7 +1716,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-auth-github",
-      "pushedAt": "2026-12-05T22:48:45Z"
+      "pushedAt": "2026-12-05T22:48:45Z",
+      "description": "Datasette plugin that authenticates users against GitHub",
+      "stars": 47,
+      "forks": 6,
+      "openIssues": 3,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette auth github Datasette plugin that authenticates users against GitHub. Setup instructions The authenticated actor Restricting access to specific users Restricting access to specific GitHub organizations or teams What to do if a user is removed from an organization or team Setup instructions Install the plugin: Create a GitHub OAuth app: Set the Authorization callback URL to Create a file with the following s"
     },
     {
       "repoName": "monthly-newsletter-archive",
@@ -1308,7 +1736,7 @@
       "shape": "circle",
       "language": "Shell",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -1322,7 +1750,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/monthly-newsletter-archive",
-      "pushedAt": "2026-12-04T18:47:07Z"
+      "pushedAt": "2026-12-04T18:47:07Z",
+      "description": "My sponsors-only monthly newsletter on a one month delay",
+      "stars": 50,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "monthly newsletter archive My sponsors only monthly newsletter on a one month delay. Sponsor me on GitHub to get this newsletter on time, not a month late!"
     },
     {
       "repoName": "misc-datasette-notes",
@@ -1335,10 +1770,10 @@
       "shape": "ring",
       "language": "Python",
       "typeId": "dataset",
-      "typeLabelVi": "Bộ dữ liệu",
+      "typeLabel": "Dataset",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Khớp mô tả"
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1351,7 +1786,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/misc-datasette-notes",
-      "pushedAt": "2026-11-30T23:36:48Z"
+      "pushedAt": "2026-11-30T23:36:48Z",
+      "description": "Notes and screenshots that I didn't want in the main simonw/datasette repo",
+      "stars": 1,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "misc datasette notes Notes and screenshots that I didn't want in the main simonw/datasette repo"
     },
     {
       "repoName": "datasette-copyable",
@@ -1364,12 +1806,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1382,7 +1824,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-copyable",
-      "pushedAt": "2026-11-26T18:06:08Z"
+      "pushedAt": "2026-11-26T18:06:08Z",
+      "description": "Datasette plugin for outputting tables in formats suitable for copy and paste",
+      "stars": 17,
+      "forks": 1,
+      "openIssues": 4,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "datasette copyable Datasette plugin for outputting tables in formats suitable for copy and paste Installation Install this plugin in the same environment as Datasette. $ pip install datasette copyable Demo You can try this plugin in Datasette Lite that link installs the plugin and shows the copyable interface for an example table. Browse for other tables or queries there and look for the \"copyable\" link. Usage This p"
     },
     {
       "repoName": "llm-glm",
@@ -1395,12 +1844,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1416,7 +1865,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-glm",
-      "pushedAt": "2026-11-23T20:23:44Z"
+      "pushedAt": "2026-11-23T20:23:44Z",
+      "description": "Access models via the Z.ai API",
+      "stars": 6,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm glm Access models via the Z.ai API Installation Install this plugin in the same environment as LLM. Usage First, obtain an API key from the Z.ai API keys page. Set it as the key: You can also set it using the environment variable. Run to see the available models, then run a prompt against one of them: Start a chat session with : This plugin uses the Z.ai OpenAI Responses compatible API at . Standard keys and GLM "
     },
     {
       "repoName": "micropython-wasm",
@@ -1429,12 +1885,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches description",
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1449,7 +1905,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/micropython-wasm",
-      "pushedAt": "2026-11-23T06:27:25Z"
+      "pushedAt": "2026-11-23T06:27:25Z",
+      "description": "Python library for running a MicroPython sandbox using WebAssembly",
+      "stars": 176,
+      "forks": 15,
+      "openIssues": 4,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "micropython wasm MicroPython packaged as a WASI WebAssembly module and executed from Python using Wasmtime. See Running Python code in a sandbox with MicroPython and WASM for background on this project. This project is an experimental Python package for running small snippets of MicroPython in a fresh WebAssembly sandbox. It is designed around: A custom MicroPython WASI artifact, not the Emscripten browser/Node build"
     },
     {
       "repoName": "datasette-remote-metadata",
@@ -1462,12 +1925,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1483,7 +1946,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-remote-metadata",
-      "pushedAt": "2026-11-23T05:50:33Z"
+      "pushedAt": "2026-11-23T05:50:33Z",
+      "description": "Periodically refresh Datasette metadata from a remote URL",
+      "stars": 8,
+      "forks": 0,
+      "openIssues": 2,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette remote metadata Periodically refresh Datasette metadata from a remote URL Installation Install this plugin in the same environment as Datasette. $ datasette install datasette remote metadata Usage Add the following to your : The plugin will fetch the specified metadata from that URL at startup and combine it with any existing metadata. You can use a URL to either a JSON file or a YAML file. It will periodic"
     },
     {
       "repoName": "datasette-cluster-map",
@@ -1496,11 +1966,11 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo"
+        "Group prefix datasette-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1513,7 +1983,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-cluster-map",
-      "pushedAt": "2026-11-23T04:59:54Z"
+      "pushedAt": "2026-11-23T04:59:54Z",
+      "description": "Datasette plugin that shows a map for any data with latitude/longitude columns",
+      "stars": 103,
+      "forks": 22,
+      "openIssues": 22,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette cluster map A Datasette plugin that detects tables with and columns and then plots them on a map using Leaflet.markercluster. More about this project: Datasette plugins, and building a clustered map visualization. Demo datasette.io/global power plants/global power plants hosts a demo of this plugin running against a database of 33,000 power plants around the world. Installation Run to add this plugin to you"
     },
     {
       "repoName": "datasette-psutil",
@@ -1522,17 +1999,17 @@
       "x": 0.073,
       "y": -0.542,
       "size": 2.89,
-      "brightness": 0.949,
+      "brightness": 0.948,
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1548,7 +2025,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-psutil",
-      "pushedAt": "2026-11-23T04:44:38Z"
+      "pushedAt": "2026-11-23T04:44:38Z",
+      "description": "Datasette plugin adding a /-/psutil debugging endpoint",
+      "stars": 5,
+      "forks": 0,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette psutil Datasette plugin adding a debugging endpoint Installation Install this plugin in the same environment as Datasette. $ pip install datasette psutil Usage Visit on your Datasette instance to see various information provided by psutil. Demo is a live demo of this plugin, hosted on Google Cloud Run."
     },
     {
       "repoName": "github-zip-cors-proxy",
@@ -1561,10 +2045,10 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.5,
       "typeEvidence": [
-        "Khớp nội dung README"
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1577,7 +2061,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/github-zip-cors-proxy",
-      "pushedAt": "2026-11-22T17:57:32Z"
+      "pushedAt": "2026-11-22T17:57:32Z",
+      "description": "Make GitHub zips available via CORS to specific origins",
+      "stars": 6,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "github zip cors proxy A Cloudflare Worker that serves GitHub source zips with CORS headers, so a Pyodide page such as Datasette Lite can load the exact code from a commit or pull request. README by Claude Fable 5.2 GitHub's own zip downloads ( and ) send no header, so browsers refuse to let page JavaScript read them. This Worker fetches the zip from GitHub and passes it through with that header added. URL format is a"
     },
     {
       "repoName": "llm-gemini",
@@ -1590,12 +2081,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1612,7 +2103,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-gemini",
-      "pushedAt": "2026-11-20T03:01:56Z"
+      "pushedAt": "2026-11-20T03:01:56Z",
+      "description": "LLM plugin to access Google's Gemini family of models",
+      "stars": 467,
+      "forks": 68,
+      "openIssues": 35,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm gemini API access to Google's Gemini models Installation Install this plugin in the same environment as LLM. Usage Configure the model by setting a key called \"gemini\" to your API key: You can also set the API key by assigning it to the environment variable . Now run the model using , for example: A pelican and a walrus are sitting at a bar. The pelican orders a fishbowl cocktail, and the walrus orders a plate of"
     },
     {
       "repoName": "claude-system-prompts",
@@ -1625,10 +2123,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/update.yml"
+        "Has file .github/workflows/update.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1641,7 +2139,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/claude-system-prompts",
-      "pushedAt": "2026-11-19T06:32:09Z"
+      "pushedAt": "2026-11-19T06:32:09Z",
+      "description": "Tracking changes to Claude's published system prompts",
+      "stars": 56,
+      "forks": 8,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Claude system prompts revision history Anthropic publishes the system prompts used by claude.ai and the Claude mobile apps at platform.claude.com, one page per model, with a dated section for every revision. This repository turns those pages into files in with a git history: every published revision is a commit dated the day Anthropic says it went live , so , , and GitHub's history views show how the prompts have cha"
     },
     {
       "repoName": "inaturalist-clumper",
@@ -1654,11 +2159,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1673,7 +2178,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/inaturalist-clumper",
-      "pushedAt": "2026-11-17T06:05:38Z"
+      "pushedAt": "2026-11-17T06:05:38Z",
+      "description": "Group iNaturalist sightings into clumps",
+      "stars": 2,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "inaturalist clumper Group iNaturalist sightings into clumps, represented as JSON. Given one or more iNaturalist user logins, this CLI fetches every public observation those users have recorded and groups sightings that happened within 5 km and 3 hours of each other into \"clumps\" — useful for reconstructing a single hike, birding session, or tide pool visit as one record. See simonw/inaturalist clumps/blob/main/clumps"
     },
     {
       "repoName": "datasette-scan",
@@ -1686,12 +2198,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1707,7 +2219,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-scan",
-      "pushedAt": "2026-11-16T03:51:15Z"
+      "pushedAt": "2026-11-16T03:51:15Z",
+      "description": "Datasette plugin for scanning for SQLite files",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette scan Datasette plugin that scans directories for SQLite database files and serves them. Installation Install this plugin in the same environment as Datasette. Usage Scan the current directory for SQLite files and serve them: Scan a specific directory: Scan multiple directories and include explicit database files: Specify a port (or any other option): All options accepted by are also accepted by these are in"
     },
     {
       "repoName": "datasette-seaborn",
@@ -1720,12 +2239,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1738,7 +2257,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-seaborn",
-      "pushedAt": "2026-11-15T16:21:20Z"
+      "pushedAt": "2026-11-15T16:21:20Z",
+      "description": "Statistical visualizations for Datasette using Seaborn",
+      "stars": 12,
+      "forks": 0,
+      "openIssues": 5,
+      "license": null,
+      "archived": true,
+      "readmeExcerpt": "datasette seaborn [!WARNING] This plugin has been retired and is no longer maintained. It will not receive further updates or fixes. Statistical visualizations for Datasette using Seaborn Installation Install this plugin in the same environment as Datasette. $ datasette install datasette seaborn Usage Navigate to the new extension for any Datasette table. The argument specifies a method on to execute, e.g. . Extra ar"
     },
     {
       "repoName": "datasette-vega",
@@ -1751,11 +2277,11 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Có file public/index.html",
-        "Thư viện react"
+        "Has file public/index.html",
+        "Uses package react"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1776,7 +2302,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-vega",
-      "pushedAt": "2026-11-14T17:09:08Z"
+      "pushedAt": "2026-11-14T17:09:08Z",
+      "description": "Datasette plugin for visualizing data using Vega",
+      "stars": 67,
+      "forks": 10,
+      "openIssues": 28,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette vega A Datasette plugin that provides tools for generating charts using Vega. Try it out in your browser using Datasette Lite, which installs the latest release of this plugin and charts fatalities per airline from 2000 to 2014, using FiveThirtyEight's airline safety data. To add this to your Datasette installation, install the plugin like so: pip install datasette vega The plugin will then add a \"Show char"
     },
     {
       "repoName": "datasette-explain",
@@ -1789,12 +2322,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1809,7 +2342,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-explain",
-      "pushedAt": "2026-11-14T01:08:14Z"
+      "pushedAt": "2026-11-14T01:08:14Z",
+      "description": "Explain and validate SQL queries as you type them into Datasette",
+      "stars": 13,
+      "forks": 1,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette explain Explain SQL queries executed using Datasette Installation Install this plugin in the same environment as Datasette. Usage The plugin adds JavaScript to the query editor page which will constantly update the page with information gained from running EXPLAIN QUERY PLAN queries against the entered SQL. This may result in an error message, or it may show the query plan along with any tables used by the "
     },
     {
       "repoName": "datasette-leaflet",
@@ -1822,13 +2362,13 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1843,7 +2383,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-leaflet",
-      "pushedAt": "2026-11-13T22:30:54Z"
+      "pushedAt": "2026-11-13T22:30:54Z",
+      "description": "Datasette plugin adding the Leaflet JavaScript library",
+      "stars": 10,
+      "forks": 3,
+      "openIssues": 2,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette leaflet Datasette plugin adding the Leaflet JavaScript library. A growing number of Datasette plugins depend on the Leaflet JavaScript mapping library. They each have their own way of loading Leaflet, which could result in loading it multiple times (with multiple versions) if more than one plugin is installed. This library is intended to solve this problem, by providing a single plugin they can all depend o"
     },
     {
       "repoName": "llm-apple-foundation",
@@ -1856,12 +2403,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1877,7 +2424,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-apple-foundation",
-      "pushedAt": "2026-11-13T17:33:03Z"
+      "pushedAt": "2026-11-13T17:33:03Z",
+      "description": "Run prompts through Apple Foundation models on macOS",
+      "stars": 13,
+      "forks": 0,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm apple foundation Run prompts through the Apple Foundation model on macOS using Apple's official Foundation Models SDK for Python. Prompts and responses stay on your Mac. No API key is required. Requirements macOS 26 or later A Mac that supports Apple Intelligence Apple Intelligence turned on, with its model downloaded Xcode 26 or later, with the Xcode and Apple SDKs agreement accepted Python 3.11 or later LLM 0.3"
     },
     {
       "repoName": "beep-locator",
@@ -1890,10 +2444,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.57,
       "typeEvidence": [
-        "Có file pyproject.toml"
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1909,7 +2463,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/beep-locator",
-      "pushedAt": "2026-11-10T04:40:06Z"
+      "pushedAt": "2026-11-10T04:40:06Z",
+      "description": "Locate annoying beeps",
+      "stars": 75,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "beep locator For background on this project, see Locating the source of a mysterious beep with Claude. The rest of this README was written by Claude. Locate annoying beeps. Laptops, phones and tablets around a room become a microphone array: they find each other by playing chirps (two way acoustic ranging, see problem.md), then work out where a mystery beep came from using time difference of arrival. Everything runs "
     },
     {
       "repoName": "llm-anthropic",
@@ -1922,12 +2483,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1943,7 +2504,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-anthropic",
-      "pushedAt": "2026-11-09T23:58:46Z"
+      "pushedAt": "2026-11-09T23:58:46Z",
+      "description": "LLM access to models by Anthropic, including the Claude series",
+      "stars": 255,
+      "forks": 40,
+      "openIssues": 27,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm anthropic LLM access to models by Anthropic, including the Claude series Installation Install this plugin in the same environment as LLM. Usage First, set an API key for Anthropic: You can also set the key in the environment variable Run to list the models, and to include a list of their options. To see the models currently available to your API key directly from the Anthropic models API, run: Example output: Add"
     },
     {
       "repoName": "sqlite-dateutil",
@@ -1956,12 +2524,12 @@
       "shape": "circle",
       "language": "C",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches description",
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -1974,7 +2542,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/sqlite-dateutil",
-      "pushedAt": "2026-11-08T06:25:06Z"
+      "pushedAt": "2026-11-08T06:25:06Z",
+      "description": "A SQLite C extension imitating Python's dateutil library",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "sqlite dateutil A SQLite extension, written in C, that ports python dateutil's to a set of SQL functions. SQL function Python equivalent The function names match the datasette dateutil plugin. Where dateutil raises an exception, these functions return . Missing fields come from today's local date at midnight, as in dateutil (so is today at 10:30). That also means the functions aren't marked deterministic. Installatio"
     },
     {
       "repoName": "datasplore",
@@ -1987,10 +2562,10 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file index.html"
+        "Has file index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2003,7 +2578,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasplore",
-      "pushedAt": "2026-10-25T01:41:30Z"
+      "pushedAt": "2026-10-25T01:41:30Z",
+      "description": "Explore data in 3D",
+      "stars": 4,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Datasplore Walk through a SQLite database in first person. Try it: open Pass pointing at any SQLite file served with CORS headers ( ). The whole file is downloaded and opened in the browser with sql.js, then rendered with three.js. You can also open or drag and drop a local file. The world The lobby is a ring of glowing portals, one per table. Foreign keys between tables are drawn as arcs of light overhead, with data"
     },
     {
       "repoName": "sqlite-chronicle",
@@ -2016,11 +2598,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2033,7 +2615,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/sqlite-chronicle",
-      "pushedAt": "2026-10-23T15:48:01Z"
+      "pushedAt": "2026-10-23T15:48:01Z",
+      "description": "Use triggers to track when rows in a SQLite table were updated or deleted",
+      "stars": 57,
+      "forks": 1,
+      "openIssues": 3,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "sqlite chronicle Use triggers to track when rows in a SQLite table were inserted, updated, or deleted Core idea Create a table to accompany a regular table. Each row in the regular table has a corresponding row in the chronicle table that records timestamps for when it was added or last updated plus an incrementing version number, all maintained using SQLite triggers. This lets you efficiently identify which rows hav"
     },
     {
       "repoName": "python-lib",
@@ -2046,11 +2635,11 @@
       "shape": "diamond",
       "language": "Python",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file cookiecutter.json"
+        "Matches description",
+        "Has file cookiecutter.json"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2065,7 +2654,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/python-lib",
-      "pushedAt": "2026-10-23T15:27:02Z"
+      "pushedAt": "2026-10-23T15:27:02Z",
+      "description": "Opinionated cookiecutter template for creating a new Python library",
+      "stars": 233,
+      "forks": 14,
+      "openIssues": 2,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "python lib cookiecutter template Opinionated cookiecutter template for creating a new Python library Use this template on your own machine with cookiecutter, or create a brand new repository based on this template entirely through the GitHub web interface using python lib template repository. Installation You'll need to have cookiecutter installed. I recommend pipx for this: Regular will work OK too. Usage Run and th"
     },
     {
       "repoName": "llm-public-ai",
@@ -2078,12 +2674,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2099,7 +2695,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-public-ai",
-      "pushedAt": "2026-10-20T15:45:07Z"
+      "pushedAt": "2026-10-20T15:45:07Z",
+      "description": "LLM models from publicai.co",
+      "stars": 2,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm public ai Access models hosted by the Public AI Inference Utility from LLM, including the Swiss AI Apertus models, AI Singapore's SEA LION models, Bielik and ALIA. Installation Install this plugin in the same environment as LLM. Configuration You will need an API key from the Public AI developer portal. Configure it like this: Or set the environment variable. Usage Models are listed by the Public AI API and regis"
     },
     {
       "repoName": "llm-tools-datasette",
@@ -2112,12 +2715,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2133,7 +2736,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-tools-datasette",
-      "pushedAt": "2026-10-18T23:43:09Z"
+      "pushedAt": "2026-10-18T23:43:09Z",
+      "description": "Expose Datasette instances to LLM as a tool",
+      "stars": 32,
+      "forks": 2,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm tools datasette Expose Datasette instances to LLM as a tool Installation Install this plugin in the same environment as LLM. You'll need at least the 0.26a1 alpha. Usage First find the URL to a database within your Datasette instance. For example, . To use this with the LLM command line tool: This plugin works well with : (Omit the option if you don't want to see debugging details.) With the LLM Python API: Devel"
     },
     {
       "repoName": "llm-echo",
@@ -2146,12 +2756,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2166,7 +2776,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-echo",
-      "pushedAt": "2026-10-18T23:16:16Z"
+      "pushedAt": "2026-10-18T23:16:16Z",
+      "description": "Debug plugin for LLM providing an echo model",
+      "stars": 10,
+      "forks": 3,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm echo Debug plugin for LLM. Adds a model which echos its input without hitting an API or executing a local LLM. Installation Install this plugin in the same environment as LLM. Usage The plugin adds a model which simply echos the prompt details back to you as JSON. Output: You can also add one example option like this: Output: Reasoning chunks Pass to make the model emit two canned reasoning chunks before its norm"
     },
     {
       "repoName": "web-edit",
@@ -2179,11 +2796,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file web_edit/static/index.html"
+        "Matches description",
+        "Has file web_edit/static/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2211,7 +2828,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/web-edit",
-      "pushedAt": "2026-10-17T13:16:49Z"
+      "pushedAt": "2026-10-17T13:16:49Z",
+      "description": "Web app for editing files in a folder",
+      "stars": 25,
+      "forks": 1,
+      "openIssues": 4,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "web edit Web app for editing files in a folder. Installation Install this tool using : Or : Or run directly with : Usage Run in a folder, or pass a path to target another folder: Defaults to . Use for a different port and for a different IP, including a Tailscale address. There is no authentication; use on a trusted local network or over Tailscale. To protect against DNS rebinding attacks, only the listening address "
     },
     {
       "repoName": "llm-meta-ai",
@@ -2224,12 +2848,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2245,7 +2869,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-meta-ai",
-      "pushedAt": "2026-10-13T00:02:13Z"
+      "pushedAt": "2026-10-13T00:02:13Z",
+      "description": "LLM plugin for the Meta AI API",
+      "stars": 3,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm meta ai LLM plugin for models hosted by the Meta AI API Installation Install this plugin in the same environment as LLM: Usage First, obtain an API key for the Meta AI API and set it as a key called : You can also set the key using the environment variable. Run to get a full list of available models. Models are prefixed with , for example: You can also list just the Meta AI models like this: Add for the full JSON"
     },
     {
       "repoName": "datasette-plugin-template-demo",
@@ -2258,12 +2889,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2278,7 +2909,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-plugin-template-demo",
-      "pushedAt": "2026-10-12T14:41:45Z"
+      "pushedAt": "2026-10-12T14:41:45Z",
+      "description": "Demonstrating https://github.com/simonw/datasette-plugin",
+      "stars": 0,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette plugin template demo Demonstrating Installation Install this plugin in the same environment as Datasette. Usage Usage instructions go here. Development To set up this plugin locally, first checkout the code. You can confirm it is available like this: To run the tests:"
     },
     {
       "repoName": "datasette-plugin",
@@ -2291,11 +2929,11 @@
       "shape": "diamond",
       "language": "Python",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file cookiecutter.json"
+        "Matches description",
+        "Has file cookiecutter.json"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2311,7 +2949,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-plugin",
-      "pushedAt": "2026-10-12T14:41:25Z"
+      "pushedAt": "2026-10-12T14:41:25Z",
+      "description": "Cookiecutter template for creating Datasette plugins",
+      "stars": 27,
+      "forks": 6,
+      "openIssues": 6,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "datasette plugin cookiecutter template A cookiecutter template for creating new Datasette plugins. See Writing Plugins in the Datasette documentation for more details. Use this template on your own machine with cookiecutter, or create a brand new repository based on this template entirely through the GitHub web interface using datasette plugin template repository. Installation You'll need to have cookiecutter install"
     },
     {
       "repoName": "click-app-template-repository",
@@ -2324,11 +2969,11 @@
       "shape": "diamond",
       "language": null,
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Khớp mô tả"
+        "Matches repo name",
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2341,7 +2986,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/click-app-template-repository",
-      "pushedAt": "2026-10-12T14:33:21Z"
+      "pushedAt": "2026-10-12T14:33:21Z",
+      "description": "GitHub template repository for creating new Python Click CLI tools, using the simonw/click-app cookiecutter template",
+      "stars": 37,
+      "forks": 2,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Template repository for creating new Python Click CLI tools This GitHub template repository can be used to create a new repository with the skeleton of a Python Click CLI tool, based on the click app cookiecutter. Start here: The name of your repository will be the name of the CLI tool, and also the name of the Python package that you publish to PyPI so make sure that name is not taken already! Add a one line descrip"
     },
     {
       "repoName": "llm-plugin",
@@ -2354,11 +3006,11 @@
       "shape": "diamond",
       "language": "Python",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file cookiecutter.json"
+        "Matches description",
+        "Has file cookiecutter.json"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2374,7 +3026,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-plugin",
-      "pushedAt": "2026-10-12T14:17:04Z"
+      "pushedAt": "2026-10-12T14:17:04Z",
+      "description": "A cookiecutter template for building plugins for LLM",
+      "stars": 32,
+      "forks": 4,
+      "openIssues": 2,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "llm plugin cookiecutter template A cookiecutter template for creating new llm plugins. pip uv tool install uvx cookiecutter ... cookiecutter gh:simonw/llm plugin llm plugin template demo llm plugin template demo python m pytest` follow the development environment instructions in the plugin's generated README for details."
     },
     {
       "repoName": "click-app",
@@ -2387,11 +3046,11 @@
       "shape": "diamond",
       "language": "Python",
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.82,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file cookiecutter.json"
+        "Matches description",
+        "Has file cookiecutter.json"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2406,7 +3065,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/click-app",
-      "pushedAt": "2026-10-12T14:16:57Z"
+      "pushedAt": "2026-10-12T14:16:57Z",
+      "description": "Cookiecutter template for creating new Click command-line tools",
+      "stars": 415,
+      "forks": 41,
+      "openIssues": 3,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "click app cookiecutter template Cookiecutter template for creating new Click command line tools. Use this template on your own machine with cookiecutter, or create a brand new repository based on this template entirely through the GitHub web interface using click app template repository. Installation You'll need to have cookiecutter installed. I recommend pipx for this: Regular will work OK too. Examples Three exampl"
     },
     {
       "repoName": "python-lib-template-repository",
@@ -2419,11 +3085,11 @@
       "shape": "diamond",
       "language": null,
       "typeId": "template",
-      "typeLabelVi": "Mẫu khởi tạo",
+      "typeLabel": "Starter template",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Khớp tên repo",
-        "Khớp mô tả"
+        "Matches repo name",
+        "Matches description"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2436,7 +3102,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/python-lib-template-repository",
-      "pushedAt": "2026-10-12T14:16:54Z"
+      "pushedAt": "2026-10-12T14:16:54Z",
+      "description": "GitHub template repository for creating new Python libraries, using the simonw/python-lib cookiecutter template ",
+      "stars": 80,
+      "forks": 8,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Template repository for creating new Python libraries This GitHub template repository can be used to create a new repository with the skeleton of a Python library, based on the python lib cookiecutter. Start here: The name of your repository will be the name of the Python package that you publish to PyPI, so make sure that name is not taken already! Add a one line description of your repository, then click \"Create re"
     },
     {
       "repoName": "python-lib-template-demo",
@@ -2449,11 +3122,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2466,7 +3139,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/python-lib-template-demo",
-      "pushedAt": "2026-10-12T14:16:52Z"
+      "pushedAt": "2026-10-12T14:16:52Z",
+      "description": "Demo for https://github.com/simonw/python-lib",
+      "stars": 9,
+      "forks": 2,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "python lib template demo Demonstrating Installation Install this library using : Usage Usage instructions go here. Development To contribute to this library, first checkout the code. Then create a new virtual environment: Now install the dependencies and test dependencies: To run the tests:"
     },
     {
       "repoName": "datasette-plugin-template-repository",
@@ -2479,11 +3159,11 @@
       "shape": "circle",
       "language": null,
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo"
+        "Group prefix datasette-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2496,7 +3176,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-plugin-template-repository",
-      "pushedAt": "2026-10-12T14:16:50Z"
+      "pushedAt": "2026-10-12T14:16:50Z",
+      "description": "GitHub template repository for creating new Datasette plugins, using the simonw/datasette-plugin cookiecutter template",
+      "stars": 26,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Template repository for creating new Datasette plugins This GitHub template repository can be used to create a new repository with the skeleton of a Datasette plugin, based on the datasette plugin cookiecutter. Start here: Call your new repository where the datasette places on a map datasette emoji test.yml publish.yml release datasette name of your plugin publish.yml release` See Publish releases to PyPI from GitHub"
     },
     {
       "repoName": "click-app-template-demo",
@@ -2509,11 +3196,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "cli-tool",
-      "typeLabelVi": "Công cụ dòng lệnh",
+      "typeLabel": "CLI tool",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Thư viện click"
+        "Matches README",
+        "Uses package click"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2528,7 +3215,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/click-app-template-demo",
-      "pushedAt": "2026-10-12T14:16:29Z"
+      "pushedAt": "2026-10-12T14:16:29Z",
+      "description": "Demo for https://github.com/simonw/click-app",
+      "stars": 0,
+      "forks": 0,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "click app template demo Demonstrating Installation Install this tool using : Usage For help, run: You can also use: Development To contribute to this tool, first checkout the code. Then create a new virtual environment: Now install the dependencies and test dependencies: To run the tests:"
     },
     {
       "repoName": "actions-latest",
@@ -2541,11 +3235,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "ci-action",
-      "typeLabelVi": "GitHub Action hoặc CI",
+      "typeLabel": "GitHub Action or CI",
       "typeConfidence": 0.75,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Khớp nội dung README"
+        "Matches description",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2558,7 +3252,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/actions-latest",
-      "pushedAt": "2026-10-12T05:08:52Z"
+      "pushedAt": "2026-10-12T05:08:52Z",
+      "description": "Keeping track of the latest versions of various GitHub Actions",
+      "stars": 72,
+      "forks": 5,
+      "openIssues": 1,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "actions latest Keeping track of the latest versions of various GitHub Actions Access that URL for a list of all of the official Actions belonging to the GitHub Actions organization along with their latest version tags. You can point coding agents such as Claude Code and Codex CLI at this URL so they know the most recent Actions versions to use in their workflow files. The daily update authenticates GitHub API request"
     },
     {
       "repoName": "ttok",
@@ -2571,11 +3272,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file setup.py"
+        "Matches README",
+        "Has file setup.py"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2588,7 +3289,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/ttok",
-      "pushedAt": "2026-10-09T00:34:42Z"
+      "pushedAt": "2026-10-09T00:34:42Z",
+      "description": "Count and truncate text based on tokens",
+      "stars": 410,
+      "forks": 25,
+      "openIssues": 15,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "ttok Count and truncate text based on tokens Background Large language models such as GPT 5 work in terms of tokens. This tool can count tokens, using OpenAI's tiktoken library. It can also truncate text to a specified number of tokens. See llm, ttok and strip tags—CLI tools for working with ChatGPT and other LLMs for more on this project. Installation Install this tool using : Or : Or using Homebrew: You can also ru"
     },
     {
       "repoName": "llm-openai-decisions",
@@ -2601,11 +3309,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo"
+        "Group prefix llm-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2622,7 +3330,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-openai-decisions",
-      "pushedAt": "2026-10-06T23:04:13Z"
+      "pushedAt": "2026-10-06T23:04:13Z",
+      "description": "LLM plugin for the OpenAI Decisions API",
+      "stars": 26,
+      "forks": 1,
+      "openIssues": 0,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm openai decisions Use the OpenAI Decisions API with LLM to evaluate text and images with predicates, choices, and scores. Installation You can also set the environment variable, or use LLM's option. Yes/no questions Supply the input as the prompt or on stdin, and the question using : Example output: The default is . Its is an estimate from 0 to 1 that the condition is true. Use to change the question name from . C"
     },
     {
       "repoName": "llm-mistral",
@@ -2635,12 +3350,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2656,7 +3371,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-mistral",
-      "pushedAt": "2026-10-06T21:32:34Z"
+      "pushedAt": "2026-10-06T21:32:34Z",
+      "description": "LLM plugin providing access to Mistral models using the Mistral API",
+      "stars": 219,
+      "forks": 24,
+      "openIssues": 6,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm mistral LLM plugin providing access to Mistral models using the Mistral API Installation Install this plugin in the same environment as LLM: Usage First, obtain an API key for the Mistral API. Configure the key using the command: You can now access the Mistral hosted models. Run for a list. To run a prompt through : To start an interactive chat session with : To use a system prompt with to explain some code: Visi"
     },
     {
       "repoName": "til",
@@ -2669,10 +3391,10 @@
       "shape": "circle",
       "language": "HTML",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.55,
       "typeEvidence": [
-        "Có file templates/index.html"
+        "Has file templates/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2701,7 +3423,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/til",
-      "pushedAt": "2026-10-06T19:09:04Z"
+      "pushedAt": "2026-10-06T19:09:04Z",
+      "description": "Today I Learned",
+      "stars": 1478,
+      "forks": 121,
+      "openIssues": 35,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "Today I Learned My Today I Learned snippets. Inspired by jbranchaud/til, which I spotted on Hacker News. Search these TILs at 583 TILs so far. Atom feed here . github actions Only run GitHub Action on push to master / main 2020 04 19 Dump out all GitHub Actions context 2020 04 19 Set environment variables for all steps in a GitHub Action 2020 04 19 Commit a file if it changed 2020 04 19 Running different steps on a s"
     },
     {
       "repoName": "datasette-atom",
@@ -2714,12 +3443,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2732,7 +3461,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-atom",
-      "pushedAt": "2026-10-06T17:35:39Z"
+      "pushedAt": "2026-10-06T17:35:39Z",
+      "description": "Datasette plugin that adds a .atom output format",
+      "stars": 14,
+      "forks": 2,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette atom Datasette plugin that adds support for generating Atom feeds with the results of a SQL query. Installation Install this plugin in the same environment as Datasette to enable the output extension. $ pip install datasette atom Usage To create an Atom feed you need to define a custom SQL query that returns a required set of columns: a unique ID for each row. This article has suggestions about ways to crea"
     },
     {
       "repoName": "museums",
@@ -2745,11 +3481,11 @@
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file templates/index.html"
+        "Matches description",
+        "Has file templates/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2777,7 +3513,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/museums",
-      "pushedAt": "2026-10-02T22:58:20Z"
+      "pushedAt": "2026-10-02T22:58:20Z",
+      "description": "A website recommending niche museums to visit",
+      "stars": 66,
+      "forks": 14,
+      "openIssues": 12,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "niche museums.com Read niche museums.com, powered by Datasette for a detailed explanation of how this all works. The content on this site (primary contained in ) is licensed CC BY NC SA 4.0"
     },
     {
       "repoName": "micro-javascript",
@@ -2790,11 +3533,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2807,7 +3550,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/micro-javascript",
-      "pushedAt": "2026-10-01T19:00:06Z"
+      "pushedAt": "2026-10-01T19:00:06Z",
+      "description": "Python port of MicroQuickJS",
+      "stars": 33,
+      "forks": 1,
+      "openIssues": 4,
+      "license": "MIT",
+      "archived": false,
+      "readmeExcerpt": "micro javascript A pure Python JavaScript engine, inspired by MicroQuickJS. Overview This project provides a JavaScript execution environment with: Memory limits Configurable maximum memory usage Time limits Configurable execution timeout Pure Python No C extensions or external dependencies Broad ES5+ support Variables, functions, closures, classes, iterators, promises, regex, and more [!WARNING] The sandbox is not p"
     },
     {
       "repoName": "pwasm",
@@ -2820,11 +3570,11 @@
       "shape": "circle",
       "language": "WebAssembly",
       "typeId": "library",
-      "typeLabelVi": "Thư viện",
+      "typeLabel": "Library",
       "typeConfidence": 0.83,
       "typeEvidence": [
-        "Khớp nội dung README",
-        "Có file pyproject.toml"
+        "Matches README",
+        "Has file pyproject.toml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2837,7 +3587,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/pwasm",
-      "pushedAt": "2026-10-01T17:10:31Z"
+      "pushedAt": "2026-10-01T17:10:31Z",
+      "description": "A WebAssembly engine in pure Python",
+      "stars": 13,
+      "forks": 1,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "pwasm A pure Python WebAssembly runtime. Warning: This is alpha software. It is significantly slower than WebAssembly runtimes with native extensions like wasmtime py. Overview is a WebAssembly runtime written entirely in Python with zero external dependencies. It can load and execute binary modules without requiring any C extensions. It is complete enough to run real programs compiled from C: pwasm bundles builds of"
     },
     {
       "repoName": "commit-rewriter",
@@ -2850,11 +3607,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "web-app",
-      "typeLabelVi": "Ứng dụng web",
+      "typeLabel": "Web app",
       "typeConfidence": 0.85,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Có file commit_rewriter/index.html"
+        "Matches description",
+        "Has file commit_rewriter/index.html"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2870,7 +3627,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/commit-rewriter",
-      "pushedAt": "2026-09-24T20:06:53Z"
+      "pushedAt": "2026-09-24T20:06:53Z",
+      "description": "Python web app to help rewrite your commit messages",
+      "stars": 34,
+      "forks": 3,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "commit rewriter Local web app for editing local commit messages to a Git repository. Usage Or omit the path if the repository is your current working directory. By default, the app edits the latest 100 commits reachable from the local branch checked out when the server starts. Use to select a different local branch: Defaults to running on use to run on a different port. Edit multiple commit messages using the web UI."
     },
     {
       "repoName": "llm-typesafe",
@@ -2883,11 +3647,11 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.78,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo"
+        "Group prefix llm-*",
+        "Matches repo name"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2904,7 +3668,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-typesafe",
-      "pushedAt": "2026-09-22T15:54:16Z"
+      "pushedAt": "2026-09-22T15:54:16Z",
+      "description": "LLM plugin for accessing Jev and other TypeSafe AI models",
+      "stars": 27,
+      "forks": 2,
+      "openIssues": 2,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm typesafe Use TypeSafe classification and scoring models with LLM. Installation This plugin adds a model called , with the alias . Yes/no Example output: You can add , but that is the default if no answer type is specified. \"Noul\" means a yes/no answer (from \"Bernoulli distribution\"), and returns the probability of yes between 0 and 1. Optional definitions can be supplied using , like this: Categories Use an answe"
     },
     {
       "repoName": "llm-keys-ui",
@@ -2917,12 +3688,12 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm llm-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix llm-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2940,7 +3711,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/llm-keys-ui",
-      "pushedAt": "2026-09-20T22:19:50Z"
+      "pushedAt": "2026-09-20T22:19:50Z",
+      "description": "LLM web UI for setting keys",
+      "stars": 13,
+      "forks": 1,
+      "openIssues": 1,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "llm keys ui A local web UI for setting keys used by LLM. This plugin is particularly useful if you are running a coding agent on a remote machine and want to set some API keys without pasting them into the agent context. See this blog post for screenshots and details. Installation Install this plugin in the same environment as LLM. Usage Start the server on : The port can be changed with or : Use or to listen on a di"
     },
     {
       "repoName": "datasette-app",
@@ -2949,15 +3727,15 @@
       "x": -0.2304,
       "y": -0.3196,
       "size": 6.254,
-      "brightness": 0.838,
+      "brightness": 0.837,
       "shape": "circle",
       "language": "JavaScript",
       "typeId": "desktop-app",
-      "typeLabelVi": "Ứng dụng máy tính",
+      "typeLabel": "Desktop app",
       "typeConfidence": 0.8,
       "typeEvidence": [
-        "Khớp mô tả",
-        "Thư viện electron"
+        "Matches description",
+        "Uses package electron"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -2981,7 +3759,14 @@
       ],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-app",
-      "pushedAt": "2026-09-16T23:25:24Z"
+      "pushedAt": "2026-09-16T23:25:24Z",
+      "description": "The Datasette macOS application",
+      "stars": 137,
+      "forks": 10,
+      "openIssues": 36,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "Datasette Desktop A macOS desktop application that wraps Datasette. See Building a desktop application for Datasette for background on this project. Installation Grab the latest release from the releases page. Download , uncompress it and drag to your folder then double click the icon. The first time you launch the app it will install the latest version of Datasette, which could take a little while. Subsequent applic"
     },
     {
       "repoName": "datasette-publish-fly",
@@ -2990,16 +3775,16 @@
       "x": -0.6621,
       "y": -0.4124,
       "size": 4.357,
-      "brightness": 0.829,
+      "brightness": 0.828,
       "shape": "circle",
       "language": "Python",
       "typeId": "plugin",
-      "typeLabelVi": "Plugin hoặc tiện ích mở rộng",
+      "typeLabel": "Plugin or extension",
       "typeConfidence": 0.98,
       "typeEvidence": [
-        "Tiền tố nhóm datasette-*",
-        "Khớp tên repo",
-        "Khớp nội dung README"
+        "Group prefix datasette-*",
+        "Matches repo name",
+        "Matches README"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -3012,7 +3797,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/datasette-publish-fly",
-      "pushedAt": "2026-09-11T02:58:52Z"
+      "pushedAt": "2026-09-11T02:58:52Z",
+      "description": "Datasette plugin for publishing data using Fly",
+      "stars": 24,
+      "forks": 7,
+      "openIssues": 6,
+      "license": "Apache-2.0",
+      "archived": false,
+      "readmeExcerpt": "datasette publish fly Datasette plugin for deploying Datasette instances to Fly.io. Project background: Using SQLite and Datasette with Fly Volumes Installation Install this plugin in the same environment as Datasette. $ datasette install datasette publish fly Deploying read only data First, install the command line tool by following their instructions. Run to create an account there, or if you already have one. You "
     },
     {
       "repoName": "vibe-coded-blender-projects",
@@ -3025,7 +3817,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": false,
@@ -3039,7 +3831,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/vibe-coded-blender-projects",
-      "pushedAt": "2026-09-10T00:30:20Z"
+      "pushedAt": "2026-09-10T00:30:20Z",
+      "description": "Blender projects I vibe coded using coding agents",
+      "stars": 6,
+      "forks": 1,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": ""
     },
     {
       "repoName": "gpt-6-astra-blender-pelican-bicycle",
@@ -3052,7 +3851,7 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "uncertain",
-      "typeLabelVi": "Chưa rõ",
+      "typeLabel": "Uncertain",
       "typeConfidence": 0,
       "typeEvidence": [],
       "hasReadme": true,
@@ -3066,7 +3865,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/gpt-6-astra-blender-pelican-bicycle",
-      "pushedAt": "2026-09-05T16:31:49Z"
+      "pushedAt": "2026-09-05T16:31:49Z",
+      "description": "Use the already install /Applications/Blender to render a scene of a pelican riding a bicycle",
+      "stars": 5,
+      "forks": 3,
+      "openIssues": 0,
+      "license": null,
+      "archived": true,
+      "readmeExcerpt": "See Using coding agents with Blender on macOS for details of this project."
     },
     {
       "repoName": "chonkers-alert",
@@ -3079,10 +3885,10 @@
       "shape": "circle",
       "language": "Python",
       "typeId": "scheduled-scraper",
-      "typeLabelVi": "Cào dữ liệu theo lịch",
+      "typeLabel": "Scheduled scraper",
       "typeConfidence": 0.52,
       "typeEvidence": [
-        "Có file .github/workflows/scrape.yml"
+        "Has file .github/workflows/scrape.yml"
       ],
       "hasReadme": true,
       "topTerms": [
@@ -3095,7 +3901,14 @@
       "dependencies": [],
       "agentContributors": 0,
       "htmlUrl": "https://github.com/simonw/chonkers-alert",
-      "pushedAt": "2026-08-19T22:24:38Z"
+      "pushedAt": "2026-08-19T22:24:38Z",
+      "description": "Sightings of Chonkers",
+      "stars": 2,
+      "forks": 0,
+      "openIssues": 0,
+      "license": null,
+      "archived": false,
+      "readmeExcerpt": "chonkers alert Sightings of Chonkers — the very large Steller sea lion currently hanging out at Pier 39 in San Francisco — scraped from iNaturalist. Webpage : Atom feed : How it works A GitHub Actions workflow runs once daily at 22:15 UTC (and on push / manual dispatch) and: 1. Calls the iNaturalist API for Steller sea lion ( Eumetopias jubatus , taxon ) observations with inside the SF waterfront bounding box ( ). 2."
     }
   ],
   "clusters": [
@@ -3110,7 +3923,7 @@
         "naturalist",
         "feed"
       ],
-      "labelVi": "inaturalist, clumps, atom",
+      "label": "inaturalist, clumps, atom",
       "confidence": 0.4,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3145,7 +3958,7 @@
         "scrape",
         "scraper"
       ],
-      "labelVi": "scraping, hub, time",
+      "label": "scraping, hub, time",
       "confidence": 0.29,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3196,7 +4009,7 @@
         "script",
         "quick"
       ],
-      "labelVi": "web, assembly, pyodide",
+      "label": "web, assembly, pyodide",
       "confidence": 0.33,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3238,7 +4051,7 @@
         "api",
         "reasoning"
       ],
-      "labelVi": "llm, models, model",
+      "label": "llm, models, model",
       "confidence": 0.4,
       "keywordCoverage": 0.95,
       "keywordDocCounts": {
@@ -3289,7 +4102,7 @@
         "hub",
         "python"
       ],
-      "labelVi": "template, cookiecutter, creating",
+      "label": "template, cookiecutter, creating",
       "confidence": 0.42,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3332,7 +4145,7 @@
         "sql",
         "like"
       ],
-      "labelVi": "datasette, plugin, database",
+      "label": "datasette, plugin, database",
       "confidence": 0.33,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -3388,7 +4201,7 @@
         "pelican",
         "scene"
       ],
-      "labelVi": "blender, render, bicycle",
+      "label": "blender, render, bicycle",
       "confidence": 0.32,
       "keywordCoverage": 1,
       "keywordDocCounts": {
@@ -5584,8 +6397,8 @@
     {
       "id": "summary",
       "kind": "summary",
-      "titleVi": "Tóm tắt cấu trúc hồ sơ",
-      "descriptionVi": "Suy từ văn bản cho simonw: 25 repo về datasette, plugin, database, 20 repo về scraping, hub, time, 20 repo về llm, models, model.",
+      "title": "Profile structure summary",
+      "description": "Inferred from text for simonw: 25 repos on datasette, plugin, database, 20 repos on scraping, hub, time, 20 repos on llm, models, model.",
       "relatedRepos": [],
       "relatedClusterIds": [
         0,
@@ -5595,57 +6408,77 @@
         4,
         5,
         6
+      ],
+      "evidence": [
+        "datasette, plugin, database: 25 repos (33% confidence)",
+        "scraping, hub, time: 20 repos (29% confidence)",
+        "llm, models, model: 20 repos (40% confidence)"
       ]
     },
     {
       "id": "bridge-chonkers-alert",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: chonkers-alert",
-      "descriptionVi": "Nằm giữa chòm \"scraping, hub, time\" (0.242) và chòm \"inaturalist, clumps, atom\" (0.321).",
+      "title": "Bridge repo: chonkers-alert",
+      "description": "Sits between \"scraping, hub, time\" (0.242) and \"inaturalist, clumps, atom\" (0.321).",
       "relatedRepos": [
         "chonkers-alert"
       ],
       "relatedClusterIds": [
         1,
         0
+      ],
+      "evidence": [
+        "Primary similarity to \"scraping, hub, time\": 0.242",
+        "Secondary similarity to \"inaturalist, clumps, atom\": 0.321"
       ]
     },
     {
       "id": "bridge-datasette-atom",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: datasette-atom",
-      "descriptionVi": "Nằm giữa chòm \"datasette, plugin, database\" (0.225) và chòm \"inaturalist, clumps, atom\" (0.285).",
+      "title": "Bridge repo: datasette-atom",
+      "description": "Sits between \"datasette, plugin, database\" (0.225) and \"inaturalist, clumps, atom\" (0.285).",
       "relatedRepos": [
         "datasette-atom"
       ],
       "relatedClusterIds": [
         5,
         0
+      ],
+      "evidence": [
+        "Primary similarity to \"datasette, plugin, database\": 0.225",
+        "Secondary similarity to \"inaturalist, clumps, atom\": 0.285"
       ]
     },
     {
       "id": "bridge-datasette-lite",
       "kind": "bridge",
-      "titleVi": "Repo cầu nối: datasette-lite",
-      "descriptionVi": "Nằm giữa chòm \"web, assembly, pyodide\" (0.278) và chòm \"datasette, plugin, database\" (0.284).",
+      "title": "Bridge repo: datasette-lite",
+      "description": "Sits between \"web, assembly, pyodide\" (0.278) and \"datasette, plugin, database\" (0.284).",
       "relatedRepos": [
         "datasette-lite"
       ],
       "relatedClusterIds": [
         2,
         5
+      ],
+      "evidence": [
+        "Primary similarity to \"web, assembly, pyodide\": 0.278",
+        "Secondary similarity to \"datasette, plugin, database\": 0.284"
       ]
     },
     {
       "id": "dup-click-app-template-repository-python-lib-template-repository",
       "kind": "duplicate",
-      "titleVi": "Cặp repo rất gần nhau",
-      "descriptionVi": "click-app-template-repository và python-lib-template-repository có độ giống 0.798.",
+      "title": "Very similar repo pair",
+      "description": "click-app-template-repository and python-lib-template-repository share a similarity of 0.798.",
       "relatedRepos": [
         "click-app-template-repository",
         "python-lib-template-repository"
       ],
-      "relatedClusterIds": []
+      "relatedClusterIds": [],
+      "evidence": [
+        "Pairwise similarity: 0.798"
+      ]
     }
   ],
   "similarityMatrix": [
