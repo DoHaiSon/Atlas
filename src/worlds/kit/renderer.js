@@ -1,0 +1,781 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { QUALITY_TIERS } from "../contract.js";
+
+const TEXTURE_KEYS = Object.freeze([
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "aoMap",
+  "bumpMap",
+  "alphaMap",
+  "envMap",
+  "lightMap",
+  "displacementMap",
+]);
+
+/**
+ * Dispose all GPU resources inside a single Three.js material.
+ *
+ * Parameters
+ * ----------
+ * material
+ *     Three.js Material instance to dispose along with attached textures.
+ */
+function disposeMaterial(material) {
+  if (!material || typeof material !== "object") {
+    return;
+  }
+  for (const key of TEXTURE_KEYS) {
+    const tex = material[key];
+    if (tex && typeof tex.dispose === "function") {
+      tex.dispose();
+    }
+  }
+  if (typeof material.dispose === "function") {
+    material.dispose();
+  }
+}
+
+/**
+ * Recursively dispose geometries, materials, and textures under an Object3D.
+ *
+ * Parameters
+ * ----------
+ * root
+ *     Root Three.js Object3D subtree to release.
+ */
+export function disposeObject3D(root) {
+  if (!root || typeof root.traverse !== "function") {
+    return;
+  }
+  root.traverse((obj) => {
+    if (obj.geometry && typeof obj.geometry.dispose === "function") {
+      obj.geometry.dispose();
+    }
+    if (obj.material) {
+      if (Array.isArray(obj.material)) {
+        for (const mat of obj.material) {
+          disposeMaterial(mat);
+        }
+      } else {
+        disposeMaterial(obj.material);
+      }
+    }
+  });
+}
+
+/**
+ * Build renderer quality preset parameters for a named tier.
+ *
+ * Parameters
+ * ----------
+ * tier
+ *     Tier identifier from QUALITY_TIERS.
+ *
+ * Returns
+ * -------
+ * preset
+ *     Rendering configuration containing pixelRatio, shadowMapSize, shadows, and bloom.
+ */
+function getTierPreset(tier) {
+  const dpr =
+    typeof globalThis.devicePixelRatio === "number"
+      ? globalThis.devicePixelRatio
+      : 1;
+  switch (tier) {
+    case "low":
+      return {
+        pixelRatio: 1,
+        shadowMapSize: 512,
+        shadows: false,
+        bloom: false,
+        bloomStrength: 0,
+      };
+    case "high":
+      return {
+        pixelRatio: Math.min(dpr, 2),
+        shadowMapSize: 2048,
+        shadows: true,
+        bloom: true,
+        bloomStrength: 0.45,
+      };
+    case "medium":
+    default:
+      return {
+        pixelRatio: Math.min(dpr, 1.5),
+        shadowMapSize: 1024,
+        shadows: true,
+        bloom: true,
+        bloomStrength: 0.3,
+      };
+  }
+}
+
+/**
+ * Shared Three.js rendering host with postprocessing, quality tiers, and lifecycle guards.
+ */
+export class SharedRenderer {
+  /**
+   * Initialize the WebGL renderer, OrbitControls, composer, and browser listeners.
+   *
+   * Parameters
+   * ----------
+   * container
+   *     DOM element hosting the canvas.
+   * options
+   *     Optional settings including fov, near, far, exposure, tier, and shadows.
+   */
+  constructor(container, options = {}) {
+    this.container = container;
+    this.options = options;
+    this.scene = new THREE.Scene();
+
+    const initialSize = this.readContainerSize();
+    this.width = initialSize.width;
+    this.height = initialSize.height;
+
+    this.camera = new THREE.PerspectiveCamera(
+      options.fov ?? 48,
+      this.width / Math.max(1, this.height),
+      options.near ?? 0.1,
+      options.far ?? 450,
+    );
+    this.camera.position.set(0, 12, 22);
+
+    this.renderer = null;
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
+    this.controls = null;
+    this.fallbackCanvas = null;
+    this.fallback = false;
+    this.contextLost = false;
+    this.paused = false;
+    this.reducedMotion = false;
+    this.rafId = null;
+    this.lastTimestamp = 0;
+    this.elapsed = 0;
+    this.renderCallback = null;
+    this.tier = "medium";
+    this.bloomEnabled = true;
+    this.bloomStrengthOverride = null;
+    this.shadowLights = [];
+    this.needsRender = true;
+    this.resizeObserver = null;
+    this.motionQuery = null;
+
+    this.handleContextLost = this.onContextLost.bind(this);
+    this.handleContextRestored = this.onContextRestored.bind(this);
+    this.handleVisibilityChange = this.onVisibilityChange.bind(this);
+    this.handleWindowResize = this.onWindowResize.bind(this);
+    this.handleMotionChange = this.onMotionChange.bind(this);
+    this.handleControlsChange = () => {
+      this.needsRender = true;
+    };
+    this.animate = this.tick.bind(this);
+
+    this.setupMotionPreference();
+    this.setupRenderer();
+    this.setupListeners();
+
+    const initialTier =
+      options.tier && QUALITY_TIERS.includes(options.tier)
+        ? options.tier
+        : this.selectInitialTier();
+    this.setQualityTier(initialTier);
+  }
+
+  /**
+   * Measure the host container dimensions with safe positive defaults.
+   *
+   * Returns
+   * -------
+   * size
+   *     Object containing positive width and height in CSS pixels.
+   */
+  readContainerSize() {
+    const rect =
+      this.container && typeof this.container.getBoundingClientRect === "function"
+        ? this.container.getBoundingClientRect()
+        : null;
+    const width = rect && rect.width > 0 ? Math.floor(rect.width) : 800;
+    const height = rect && rect.height > 0 ? Math.floor(rect.height) : 500;
+    return { width, height };
+  }
+
+  /**
+   * Configure initial reduced-motion state from the browser media query.
+   */
+  setupMotionPreference() {
+    if (
+      typeof globalThis.window === "undefined" ||
+      typeof globalThis.window.matchMedia !== "function"
+    ) {
+      this.reducedMotion = false;
+      return;
+    }
+    try {
+      this.motionQuery = globalThis.window.matchMedia("(prefers-reduced-motion: reduce)");
+      this.reducedMotion = Boolean(this.motionQuery.matches);
+    } catch {
+      this.reducedMotion = false;
+    }
+  }
+
+  /**
+   * Create the WebGLRenderer, OrbitControls, and postprocessing pipeline.
+   *
+   * Falls back cleanly to a 2D placeholder canvas if WebGL is unavailable.
+   */
+  setupRenderer() {
+    if (typeof document === "undefined") {
+      this.fallback = true;
+      return;
+    }
+
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+        alpha: false,
+      });
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = this.options.exposure ?? 1.0;
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.setSize(this.width, this.height, false);
+
+      const canvas = this.renderer.domElement;
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.display = "block";
+      if (this.container && typeof this.container.appendChild === "function") {
+        this.container.appendChild(canvas);
+      }
+
+      this.controls = new OrbitControls(this.camera, canvas);
+      this.controls.enableDamping = true;
+      this.controls.dampingFactor = 0.06;
+      this.controls.minDistance = 3;
+      this.controls.maxDistance = 85;
+      this.controls.maxPolarAngle = Math.PI * 0.49;
+      this.controls.addEventListener("change", this.handleControlsChange);
+
+      this.composer = new EffectComposer(this.renderer);
+      this.renderPass = new RenderPass(this.scene, this.camera);
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(this.width, this.height),
+        0.3,
+        0.4,
+        0.55,
+      );
+      this.outputPass = new OutputPass();
+      this.composer.addPass(this.renderPass);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(this.outputPass);
+    } catch {
+      this.fallback = true;
+      this.renderer = null;
+      this.setupFallbackCanvas();
+    }
+  }
+
+  /**
+   * Create a minimal 2D canvas notice when WebGL context creation fails.
+   */
+  setupFallbackCanvas() {
+    if (
+      typeof document === "undefined" ||
+      !this.container ||
+      typeof this.container.appendChild !== "function"
+    ) {
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = this.width;
+    canvas.height = this.height;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.display = "block";
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#0b1220";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 18px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("WebGL view unavailable in this browser", canvas.width / 2, canvas.height / 2);
+    }
+    this.fallbackCanvas = canvas;
+    this.container.appendChild(canvas);
+  }
+
+  /**
+   * Run a lightweight warmup frame check to pick an appropriate initial quality tier.
+   *
+   * Returns
+   * -------
+   * tier
+   *     Selected tier string from QUALITY_TIERS.
+   */
+  selectInitialTier() {
+    if (this.fallback || !this.renderer) {
+      return "low";
+    }
+    if (this.reducedMotion) {
+      return "low";
+    }
+    try {
+      const start =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+      this.renderer.render(this.scene, this.camera);
+      const end =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+      const duration = end - start;
+      if (duration > 40) {
+        return "low";
+      }
+      const cores = globalThis.navigator?.hardwareConcurrency ?? 4;
+      if (duration < 10 && cores >= 6) {
+        return "high";
+      }
+    } catch {
+      return "low";
+    }
+    return "medium";
+  }
+
+  /**
+   * Attach resize, visibility, reduced-motion, and WebGL context event listeners.
+   */
+  setupListeners() {
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (this.renderer?.domElement) {
+      this.renderer.domElement.addEventListener("webglcontextlost", this.handleContextLost, false);
+      this.renderer.domElement.addEventListener(
+        "webglcontextrestored",
+        this.handleContextRestored,
+        false,
+      );
+    }
+    if (this.motionQuery) {
+      if (typeof this.motionQuery.addEventListener === "function") {
+        this.motionQuery.addEventListener("change", this.handleMotionChange);
+      } else if (typeof this.motionQuery.addListener === "function") {
+        this.motionQuery.addListener(this.handleMotionChange);
+      }
+    }
+    if (
+      typeof ResizeObserver !== "undefined" &&
+      this.container &&
+      typeof Element !== "undefined" &&
+      this.container instanceof Element
+    ) {
+      this.resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const rect = entry.contentRect;
+          if (rect.width > 0 && rect.height > 0) {
+            this.resize(Math.floor(rect.width), Math.floor(rect.height));
+          }
+        }
+      });
+      this.resizeObserver.observe(this.container);
+    } else if (typeof globalThis.window !== "undefined") {
+      globalThis.window.addEventListener("resize", this.handleWindowResize);
+    }
+  }
+
+  /**
+   * Handle WebGL context loss by suspending render calls.
+   *
+   * Parameters
+   * ----------
+   * event
+   *     WebGL context lost event.
+   */
+  onContextLost(event) {
+    if (event && typeof event.preventDefault === "function") {
+      event.preventDefault();
+    }
+    this.contextLost = true;
+  }
+
+  /**
+   * Handle WebGL context restoration by resizing and resuming rendering.
+   */
+  onContextRestored() {
+    this.contextLost = false;
+    const size = this.readContainerSize();
+    this.resize(size.width, size.height);
+    this.needsRender = true;
+  }
+
+  /**
+   * Pause animation updates while the browser tab is hidden.
+   */
+  onVisibilityChange() {
+    this.paused = typeof document !== "undefined" ? Boolean(document.hidden) : false;
+    if (!this.paused) {
+      this.lastTimestamp = 0;
+      this.needsRender = true;
+    }
+  }
+
+  /**
+   * React to system prefers-reduced-motion preference updates.
+   *
+   * Parameters
+   * ----------
+   * event
+   *     MediaQueryList change event.
+   */
+  onMotionChange(event) {
+    this.reducedMotion = Boolean(event?.matches);
+    this.needsRender = true;
+  }
+
+  /**
+   * Resize handler fallback when ResizeObserver is unavailable.
+   */
+  onWindowResize() {
+    const size = this.readContainerSize();
+    this.resize(size.width, size.height);
+  }
+
+  /**
+   * Track shadow-casting lights so quality changes can update shadow resolution.
+   *
+   * Parameters
+   * ----------
+   * light
+   *     Three.js Light whose shadow map size should track quality tier.
+   */
+  registerShadowLight(light) {
+    if (light && light.shadow && !this.shadowLights.includes(light)) {
+      this.shadowLights.push(light);
+      const preset = getTierPreset(this.tier);
+      light.castShadow = preset.shadows;
+      light.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+    }
+  }
+
+  /**
+   * Apply one of the canonical quality tiers to renderer and postprocessing.
+   *
+   * Parameters
+   * ----------
+   * tier
+   *     Tier name from QUALITY_TIERS ("low", "medium", or "high").
+   */
+  setQualityTier(tier) {
+    const safeTier = QUALITY_TIERS.includes(tier) ? tier : "medium";
+    this.tier = safeTier;
+    const preset = getTierPreset(safeTier);
+    this.bloomEnabled = preset.bloom;
+
+    if (!this.fallback && this.renderer) {
+      this.renderer.setPixelRatio(preset.pixelRatio);
+      this.renderer.shadowMap.enabled = preset.shadows;
+      this.renderer.setSize(this.width, this.height, false);
+
+      if (this.bloomPass) {
+        this.bloomPass.enabled = preset.bloom;
+        const strength =
+          this.bloomStrengthOverride !== null
+            ? this.bloomStrengthOverride
+            : preset.bloomStrength;
+        this.bloomPass.strength = preset.bloom ? strength : 0;
+      }
+
+      if (this.composer) {
+        this.composer.setPixelRatio(preset.pixelRatio);
+        this.composer.setSize(this.width, this.height);
+      }
+
+      for (const light of this.shadowLights) {
+        light.castShadow = preset.shadows;
+        if (light.shadow) {
+          light.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+          if (light.shadow.map) {
+            light.shadow.map.dispose();
+            light.shadow.map = null;
+          }
+        }
+      }
+    }
+    this.needsRender = true;
+  }
+
+  /**
+   * Tune bloom intensity, radius, and threshold for the active world mood.
+   *
+   * Parameters
+   * ----------
+   * options
+   *     Object containing optional strength, radius, and threshold floats.
+   */
+  setBloomOptions({ strength, radius, threshold } = {}) {
+    if (typeof strength === "number") {
+      this.bloomStrengthOverride = Math.max(0, strength);
+    }
+    if (this.bloomPass) {
+      if (typeof radius === "number") {
+        this.bloomPass.radius = radius;
+      }
+      if (typeof threshold === "number") {
+        this.bloomPass.threshold = threshold;
+      }
+      if (this.bloomEnabled && this.bloomStrengthOverride !== null) {
+        this.bloomPass.strength = this.bloomStrengthOverride;
+      }
+    }
+    this.needsRender = true;
+  }
+
+  /**
+   * Reset scene contents and shadow light tracking before mounting a new world.
+   */
+  clearScene() {
+    this.shadowLights = [];
+    this.bloomStrengthOverride = null;
+    while (this.scene.children.length > 0) {
+      const child = this.scene.children[0];
+      this.scene.remove(child);
+      disposeObject3D(child);
+    }
+    this.scene.fog = null;
+    this.scene.background = null;
+    this.needsRender = true;
+  }
+
+  /**
+   * Update camera aspect ratio, renderer dimensions, and composer targets.
+   *
+   * Parameters
+   * ----------
+   * width
+   *     New viewport width in CSS pixels.
+   * height
+   *     New viewport height in CSS pixels.
+   */
+  resize(width, height) {
+    const safeWidth = Math.max(1, Math.floor(width));
+    const safeHeight = Math.max(1, Math.floor(height));
+    this.width = safeWidth;
+    this.height = safeHeight;
+
+    this.camera.aspect = safeWidth / safeHeight;
+    this.camera.updateProjectionMatrix();
+
+    if (!this.fallback && this.renderer) {
+      this.renderer.setSize(safeWidth, safeHeight, false);
+      if (this.composer) {
+        this.composer.setSize(safeWidth, safeHeight);
+      }
+      if (this.bloomPass) {
+        this.bloomPass.setSize(safeWidth, safeHeight);
+      }
+    } else if (this.fallbackCanvas) {
+      this.fallbackCanvas.width = safeWidth;
+      this.fallbackCanvas.height = safeHeight;
+    }
+    this.needsRender = true;
+  }
+
+  /**
+   * Register the per-frame update callback invoked before rendering.
+   *
+   * Parameters
+   * ----------
+   * fn
+   *     Callback receiving delta time in seconds and total elapsed seconds.
+   */
+  setRenderCallback(fn) {
+    this.renderCallback = typeof fn === "function" ? fn : null;
+  }
+
+  /**
+   * Render a single frame using either the postprocessing composer or direct pass.
+   */
+  renderOnce() {
+    if (this.fallback || this.contextLost || !this.renderer) {
+      return;
+    }
+    if (this.bloomEnabled && this.composer && this.bloomPass?.strength > 0) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+    this.needsRender = false;
+  }
+
+  /**
+   * Animation frame handler invoking scene updates and rendering.
+   *
+   * Parameters
+   * ----------
+   * timestamp
+   *     High-resolution frame timestamp provided by requestAnimationFrame.
+   */
+  tick(timestamp) {
+    this.rafId = globalThis.requestAnimationFrame(this.animate);
+    if (this.paused || this.contextLost || this.fallback) {
+      return;
+    }
+    const now = typeof timestamp === "number" ? timestamp : performance.now();
+    const rawDt = this.lastTimestamp > 0 ? (now - this.lastTimestamp) / 1000 : 1 / 60;
+    this.lastTimestamp = now;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+    if (!this.reducedMotion) {
+      this.elapsed += dt;
+    }
+
+    if (this.controls) {
+      this.controls.update();
+    }
+    if (this.renderCallback) {
+      this.renderCallback(this.reducedMotion ? 0 : dt, this.elapsed);
+    }
+
+    if (!this.reducedMotion || this.needsRender) {
+      this.renderOnce();
+    }
+  }
+
+  /**
+   * Start the animation loop if not already running.
+   */
+  start() {
+    if (
+      this.rafId !== null ||
+      this.fallback ||
+      typeof globalThis.requestAnimationFrame !== "function"
+    ) {
+      return;
+    }
+    this.lastTimestamp = 0;
+    this.needsRender = true;
+    this.rafId = globalThis.requestAnimationFrame(this.animate);
+  }
+
+  /**
+   * Stop the animation loop.
+   */
+  stop() {
+    if (
+      this.rafId !== null &&
+      typeof globalThis.cancelAnimationFrame === "function"
+    ) {
+      globalThis.cancelAnimationFrame(this.rafId);
+    }
+    this.rafId = null;
+  }
+
+  /**
+   * Return current rendering statistics and quality tier.
+   *
+   * Returns
+   * -------
+   * stats
+   *     Object containing drawCalls, triangles, geometries, textures, and tier.
+   */
+  getStats() {
+    if (this.fallback || !this.renderer?.info) {
+      return {
+        drawCalls: 0,
+        triangles: 0,
+        geometries: 0,
+        textures: 0,
+        tier: this.tier,
+      };
+    }
+    const { render, memory } = this.renderer.info;
+    return {
+      drawCalls: render?.calls ?? 0,
+      triangles: render?.triangles ?? 0,
+      geometries: memory?.geometries ?? 0,
+      textures: memory?.textures ?? 0,
+      tier: this.tier,
+    };
+  }
+
+  /**
+   * Release listeners, postprocessing passes, scene GPU buffers, and DOM canvas.
+   */
+  dispose() {
+    this.stop();
+    this.renderCallback = null;
+
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (typeof globalThis.window !== "undefined") {
+      globalThis.window.removeEventListener("resize", this.handleWindowResize);
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    if (this.motionQuery) {
+      if (typeof this.motionQuery.removeEventListener === "function") {
+        this.motionQuery.removeEventListener("change", this.handleMotionChange);
+      } else if (typeof this.motionQuery.removeListener === "function") {
+        this.motionQuery.removeListener(this.handleMotionChange);
+      }
+      this.motionQuery = null;
+    }
+
+    if (this.controls) {
+      this.controls.removeEventListener("change", this.handleControlsChange);
+      this.controls.dispose();
+      this.controls = null;
+    }
+
+    this.clearScene();
+
+    if (this.composer) {
+      if (typeof this.composer.dispose === "function") {
+        this.composer.dispose();
+      }
+      this.composer = null;
+      this.renderPass = null;
+      this.bloomPass = null;
+      this.outputPass = null;
+    }
+
+    if (this.renderer) {
+      const canvas = this.renderer.domElement;
+      if (canvas) {
+        canvas.removeEventListener("webglcontextlost", this.handleContextLost, false);
+        canvas.removeEventListener(
+          "webglcontextrestored",
+          this.handleContextRestored,
+          false,
+        );
+        if (canvas.parentNode) {
+          canvas.parentNode.removeChild(canvas);
+        }
+      }
+      this.renderer.dispose();
+      this.renderer = null;
+    }
+
+    if (this.fallbackCanvas && this.fallbackCanvas.parentNode) {
+      this.fallbackCanvas.parentNode.removeChild(this.fallbackCanvas);
+      this.fallbackCanvas = null;
+    }
+  }
+}
