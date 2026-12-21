@@ -1,8 +1,49 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ZONING_STYLE } from "./style.js";
 import { disposeObject3D } from "../kit/renderer.js";
 
 let state = null;
+
+const TYPE_TO_ARCHETYPE = Object.freeze({
+  "web-app": "plaza",
+  "api-backend": "plaza",
+  "desktop-app": "plaza",
+  "game-or-demo": "plaza",
+  "profile-readme": "plaza",
+  "paper-code": "campus",
+  "learning-impl": "campus",
+  "notebook-experiments": "campus",
+  "course-materials": "campus",
+  "book-or-notes": "campus",
+  "cli-tool": "workshop",
+  library: "workshop",
+  plugin: "workshop",
+  "scheduled-scraper": "workshop",
+  "bot-automation": "workshop",
+  "iac-devops": "workshop",
+  "ci-action": "workshop",
+  "benchmark-eval": "workshop",
+  dataset: "archive",
+  template: "archive",
+  "dotfiles-config": "archive",
+  uncertain: "archive",
+});
+
+const SHAPE_TO_ARCHETYPE = Object.freeze({
+  circle: "plaza",
+  square: "campus",
+  triangle: "campus",
+  diamond: "archive",
+  ring: "archive",
+});
+
+const REUSABLE_MAT4 = new THREE.Matrix4();
+const REUSABLE_POS = new THREE.Vector3();
+const REUSABLE_QUAT = new THREE.Quaternion();
+const REUSABLE_SCALE = new THREE.Vector3();
+const REUSABLE_EULER = new THREE.Euler();
+const REUSABLE_COLOR = new THREE.Color();
 
 /**
  * Convert a numeric or hexadecimal seed value into an unsigned 32-bit integer.
@@ -54,94 +95,2665 @@ function createRng(seedInt) {
 }
 
 /**
- * Build the sunlit meadow baseplate, central civic plaza, avenues, and street trees.
+ * Clamp a numeric value into the inclusive interval [min, max].
  *
  * Parameters
  * ----------
- * buildTree
- *     Procedural tree builder from the shared WorldKit.
- * rng
- *     Deterministic random generator for tree scale variation.
+ * value
+ *     Input number.
+ * min
+ *     Lower inclusive bound.
+ * max
+ *     Upper inclusive bound.
  *
  * Returns
  * -------
- * cityBase
- *     Three.js Group containing ground slab, roads, stripes, and park trees.
+ * clamped
+ *     Bounded value.
  */
-function buildCityBase(buildTree, rng) {
-  const base = new THREE.Group();
-  base.name = "zoning-base";
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
 
-  const meadow = new THREE.Mesh(
-    new THREE.BoxGeometry(44, 0.8, 44),
+/**
+ * Wrap an angular difference into [-PI, PI].
+ *
+ * Parameters
+ * ----------
+ * angle
+ *     Angle in radians.
+ *
+ * Returns
+ * -------
+ * wrapped
+ *     Equivalent angle within [-PI, PI].
+ */
+function normalizeAngle(angle) {
+  let result = angle;
+  while (result > Math.PI) result -= Math.PI * 2;
+  while (result < -Math.PI) result += Math.PI * 2;
+  return result;
+}
+
+/**
+ * Construct a normalized non-indexed geometry carrying a constant vertex color.
+ *
+ * Parameters
+ * ----------
+ * sourceGeo
+ *     Input BufferGeometry to clone and transform.
+ * colorInput
+ *     Hex string, integer, or THREE.Color applied uniformly to vertices.
+ * matrix
+ *     Optional THREE.Matrix4 baked into vertex positions and normals.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Normalized non-indexed BufferGeometry with position, normal, and color attributes.
+ */
+function bakeColoredGeometry(sourceGeo, colorInput, matrix = null) {
+  const geo = sourceGeo.index ? sourceGeo.toNonIndexed() : sourceGeo.clone();
+  if (matrix) {
+    geo.applyMatrix4(matrix);
+  }
+  geo.deleteAttribute("uv");
+  geo.deleteAttribute("uv1");
+  geo.deleteAttribute("tangent");
+  if (!geo.getAttribute("normal")) {
+    geo.computeVertexNormals();
+  }
+  const posAttr = geo.getAttribute("position");
+  const count = posAttr.count;
+  const col = colorInput instanceof THREE.Color ? colorInput : REUSABLE_COLOR.set(colorInput);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/**
+ * Merge a list of normalized colored BufferGeometries and dispose intermediates.
+ *
+ * Parameters
+ * ----------
+ * geos
+ *     Array of normalized BufferGeometry items carrying position, normal, and color.
+ *
+ * Returns
+ * -------
+ * merged
+ *     Combined BufferGeometry or null when the input list is empty.
+ */
+function safeMergeGeometries(geos) {
+  if (!geos || geos.length === 0) {
+    return null;
+  }
+  const merged = geos.length === 1 ? geos[0].clone() : mergeGeometries(geos, false);
+  for (const geo of geos) {
+    geo.dispose();
+  }
+  return merged;
+}
+
+/**
+ * Merge colored geometry items while preserving an existing source pool when requested.
+ *
+ * Parameters
+ * ----------
+ * geos
+ *     Array of normalized BufferGeometry objects to combine without disposing inputs.
+ *
+ * Returns
+ * -------
+ * merged
+ *     Combined BufferGeometry or null when no geometries are supplied.
+ */
+function mergeWithoutDispose(geos) {
+  if (!geos || geos.length === 0) {
+    return null;
+  }
+  if (geos.length === 1) {
+    return geos[0].clone();
+  }
+  return mergeGeometries(geos, false);
+}
+
+/**
+ * Create a collector that gathers geometry batches for vertex-colored merging.
+ *
+ * Returns
+ * -------
+ * collector
+ *     Helper object with addBox, addCylinder, addCone, addGeo, addEdges, and lists.
+ */
+function createBatchCollector() {
+  const solid = [];
+  const accent = [];
+  const windowsActive = [];
+  const windowsDormant = [];
+  const edges = [];
+
+  /**
+   * Append a transformed box geometry to a chosen batch array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array (solid, accent, windowsActive, or windowsDormant).
+   * width
+   *     Box size along X.
+   * height
+   *     Box size along Y.
+   * depth
+   *     Box size along Z.
+   * x
+   *     Center X coordinate.
+   * y
+   *     Center Y coordinate.
+   * z
+   *     Center Z coordinate.
+   * color
+   *     Hex string or THREE.Color.
+   * rotX
+   *     Optional rotation around X in radians.
+   * rotY
+   *     Optional rotation around Y in radians.
+   * rotZ
+   *     Optional rotation around Z in radians.
+   * withEdges
+   *     True to append crisp dark outline segments for this box.
+   */
+  const addBox = (
+    target,
+    width,
+    height,
+    depth,
+    x,
+    y,
+    z,
+    color,
+    rotX = 0,
+    rotY = 0,
+    rotZ = 0,
+    withEdges = false,
+  ) => {
+    const raw = new THREE.BoxGeometry(width, height, depth);
+    REUSABLE_EULER.set(rotX, rotY, rotZ);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    if (withEdges) {
+      const edgeGeo = new THREE.EdgesGeometry(raw, 28);
+      edgeGeo.applyMatrix4(REUSABLE_MAT4);
+      edges.push(edgeGeo);
+    }
+    raw.dispose();
+  };
+
+  /**
+   * Append a transformed cylinder geometry to a chosen batch array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array.
+   * radiusTop
+   *     Top cylinder radius.
+   * radiusBottom
+   *     Bottom cylinder radius.
+   * height
+   *     Cylinder height.
+   * radialSegments
+   *     Number of faceted sides around the circumference.
+   * x
+   *     Center X coordinate.
+   * y
+   *     Center Y coordinate.
+   * z
+   *     Center Z coordinate.
+   * color
+   *     Hex string or THREE.Color.
+   * rotX
+   *     Optional rotation around X in radians.
+   * rotY
+   *     Optional rotation around Y in radians.
+   * rotZ
+   *     Optional rotation around Z in radians.
+   */
+  const addCylinder = (
+    target,
+    radiusTop,
+    radiusBottom,
+    height,
+    radialSegments,
+    x,
+    y,
+    z,
+    color,
+    rotX = 0,
+    rotY = 0,
+    rotZ = 0,
+  ) => {
+    const raw = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, radialSegments);
+    REUSABLE_EULER.set(rotX, rotY, rotZ);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    raw.dispose();
+  };
+
+  /**
+   * Append a transformed cone geometry to a chosen batch array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array.
+   * radius
+   *     Base radius of the cone.
+   * height
+   *     Cone height.
+   * radialSegments
+   *     Facet count around the cone base.
+   * x
+   *     Center X coordinate.
+   * y
+   *     Center Y coordinate.
+   * z
+   *     Center Z coordinate.
+   * color
+   *     Hex string or THREE.Color.
+   * rotY
+   *     Optional rotation around Y in radians.
+   */
+  const addCone = (target, radius, height, radialSegments, x, y, z, color, rotY = 0) => {
+    const raw = new THREE.ConeGeometry(radius, height, radialSegments);
+    REUSABLE_EULER.set(0, rotY, 0);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    raw.dispose();
+  };
+
+  /**
+   * Append an arbitrary BufferGeometry transformed by position, rotation, and scale.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array.
+   * raw
+   *     Source BufferGeometry (disposed by caller if needed).
+   * color
+   *     Hex string or THREE.Color.
+   * matrix
+   *     Transform matrix baked into vertices.
+   */
+  const addGeo = (target, raw, color, matrix) => {
+    target.push(bakeColoredGeometry(raw, color, matrix));
+  };
+
+  /**
+   * Append edge line segments for an already-transformed BufferGeometry.
+   *
+   * Parameters
+   * ----------
+   * raw
+   *     Source BufferGeometry.
+   * matrix
+   *     World-space transform applied to extracted edges.
+   * thresholdAngle
+   *     Edge crease angle in degrees.
+   */
+  const addEdges = (raw, matrix, thresholdAngle = 28) => {
+    const edgeGeo = new THREE.EdgesGeometry(raw, thresholdAngle);
+    if (matrix) {
+      edgeGeo.applyMatrix4(matrix);
+    }
+    edges.push(edgeGeo);
+  };
+
+  return {
+    solid,
+    accent,
+    windowsActive,
+    windowsDormant,
+    edges,
+    addBox,
+    addCylinder,
+    addCone,
+    addGeo,
+    addEdges,
+  };
+}
+
+/**
+ * Resolve a cluster's architectural district archetype from dormancy and repo kinds.
+ *
+ * Parameters
+ * ----------
+ * cluster
+ *     Cluster record from atlas.clusters.
+ * clusterNodes
+ *     Array of atlas nodes assigned to this cluster.
+ *
+ * Returns
+ * -------
+ * archetype
+ *     One of "plaza", "campus", "workshop", "archive", or "museum".
+ */
+function resolveDistrictArchetype(cluster, clusterNodes) {
+  const allDormant =
+    clusterNodes.length > 0 &&
+    clusterNodes.every((n) => Boolean(n.archived) || (n.brightness ?? 1) < 0.12);
+  if (cluster?.isDormant || allDormant) {
+    return "museum";
+  }
+
+  const votes = { plaza: 0, campus: 0, workshop: 0, archive: 0 };
+  for (const node of clusterNodes) {
+    const typeId = node.typeId;
+    if (typeId && TYPE_TO_ARCHETYPE[typeId]) {
+      const target = TYPE_TO_ARCHETYPE[typeId];
+      votes[target] += typeId === "uncertain" ? 0.5 : 1.5;
+    } else if (node.shape && SHAPE_TO_ARCHETYPE[node.shape]) {
+      votes[SHAPE_TO_ARCHETYPE[node.shape]] += 0.8;
+    } else {
+      votes.archive += 0.4;
+    }
+  }
+
+  let best = "archive";
+  let bestScore = -1;
+  for (const key of ["campus", "workshop", "plaza", "archive"]) {
+    if (votes[key] > bestScore) {
+      bestScore = votes[key];
+      best = key;
+    }
+  }
+  return best;
+}
+
+/**
+ * Compute building dimensions from repo size, stars prominence, and bridge status.
+ *
+ * Parameters
+ * ----------
+ * node
+ *     Repository node object from atlas.nodes.
+ * archetype
+ *     District archetype string for subtle architectural proportion tuning.
+ * isBridge
+ *     True when the repo bridges two semantic clusters.
+ * isDormant
+ *     True when the repo or its district is dormant/archived.
+ * rng
+ *     Deterministic pseudo-random generator for minor footprint variation.
+ *
+ * Returns
+ * -------
+ * metrics
+ *     Object with width, height, depth, and prominence score.
+ */
+function computeBuildingDimensions(node, archetype, isBridge, isDormant, rng) {
+  const sizeVal = clamp(Number(node.size ?? 7), 1, 18);
+  const starsVal = Math.max(0, Number(node.stars ?? 0));
+  const starBoost = Math.log1p(starsVal) * 0.42;
+  const sizeHeight = 1.2 + Math.pow(sizeVal / 12, 1.15) * 4.4;
+  const bridgeBoost = isBridge ? 0.55 : 0;
+  const dormantScale = isDormant ? 0.72 : 1.0;
+  const height = clamp((sizeHeight + starBoost + bridgeBoost) * dormantScale, 1.35, 11.2);
+
+  const baseFoot = clamp(1.18 + (sizeVal - 3) * 0.085 + (isBridge ? 0.32 : 0), 1.18, 2.55);
+  let widthFactor = 0.94 + rng() * 0.22;
+  let depthFactor = 0.94 + rng() * 0.22;
+  if (archetype === "archive" || archetype === "museum") {
+    widthFactor *= 1.1;
+    depthFactor *= 0.98;
+  } else if (archetype === "workshop") {
+    widthFactor *= 1.08;
+    depthFactor *= 1.06;
+  }
+
+  return {
+    width: +(baseFoot * widthFactor).toFixed(3),
+    depth: +(baseFoot * depthFactor).toFixed(3),
+    height: +height.toFixed(3),
+    prominence: sizeVal + starBoost * 2.5 + (isBridge ? 4 : 0),
+  };
+}
+
+/**
+ * Group atlas nodes into district descriptors and compute non-overlapping pad layouts.
+ *
+ * Parameters
+ * ----------
+ * atlas
+ *     Input AtlasData object.
+ * bridgeMap
+ *     Map of repoName to bridge metadata entries.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * layout
+ *     Object with districts array, nodePlacements array, and cityBounds object.
+ */
+function computeCityLayout(atlas, bridgeMap, rng) {
+  const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
+  const rawClusters = Array.isArray(atlas?.clusters) ? atlas.clusters : [];
+  const clusterById = new Map();
+  for (const cluster of rawClusters) {
+    clusterById.set(cluster.id, cluster);
+  }
+
+  const grouped = new Map();
+  for (const cluster of rawClusters) {
+    grouped.set(cluster.id, []);
+  }
+  for (const node of nodes) {
+    const cid = clusterById.has(node.clusterId) ? node.clusterId : -1;
+    if (!grouped.has(cid)) {
+      grouped.set(cid, []);
+    }
+    grouped.get(cid).push(node);
+  }
+
+  const districts = [];
+  const orderedIds = [...grouped.keys()].sort((a, b) => a - b);
+  orderedIds.forEach((cid, idx) => {
+    const clusterNodes = grouped.get(cid);
+    if (!clusterNodes || clusterNodes.length === 0) {
+      return;
+    }
+    const cluster = clusterById.get(cid) ?? {
+      id: cid,
+      label: cid === -1 ? "Outskirts" : `District ${cid + 1}`,
+      repoNames: clusterNodes.map((n) => n.repoName),
+      centroid: { x: 0, y: 0 },
+      isDormant: false,
+    };
+    const archetype = resolveDistrictArchetype(cluster, clusterNodes);
+    const theme = ZONING_STYLE.districts[archetype] ?? ZONING_STYLE.districts.archive;
+    const isDormant = archetype === "museum";
+
+    const avgBrightness =
+      clusterNodes.reduce((sum, n) => sum + clamp(Number(n.brightness ?? 0.5), 0, 1), 0) /
+      clusterNodes.length;
+    const recency = isDormant ? Math.min(avgBrightness, 0.14) : avgBrightness;
+
+    const sized = clusterNodes.map((node) => {
+      const isBridge = bridgeMap.has(node.repoName);
+      const repoDormant = isDormant || Boolean(node.archived) || (node.brightness ?? 1) < 0.12;
+      const dims = computeBuildingDimensions(node, archetype, isBridge, repoDormant, rng);
+      return {
+        node,
+        isBridge,
+        bridgeMeta: bridgeMap.get(node.repoName) ?? null,
+        isDormant: repoDormant,
+        ...dims,
+      };
+    });
+
+    sized.sort((a, b) => b.prominence - a.prominence);
+
+    const n = sized.length;
+    const addFeatureSlot =
+      n >= 4 && (archetype === "plaza" || archetype === "campus" || archetype === "museum");
+    const totalSlots = addFeatureSlot ? n + 1 : n;
+    const cols = Math.max(1, Math.ceil(Math.sqrt(totalSlots * 1.15)));
+    const rows = Math.max(1, Math.ceil(totalSlots / cols));
+
+    const maxFootX = Math.max(...sized.map((s) => s.width), 1.4);
+    const maxFootZ = Math.max(...sized.map((s) => s.depth), 1.4);
+    const cellX = clamp(maxFootX + 0.85, 2.55, 3.35);
+    const cellZ = clamp(maxFootZ + 0.85, 2.55, 3.35);
+    const margin = 2.0 + (n >= 12 ? 0.5 : 0.25);
+    const padWidth = cols * cellX + margin * 2;
+    const padDepth = rows * cellZ + margin * 2;
+
+    const cxRaw = Number(cluster.centroid?.x ?? 0);
+    const cyRaw = Number(cluster.centroid?.y ?? 0);
+    const spreadAngle = (idx / Math.max(1, orderedIds.length)) * Math.PI * 2 + 0.45;
+    const baseRadius = 11.5 + orderedIds.length * 1.15;
+    const seedX = cxRaw * 20 + Math.cos(spreadAngle) * (Math.hypot(cxRaw, cyRaw) < 0.25 ? baseRadius * 0.72 : baseRadius * 0.35);
+    const seedZ = cyRaw * 20 + Math.sin(spreadAngle) * (Math.hypot(cxRaw, cyRaw) < 0.25 ? baseRadius * 0.72 : baseRadius * 0.35);
+
+    districts.push({
+      id: cid,
+      cluster,
+      archetype,
+      theme,
+      isDormant,
+      recency,
+      elevation: theme.elevation,
+      padWidth,
+      padDepth,
+      x: seedX,
+      z: seedZ,
+      cols,
+      rows,
+      cellX,
+      cellZ,
+      addFeatureSlot,
+      featurePos: { x: 0, z: 0 },
+      buildings: sized,
+      repoCount: n,
+      maxBuildingHeight: Math.max(...sized.map((s) => s.height), 2),
+    });
+  });
+
+  const minGap = 6.0;
+  for (let iter = 0; iter < 150; iter += 1) {
+    for (let i = 0; i < districts.length; i += 1) {
+      for (let j = i + 1; j < districts.length; j += 1) {
+        const a = districts[i];
+        const b = districts[j];
+        const reqX = (a.padWidth + b.padWidth) * 0.5 + minGap;
+        const reqZ = (a.padDepth + b.padDepth) * 0.5 + minGap;
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        if (Math.abs(dx) < 0.01 && Math.abs(dz) < 0.01) {
+          dx = (j - i) * 0.5;
+          dz = ((i + j) % 2 === 0 ? 1 : -1) * 0.5;
+        }
+        const overlapX = reqX - Math.abs(dx);
+        const overlapZ = reqZ - Math.abs(dz);
+        if (overlapX > 0 && overlapZ > 0) {
+          if (overlapX < overlapZ) {
+            const push = (dx >= 0 ? 1 : -1) * (overlapX * 0.52);
+            a.x -= push;
+            b.x += push;
+          } else {
+            const push = (dz >= 0 ? 1 : -1) * (overlapZ * 0.52);
+            a.z -= push;
+            b.z += push;
+          }
+        }
+      }
+    }
+    for (const d of districts) {
+      d.x *= 0.992;
+      d.z *= 0.992;
+    }
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const d of districts) {
+    minX = Math.min(minX, d.x - d.padWidth * 0.5);
+    maxX = Math.max(maxX, d.x + d.padWidth * 0.5);
+    minZ = Math.min(minZ, d.z - d.padDepth * 0.5);
+    maxZ = Math.max(maxZ, d.z + d.padDepth * 0.5);
+  }
+
+  const offsetX = districts.length > 0 ? (minX + maxX) * 0.5 : 0;
+  const offsetZ = districts.length > 0 ? (minZ + maxZ) * 0.5 : 0;
+  for (const d of districts) {
+    d.x = +(d.x - offsetX).toFixed(3);
+    d.z = +(d.z - offsetZ).toFixed(3);
+  }
+
+  const districtById = new Map();
+  for (const d of districts) {
+    districtById.set(d.id, d);
+  }
+
+  const nodePlacements = [];
+  for (const d of districts) {
+    const slots = [];
+    const midCol = (d.cols - 1) * 0.5;
+    const midRow = (d.rows - 1) * 0.5;
+    for (let r = 0; r < d.rows; r += 1) {
+      for (let c = 0; c < d.cols; c += 1) {
+        const lx = (c - midCol) * d.cellX;
+        const lz = (r - midRow) * d.cellZ;
+        slots.push({
+          x: d.x + lx,
+          z: d.z + lz,
+          lx,
+          lz,
+          distCenter: Math.hypot(lx, lz),
+          taken: false,
+        });
+      }
+    }
+
+    if (d.addFeatureSlot && slots.length > d.buildings.length) {
+      slots.sort((a, b) => a.distCenter - b.distCenter);
+      const centerSlot = slots[0];
+      centerSlot.taken = true;
+      d.featurePos = { x: centerSlot.x, z: centerSlot.z };
+    } else {
+      d.featurePos = {
+        x: d.x,
+        z: d.z + d.padDepth * 0.5 - 1.15,
+      };
+    }
+
+    const freeSlots = slots.filter((s) => !s.taken);
+    for (const b of d.buildings) {
+      const avail = freeSlots.filter((s) => !s.taken);
+      if (avail.length === 0) break;
+      let chosen = avail[0];
+
+      if (b.isBridge && b.bridgeMeta) {
+        const partner = districtById.get(b.bridgeMeta.secondaryClusterId);
+        if (partner) {
+          let bestDist = Infinity;
+          for (const slot of avail) {
+            const dist = Math.hypot(partner.x - slot.x, partner.z - slot.z);
+            if (dist < bestDist) {
+              bestDist = dist;
+              chosen = slot;
+            }
+          }
+        }
+      } else {
+        let bestDist = Infinity;
+        for (const slot of avail) {
+          if (slot.distCenter < bestDist) {
+            bestDist = slot.distCenter;
+            chosen = slot;
+          }
+        }
+      }
+
+      chosen.taken = true;
+      const placed = {
+        ...b,
+        districtId: d.id,
+        archetype: d.archetype,
+        districtElevation: d.elevation,
+        x: +chosen.x.toFixed(3),
+        z: +chosen.z.toFixed(3),
+        y: d.elevation,
+      };
+      nodePlacements.push(placed);
+      b.x = placed.x;
+      b.z = placed.z;
+      b.y = placed.y;
+    }
+  }
+
+  let halfSpanX = 24;
+  let halfSpanZ = 24;
+  if (districts.length > 0) {
+    halfSpanX = Math.max(...districts.map((d) => Math.abs(d.x) + d.padWidth * 0.5)) + 9.5;
+    halfSpanZ = Math.max(...districts.map((d) => Math.abs(d.z) + d.padDepth * 0.5)) + 9.5;
+  }
+  const terrainHalf = clamp(Math.max(halfSpanX, halfSpanZ), 24, 42);
+
+  return {
+    districts,
+    districtById,
+    nodePlacements,
+    terrainHalf,
+  };
+}
+
+/**
+ * Compute an affinity score matrix between district pairs using similarity and dependencies.
+ *
+ * Parameters
+ * ----------
+ * atlas
+ *     AtlasData object containing optional similarityMatrix and dependencyEdges.
+ * districts
+ *     District array from computeCityLayout.
+ *
+ * Returns
+ * -------
+ * affinity
+ *     Map keyed by "a:b" (a < b) storing normalized similarity weight in [0, 1].
+ */
+function computeClusterAffinity(atlas, districts) {
+  const affinity = new Map();
+  const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
+  const sim = atlas?.similarityMatrix;
+  const nodeClusterByIndex = new Map();
+  const nodeClusterByName = new Map();
+  nodes.forEach((n, idx) => {
+    nodeClusterByIndex.set(idx, n.clusterId);
+    nodeClusterByName.set(n.repoName, n.clusterId);
+  });
+
+  const sums = new Map();
+  const counts = new Map();
+
+  if (Array.isArray(sim) && sim.length === nodes.length) {
+    for (let i = 0; i < nodes.length; i += 1) {
+      const ca = nodeClusterByIndex.get(i);
+      const row = sim[i];
+      if (!Array.isArray(row)) continue;
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        const cb = nodeClusterByIndex.get(j);
+        if (ca === cb) continue;
+        const key = ca < cb ? `${ca}:${cb}` : `${cb}:${ca}`;
+        const val = Math.max(0, Number(row[j] ?? 0));
+        sums.set(key, (sums.get(key) ?? 0) + val);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+
+  const depBoost = new Map();
+  for (const edge of atlas?.dependencyEdges ?? []) {
+    const ca = nodeClusterByName.get(edge.source ?? edge.from);
+    const cb = nodeClusterByName.get(edge.target ?? edge.to);
+    if (ca === undefined || cb === undefined || ca === cb) continue;
+    const key = ca < cb ? `${ca}:${cb}` : `${cb}:${ca}`;
+    depBoost.set(key, (depBoost.get(key) ?? 0) + 1);
+  }
+
+  for (let i = 0; i < districts.length; i += 1) {
+    for (let j = i + 1; j < districts.length; j += 1) {
+      const a = districts[i];
+      const b = districts[j];
+      const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+      const avgSim = (counts.get(key) ?? 0) > 0 ? sums.get(key) / counts.get(key) : 0;
+      const deps = Math.min(0.35, (depBoost.get(key) ?? 0) * 0.05);
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      const prox = 1 / (1 + dist * 0.06);
+      affinity.set(key, avgSim * 0.72 + deps + prox * 0.28);
+    }
+  }
+  return affinity;
+}
+
+/**
+ * Project a direction vector onto the outer boundary edge of a rectangular district pad.
+ *
+ * Parameters
+ * ----------
+ * district
+ *     District layout record with center and pad dimensions.
+ * targetX
+ *     World X coordinate being faced.
+ * targetZ
+ *     World Z coordinate being faced.
+ * inset
+ *     Optional distance inward from the exact outer edge (negative extends outward).
+ *
+ * Returns
+ * -------
+ * anchor
+ *     Object containing boundary x, z coordinates and outward unit normal nx, nz.
+ */
+function projectToPadEdge(district, targetX, targetZ, inset = 0) {
+  const dx = targetX - district.x;
+  const dz = targetZ - district.z;
+  const hx = Math.max(0.5, district.padWidth * 0.5 - inset);
+  const hz = Math.max(0.5, district.padDepth * 0.5 - inset);
+  if (Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4) {
+    return { x: district.x + hx, z: district.z, nx: 1, nz: 0 };
+  }
+  const tx = Math.abs(dx) > 1e-4 ? hx / Math.abs(dx) : Infinity;
+  const tz = Math.abs(dz) > 1e-4 ? hz / Math.abs(dz) : Infinity;
+  const t = Math.min(tx, tz);
+  const nx = tx < tz ? Math.sign(dx) : 0;
+  const nz = tx < tz ? 0 : Math.sign(dz);
+  return {
+    x: district.x + dx * t,
+    z: district.z + dz * t,
+    nx,
+    nz,
+  };
+}
+
+/**
+ * Test whether a line segment crosses through the interior of any given district pad.
+ *
+ * Parameters
+ * ----------
+ * ax
+ *     Segment start X.
+ * az
+ *     Segment start Z.
+ * bx
+ *     Segment end X.
+ * bz
+ *     Segment end Z.
+ * districts
+ *     District list to check against.
+ * ignoreIds
+ *     Set of endpoint district IDs excluded from intersection blocking.
+ *
+ * Returns
+ * -------
+ * blocked
+ *     True when the segment passes inside an intermediate district rectangle.
+ */
+function segmentCrossesDistrict(ax, az, bx, bz, districts, ignoreIds) {
+  const steps = 12;
+  for (let s = 1; s < steps; s += 1) {
+    const t = s / steps;
+    const px = ax + (bx - ax) * t;
+    const pz = az + (bz - az) * t;
+    for (const d of districts) {
+      if (ignoreIds.has(d.id)) continue;
+      if (
+        Math.abs(px - d.x) < d.padWidth * 0.5 + 0.6 &&
+        Math.abs(pz - d.z) < d.padDepth * 0.5 + 0.6
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Build the connected paved road graph and arched bridge span definitions between districts.
+ *
+ * Parameters
+ * ----------
+ * atlas
+ *     AtlasData containing bridgeRepos and similarity data.
+ * layout
+ *     Computed layout containing districts and districtById.
+ *
+ * Returns
+ * -------
+ * network
+ *     Object containing roadSegments array and bridgeSpans array.
+ */
+function buildTransportNetwork(atlas, layout) {
+  const { districts, districtById } = layout;
+  const affinity = computeClusterAffinity(atlas, districts);
+  const bridgeSpans = [];
+  const bridgePairKeys = new Set();
+
+  const rawBridges = Array.isArray(atlas?.bridgeRepos) ? atlas.bridgeRepos : [];
+  for (const br of rawBridges) {
+    if (bridgeSpans.length >= 8) break;
+    const da = districtById.get(br.primaryClusterId);
+    const db = districtById.get(br.secondaryClusterId);
+    if (!da || !db || da.id === db.id) continue;
+    const key = da.id < db.id ? `${da.id}:${db.id}` : `${db.id}:${da.id}`;
+    if (bridgePairKeys.has(key)) continue;
+
+    const repoNode = da.buildings.find((b) => b.node.repoName === br.repoName);
+    const refX = repoNode ? repoNode.x : da.x;
+    const refZ = repoNode ? repoNode.z : da.z;
+    const startEdge = projectToPadEdge(da, db.x, db.z, 0.15);
+    const endEdge = projectToPadEdge(db, refX, refZ, 0.15);
+
+    const sx = startEdge.x;
+    const sz = startEdge.z;
+    const ex = endEdge.x;
+    const ez = endEdge.z;
+    const length = Math.hypot(ex - sx, ez - sz);
+    if (length < 2.2) continue;
+
+    const archPeak = clamp(length * 0.19, 1.05, 2.25);
+    bridgePairKeys.add(key);
+    bridgeSpans.push({
+      key,
+      repoName: br.repoName,
+      fromId: da.id,
+      toId: db.id,
+      startX: sx,
+      startZ: sz,
+      startY: da.elevation,
+      endX: ex,
+      endZ: ez,
+      endY: db.elevation,
+      length,
+      dirX: (ex - sx) / length,
+      dirZ: (ez - sz) / length,
+      nx: -(ez - sz) / length,
+      nz: (ex - sx) / length,
+      archPeak,
+      deckWidth: 2.1,
+      activity: Math.max(da.recency, db.recency),
+    });
+  }
+
+  const roadSegments = [];
+  const connectedKeys = new Set();
+
+  if (districts.length >= 2) {
+    const visited = new Set([districts[0].id]);
+    while (visited.size < districts.length) {
+      let bestPair = null;
+      let bestScore = Infinity;
+      for (const a of districts) {
+        if (!visited.has(a.id)) continue;
+        for (const b of districts) {
+          if (visited.has(b.id)) continue;
+          const dist = Math.hypot(b.x - a.x, b.z - a.z);
+          const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+          const aff = affinity.get(key) ?? 0;
+          const score = dist * (1.25 - Math.min(0.65, aff * 0.7));
+          if (score < bestScore) {
+            bestScore = score;
+            bestPair = [a, b, key];
+          }
+        }
+      }
+      if (!bestPair) break;
+      const [da, db, key] = bestPair;
+      visited.add(db.id);
+      if (!bridgePairKeys.has(key)) {
+        connectedKeys.add(key);
+        roadSegments.push(createRoadSegment(da, db));
+      }
+    }
+
+    const candidates = [];
+    for (let i = 0; i < districts.length; i += 1) {
+      for (let j = i + 1; j < districts.length; j += 1) {
+        const a = districts[i];
+        const b = districts[j];
+        const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+        if (connectedKeys.has(key) || bridgePairKeys.has(key)) continue;
+        const aff = affinity.get(key) ?? 0;
+        const dist = Math.hypot(b.x - a.x, b.z - a.z);
+        if (dist > 46) continue;
+        const startEdge = projectToPadEdge(a, b.x, b.z, 0.25);
+        const endEdge = projectToPadEdge(b, a.x, a.z, 0.25);
+        if (
+          segmentCrossesDistrict(
+            startEdge.x,
+            startEdge.z,
+            endEdge.x,
+            endEdge.z,
+            districts,
+            new Set([a.id, b.id]),
+          )
+        ) {
+          continue;
+        }
+        candidates.push({ a, b, key, score: aff - dist * 0.008 });
+      }
+    }
+    candidates.sort((c1, c2) => c2.score - c1.score);
+    const maxExtra = Math.min(candidates.length, Math.max(2, Math.floor(districts.length * 0.85)));
+    for (let k = 0; k < maxExtra; k += 1) {
+      const c = candidates[k];
+      connectedKeys.add(c.key);
+      roadSegments.push(createRoadSegment(c.a, c.b));
+    }
+  }
+
+  return { roadSegments, bridgeSpans };
+}
+
+/**
+ * Create a clean straight road segment descriptor connecting the edges of two districts.
+ *
+ * Parameters
+ * ----------
+ * da
+ *     First district layout record.
+ * db
+ *     Second district layout record.
+ *
+ * Returns
+ * -------
+ * segment
+ *     Road descriptor with endpoints, direction, normal, width, and activity level.
+ */
+function createRoadSegment(da, db) {
+  const startEdge = projectToPadEdge(da, db.x, db.z, 0.15);
+  const endEdge = projectToPadEdge(db, da.x, da.z, 0.15);
+  const sx = startEdge.x;
+  const sz = startEdge.z;
+  const ex = endEdge.x;
+  const ez = endEdge.z;
+  const length = Math.max(0.5, Math.hypot(ex - sx, ez - sz));
+  const dirX = (ex - sx) / length;
+  const dirZ = (ez - sz) / length;
+  return {
+    fromId: da.id,
+    toId: db.id,
+    startX: sx,
+    startZ: sz,
+    endX: ex,
+    endZ: ez,
+    startY: da.elevation,
+    endY: db.elevation,
+    length,
+    dirX,
+    dirZ,
+    nx: -dirZ,
+    nz: dirX,
+    width: 2.3,
+    activity: Math.max(da.recency, db.recency),
+    isDormantRoute: da.isDormant && db.isDormant,
+  };
+}
+
+/**
+ * Build the sunlit diorama terrain slab, cutaway earth skirt, and rolling outer hills.
+ *
+ * Parameters
+ * ----------
+ * terrainHalf
+ *     Half-width and half-depth of the playable sunlit terrain.
+ * rng
+ *     Deterministic pseudo-random generator.
+ *
+ * Returns
+ * -------
+ * terrainGroup
+ *     Three.js Group containing terrain mesh named "walk-floor" and scenic skirt.
+ */
+function buildTerrainDiorama(terrainHalf, rng) {
+  const group = new THREE.Group();
+  group.name = "zoning-terrain";
+
+  const span = terrainHalf * 2;
+  const walkFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(span, 0.9, span),
     new THREE.MeshStandardMaterial({
       color: ZONING_STYLE.meadowColor,
       roughness: 0.92,
+      metalness: 0.0,
     }),
   );
-  meadow.position.y = -0.4;
-  meadow.receiveShadow = true;
-  meadow.name = "walk-floor";
-  base.add(meadow);
+  walkFloor.position.y = -0.45;
+  walkFloor.receiveShadow = true;
+  walkFloor.name = "walk-floor";
+  group.add(walkFloor);
 
-  const plaza = new THREE.Mesh(
-    new THREE.BoxGeometry(30, 0.08, 30),
-    new THREE.MeshStandardMaterial({
-      color: ZONING_STYLE.plazaColor,
-      roughness: 0.82,
-    }),
+  const skirtBatch = createBatchCollector();
+  skirtBatch.addBox(
+    skirtBatch.solid,
+    span + 0.35,
+    0.34,
+    span + 0.35,
+    0,
+    -0.55,
+    0,
+    ZONING_STYLE.meadowEdgeColor,
   );
-  plaza.position.y = 0.02;
-  plaza.receiveShadow = true;
-  base.add(plaza);
+  skirtBatch.addBox(
+    skirtBatch.solid,
+    span - 0.15,
+    1.1,
+    span - 0.15,
+    0,
+    -1.26,
+    0,
+    ZONING_STYLE.earthSlabColor,
+  );
 
-  const roadMat = new THREE.MeshStandardMaterial({
-    color: ZONING_STYLE.roadColor,
-    roughness: 0.88,
+  const hillCount = 12;
+  for (let i = 0; i < hillCount; i += 1) {
+    const side = i % 4;
+    const t = -0.82 + (Math.floor(i / 4) + rng() * 0.65) * 0.56;
+    const radius = 3.2 + rng() * 3.4;
+    const height = 0.8 + rng() * 1.45;
+    let hx = 0;
+    let hz = 0;
+    const rim = terrainHalf - 2.4 - rng() * 1.8;
+    if (side === 0) {
+      hx = t * terrainHalf;
+      hz = -rim;
+    } else if (side === 1) {
+      hx = t * terrainHalf;
+      hz = rim;
+    } else if (side === 2) {
+      hx = -rim;
+      hz = t * terrainHalf;
+    } else {
+      hx = rim;
+      hz = t * terrainHalf;
+    }
+    const hillGeo = new THREE.CylinderGeometry(radius * 0.45, radius, height, 6);
+    REUSABLE_EULER.set(0, rng() * Math.PI, 0);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(hx, height * 0.35 - 0.15, hz);
+    REUSABLE_SCALE.set(1.15, 1, 0.92);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    const hillColor = ZONING_STYLE.hillColors[i % ZONING_STYLE.hillColors.length];
+    skirtBatch.addGeo(skirtBatch.solid, hillGeo, hillColor, REUSABLE_MAT4);
+    hillGeo.dispose();
+  }
+
+  const skirtGeo = safeMergeGeometries(skirtBatch.solid);
+  if (skirtGeo) {
+    const skirtMesh = new THREE.Mesh(
+      skirtGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.0,
+        flatShading: true,
+      }),
+    );
+    skirtMesh.receiveShadow = true;
+    skirtMesh.castShadow = false;
+    group.add(skirtMesh);
+  }
+
+  return group;
+}
+
+/**
+ * Append architectural pad slabs, curbs, terrace steps, plazas, and furniture for districts.
+ *
+ * Parameters
+ * ----------
+ * districts
+ *     District layout descriptors.
+ * batch
+ *     Shared geometry batch collector.
+ * rng
+ *     Deterministic random generator.
+ */
+function populateDistrictGeometry(districts, batch, rng) {
+  for (const d of districts) {
+    const { x, z, padWidth, padDepth, elevation, theme, archetype } = d;
+
+    batch.addBox(
+      batch.solid,
+      padWidth + 0.55,
+      elevation + 0.04,
+      padDepth + 0.55,
+      x,
+      (elevation - 0.04) * 0.5,
+      z,
+      theme.curb,
+      0,
+      0,
+      0,
+      true,
+    );
+
+    batch.addBox(
+      batch.solid,
+      padWidth,
+      0.06,
+      padDepth,
+      x,
+      elevation - 0.03,
+      z,
+      theme.pad,
+    );
+
+    batch.addBox(
+      batch.solid,
+      padWidth - 0.9,
+      0.018,
+      padDepth - 0.9,
+      x,
+      elevation + 0.008,
+      z,
+      theme.inlay,
+    );
+
+    if (archetype === "museum") {
+      const stepH = elevation * 0.5;
+      const stepColors = ["#cfc6b6", "#d8d0c1"];
+      for (const dir of [-1, 1]) {
+        batch.addBox(
+          batch.solid,
+          Math.min(4.2, padWidth * 0.48),
+          stepH,
+          0.72,
+          x,
+          stepH * 0.5,
+          z + dir * (padDepth * 0.5 + 0.52),
+          stepColors[0],
+          0,
+          0,
+          0,
+          true,
+        );
+        batch.addBox(
+          batch.solid,
+          0.72,
+          stepH,
+          Math.min(4.2, padDepth * 0.48),
+          x + dir * (padWidth * 0.5 + 0.52),
+          stepH * 0.5,
+          z,
+          stepColors[1],
+          0,
+          0,
+          0,
+          true,
+        );
+      }
+
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const px = x + sx * (padWidth * 0.5 - 0.35);
+          const pz = z + sz * (padDepth * 0.5 - 0.35);
+          batch.addBox(batch.solid, 0.36, 0.62, 0.36, px, elevation + 0.31, pz, "#e7e1d5", 0, 0, 0, true);
+          batch.addBox(batch.solid, 0.46, 0.12, 0.46, px, elevation + 0.66, pz, "#b8b0a1");
+        }
+      }
+
+      const fx = d.featurePos.x;
+      const fz = d.featurePos.z;
+      batch.addBox(batch.solid, 1.35, 0.22, 1.35, fx, elevation + 0.11, fz, "#cbc3b4", 0, 0, 0, true);
+      batch.addCylinder(batch.solid, 0.28, 0.38, 1.25, 4, fx, elevation + 0.82, fz, "#ebe6dc", 0, Math.PI * 0.25);
+      batch.addCone(batch.solid, 0.28, 0.42, 4, fx, elevation + 1.65, fz, "#dfd8cb", Math.PI * 0.25);
+    } else if (archetype === "plaza") {
+      const fx = d.featurePos.x;
+      const fz = d.featurePos.z;
+      batch.addCylinder(batch.solid, 1.05, 1.12, 0.22, 8, fx, elevation + 0.11, fz, "#cbd5e1");
+      batch.addCylinder(batch.accent, 0.88, 0.88, 0.14, 8, fx, elevation + 0.19, fz, ZONING_STYLE.waterColor);
+      batch.addCylinder(batch.solid, 0.18, 0.26, 0.42, 6, fx, elevation + 0.34, fz, "#e2e8f0");
+      batch.addCone(batch.accent, 0.22, 0.28, 6, fx, elevation + 0.66, fz, "#bae6fd");
+
+      for (const sx of [-1, 1]) {
+        batch.addBox(batch.solid, 0.72, 0.14, 0.24, fx + sx * 1.4, elevation + 0.14, fz, "#92400e");
+      }
+    } else if (archetype === "campus") {
+      const fx = d.featurePos.x;
+      const fz = d.featurePos.z;
+      batch.addBox(batch.solid, 1.9, 0.05, 1.9, fx, elevation + 0.025, fz, "#8ec483");
+      batch.addCylinder(batch.solid, 0.04, 0.05, 2.2, 6, fx, elevation + 1.1, fz, "#e2e8f0");
+      batch.addBox(batch.accent, 0.68, 0.38, 0.05, fx + 0.34, elevation + 1.95, fz, theme.accent);
+      batch.addBox(batch.solid, 0.45, 0.34, 0.45, fx - 0.55, elevation + 0.17, fz + 0.55, "#d6be9c");
+    } else if (archetype === "workshop") {
+      const fx = d.featurePos.x;
+      const fz = d.featurePos.z;
+      batch.addBox(batch.accent, Math.min(3.4, padWidth * 0.45), 0.03, 0.2, x, elevation + 0.02, z + padDepth * 0.5 - 0.35, theme.accent);
+      batch.addBox(batch.solid, 0.52, 0.42, 0.52, fx - 0.35, elevation + 0.21, fz, "#d97706", 0, rng() * 0.25, 0, true);
+      batch.addBox(batch.solid, 0.46, 0.36, 0.46, fx + 0.24, elevation + 0.18, fz + 0.14, "#64748b", 0, -0.18, 0, true);
+      batch.addBox(batch.solid, 0.4, 0.32, 0.4, fx - 0.32, elevation + 0.58, fz + 0.02, "#fbbf24");
+    } else if (archetype === "archive") {
+      const fx = d.featurePos.x;
+      const fz = d.featurePos.z;
+      batch.addBox(batch.solid, 1.45, 0.22, 0.65, fx, elevation + 0.11, fz, "#94a3b8", 0, 0, 0, true);
+      batch.addBox(batch.solid, 1.25, 0.16, 0.46, fx, elevation + 0.26, fz, "#5b9a72");
+      batch.addCylinder(batch.solid, 0.16, 0.18, 0.55, 6, fx - 0.9, elevation + 0.27, fz, "#475569");
+      batch.addCylinder(batch.solid, 0.16, 0.18, 0.55, 6, fx + 0.9, elevation + 0.27, fz, "#475569");
+    }
+
+    for (const sx of [-1, 1]) {
+      const poleX = x + sx * (padWidth * 0.5 - 0.38);
+      const poleZ = z + padDepth * 0.5 - 0.38;
+      if (archetype !== "museum") {
+        batch.addCylinder(batch.solid, 0.04, 0.055, 1.15, 6, poleX, elevation + 0.57, poleZ, "#334155");
+        batch.addBox(batch.accent, 0.18, 0.14, 0.18, poleX, elevation + 1.18, poleZ, "#fef3c7");
+      }
+    }
+
+    const signAnchorX = x;
+    const signAnchorZ = z + padDepth * 0.5 - 0.42;
+    batch.addCylinder(batch.solid, 0.05, 0.06, 1.1, 6, signAnchorX, elevation + 0.55, signAnchorZ, "#334155");
+    batch.addBox(batch.accent, 0.28, 0.08, 0.14, signAnchorX, elevation + 1.1, signAnchorZ, theme.accent);
+  }
+}
+
+/**
+ * Append paved avenues, sidewalks, center lane dashes, and crosswalks between districts.
+ *
+ * Parameters
+ * ----------
+ * roadSegments
+ *     Array of road segment descriptors from buildTransportNetwork.
+ * batch
+ *     Shared geometry batch collector.
+ */
+function populateRoadsGeometry(roadSegments, batch) {
+  for (const seg of roadSegments) {
+    const mx = (seg.startX + seg.endX) * 0.5;
+    const mz = (seg.startZ + seg.endZ) * 0.5;
+    const yaw = Math.atan2(seg.dirX, seg.dirZ);
+    const fullLen = seg.length + 0.9;
+
+    batch.addBox(
+      batch.solid,
+      seg.width + 0.72,
+      0.06,
+      fullLen,
+      mx,
+      0.025,
+      mz,
+      ZONING_STYLE.sidewalkColor,
+      0,
+      yaw,
+      0,
+    );
+
+    batch.addBox(
+      batch.solid,
+      seg.width,
+      0.045,
+      fullLen - 0.1,
+      mx,
+      0.048,
+      mz,
+      ZONING_STYLE.roadColor,
+      0,
+      yaw,
+      0,
+    );
+
+    const stripeCount = Math.max(1, Math.floor(seg.length / 1.9));
+    for (let i = 0; i < stripeCount; i += 1) {
+      const t = (i + 0.5) / stripeCount;
+      if (t < 0.14 || t > 0.86) continue;
+      const sx = seg.startX + (seg.endX - seg.startX) * t;
+      const sz = seg.startZ + (seg.endZ - seg.startZ) * t;
+      batch.addBox(batch.accent, 0.13, 0.015, 0.82, sx, 0.075, sz, ZONING_STYLE.stripeColor, 0, yaw, 0);
+    }
+
+    for (const endT of [0.06, 0.94]) {
+      const cx = seg.startX + (seg.endX - seg.startX) * endT;
+      const cz = seg.startZ + (seg.endZ - seg.startZ) * endT;
+      for (let lane = -2; lane <= 2; lane += 1) {
+        const px = cx + seg.nx * (lane * 0.38);
+        const pz = cz + seg.nz * (lane * 0.38);
+        batch.addBox(batch.accent, 0.18, 0.016, 0.5, px, 0.076, pz, ZONING_STYLE.stripeColor, 0, yaw, 0);
+      }
+    }
+  }
+}
+
+/**
+ * Append decorative canals, piers, arched truss ribs, and sloped decks for bridge repos.
+ *
+ * Parameters
+ * ----------
+ * bridgeSpans
+ *     Array of bridge span descriptors from buildTransportNetwork.
+ * batch
+ *     Shared geometry batch collector.
+ */
+function populateBridgesGeometry(bridgeSpans, batch) {
+  for (const br of bridgeSpans) {
+    const yaw = Math.atan2(br.dirX, br.dirZ);
+    const mx = (br.startX + br.endX) * 0.5;
+    const mz = (br.startZ + br.endZ) * 0.5;
+
+    const canalLen = Math.max(1.8, br.length * 0.58);
+    const canalWidth = br.deckWidth + 3.2;
+    batch.addBox(batch.solid, canalWidth + 0.5, 0.035, canalLen + 0.4, mx, 0.015, mz, ZONING_STYLE.canalBorderColor, 0, yaw, 0);
+    batch.addBox(batch.accent, canalWidth, 0.04, canalLen, mx, 0.025, mz, ZONING_STYLE.canalColor, 0, yaw, 0);
+
+    const segs = Math.max(8, Math.min(14, Math.ceil(br.length * 1.1)));
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const tm = (t0 + t1) * 0.5;
+      const y0 = br.startY + (br.endY - br.startY) * t0 + 4 * t0 * (1 - t0) * br.archPeak;
+      const y1 = br.startY + (br.endY - br.startY) * t1 + 4 * t1 * (1 - t1) * br.archPeak;
+      const ym = (y0 + y1) * 0.5;
+      const segLen = Math.hypot((t1 - t0) * br.length, y1 - y0) + 0.06;
+      const pitch = -Math.atan2(y1 - y0, (t1 - t0) * br.length);
+
+      const px = br.startX + (br.endX - br.startX) * tm;
+      const pz = br.startZ + (br.endZ - br.startZ) * tm;
+
+      batch.addBox(
+        batch.solid,
+        br.deckWidth,
+        0.22,
+        segLen,
+        px,
+        ym - 0.08,
+        pz,
+        ZONING_STYLE.bridgeDeckColor,
+        pitch,
+        yaw,
+        0,
+        i % 2 === 0,
+      );
+
+      for (const side of [-1, 1]) {
+        const rx = px + br.nx * (side * (br.deckWidth * 0.5 + 0.1));
+        const rz = pz + br.nz * (side * (br.deckWidth * 0.5 + 0.1));
+        const archLift = br.archPeak * 1.25 * (4 * tm * (1 - tm));
+        const archY = ym + 0.35 + archLift * 0.65;
+        batch.addBox(
+          batch.solid,
+          0.18,
+          0.24,
+          segLen + 0.04,
+          rx,
+          archY,
+          rz,
+          ZONING_STYLE.bridgeColor,
+          pitch,
+          yaw,
+          0,
+          true,
+        );
+
+        batch.addBox(
+          batch.solid,
+          0.14,
+          0.28,
+          segLen,
+          rx,
+          ym + 0.18,
+          rz,
+          ZONING_STYLE.bridgeStoneColor,
+          pitch,
+          yaw,
+          0,
+        );
+
+        if (i % 2 === 0 && i > 0 && i < segs) {
+          const postH = Math.max(0.28, archY - ym);
+          batch.addBox(
+            batch.solid,
+            0.09,
+            postH,
+            0.09,
+            rx,
+            ym + postH * 0.5,
+            rz,
+            ZONING_STYLE.bridgeColor,
+          );
+        }
+      }
+
+      if (i % 2 === 1) {
+        batch.addBox(batch.accent, 0.1, 0.02, segLen * 0.55, px, ym + 0.045, pz, ZONING_STYLE.stripeColor, pitch, yaw, 0);
+      }
+    }
+
+    for (const tEnd of [0.02, 0.98]) {
+      const ex = br.startX + (br.endX - br.startX) * tEnd;
+      const ez = br.startZ + (br.endZ - br.startZ) * tEnd;
+      const ey = tEnd < 0.5 ? br.startY : br.endY;
+      for (const side of [-1, 1]) {
+        const px = ex + br.nx * (side * (br.deckWidth * 0.5 + 0.14));
+        const pz = ez + br.nz * (side * (br.deckWidth * 0.5 + 0.14));
+        batch.addBox(batch.solid, 0.42, 0.92, 0.42, px, ey + 0.46, pz, ZONING_STYLE.bridgeStoneColor, 0, yaw, 0, true);
+        batch.addBox(batch.accent, 0.24, 0.24, 0.24, px, ey + 1.04, pz, ZONING_STYLE.beaconAmber, 0, yaw, 0);
+      }
+    }
+  }
+}
+
+/**
+ * Append architectural roof details onto a building collector matching its district role.
+ *
+ * Parameters
+ * ----------
+ * collector
+ *     Geometry collector holding this building's meshes.
+ * placement
+ *     Placed building metadata including width, height, depth, x, y, z, and flags.
+ * rng
+ *     Deterministic random generator for roof fixture placement.
+ */
+function addRoofDetails(collector, placement, rng) {
+  const { x, y, z, width, height, depth, archetype, isBridge, isDormant, node } = placement;
+  const roofTopY = y + height + 0.06;
+  const rw = width * 0.84;
+  const rd = depth * 0.84;
+
+  if (isBridge) {
+    collector.addCylinder(collector.solid, 0.12, 0.22, 0.42, 6, x, roofTopY + 0.21, z, "#475569");
+    collector.addCone(collector.accent, 0.22, 0.48, 6, x, roofTopY + 0.65, z, ZONING_STYLE.bridgeColor);
+    collector.addBox(collector.accent, 0.16, 0.16, 0.16, x, roofTopY + 0.95, z, "#fef08a");
+  }
+
+  if (archetype === "museum" || isDormant) {
+    collector.addBox(
+      collector.solid,
+      rw * 0.72,
+      0.16,
+      rd * 0.72,
+      x,
+      roofTopY + 0.08,
+      z,
+      "#cfc8bb",
+      0,
+      0,
+      0,
+      true,
+    );
+    if (width >= 1.5) {
+      collector.addCone(
+        collector.solid,
+        Math.min(rw, rd) * 0.34,
+        0.42,
+        4,
+        x,
+        roofTopY + 0.36,
+        z,
+        "#a8a29e",
+        Math.PI * 0.25,
+      );
+    }
+    return;
+  }
+
+  if (height >= 4.4) {
+    collector.addBox(
+      collector.solid,
+      rw * 0.62,
+      0.42,
+      rd * 0.62,
+      x,
+      roofTopY + 0.21,
+      z,
+      ZONING_STYLE.roofTrimColor,
+      0,
+      0,
+      0,
+      true,
+    );
+  }
+
+  if (height >= 6.4 || (node.stars ?? 0) >= 500) {
+    const spireBase = height >= 4.4 ? roofTopY + 0.42 : roofTopY;
+    collector.addCylinder(collector.solid, 0.03, 0.09, 1.35, 6, x, spireBase + 0.68, z, "#334155");
+    collector.addBox(collector.accent, 0.16, 0.16, 0.16, x, spireBase + 1.4, z, ZONING_STYLE.beaconAmber);
+    return;
+  }
+
+  if (archetype === "workshop") {
+    const offset = rng() > 0.5 ? 1 : -1;
+    collector.addBox(
+      collector.solid,
+      rw * 0.34,
+      0.26,
+      rd * 0.34,
+      x + offset * rw * 0.18,
+      roofTopY + 0.13,
+      z - rd * 0.15,
+      ZONING_STYLE.roofUnitColor,
+      0,
+      0,
+      0,
+      true,
+    );
+    collector.addCylinder(
+      collector.solid,
+      0.08,
+      0.1,
+      0.45,
+      6,
+      x - offset * rw * 0.22,
+      roofTopY + 0.22,
+      z + rd * 0.18,
+      ZONING_STYLE.roofDarkColor,
+    );
+  } else if (archetype === "campus") {
+    collector.addCone(
+      collector.solid,
+      Math.min(rw, rd) * 0.48,
+      0.52,
+      4,
+      x,
+      roofTopY + 0.26,
+      z,
+      "#d97757",
+      Math.PI * 0.25,
+    );
+  } else if (archetype === "plaza") {
+    collector.addBox(
+      collector.solid,
+      rw * 0.52,
+      0.08,
+      rd * 0.38,
+      x,
+      roofTopY + 0.14,
+      z,
+      "#334155",
+      -0.28,
+      0,
+      0,
+    );
+    collector.addBox(
+      collector.windowsActive,
+      rw * 0.46,
+      0.04,
+      rd * 0.32,
+      x,
+      roofTopY + 0.18,
+      z,
+      "#38bdf8",
+      -0.28,
+      0,
+      0,
+    );
+  } else if (archetype === "archive") {
+    for (const side of [-1, 1]) {
+      collector.addCylinder(
+        collector.solid,
+        Math.min(rw, rd) * 0.2,
+        Math.min(rw, rd) * 0.2,
+        0.34,
+        7,
+        x + side * rw * 0.22,
+        roofTopY + 0.17,
+        z,
+        ZONING_STYLE.roofUnitColor,
+      );
+    }
+  }
+}
+
+/**
+ * Construct merged per-building geometries via kit.builders.buildBuilding plus outlines.
+ *
+ * Parameters
+ * ----------
+ * placements
+ *     Array of placed building metadata records.
+ * kit
+ *     Shared WorldKit exposing buildBuilding and getLanguageColor.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * result
+ *     Object containing global building meshes, per-repo geometry slices, and pickables.
+ */
+function buildCityBuildings(placements, kit, rng) {
+  const globalSolid = [];
+  const globalAccent = [];
+  const globalWinActive = [];
+  const globalWinDormant = [];
+  const globalEdges = [];
+
+  const nodeRecords = new Map();
+  const pickables = [];
+  const perRepoSlices = [];
+
+  for (const p of placements) {
+    const langColor = kit.builders.getLanguageColor(p.node.language);
+    const rawGroup = kit.builders.buildBuilding(p.width, p.height, p.depth, langColor, p.isDormant);
+    rawGroup.position.set(p.x, p.y, p.z);
+    rawGroup.updateMatrixWorld(true);
+
+    const col = createBatchCollector();
+    let meshIdx = 0;
+    rawGroup.traverse((child) => {
+      if (!child.isMesh || !child.geometry || !child.material) return;
+      const matColor = child.material.color ?? new THREE.Color(langColor);
+      const params = child.geometry.parameters ?? {};
+      const isThinBand =
+        typeof params.height === "number" &&
+        Math.abs(params.height - 0.22) < 0.015 &&
+        params.width > p.width &&
+        params.width - p.width < 0.1 &&
+        child.position.y > 0.2;
+
+      if (isThinBand) {
+        col.addGeo(
+          p.isDormant ? col.windowsDormant : col.windowsActive,
+          child.geometry,
+          matColor,
+          child.matrixWorld,
+        );
+      } else {
+        col.addGeo(col.solid, child.geometry, matColor, child.matrixWorld);
+        if (child.name === "building-body" || meshIdx === 0 || params.width < p.width) {
+          col.addEdges(child.geometry, child.matrixWorld, 28);
+        }
+      }
+      meshIdx += 1;
+    });
+    disposeObject3D(rawGroup);
+
+    addRoofDetails(col, p, rng);
+
+    if (p.node.isUncertain && !p.isDormant) {
+      col.addBox(
+        col.accent,
+        p.width + 0.34,
+        0.04,
+        p.depth + 0.34,
+        p.x,
+        p.y + 0.04,
+        p.z,
+        "#cbd5e1",
+        0,
+        0,
+        0,
+        true,
+      );
+    }
+
+    const solidGeo = safeMergeGeometries(col.solid);
+    const accentGeo = safeMergeGeometries(col.accent);
+    const winActiveGeo = safeMergeGeometries(col.windowsActive);
+    const winDormantGeo = safeMergeGeometries(col.windowsDormant);
+    const edgeGeo = safeMergeGeometries(col.edges);
+
+    if (solidGeo) globalSolid.push(solidGeo);
+    if (accentGeo) globalAccent.push(accentGeo);
+    if (winActiveGeo) globalWinActive.push(winActiveGeo);
+    if (winDormantGeo) globalWinDormant.push(winDormantGeo);
+    if (edgeGeo) globalEdges.push(edgeGeo);
+
+    const proxyGeo = new THREE.BoxGeometry(p.width + 0.22, p.height + 0.4, p.depth + 0.22);
+    const proxyMat = new THREE.MeshBasicMaterial();
+    const proxy = new THREE.Mesh(proxyGeo, proxyMat);
+    proxy.position.set(p.x, p.y + (p.height + 0.4) * 0.5, p.z);
+    proxy.userData.repoName = p.node.repoName;
+    proxy.updateMatrixWorld(true);
+    pickables.push(proxy);
+
+    const record = {
+      node: p.node,
+      position: new THREE.Vector3(p.x, p.y, p.z),
+      height: p.height,
+      width: p.width,
+      depth: p.depth,
+      districtId: p.districtId,
+      isBridge: p.isBridge,
+      isDormant: p.isDormant,
+      solidGeo,
+      accentGeo,
+      winActiveGeo,
+      winDormantGeo,
+      edgeGeo,
+    };
+    nodeRecords.set(p.node.repoName, record);
+    perRepoSlices.push(record);
+  }
+
+  const buildingGroup = new THREE.Group();
+  buildingGroup.name = "zoning-buildings";
+
+  const defaultSolidMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.72,
+    metalness: 0.08,
+    flatShading: true,
   });
-  const roadX = new THREE.Mesh(new THREE.BoxGeometry(40, 0.06, 2.8), roadMat);
-  roadX.position.y = 0.05;
-  roadX.receiveShadow = true;
-  base.add(roadX);
+  const defaultWinActiveMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    emissive: ZONING_STYLE.windowActiveEmissive,
+    emissiveIntensity: 0.22,
+    roughness: 0.25,
+    metalness: 0.28,
+  });
+  const defaultWinDormantMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0.04,
+  });
+  const defaultAccentMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.42,
+    metalness: 0.14,
+  });
+  const defaultEdgeMat = new THREE.LineBasicMaterial({
+    color: ZONING_STYLE.edgeColor,
+    transparent: true,
+    opacity: ZONING_STYLE.edgeOpacity,
+  });
 
-  const roadZ = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.06, 40), roadMat);
-  roadZ.position.y = 0.05;
-  roadZ.receiveShadow = true;
-  base.add(roadZ);
-
-  const stripeMat = new THREE.MeshBasicMaterial({ color: ZONING_STYLE.stripeColor });
-  for (let p = -17; p <= 17; p += 3.4) {
-    if (Math.abs(p) < 2.2) continue;
-    const sx = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.16), stripeMat);
-    sx.position.set(p, 0.085, 0);
-    base.add(sx);
-
-    const sz = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 1.3), stripeMat);
-    sz.position.set(0, 0.085, p);
-    base.add(sz);
+  const mergedSolid = mergeWithoutDispose(globalSolid);
+  if (mergedSolid) {
+    const mesh = new THREE.Mesh(mergedSolid, defaultSolidMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    buildingGroup.add(mesh);
+  }
+  const mergedWinActive = mergeWithoutDispose(globalWinActive);
+  if (mergedWinActive) {
+    buildingGroup.add(new THREE.Mesh(mergedWinActive, defaultWinActiveMat));
+  }
+  const mergedWinDormant = mergeWithoutDispose(globalWinDormant);
+  if (mergedWinDormant) {
+    buildingGroup.add(new THREE.Mesh(mergedWinDormant, defaultWinDormantMat));
+  }
+  const mergedAccent = mergeWithoutDispose(globalAccent);
+  if (mergedAccent) {
+    const mesh = new THREE.Mesh(mergedAccent, defaultAccentMat);
+    mesh.castShadow = true;
+    buildingGroup.add(mesh);
+  }
+  const mergedEdges = mergeWithoutDispose(globalEdges);
+  if (mergedEdges) {
+    buildingGroup.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
   }
 
-  const treeCoords = [
-    [-16.5, -16.5],
-    [-16.5, -4.5],
-    [-16.5, 4.5],
-    [-16.5, 16.5],
-    [16.5, -16.5],
-    [16.5, -4.5],
-    [16.5, 4.5],
-    [16.5, 16.5],
-    [-5.5, -16.5],
-    [5.5, -16.5],
-    [-5.5, 16.5],
-    [5.5, 16.5],
-  ];
-  for (const [tx, tz] of treeCoords) {
-    const tree = buildTree(0.85 + rng() * 0.45);
-    tree.position.set(tx, 0, tz);
-    base.add(tree);
+  return {
+    buildingGroup,
+    nodeRecords,
+    pickables,
+    perRepoSlices,
+  };
+}
+
+/**
+ * Sample potential tree coordinates framing parks, avenues, and districts without collisions.
+ *
+ * Parameters
+ * ----------
+ * layout
+ *     City layout containing districts, placements, and terrainHalf.
+ * network
+ *     Transport network containing roadSegments and bridgeSpans.
+ * buildTree
+ *     Procedural tree builder from WorldKit.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * treeGroup
+ *     Three.js Group containing merged trunks and canopies (2 draw calls total).
+ */
+function buildCityTrees(layout, network, buildTree, rng) {
+  const { districts, nodePlacements, terrainHalf } = layout;
+  const { roadSegments, bridgeSpans } = network;
+
+  const isBlocked = (tx, tz, clearance = 1.25) => {
+    for (const d of districts) {
+      if (
+        Math.abs(tx - d.x) < d.padWidth * 0.5 + clearance &&
+        Math.abs(tz - d.z) < d.padDepth * 0.5 + clearance
+      ) {
+        return true;
+      }
+    }
+    for (const seg of roadSegments) {
+      const rx = tx - seg.startX;
+      const rz = tz - seg.startZ;
+      const proj = rx * seg.dirX + rz * seg.dirZ;
+      if (proj < -0.6 || proj > seg.length + 0.6) continue;
+      const perp = Math.abs(rx * seg.nx + rz * seg.nz);
+      if (perp < seg.width * 0.5 + clearance + 0.65) {
+        return true;
+      }
+    }
+    for (const br of bridgeSpans) {
+      const rx = tx - br.startX;
+      const rz = tz - br.startZ;
+      const proj = rx * br.dirX + rz * br.dirZ;
+      if (proj < -0.9 || proj > br.length + 0.9) continue;
+      const perp = Math.abs(rx * br.nx + rz * br.nz);
+      if (perp < br.deckWidth * 0.5 + 2.6) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const treeSpots = [];
+  const registerSpot = (tx, tz, scale, palette, minSpace = 1.75) => {
+    if (Math.abs(tx) > terrainHalf - 2.0 || Math.abs(tz) > terrainHalf - 2.0) return;
+    for (const existing of treeSpots) {
+      if (Math.hypot(tx - existing.x, tz - existing.z) < minSpace) return;
+    }
+    treeSpots.push({ x: tx, z: tz, scale, palette, y: 0 });
+  };
+
+  for (const seg of roadSegments) {
+    const steps = Math.max(1, Math.floor(seg.length / 4.2));
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / (steps + 1);
+      for (const side of [-1, 1]) {
+        const offset = seg.width * 0.5 + 1.85;
+        const tx = seg.startX + (seg.endX - seg.startX) * t + seg.nx * side * offset;
+        const tz = seg.startZ + (seg.endZ - seg.startZ) * t + seg.nz * side * offset;
+        if (!isBlocked(tx, tz, 0.7)) {
+          const palette =
+            rng() < 0.14
+              ? ZONING_STYLE.blossomTreePalette
+              : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
+          registerSpot(tx, tz, 0.8 + rng() * 0.38, palette, 2.1);
+        }
+      }
+    }
   }
 
-  return base;
+  for (const d of districts) {
+    const palette = d.isDormant
+      ? ZONING_STYLE.dormantTreePalette
+      : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
+    const cornerOffsets = [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ];
+    for (const [sx, sz] of cornerOffsets) {
+      const tx = d.x + sx * (d.padWidth * 0.5 + 1.85);
+      const tz = d.z + sz * (d.padDepth * 0.5 + 1.85);
+      if (!isBlocked(tx, tz, 0.55)) {
+        registerSpot(tx, tz, 0.78 + rng() * 0.42, palette, 2.0);
+      }
+    }
+
+    if (d.archetype === "plaza" || d.archetype === "campus") {
+      const innerSpots = [
+        [d.x - d.padWidth * 0.5 + 0.95, d.z - d.padDepth * 0.5 + 0.95],
+        [d.x + d.padWidth * 0.5 - 0.95, d.z - d.padDepth * 0.5 + 0.95],
+      ];
+      for (const [ix, iz] of innerSpots) {
+        const collidesBuilding = nodePlacements.some(
+          (b) => Math.abs(ix - b.x) < b.width * 0.5 + 0.7 && Math.abs(iz - b.z) < b.depth * 0.5 + 0.7,
+        );
+        if (!collidesBuilding) {
+          treeSpots.push({
+            x: ix,
+            z: iz,
+            y: d.elevation,
+            scale: 0.55 + rng() * 0.2,
+            palette: rng() < 0.25 ? ZONING_STYLE.blossomTreePalette : palette,
+          });
+        }
+      }
+    }
+  }
+
+  const ringCount = 34;
+  for (let i = 0; i < ringCount; i += 1) {
+    const angle = (i / ringCount) * Math.PI * 2 + rng() * 0.12;
+    const dist = terrainHalf - 4.2 - rng() * 3.8;
+    const tx = Math.cos(angle) * dist;
+    const tz = Math.sin(angle) * dist;
+    if (!isBlocked(tx, tz, 1.0)) {
+      const palette =
+        rng() < 0.1
+          ? ZONING_STYLE.blossomTreePalette
+          : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
+      registerSpot(tx, tz, 0.92 + rng() * 0.52, palette, 2.5);
+    }
+  }
+
+  const trunkGeos = [];
+  const canopyGeos = [];
+
+  for (const spot of treeSpots.slice(0, 72)) {
+    const tree = buildTree(spot.scale, spot.palette);
+    tree.position.set(spot.x, spot.y, spot.z);
+    tree.rotation.y = rng() * Math.PI * 2;
+    tree.updateMatrixWorld(true);
+
+    tree.traverse((child) => {
+      if (!child.isMesh || !child.geometry || !child.material) return;
+      const isTrunk = Boolean(child.geometry.parameters?.radiusBottom);
+      const baked = bakeColoredGeometry(child.geometry, child.material.color, child.matrixWorld);
+      if (isTrunk) {
+        trunkGeos.push(baked);
+      } else {
+        canopyGeos.push(baked);
+      }
+    });
+    disposeObject3D(tree);
+  }
+
+  const group = new THREE.Group();
+  group.name = "zoning-trees";
+
+  const mergedTrunks = safeMergeGeometries(trunkGeos);
+  if (mergedTrunks) {
+    const mesh = new THREE.Mesh(
+      mergedTrunks,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.92,
+      }),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
+  const mergedCanopies = safeMergeGeometries(canopyGeos);
+  if (mergedCanopies) {
+    const mesh = new THREE.Mesh(
+      mergedCanopies,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.82,
+        flatShading: true,
+      }),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
+  return group;
+}
+
+/**
+ * Create a charming tiny low-poly survey scooter with headlamp and survey flag.
+ *
+ * Returns
+ * -------
+ * scooter
+ *     Three.js Group facing +Z with animated wheel pivots in userData.wheels.
+ */
+function buildSurveyScooter() {
+  const scooter = new THREE.Group();
+  scooter.name = "survey-scooter";
+
+  const bodyCol = new THREE.MeshStandardMaterial({
+    color: ZONING_STYLE.scooterColor,
+    roughness: 0.42,
+    metalness: 0.14,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: ZONING_STYLE.scooterTrimColor,
+    roughness: 0.72,
+    metalness: 0.25,
+  });
+  const seatMat = new THREE.MeshStandardMaterial({
+    color: ZONING_STYLE.scooterSeatColor,
+    roughness: 0.82,
+  });
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 1.05), bodyCol);
+  deck.position.set(0, 0.24, 0);
+  deck.castShadow = true;
+  scooter.add(deck);
+
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.14), bodyCol);
+  shield.position.set(0, 0.54, 0.36);
+  shield.rotation.x = -0.18;
+  shield.castShadow = true;
+  scooter.add(shield);
+
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.07), trimMat);
+  bar.position.set(0, 0.84, 0.3);
+  bar.castShadow = true;
+  scooter.add(bar);
+
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.44), seatMat);
+  seat.position.set(0, 0.36, -0.22);
+  scooter.add(seat);
+
+  const headlamp = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.11, 0.08),
+    new THREE.MeshBasicMaterial({ color: "#fef9c3" }),
+  );
+  headlamp.position.set(0, 0.72, 0.44);
+  scooter.add(headlamp);
+
+  const wheels = [];
+  for (const wz of [-0.36, 0.38]) {
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.15, 0.12, 8),
+      trimMat,
+    );
+    wheel.rotation.z = Math.PI * 0.5;
+    wheel.position.set(0, 0.15, wz);
+    wheel.castShadow = true;
+    scooter.add(wheel);
+    wheels.push(wheel);
+  }
+
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.78, 5), trimMat);
+  mast.position.set(-0.16, 0.68, -0.45);
+  scooter.add(mast);
+
+  const flag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.18, 0.03),
+    new THREE.MeshStandardMaterial({ color: "#0ea5e9", roughness: 0.5 }),
+  );
+  flag.position.set(-0.02, 1.0, -0.45);
+  scooter.add(flag);
+
+  scooter.userData = { wheels, flag };
+  return scooter;
+}
+
+/**
+ * Sample ground or arched bridge deck elevation beneath an XZ coordinate.
+ *
+ * Parameters
+ * ----------
+ * x
+ *     World X coordinate.
+ * z
+ *     World Z coordinate.
+ * layout
+ *     City layout containing district pads and elevations.
+ * bridgeSpans
+ *     Arched bridge descriptors.
+ *
+ * Returns
+ * -------
+ * height
+ *     Elevation Y coordinate in world units.
+ */
+function sampleGroundHeight(x, z, layout, bridgeSpans) {
+  for (const br of bridgeSpans) {
+    const rx = x - br.startX;
+    const rz = z - br.startZ;
+    const proj = rx * br.dirX + rz * br.dirZ;
+    if (proj >= -0.2 && proj <= br.length + 0.2) {
+      const perp = Math.abs(rx * br.nx + rz * br.nz);
+      if (perp <= br.deckWidth * 0.55) {
+        const t = clamp(proj / br.length, 0, 1);
+        return br.startY + (br.endY - br.startY) * t + 4 * t * (1 - t) * br.archPeak + 0.04;
+      }
+    }
+  }
+  for (const d of layout.districts) {
+    if (Math.abs(x - d.x) <= d.padWidth * 0.52 && Math.abs(z - d.z) <= d.padDepth * 0.52) {
+      return d.elevation;
+    }
+  }
+  return 0.04;
+}
+
+/**
+ * Build instanced ambient vehicles traveling across roads and arched bridges.
+ *
+ * Parameters
+ * ----------
+ * network
+ *     Transport network containing roadSegments and bridgeSpans.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * vehicles
+ *     Object with group and update(dt) function respecting dt === 0.
+ */
+function buildAmbientVehicles(network, rng) {
+  const routes = [];
+  for (const seg of network.roadSegments) {
+    routes.push({ kind: "road", ...seg, archPeak: 0 });
+  }
+  for (const br of network.bridgeSpans) {
+    routes.push({ kind: "bridge", ...br });
+  }
+
+  const agents = [];
+  for (const route of routes) {
+    const count =
+      route.kind === "bridge"
+        ? 1 + (route.activity > 0.55 ? 1 : 0)
+        : route.isDormantRoute
+          ? 0
+          : route.activity > 0.65
+            ? 2
+            : 1;
+    for (let i = 0; i < count; i += 1) {
+      if (agents.length >= 28) break;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const speed = (1.6 + route.activity * 2.1 + rng() * 0.7) / Math.max(1.5, route.length);
+      agents.push({
+        route,
+        t: rng(),
+        dir,
+        speed,
+        laneOffset: dir * 0.48,
+        color: ZONING_STYLE.vehiclePalette[Math.floor(rng() * ZONING_STYLE.vehiclePalette.length)],
+      });
+    }
+  }
+
+  const group = new THREE.Group();
+  group.name = "zoning-vehicles";
+  if (agents.length === 0) {
+    return { group, update: () => {} };
+  }
+
+  const bodyGeo = new THREE.BoxGeometry(0.56, 0.28, 1.05);
+  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.14 });
+  const cabinGeo = new THREE.BoxGeometry(0.46, 0.22, 0.58);
+  const cabinMat = new THREE.MeshStandardMaterial({
+    color: "#e0f2fe",
+    roughness: 0.25,
+    metalness: 0.35,
+  });
+  const wheelGeo = new THREE.BoxGeometry(0.62, 0.14, 0.76);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.85 });
+
+  const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, agents.length);
+  const cabins = new THREE.InstancedMesh(cabinGeo, cabinMat, agents.length);
+  const chassis = new THREE.InstancedMesh(wheelGeo, wheelMat, agents.length);
+  bodies.castShadow = true;
+
+  agents.forEach((a, i) => {
+    REUSABLE_COLOR.set(a.color);
+    bodies.setColorAt(i, REUSABLE_COLOR);
+  });
+  if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+
+  group.add(bodies, cabins, chassis);
+
+  /**
+   * Place all instanced vehicle meshes at their current parametric positions.
+   */
+  const syncInstances = () => {
+    for (let i = 0; i < agents.length; i += 1) {
+      const a = agents[i];
+      const r = a.route;
+      const t = a.t;
+      const px = r.startX + (r.endX - r.startX) * t + r.nx * a.laneOffset;
+      const pz = r.startZ + (r.endZ - r.startZ) * t + r.nz * a.laneOffset;
+      const baseY =
+        r.kind === "bridge"
+          ? r.startY + (r.endY - r.startY) * t + 4 * t * (1 - t) * r.archPeak + 0.04
+          : 0.075;
+      const slope =
+        r.kind === "bridge"
+          ? ((r.endY - r.startY) + 4 * (1 - 2 * t) * r.archPeak) / Math.max(1, r.length)
+          : 0;
+      const yaw = Math.atan2(r.dirX * a.dir, r.dirZ * a.dir);
+      const pitch = -Math.atan(slope * a.dir);
+
+      REUSABLE_EULER.set(pitch, yaw, 0);
+      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      REUSABLE_SCALE.set(1, 1, 1);
+
+      REUSABLE_POS.set(px, baseY + 0.24, pz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      bodies.setMatrixAt(i, REUSABLE_MAT4);
+
+      REUSABLE_POS.set(px, baseY + 0.44, pz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      cabins.setMatrixAt(i, REUSABLE_MAT4);
+
+      REUSABLE_POS.set(px, baseY + 0.1, pz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      chassis.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    bodies.instanceMatrix.needsUpdate = true;
+    cabins.instanceMatrix.needsUpdate = true;
+    chassis.instanceMatrix.needsUpdate = true;
+  };
+
+  syncInstances();
+
+  const update = (dt) => {
+    if (dt <= 0) return;
+    for (const a of agents) {
+      a.t += a.dir * a.speed * dt;
+      if (a.t > 0.96) {
+        a.t = 0.96;
+        a.dir = -1;
+        a.laneOffset = -0.48;
+      } else if (a.t < 0.04) {
+        a.t = 0.04;
+        a.dir = 1;
+        a.laneOffset = 0.48;
+      }
+    }
+    syncInstances();
+  };
+
+  return { group, update };
+}
+
+/**
+ * Build instanced strolling pedestrians distributed more densely in recent districts.
+ *
+ * Parameters
+ * ----------
+ * districts
+ *     District layout records with recency and pad bounds.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * pedestrians
+ *     Object with group and update(dt) function respecting dt === 0.
+ */
+function buildAmbientPedestrians(districts, rng) {
+  const walkers = [];
+  for (const d of districts) {
+    const count = d.isDormant ? (rng() < 0.55 ? 1 : 0) : Math.max(1, Math.round(1 + d.recency * 3.8));
+    for (let i = 0; i < count; i += 1) {
+      if (walkers.length >= 36) break;
+      const edge = i % 4;
+      const halfW = Math.max(1.2, d.padWidth * 0.5 - 0.52);
+      const halfD = Math.max(1.2, d.padDepth * 0.5 - 0.52);
+      walkers.push({
+        cx: d.x,
+        cz: d.z,
+        y: d.elevation,
+        halfW,
+        halfD,
+        phase: (edge * 0.25 + rng() * 0.22) % 1,
+        speed: (0.045 + d.recency * 0.05 + rng() * 0.025) * (rng() > 0.5 ? 1 : -1),
+        bobOffset: rng() * Math.PI * 2,
+        color:
+          ZONING_STYLE.pedestrianPalette[
+            Math.floor(rng() * ZONING_STYLE.pedestrianPalette.length)
+          ],
+      });
+    }
+  }
+
+  const group = new THREE.Group();
+  group.name = "zoning-pedestrians";
+  if (walkers.length === 0) {
+    return { group, update: () => {} };
+  }
+
+  const torsoGeo = new THREE.BoxGeometry(0.18, 0.34, 0.14);
+  const torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.72 });
+  const headGeo = new THREE.SphereGeometry(0.1, 6, 5);
+  const headMat = new THREE.MeshStandardMaterial({ color: "#f1c7a4", roughness: 0.75 });
+
+  const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, walkers.length);
+  const heads = new THREE.InstancedMesh(headGeo, headMat, walkers.length);
+  walkers.forEach((w, i) => {
+    REUSABLE_COLOR.set(w.color);
+    torsos.setColorAt(i, REUSABLE_COLOR);
+  });
+  if (torsos.instanceColor) torsos.instanceColor.needsUpdate = true;
+
+  group.add(torsos, heads);
+
+  let clock = 0;
+
+  /**
+   * Position all pedestrians along their rectangular district promenade paths.
+   */
+  const syncInstances = () => {
+    for (let i = 0; i < walkers.length; i += 1) {
+      const w = walkers[i];
+      const u = ((w.phase % 1) + 1) % 1;
+      let px = w.cx;
+      let pz = w.cz;
+      let yaw = 0;
+      if (u < 0.25) {
+        const k = u / 0.25;
+        px = w.cx - w.halfW + k * w.halfW * 2;
+        pz = w.cz + w.halfD;
+        yaw = Math.PI * 0.5;
+      } else if (u < 0.5) {
+        const k = (u - 0.25) / 0.25;
+        px = w.cx + w.halfW;
+        pz = w.cz + w.halfD - k * w.halfD * 2;
+        yaw = Math.PI;
+      } else if (u < 0.75) {
+        const k = (u - 0.5) / 0.25;
+        px = w.cx + w.halfW - k * w.halfW * 2;
+        pz = w.cz - w.halfD;
+        yaw = -Math.PI * 0.5;
+      } else {
+        const k = (u - 0.75) / 0.25;
+        px = w.cx - w.halfW;
+        pz = w.cz - w.halfD + k * w.halfD * 2;
+        yaw = 0;
+      }
+
+      const bob = Math.abs(Math.sin(clock * 6 + w.bobOffset)) * 0.04;
+      REUSABLE_EULER.set(0, yaw, 0);
+      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      REUSABLE_SCALE.set(1, 1, 1);
+
+      REUSABLE_POS.set(px, w.y + 0.17 + bob, pz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      torsos.setMatrixAt(i, REUSABLE_MAT4);
+
+      REUSABLE_POS.set(px, w.y + 0.44 + bob, pz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      heads.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    torsos.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
+  };
+
+  syncInstances();
+
+  const update = (dt) => {
+    if (dt <= 0) return;
+    clock += dt;
+    for (const w of walkers) {
+      w.phase += w.speed * dt;
+    }
+    syncInstances();
+  };
+
+  return { group, update };
+}
+
+/**
+ * Build drifting low-poly sunlit cloud clusters floating overhead.
+ *
+ * Parameters
+ * ----------
+ * terrainHalf
+ *     Playable diorama half-extent controlling cloud drift wrap bounds.
+ * rng
+ *     Deterministic random generator.
+ *
+ * Returns
+ * -------
+ * clouds
+ *     Object containing group and update(dt) function respecting dt === 0.
+ */
+function buildDriftingClouds(terrainHalf, rng) {
+  const group = new THREE.Group();
+  group.name = "zoning-clouds";
+  const cloudItems = [];
+  const wrapHalf = terrainHalf + 18;
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: ZONING_STYLE.cloudColor,
+    roughness: 0.95,
+    metalness: 0.0,
+    flatShading: true,
+    transparent: true,
+    opacity: 0.92,
+  });
+
+  const count = 7;
+  for (let i = 0; i < count; i += 1) {
+    const parts = [];
+    const puffCount = 3 + Math.floor(rng() * 3);
+    for (let p = 0; p < puffCount; p += 1) {
+      const r = 1.2 + rng() * 1.1;
+      const puffGeo = new THREE.DodecahedronGeometry(r, 0);
+      REUSABLE_POS.set((p - puffCount * 0.5) * 1.65, rng() * 0.55, (rng() - 0.5) * 1.35);
+      REUSABLE_QUAT.identity();
+      REUSABLE_SCALE.set(1.35, 0.58, 1.0);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      const tint = p === 0 ? ZONING_STYLE.cloudTint : ZONING_STYLE.cloudColor;
+      parts.push(bakeColoredGeometry(puffGeo, tint, REUSABLE_MAT4));
+      puffGeo.dispose();
+    }
+    const merged = safeMergeGeometries(parts);
+    if (!merged) continue;
+    const mat = cloudMat.clone();
+    mat.vertexColors = true;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.position.set(
+      (rng() * 2 - 1) * wrapHalf,
+      16.5 + rng() * 6.5,
+      (rng() * 2 - 1) * (terrainHalf + 8),
+    );
+    group.add(mesh);
+    cloudItems.push({
+      mesh,
+      speed: 0.55 + rng() * 0.65,
+    });
+  }
+  cloudMat.dispose();
+
+  const update = (dt) => {
+    if (dt <= 0) return;
+    for (const item of cloudItems) {
+      item.mesh.position.x += item.speed * dt;
+      if (item.mesh.position.x > wrapHalf) {
+        item.mesh.position.x = -wrapHalf;
+      }
+    }
+  };
+
+  return { group, update };
+}
+
+/**
+ * Rebuild dynamic matched and dimmed building batches for active search queries.
+ *
+ * Parameters
+ * ----------
+ * query
+ *     Trimmed lowercase search query string.
+ */
+function applySearchBatches(query) {
+  const { searchGroup, buildingGroup, perRepoSlices } = state;
+  while (searchGroup.children.length > 0) {
+    const child = searchGroup.children[0];
+    searchGroup.remove(child);
+    disposeObject3D(child);
+  }
+
+  if (!query) {
+    buildingGroup.visible = true;
+    searchGroup.visible = false;
+    return;
+  }
+
+  const matchedSolid = [];
+  const matchedWinActive = [];
+  const matchedWinDormant = [];
+  const matchedAccent = [];
+  const matchedEdges = [];
+  const dimmedSolid = [];
+  const dimmedEdges = [];
+
+  for (const rec of perRepoSlices) {
+    const n = rec.node;
+    const haystack = [
+      n.repoName,
+      n.description,
+      n.language,
+      n.typeLabel,
+      ...(n.topTerms ?? []),
+    ]
+      .join(" ")
+      .toLowerCase();
+    const matched = haystack.includes(query);
+
+    if (matched) {
+      if (rec.solidGeo) matchedSolid.push(rec.solidGeo);
+      if (rec.winActiveGeo) matchedWinActive.push(rec.winActiveGeo);
+      if (rec.winDormantGeo) matchedWinDormant.push(rec.winDormantGeo);
+      if (rec.accentGeo) matchedAccent.push(rec.accentGeo);
+      if (rec.edgeGeo) matchedEdges.push(rec.edgeGeo);
+    } else {
+      if (rec.solidGeo) dimmedSolid.push(rec.solidGeo);
+      if (rec.edgeGeo) dimmedEdges.push(rec.edgeGeo);
+    }
+  }
+
+  const mSolid = mergeWithoutDispose(matchedSolid);
+  if (mSolid) {
+    const mesh = new THREE.Mesh(
+      mSolid,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        emissive: ZONING_STYLE.searchHighlight,
+        emissiveIntensity: 0.28,
+        roughness: 0.65,
+        metalness: 0.1,
+        flatShading: true,
+      }),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    searchGroup.add(mesh);
+  }
+
+  const mWinA = mergeWithoutDispose(matchedWinActive);
+  if (mWinA) {
+    searchGroup.add(
+      new THREE.Mesh(
+        mWinA,
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          emissive: ZONING_STYLE.windowActiveEmissive,
+          emissiveIntensity: 0.3,
+          roughness: 0.25,
+        }),
+      ),
+    );
+  }
+
+  const mWinD = mergeWithoutDispose(matchedWinDormant);
+  if (mWinD) {
+    searchGroup.add(
+      new THREE.Mesh(
+        mWinD,
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.85,
+        }),
+      ),
+    );
+  }
+
+  const mAcc = mergeWithoutDispose(matchedAccent);
+  if (mAcc) {
+    searchGroup.add(
+      new THREE.Mesh(
+        mAcc,
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.42,
+        }),
+      ),
+    );
+  }
+
+  const mEdge = mergeWithoutDispose(matchedEdges);
+  if (mEdge) {
+    searchGroup.add(
+      new THREE.LineSegments(
+        mEdge,
+        new THREE.LineBasicMaterial({
+          color: ZONING_STYLE.edgeColor,
+          transparent: true,
+          opacity: 0.62,
+        }),
+      ),
+    );
+  }
+
+  const dSolid = mergeWithoutDispose(dimmedSolid);
+  if (dSolid) {
+    searchGroup.add(
+      new THREE.Mesh(
+        dSolid,
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          roughness: 0.88,
+          flatShading: true,
+        }),
+      ),
+    );
+  }
+
+  const dEdge = mergeWithoutDispose(dimmedEdges);
+  if (dEdge) {
+    searchGroup.add(
+      new THREE.LineSegments(
+        dEdge,
+        new THREE.LineBasicMaterial({
+          color: ZONING_STYLE.edgeColor,
+          transparent: true,
+          opacity: 0.14,
+        }),
+      ),
+    );
+  }
+
+  buildingGroup.visible = false;
+  searchGroup.visible = true;
 }
 
 /**
@@ -150,39 +2762,17 @@ function buildCityBase(buildTree, rng) {
  * Parameters
  * ----------
  * query
- *     Search string matched against repoName, description, language, and terms.
+ *     Search string matched against repoName, description, language, typeLabel, and terms.
  */
 export function setSearchFilter(query) {
   if (!state) return;
   const q = typeof query === "string" ? query.trim().toLowerCase() : "";
-  for (const record of state.nodes.values()) {
-    const { node, group } = record;
-    const haystack = [
-      node.repoName,
-      node.description,
-      node.language,
-      ...(node.topTerms ?? []),
-    ]
-      .join(" ")
-      .toLowerCase();
-    const matched = q.length === 0 || haystack.includes(q);
-    group.traverse((child) => {
-      if (child.isMesh && child.material) {
-        child.material.transparent = !matched;
-        child.material.opacity = matched ? 1.0 : 0.22;
-      }
-    });
-    const body = group.getObjectByName("building-body");
-    if (body?.material) {
-      body.material.emissive.set(matched && q.length > 0 ? "#f59e0b" : "#000000");
-      body.material.emissiveIntensity = matched && q.length > 0 ? 0.35 : 0;
-    }
-  }
+  applySearchBatches(q);
   state.kit.renderer.needsRender = true;
 }
 
 /**
- * Draw elevated route ribbons connecting an ordered list of repository buildings.
+ * Draw elevated route ribbons and rooftop beacons connecting an ordered list of repositories.
  *
  * Parameters
  * ----------
@@ -202,20 +2792,26 @@ export function highlightFollowPath(repoNames = []) {
     return;
   }
   const points = [];
+  const pinMat = new THREE.MeshBasicMaterial({ color: ZONING_STYLE.followLine });
   for (const name of repoNames) {
     const rec = state.nodes.get(name);
     if (rec) {
-      const h = rec.group.userData.height ?? 2.4;
-      points.push(new THREE.Vector3(rec.group.position.x, h + 0.65, rec.group.position.z));
+      const topY = rec.position.y + rec.height + 0.9;
+      points.push(new THREE.Vector3(rec.position.x, topY, rec.position.z));
+      const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pinMat.clone());
+      pin.position.set(rec.position.x, topY, rec.position.z);
+      followGroup.add(pin);
     }
   }
+  pinMat.dispose();
+
   if (points.length >= 2) {
     const curve = new THREE.CatmullRomCurve3(points);
-    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(16, points.length * 10), 0.14, 8, false);
+    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(18, points.length * 12), 0.16, 8, false);
     const tubeMat = new THREE.MeshBasicMaterial({
       color: ZONING_STYLE.followLine,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
     });
     followGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
   }
@@ -223,7 +2819,7 @@ export function highlightFollowPath(repoNames = []) {
 }
 
 /**
- * Smoothly focus the camera and planner near a chosen repository building.
+ * Smoothly focus the isometric camera and planner near a chosen repository building.
  *
  * Parameters
  * ----------
@@ -234,13 +2830,37 @@ export function focusRepo(repoName) {
   if (!state) return;
   const record = state.nodes.get(repoName);
   if (!record) return;
-  const pos = record.group.position;
-  const height = record.group.userData.height ?? 2.5;
-  state.focusGoal = {
-    target: new THREE.Vector3(pos.x, height * 0.5, pos.z),
-    camera: new THREE.Vector3(pos.x + 8.5, height + 7.5, pos.z + 9.5),
-  };
-  state.controller.walkTo(pos.x * 0.72, pos.z * 0.72);
+  const pos = record.position;
+  const height = record.height ?? 2.5;
+  const target = new THREE.Vector3(pos.x, pos.y + height * 0.45, pos.z);
+  const cameraPos = new THREE.Vector3(pos.x + 11.5, pos.y + height + 10.5, pos.z + 11.5);
+
+  const standOffset = Math.max(record.width, record.depth) * 0.65 + 1.15;
+  const dirToCenter = new THREE.Vector2(-pos.x, -pos.z);
+  if (dirToCenter.lengthSq() < 0.01) {
+    dirToCenter.set(1, 1);
+  }
+  dirToCenter.normalize();
+  const walkX = pos.x + dirToCenter.x * standOffset;
+  const walkZ = pos.z + dirToCenter.y * standOffset;
+
+  state.userOrbiting = false;
+  if (state.kit.renderer.reducedMotion) {
+    state.kit.renderer.camera.position.copy(cameraPos);
+    if (state.kit.renderer.controls) {
+      state.kit.renderer.controls.target.copy(target);
+      state.kit.renderer.controls.update();
+    }
+    state.character.position.set(
+      walkX,
+      sampleGroundHeight(walkX, walkZ, state.layout, state.bridgeSpans),
+      walkZ,
+    );
+    state.focusGoal = null;
+  } else {
+    state.focusGoal = { target, camera: cameraPos };
+    state.controller.walkTo(walkX, walkZ);
+  }
   state.kit.renderer.needsRender = true;
 }
 
@@ -287,7 +2907,7 @@ export function getStats() {
 }
 
 /**
- * Remove zoning event listeners, controller, and scene objects.
+ * Remove zoning event listeners, cached geometries, controller, and scene objects.
  */
 export function dispose() {
   if (!state) return;
@@ -297,6 +2917,19 @@ export function dispose() {
     canvas.removeEventListener("pointermove", state.onPointerMove);
     canvas.removeEventListener("pointerup", state.onPointerUp);
   }
+  if (state.kit.renderer.controls && state.onControlsStart) {
+    state.kit.renderer.controls.removeEventListener("start", state.onControlsStart);
+  }
+  for (const proxy of state.pickables ?? []) {
+    disposeObject3D(proxy);
+  }
+  for (const rec of state.perRepoSlices ?? []) {
+    if (rec.solidGeo) rec.solidGeo.dispose();
+    if (rec.accentGeo) rec.accentGeo.dispose();
+    if (rec.winActiveGeo) rec.winActiveGeo.dispose();
+    if (rec.winDormantGeo) rec.winDormantGeo.dispose();
+    if (rec.edgeGeo) rec.edgeGeo.dispose();
+  }
   state.controller.dispose();
   state.kit.renderer.setRenderCallback(null);
   state.kit.renderer.clearScene();
@@ -304,14 +2937,14 @@ export function dispose() {
 }
 
 /**
- * Mount the placeholder sunlit zoning world for an atlas and deterministic seed.
+ * Mount the daylight low-poly isometric zoning city for an atlas and deterministic seed.
  *
  * Parameters
  * ----------
  * atlas
- *     AtlasData object containing nodes and clusters.
+ *     AtlasData object containing nodes, clusters, bridgeRepos, and optional similarityMatrix.
  * seed
- *     Hex string or numeric seed for deterministic tree and layout variation.
+ *     Hex string or numeric seed for deterministic layout, trees, and ambience.
  * kit
  *     Shared WorldKit instance providing renderer, builders, and callbacks.
  */
@@ -328,13 +2961,26 @@ export function init(atlas, seed, kit) {
   );
   renderer.setBloomOptions(ZONING_STYLE.bloom);
 
-  renderer.camera.position.set(...ZONING_STYLE.cameraPosition);
-  if (renderer.controls) {
-    renderer.controls.target.set(...ZONING_STYLE.cameraTarget);
-    renderer.controls.update();
+  const rng = createRng(parseSeedInt(seed));
+
+  const bridgeMap = new Map();
+  for (const br of atlas?.bridgeRepos ?? []) {
+    if (br?.repoName) {
+      bridgeMap.set(br.repoName, br);
+    }
   }
 
-  const rng = createRng(parseSeedInt(seed));
+  const layout = computeCityLayout(atlas, bridgeMap, rng);
+  const network = buildTransportNetwork(atlas, layout);
+  const terrainHalf = layout.terrainHalf;
+
+  const camDist = clamp(terrainHalf * 1.15, 24, 42);
+  const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
+  renderer.camera.position.set(camDist, camDist * 0.92, camDist);
+  if (renderer.controls) {
+    renderer.controls.target.set(0, 1.0, 0);
+    renderer.controls.update();
+  }
 
   const hemi = new THREE.HemisphereLight(
     ZONING_STYLE.hemiSky,
@@ -347,108 +2993,165 @@ export function init(atlas, seed, kit) {
     ZONING_STYLE.sunColor,
     ZONING_STYLE.sunIntensity,
   );
-  sun.position.set(18, 28, 16);
+  sun.position.set(terrainHalf * 0.95, terrainHalf * 1.45, terrainHalf * 0.85);
   sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 75;
-  const bound = 22;
-  sun.shadow.camera.left = -bound;
-  sun.shadow.camera.right = bound;
-  sun.shadow.camera.top = bound;
-  sun.shadow.camera.bottom = -bound;
+  sun.shadow.camera.far = terrainHalf * 5.2;
+  const shadowBound = terrainHalf + 6;
+  sun.shadow.camera.left = -shadowBound;
+  sun.shadow.camera.right = shadowBound;
+  sun.shadow.camera.top = shadowBound;
+  sun.shadow.camera.bottom = -shadowBound;
+  sun.shadow.bias = -0.0006;
   renderer.registerShadowLight(sun);
   renderer.scene.add(sun);
 
-  const base = buildCityBase(kit.builders.buildTree, rng);
-  const floorMesh = base.getObjectByName("walk-floor");
-  renderer.scene.add(base);
+  const rim = new THREE.DirectionalLight(
+    ZONING_STYLE.rimColor,
+    ZONING_STYLE.rimIntensity,
+  );
+  rim.position.set(-terrainHalf, terrainHalf * 0.65, -terrainHalf * 0.85);
+  renderer.scene.add(rim);
 
-  const nodeRecords = new Map();
-  const pickables = [];
-  const clusterBoxes = new Map();
-  const bridgeNames = new Set((atlas?.bridgeRepos ?? []).map((b) => b.repoName));
+  const terrain = buildTerrainDiorama(terrainHalf, rng);
+  const floorMesh = terrain.getObjectByName("walk-floor");
+  renderer.scene.add(terrain);
 
-  const nodes = atlas?.nodes ?? [];
-  const cols = Math.max(2, Math.ceil(Math.sqrt(nodes.length || 1)));
-  nodes.forEach((node, index) => {
-    const rawX = Number(node.x ?? 0) * 11.5;
-    const rawZ = Number(node.y ?? 0) * 11.5;
-    let x = Math.abs(rawX) < 2.3 ? (index % 2 === 0 ? -3.4 : 3.4) : rawX;
-    let z = Math.abs(rawZ) < 2.3 ? (Math.floor(index / cols) % 2 === 0 ? -3.4 : 3.4) : rawZ;
-    x = Math.max(-13.2, Math.min(13.2, x));
-    z = Math.max(-13.2, Math.min(13.2, z));
+  const infraCollector = createBatchCollector();
+  populateDistrictGeometry(layout.districts, infraCollector, rng);
+  populateRoadsGeometry(network.roadSegments, infraCollector);
+  populateBridgesGeometry(network.bridgeSpans, infraCollector);
 
-    const height = Math.max(1.4, Math.min(7.2, 1.3 + (Number(node.size ?? 8) - 5.5) * 0.62));
-    const width = 1.45 + (bridgeNames.has(node.repoName) ? 0.55 : rng() * 0.4);
-    const depth = 1.45 + (bridgeNames.has(node.repoName) ? 0.55 : rng() * 0.4);
-    const isDormant = (node.brightness ?? 1) < 0.12 || Boolean(node.archived);
-
-    const building = kit.builders.buildBuilding(
-      width,
-      height,
-      depth,
-      kit.builders.getLanguageColor(node.language),
-      isDormant,
+  const infraGroup = new THREE.Group();
+  infraGroup.name = "zoning-infrastructure";
+  const infraSolidGeo = safeMergeGeometries(infraCollector.solid);
+  if (infraSolidGeo) {
+    const mesh = new THREE.Mesh(
+      infraSolidGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.84,
+        metalness: 0.04,
+        flatShading: true,
+      }),
     );
-    building.position.set(x, 0.05, z);
-    building.userData.repoName = node.repoName;
-    building.traverse((child) => {
-      if (child.isMesh) {
-        child.userData.repoName = node.repoName;
-        pickables.push(child);
-      }
-    });
-    renderer.scene.add(building);
-
-    nodeRecords.set(node.repoName, {
-      node,
-      group: building,
-    });
-
-    const pts = clusterBoxes.get(node.clusterId) ?? [];
-    pts.push(new THREE.Vector3(x, height, z));
-    clusterBoxes.set(node.clusterId, pts);
-  });
-
-  for (const cluster of atlas?.clusters ?? []) {
-    const pts = clusterBoxes.get(cluster.id) ?? [];
-    if (pts.length === 0) continue;
-    const avg = pts
-      .reduce((acc, p) => acc.add(p), new THREE.Vector3())
-      .divideScalar(pts.length);
-    const maxY = Math.max(...pts.map((p) => p.y));
-    const label = kit.builders.createLabelSprite(
-      cluster.label,
-      `${(cluster.repoNames ?? []).length} blocks`,
-      {
-        bg: ZONING_STYLE.labelBg,
-        border: ZONING_STYLE.labelBorder,
-        titleColor: ZONING_STYLE.labelTitle,
-        subtitleColor: ZONING_STYLE.labelSubtitle,
-        scale: 0.85,
-      },
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    infraGroup.add(mesh);
+  }
+  const infraAccentGeo = safeMergeGeometries(infraCollector.accent);
+  if (infraAccentGeo) {
+    const mesh = new THREE.Mesh(
+      infraAccentGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.34,
+        metalness: 0.12,
+      }),
     );
-    label.position.set(avg.x, maxY + 2.0, avg.z);
+    mesh.receiveShadow = true;
+    infraGroup.add(mesh);
+  }
+  const infraEdgesGeo = safeMergeGeometries(infraCollector.edges);
+  if (infraEdgesGeo) {
+    infraGroup.add(
+      new THREE.LineSegments(
+        infraEdgesGeo,
+        new THREE.LineBasicMaterial({
+          color: ZONING_STYLE.edgeColor,
+          transparent: true,
+          opacity: 0.28,
+        }),
+      ),
+    );
+  }
+  renderer.scene.add(infraGroup);
+
+  const { buildingGroup, nodeRecords, pickables, perRepoSlices } = buildCityBuildings(
+    layout.nodePlacements,
+    kit,
+    rng,
+  );
+  renderer.scene.add(buildingGroup);
+
+  const searchGroup = new THREE.Group();
+  searchGroup.name = "zoning-search-overlay";
+  searchGroup.visible = false;
+  renderer.scene.add(searchGroup);
+
+  const trees = buildCityTrees(layout, network, kit.builders.buildTree, rng);
+  renderer.scene.add(trees);
+
+  for (const d of layout.districts) {
+    const repoLabel = d.repoCount === 1 ? "1 repo" : `${d.repoCount} repos`;
+    const subtitle = `${d.theme.label} · ${repoLabel}`;
+    const label = kit.builders.createLabelSprite(d.cluster.label, subtitle, {
+      bg: d.isDormant ? ZONING_STYLE.labelDormantBg : ZONING_STYLE.labelBg,
+      border: d.isDormant ? ZONING_STYLE.labelDormantBorder : ZONING_STYLE.labelBorder,
+      titleColor: d.isDormant ? ZONING_STYLE.labelDormantTitle : ZONING_STYLE.labelTitle,
+      subtitleColor: d.isDormant
+        ? ZONING_STYLE.labelDormantSubtitle
+        : ZONING_STYLE.labelSubtitle,
+      scale: d.isDormant ? 0.92 : 1.0,
+      depthTest: false,
+    });
+    label.position.set(d.x, d.elevation + Math.max(4.0, d.maxBuildingHeight + 1.85), d.z);
+    label.renderOrder = 8;
     renderer.scene.add(label);
   }
+
+  const vehicles = buildAmbientVehicles(network, rng);
+  renderer.scene.add(vehicles.group);
+
+  const pedestrians = buildAmbientPedestrians(layout.districts, rng);
+  renderer.scene.add(pedestrians.group);
+
+  const clouds = buildDriftingClouds(terrainHalf, rng);
+  renderer.scene.add(clouds.group);
 
   const followGroup = new THREE.Group();
   followGroup.name = "zoning-follow-path";
   renderer.scene.add(followGroup);
 
+  let spawnX = 0;
+  let spawnZ = 0;
+  if (network.roadSegments.length > 0) {
+    const first = network.roadSegments[0];
+    spawnX = (first.startX + first.endX) * 0.5 + first.nx * 0.85;
+    spawnZ = (first.startZ + first.endZ) * 0.5 + first.nz * 0.85;
+  } else if (layout.districts.length > 0) {
+    spawnX = layout.districts[0].x;
+    spawnZ = layout.districts[0].z + layout.districts[0].padDepth * 0.5 + 1.3;
+  }
+  const spawnY = sampleGroundHeight(spawnX, spawnZ, layout, network.bridgeSpans);
+
   const character = kit.builders.buildCharacter("planner");
-  character.position.set(0, 0.08, 0);
+  character.position.set(spawnX, spawnY, spawnZ);
   character.rotation.y = Math.PI * 0.25;
   renderer.scene.add(character);
 
+  const scooter = buildSurveyScooter();
+  scooter.position.set(spawnX + 0.88, spawnY, spawnZ - 0.12);
+  scooter.rotation.y = Math.PI * 0.25;
+  renderer.scene.add(scooter);
+
+  const walkBound = terrainHalf - 2.2;
   const controller = kit.createCharacterController(character, {
-    bounds: { minX: -15.5, maxX: 15.5, minZ: -15.5, maxZ: 15.5 },
-    speed: 7.2,
+    mode: "isometric",
+    cameraMode: "isometric",
+    isoOffset,
+    bounds: { minX: -walkBound, maxX: walkBound, minZ: -walkBound, maxZ: walkBound },
+    speed: 9.2,
   });
+  if (typeof controller.setCameraMode === "function") {
+    controller.setCameraMode("isometric");
+  }
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
   let hoveredRepo = null;
+  let scooterMountBlend = 0;
+  let scooterClock = 0;
 
   /**
    * Convert a pointer event into normalized device coordinates.
@@ -487,7 +3190,17 @@ export function init(atlas, seed, kit) {
   };
 
   /**
-   * Notify host callbacks when pointer hover enters or leaves a building.
+   * Release automatic follow framing once the user manually drags or zooms the camera.
+   */
+  const onControlsStart = () => {
+    if (state) {
+      state.focusGoal = null;
+      state.userOrbiting = true;
+    }
+  };
+
+  /**
+   * Notify host callbacks when pointer hover enters or leaves a building proxy.
    *
    * Parameters
    * ----------
@@ -510,7 +3223,7 @@ export function init(atlas, seed, kit) {
   };
 
   /**
-   * Select a clicked building or send the planner to a clicked plaza spot.
+   * Select a clicked building or send the planner riding toward a clicked ground spot.
    *
    * Parameters
    * ----------
@@ -531,13 +3244,13 @@ export function init(atlas, seed, kit) {
       kit.notifyHintUsed("select-node", { world: ZONING_STYLE.id });
       return;
     }
-    if (floorMesh) {
-      const floorHits = raycaster.intersectObject(floorMesh, false);
-      if (floorHits.length > 0) {
-        const pt = floorHits[0].point;
-        controller.walkTo(pt.x, pt.z);
-        kit.notifyHintUsed("walk-click", { world: ZONING_STYLE.id });
-      }
+    const groundTargets = floorMesh ? [floorMesh, infraGroup] : [infraGroup];
+    const groundHits = raycaster.intersectObjects(groundTargets, true);
+    if (groundHits.length > 0) {
+      const pt = groundHits[0].point;
+      if (state) state.userOrbiting = false;
+      controller.walkTo(pt.x, pt.z);
+      kit.notifyHintUsed("walk-click", { world: ZONING_STYLE.id });
     }
   };
 
@@ -547,23 +3260,100 @@ export function init(atlas, seed, kit) {
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
   }
+  if (renderer.controls) {
+    renderer.controls.addEventListener("start", onControlsStart);
+  }
 
   state = {
     kit,
     controller,
+    character,
+    scooter,
+    layout,
+    bridgeSpans: network.bridgeSpans,
     nodes: nodeRecords,
-    clusterCount: (atlas?.clusters ?? []).length,
+    clusterCount: layout.districts.length,
+    buildingGroup,
+    searchGroup,
     followGroup,
+    pickables,
+    perRepoSlices,
     focusGoal: null,
+    userOrbiting: true,
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onControlsStart,
   };
 
   renderer.setRenderCallback((dt) => {
-    controller.update(dt, renderer.camera, renderer.controls);
-    if (state?.focusGoal && renderer.controls && dt > 0) {
-      const k = Math.min(1, dt * 4);
+    if (!state) return;
+    const manualControl = controller.computeManualMove(renderer.camera);
+    if (manualControl.active) {
+      state.userOrbiting = false;
+      state.focusGoal = null;
+    }
+
+    const moveControls = state.userOrbiting || state.focusGoal ? null : renderer.controls;
+    const step = controller.update(dt, renderer.camera, moveControls);
+    const moving = Boolean(step?.moving);
+
+    const groundY = sampleGroundHeight(
+      character.position.x,
+      character.position.z,
+      layout,
+      network.bridgeSpans,
+    );
+
+    if (dt > 0) {
+      const targetBlend = moving ? 1 : 0;
+      scooterMountBlend += (targetBlend - scooterMountBlend) * Math.min(1, dt * 8);
+    }
+
+    const deckLift = scooterMountBlend * 0.24;
+    character.position.y = groundY + deckLift;
+
+    const yaw = character.rotation.y;
+    const sideX = Math.cos(yaw) * 0.88 * (1 - scooterMountBlend);
+    const sideZ = -Math.sin(yaw) * 0.88 * (1 - scooterMountBlend);
+    const scooterTargetX = character.position.x + sideX;
+    const scooterTargetZ = character.position.z + sideZ;
+    const scooterGroundY = sampleGroundHeight(
+      scooterTargetX,
+      scooterTargetZ,
+      layout,
+      network.bridgeSpans,
+    );
+
+    scooter.position.set(scooterTargetX, scooterGroundY, scooterTargetZ);
+    const yawDiff = normalizeAngle(yaw - scooter.rotation.y);
+    scooter.rotation.y += dt > 0 ? yawDiff * Math.min(1, dt * 10) : yawDiff;
+
+    const parts = character.userData?.parts;
+    if (parts && scooterMountBlend > 0.25) {
+      const damp = 1 - scooterMountBlend * 0.85;
+      parts.leftLeg.rotation.x *= damp;
+      parts.rightLeg.rotation.x *= damp;
+      parts.leftArm.rotation.x = -0.58 * scooterMountBlend;
+      parts.rightArm.rotation.x = 0.08 * scooterMountBlend;
+    }
+
+    if (moving && dt > 0) {
+      scooterClock += dt;
+      for (const wheel of scooter.userData.wheels) {
+        wheel.rotation.x += dt * 14;
+      }
+      scooter.userData.flag.rotation.y = Math.sin(scooterClock * 12) * 0.18;
+    } else if (!moving) {
+      scooter.userData.flag.rotation.y *= dt > 0 ? 1 - Math.min(1, dt * 6) : 0;
+    }
+
+    vehicles.update(dt);
+    pedestrians.update(dt);
+    clouds.update(dt);
+
+    if (state.focusGoal && renderer.controls && dt > 0) {
+      const k = Math.min(1, dt * 4.5);
       renderer.controls.target.lerp(state.focusGoal.target, k);
       renderer.camera.position.lerp(state.focusGoal.camera, k);
       if (renderer.camera.position.distanceTo(state.focusGoal.camera) < 0.25) {
