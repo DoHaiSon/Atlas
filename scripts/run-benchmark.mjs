@@ -1,23 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { build } from "esbuild";
 
 const PROFILES = ["DoHaiSon", "karpathy", "simonw", "BurntSushi", "jgm"];
 const REPORT_PATH = path.resolve("docs/verification-report.md");
 
 async function loadSemanticModule() {
-  const outFile = path.resolve(".cache/semantic-bundle.mjs");
-  fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  await build({
-    entryPoints: [path.resolve("src/semantic/index.ts")],
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outfile: outFile,
-    external: ["@huggingface/transformers"]
-  });
-  return import(outFile);
+  return import("../src/semantic/index.js");
 }
 
 function comb2(n) {

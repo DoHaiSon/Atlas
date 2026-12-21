@@ -1,12 +1,21 @@
-export interface TfidfResult {
-  vectors: Array<Map<string, number>>;
-  similarityMatrix: number[][];
-  globalMeanTfidf: Map<string, number>;
-}
-
-export function computeTfidf(tokenLists: string[][]): TfidfResult {
+/**
+ * Compute L2-normalized TF-IDF vectors, cosine similarities, and global means.
+ *
+ * Uses sublinear term frequency weighting and smooth inverse document frequency.
+ *
+ * Parameters
+ * ----------
+ * tokenLists
+ *     Array of token arrays, one per repository document.
+ *
+ * Returns
+ * -------
+ * result
+ *     Object with vectors, similarityMatrix, and globalMeanTfidf map.
+ */
+export function computeTfidf(tokenLists) {
   const n = tokenLists.length;
-  const df = new Map<string, number>();
+  const df = new Map();
 
   for (const tokens of tokenLists) {
     const seen = new Set(tokens);
@@ -15,16 +24,16 @@ export function computeTfidf(tokenLists: string[][]): TfidfResult {
     }
   }
 
-  const vectors: Array<Map<string, number>> = [];
-  const globalSum = new Map<string, number>();
+  const vectors = [];
+  const globalSum = new Map();
 
   for (const tokens of tokenLists) {
-    const tf = new Map<string, number>();
+    const tf = new Map();
     for (const term of tokens) {
       tf.set(term, (tf.get(term) ?? 0) + 1);
     }
 
-    const vec = new Map<string, number>();
+    const vec = new Map();
     let normSq = 0;
     for (const [term, count] of tf) {
       const idf = Math.log((n + 1) / ((df.get(term) ?? 0) + 1)) + 1;
@@ -44,12 +53,12 @@ export function computeTfidf(tokenLists: string[][]): TfidfResult {
     vectors.push(vec);
   }
 
-  const globalMeanTfidf = new Map<string, number>();
+  const globalMeanTfidf = new Map();
   for (const [term, sum] of globalSum) {
     globalMeanTfidf.set(term, sum / Math.max(1, n));
   }
 
-  const similarityMatrix = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const similarityMatrix = Array.from({ length: n }, () => new Array(n).fill(0));
   for (let i = 0; i < n; i += 1) {
     similarityMatrix[i][i] = 1;
     const vecA = vectors[i];

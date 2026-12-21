@@ -1,7 +1,7 @@
 [
   {
     "id": "profile-readme",
-    "labelVi": "Hồ sơ cá nhân",
+    "label": "Profile README",
     "shape": "diamond",
     "priority": 100,
     "minScore": 1.0,
@@ -11,7 +11,7 @@
   },
   {
     "id": "fork-or-mirror",
-    "labelVi": "Fork hoặc bản sao",
+    "label": "Fork or mirror",
     "shape": "diamond",
     "priority": 95,
     "minScore": 1.0,
@@ -21,7 +21,7 @@
   },
   {
     "id": "paper-code",
-    "labelVi": "Mã đi kèm bài báo",
+    "label": "Paper code",
     "shape": "square",
     "priority": 90,
     "minScore": 1.2,
@@ -33,7 +33,7 @@
   },
   {
     "id": "official-impl",
-    "labelVi": "Cài đặt chính thức",
+    "label": "Official implementation",
     "shape": "square",
     "priority": 88,
     "minScore": 1.2,
@@ -44,7 +44,7 @@
   },
   {
     "id": "learning-impl",
-    "labelVi": "Cài đặt để học",
+    "label": "Learning implementation",
     "shape": "triangle",
     "priority": 86,
     "minScore": 1.0,
@@ -56,7 +56,7 @@
   },
   {
     "id": "scheduled-scraper",
-    "labelVi": "Cào dữ liệu theo lịch",
+    "label": "Scheduled scraper",
     "shape": "circle",
     "priority": 84,
     "minScore": 1.1,
@@ -69,7 +69,7 @@
   },
   {
     "id": "plugin",
-    "labelVi": "Plugin hoặc tiện ích mở rộng",
+    "label": "Plugin or extension",
     "shape": "circle",
     "priority": 82,
     "minScore": 1.0,
@@ -82,7 +82,7 @@
   },
   {
     "id": "notebook-experiments",
-    "labelVi": "Sổ tay thí nghiệm",
+    "label": "Experiment notebook",
     "shape": "triangle",
     "priority": 80,
     "minScore": 1.0,
@@ -94,7 +94,7 @@
   },
   {
     "id": "dataset",
-    "labelVi": "Bộ dữ liệu",
+    "label": "Dataset",
     "shape": "ring",
     "priority": 78,
     "minScore": 1.1,
@@ -107,7 +107,7 @@
   },
   {
     "id": "benchmark-eval",
-    "labelVi": "Đánh giá và chuẩn đo",
+    "label": "Benchmark or eval",
     "shape": "square",
     "priority": 76,
     "minScore": 1.1,
@@ -119,7 +119,7 @@
   },
   {
     "id": "browser-extension",
-    "labelVi": "Tiện ích trình duyệt",
+    "label": "Browser extension",
     "shape": "circle",
     "priority": 75,
     "minScore": 1.2,
@@ -131,7 +131,7 @@
   },
   {
     "id": "editor-extension",
-    "labelVi": "Tiện ích trình soạn thảo",
+    "label": "Editor extension",
     "shape": "circle",
     "priority": 74,
     "minScore": 1.2,
@@ -143,7 +143,7 @@
   },
   {
     "id": "ci-action",
-    "labelVi": "GitHub Action hoặc CI",
+    "label": "GitHub Action or CI",
     "shape": "circle",
     "priority": 73,
     "minScore": 1.2,
@@ -155,7 +155,7 @@
   },
   {
     "id": "iac-devops",
-    "labelVi": "Hạ tầng và triển khai",
+    "label": "Infrastructure & DevOps",
     "shape": "circle",
     "priority": 72,
     "minScore": 1.1,
@@ -167,7 +167,7 @@
   },
   {
     "id": "dotfiles-config",
-    "labelVi": "Cấu hình cá nhân",
+    "label": "Personal dotfiles",
     "shape": "diamond",
     "priority": 71,
     "minScore": 1.1,
@@ -179,7 +179,7 @@
   },
   {
     "id": "awesome-list",
-    "labelVi": "Danh sách tổng hợp",
+    "label": "Awesome list",
     "shape": "diamond",
     "priority": 70,
     "minScore": 1.1,
@@ -191,7 +191,7 @@
   },
   {
     "id": "template",
-    "labelVi": "Mẫu khởi tạo",
+    "label": "Starter template",
     "shape": "diamond",
     "priority": 69,
     "minScore": 1.1,
@@ -203,7 +203,7 @@
   },
   {
     "id": "course-materials",
-    "labelVi": "Tài liệu khóa học",
+    "label": "Course materials",
     "shape": "triangle",
     "priority": 68,
     "minScore": 1.1,
@@ -215,7 +215,7 @@
   },
   {
     "id": "book-or-notes",
-    "labelVi": "Sách hoặc ghi chép",
+    "label": "Book or notes",
     "shape": "diamond",
     "priority": 67,
     "minScore": 1.1,
@@ -227,7 +227,7 @@
   },
   {
     "id": "bot-automation",
-    "labelVi": "Bot và tự động hóa",
+    "label": "Bot or automation",
     "shape": "circle",
     "priority": 66,
     "minScore": 1.1,
@@ -239,7 +239,7 @@
   },
   {
     "id": "mobile-app",
-    "labelVi": "Ứng dụng di động",
+    "label": "Mobile app",
     "shape": "circle",
     "priority": 65,
     "minScore": 1.2,
@@ -251,7 +251,7 @@
   },
   {
     "id": "desktop-app",
-    "labelVi": "Ứng dụng máy tính",
+    "label": "Desktop app",
     "shape": "circle",
     "priority": 64,
     "minScore": 1.2,
@@ -263,7 +263,7 @@
   },
   {
     "id": "hardware-firmware",
-    "labelVi": "Phần cứng và nhúng",
+    "label": "Hardware & firmware",
     "shape": "circle",
     "priority": 63,
     "minScore": 1.1,
@@ -275,7 +275,7 @@
   },
   {
     "id": "game-or-demo",
-    "labelVi": "Trò chơi hoặc demo đồ họa",
+    "label": "Game or demo",
     "shape": "circle",
     "priority": 62,
     "minScore": 1.1,
@@ -287,7 +287,7 @@
   },
   {
     "id": "monorepo",
-    "labelVi": "Kho đa gói",
+    "label": "Monorepo",
     "shape": "circle",
     "priority": 60,
     "minScore": 1.2,
@@ -298,7 +298,7 @@
   },
   {
     "id": "cli-tool",
-    "labelVi": "Công cụ dòng lệnh",
+    "label": "CLI tool",
     "shape": "circle",
     "priority": 58,
     "minScore": 1.0,
@@ -312,7 +312,7 @@
   },
   {
     "id": "api-service",
-    "labelVi": "Dịch vụ API và backend",
+    "label": "API service",
     "shape": "circle",
     "priority": 56,
     "minScore": 1.0,
@@ -323,7 +323,7 @@
   },
   {
     "id": "web-app",
-    "labelVi": "Ứng dụng web",
+    "label": "Web app",
     "shape": "circle",
     "priority": 54,
     "minScore": 1.0,
@@ -335,7 +335,7 @@
   },
   {
     "id": "sdk-wrapper",
-    "labelVi": "SDK hoặc bộ bọc API",
+    "label": "SDK or wrapper",
     "shape": "circle",
     "priority": 52,
     "minScore": 1.1,
@@ -346,7 +346,7 @@
   },
   {
     "id": "library",
-    "labelVi": "Thư viện",
+    "label": "Library",
     "shape": "circle",
     "priority": 50,
     "minScore": 0.9,
