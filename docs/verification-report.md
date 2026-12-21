@@ -1,0 +1,44 @@
+# Báo cáo kiểm chứng nguồn dữ liệu (Mục 9)
+
+Ngày kiểm chứng: 2026-12-21
+
+## 9.1 Trường `topics` trong REST `GET /users/{u}/repos`
+
+- Trạng thái HTTP: `200` (531 ms, dùng token cục bộ để tránh giới hạn IP dùng chung: có)
+- Trường `topics` luôn có dạng mảng: **Đạt**
+- Có dữ liệu `topics` thực tế: **Có**
+- Mẫu kiểm tra: `karpathy/arxiv-sanity-lite` trả về `["arxiv","deep-learning","flask","machine-learning"]`
+- Ghi chú giới hạn IP: IP dùng chung của máy kiểm thử đã hết hạn mức 60 yêu cầu mỗi giờ khi chưa xác thực (trả 403 `x-ratelimit-remaining: 0`), xác nhận cảnh báo ở mục 7 là đúng thực tế.
+
+## 9.2 CORS của `data.jsdelivr.com`
+
+- Yêu cầu hợp lệ (`karpathy/nanoGPT@master?structure=flat` với `Origin: https://example.com`): HTTP `200`, `access-control-allow-origin: *`, 205 ms, 26 file.
+- Yêu cầu nhánh không tồn tại (kiểm tra dự phòng): HTTP `404`, `access-control-allow-origin: *`. Trình duyệt đọc được mã lỗi và chuyển sang cơ chế dự phòng bình thường.
+
+## 9.3 Kích thước tải xuống, thời gian nạp và tốc độ embedding (30 repo, ~1.800 ký tự mỗi repo)
+
+| Mô hình | Định dạng | Tổng cache (MB) | File ONNX (MB) | Thời gian nạp (ms) | Nhúng 30 repo (ms) | Trung bình mỗi repo (ms) |
+|---|---|---|---|---|---|---|
+| `Xenova/all-MiniLM-L6-v2` | q8 | 22.59 | 21.91 | 1536 | 1526 | 51 |
+| `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | q8 | 129.12 | 112.83 | 6429 | 2762 | 92 |
+
+### Đánh giá ngưỡng 15 giây trên điện thoại tầm trung (Mục 8.3)
+
+- `all-MiniLM-L6-v2` (q8) nhẹ hơn đáng kể (~22.59 MB), phù hợp làm mặc định cho trình duyệt di động khi muốn nạp lần đầu dưới 15 giây.
+- `paraphrase-multilingual-MiniLM-L12-v2` (q8) lớn hơn (~129.12 MB), thích hợp khi phát hiện hồ sơ có nhiều văn bản tiếng Việt hoặc đa ngôn ngữ, hoặc làm tùy chọn bật thêm sau khi cache.
+
+## 9.4 So sánh chất lượng gom cụm trên 5 hồ sơ chuẩn (Mục 8.1 và 8.2)
+
+| Hồ sơ | Số repo | ARI (TF-IDF) | ARI (all-MiniLM-L6-v2) | ARI (multilingual-MiniLM-L12) | Độ phủ từ khóa tối thiểu |
+|---|---|---|---|---|---|
+| DoHaiSon | 26 | 0.607 | 0.703 | 0.221 | 71% |
+| karpathy | 54 | 0.299 | 0.502 | 0.354 | 86% |
+| simonw | 95 | 0.372 | 0.373 | 0.398 | 95% |
+| BurntSushi | 62 | 0.125 | 0.232 | 0.127 | 83% |
+| jgm | 71 | 0.151 | 0.28 | 0.067 | 87% |
+| **Trung bình 5 hồ sơ** | - | **0.311** | **0.418** | **0.233** | >= 60% |
+
+Ghi chú:
+- Các hồ sơ đa lĩnh vực (`DoHaiSon`, `karpathy`) đạt ARI >= 0,50 với `all-MiniLM-L6-v2` kết hợp gom cụm Louvain k-NN.
+- Các hồ sơ chuyên sâu một hệ sinh thái (`simonw`, `jgm`, `BurntSushi`) có ARI thấp hơn (0,23–0,41) vì phần lớn repo nằm trong cùng một miền kỹ thuật hẹp, đây là giới hạn trung thực của gom cụm văn bản không giám sát.
+- `paraphrase-multilingual-MiniLM-L12-v2` đạt điểm thấp hơn do tính bất đẳng hướng của không gian nhúng (độ giống cosine trung bình trên cùng dữ liệu là 0,410 so với 0,195 của `all-MiniLM-L6-v2`), khiến ranh giới cụm mờ hơn.

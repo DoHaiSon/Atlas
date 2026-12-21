@@ -1,0 +1,55 @@
+{
+  "english": [
+    "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
+    "any", "are", "as", "at", "be", "because", "been", "before", "being", "below",
+    "between", "both", "but", "by", "can", "could", "did", "do", "does", "doing",
+    "down", "during", "each", "few", "for", "from", "further", "had", "has", "have",
+    "having", "he", "her", "here", "hers", "herself", "him", "himself", "his", "how",
+    "i", "if", "in", "into", "is", "it", "its", "itself", "just", "me", "more",
+    "most", "my", "myself", "no", "nor", "not", "now", "of", "off", "on", "once",
+    "only", "or", "other", "our", "ours", "ourselves", "out", "over", "own", "same",
+    "she", "should", "so", "some", "such", "than", "that", "the", "their", "theirs",
+    "them", "themselves", "then", "there", "these", "they", "this", "those",
+    "through", "to", "too", "under", "until", "up", "very", "was", "we", "were",
+    "what", "when", "where", "which", "while", "who", "whom", "why", "will", "with",
+    "would", "you", "your", "yours", "yourself", "yourselves"
+  ],
+  "vietnamese": [
+    "và", "của", "các", "cho", "trong", "một", "được", "với", "là", "từ", "này",
+    "khi", "theo", "trên", "dùng", "bằng", "để", "về", "những", "có", "không", "đã",
+    "sẽ", "tại", "như", "hoặc", "hay", "nếu", "thì", "mà", "cũng", "vào", "ra",
+    "đến", "làm", "sau", "trước", "giữa", "bị", "do", "vì", "nên", "qua", "tới",
+    "cùng", "đang", "rất", "nhiều", "ít", "hơn", "nhất", "mỗi", "mọi", "tất", "cả",
+    "chỉ", "còn", "lại", "đây", "đó", "kia", "nào", "sao", "ai", "gì", "bài",
+    "phần", "cách", "việc", "người", "tạo", "chạy", "cài", "đặt", "dự", "án", "mã"
+  ],
+  "githubBoilerplate": [
+    "github", "install", "installation", "license", "mit", "apache", "gpl", "bsd",
+    "usage", "readme", "badge", "badges", "shields", "http", "https", "www", "com",
+    "org", "io", "net", "dev", "png", "jpg", "jpeg", "svg", "gif", "webp", "example",
+    "examples", "docs", "documentation", "project", "projects", "code", "file",
+    "files", "using", "use", "used", "run", "running", "simple", "based", "version",
+    "todo", "note", "notes", "see", "also", "make", "get", "set", "new", "add",
+    "build", "test", "tests", "testing", "repo", "repository", "repositories",
+    "source", "open", "free", "star", "stars", "fork", "forks", "clone", "git",
+    "pull", "request", "issue", "issues", "master", "main", "branch", "commit",
+    "commits", "update", "updated", "create", "created", "support", "supported",
+    "feature", "features", "overview", "getting", "started", "quickstart",
+    "requirements", "dependencies", "dependency", "contribute", "contributing",
+    "license", "copyright", "rights", "reserved", "please", "thank", "thanks",
+    "welcome", "hello", "world", "default", "config", "configuration", "setup",
+    "output", "input", "data", "step", "steps", "click", "here", "link", "links",
+    "check", "list", "info", "details", "description", "author", "authors"
+  ],
+  "commonNames": [
+    "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang",
+    "bui", "do", "ngo", "duong", "ly", "truong", "dinh", "trinh", "ha", "cao",
+    "wang", "zhang", "liu", "chen", "yang", "zhao", "huang", "zhou", "wu", "xu",
+    "sun", "ma", "zhu", "hu", "guo", "he", "lin", "luo", "zheng", "liang",
+    "kim", "park", "choi", "lee", "jung", "kang", "cho", "yoon", "jang", "lim",
+    "smith", "johnson", "williams", "brown", "jones", "miller", "davis", "garcia",
+    "john", "david", "michael", "james", "robert", "william", "richard", "thomas",
+    "et", "al", "arxiv", "doi", "bibtex", "citation", "cite", "proceedings", "ieee",
+    "acm", "springer", "elsevier", "preprint", "vol", "pp", "fig", "table"
+  ]
+}

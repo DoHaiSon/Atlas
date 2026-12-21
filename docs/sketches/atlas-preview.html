@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phác thảo tĩnh Atlas ngữ nghĩa (Mục 8.5)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    h1 { font-size: 1.75rem; margin-bottom: 6px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: #94a3b8; margin-bottom: 24px; padding: 12px 16px; background: #1e293b; border-radius: 10px; }
+    .profile-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 22px; margin-bottom: 28px; }
+    .summary { font-size: 1.05rem; color: #7dd3fc; margin: 4px 0; }
+    .disclaimer { font-size: 0.85rem; color: #94a3b8; margin: 0 0 14px; }
+    .star-map { width: 100%; height: auto; border: 1px solid #334155; border-radius: 12px; }
+    .findings { margin: 8px 0 18px; padding-left: 20px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid #334155; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { color: #94a3b8; font-weight: 600; }
+    .repo-chip { display: inline-block; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 2px 6px; margin: 2px; font-size: 0.8rem; }
+    .repo-chip small { color: #94a3b8; }
+    .badge-dormant { background: #78350f; color: #fde68a; font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; margin-left: 4px; }
+    code { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Phác thảo tĩnh Atlas ngữ nghĩa (số liệu thật)</h1>
+    <div class="legend">
+      <span><strong>Hình dạng:</strong> Tròn = Công cụ / Ứng dụng, Vuông = Mã bài báo, Thoi = Mẫu / Tài liệu, Vòng = Bộ dữ liệu, Tam giác = Học tập / Sổ tay, ? = Chưa rõ</span>
+      <span><strong>Kích thước:</strong> log(1 + kích thước repo)</span>
+      <span><strong>Độ sáng:</strong> Độ gần đây của commit cuối</span>
+      <span><strong>Đường nối đứt nét:</strong> Chung thư viện phụ thuộc</span>
+    </div>
+    <section class="profile-card" id="profile-karpathy">
+    <div class="profile-header">
+      <div>
+        <h2>karpathy</h2>
+        <p class="summary">Suy từ văn bản cho karpathy: 14 repo về gpt, model, nano, 11 repo về neural, torch, notebook, 10 repo về papers, paper, vectors.</p>
+        <p class="disclaimer">Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối. Mô hình nhúng: <code>Xenova/all-MiniLM-L6-v2</code>, 54 repo, 44 cạnh chung thư viện.</p>
+      </div>
+    </div>
+    <svg viewBox="0 0 760 480" class="star-map" role="img" aria-label="Bản đồ sao karpathy">
+    <rect width="760" height="480" rx="12" fill="#0b1220" />
+    <line x1="333.1" y1="236.3" x2="324.3" y2="266.1" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="407.2" y2="332" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="481.9" y2="356.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="530.3" y2="332.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="394.2" y2="186.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="354.1" y2="162.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="293.5" y2="351.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="333.1" y1="236.3" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="437.5" y2="272" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="407.2" y2="332" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="481.9" y2="356.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="530.3" y2="332.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="394.2" y2="186.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="354.1" y2="162.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="293.5" y2="351.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="324.3" y1="266.1" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="632.6" y1="205.8" x2="437.5" y2="272" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="632.6" y1="205.8" x2="288.1" y2="219.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="437.5" y1="272" x2="407.2" y2="332" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="437.5" y1="272" x2="481.9" y2="356.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="437.5" y1="272" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="552.8" y1="293.7" x2="288.1" y2="219.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="481.9" y2="356.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="530.3" y2="332.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="394.2" y2="186.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="354.1" y2="162.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="293.5" y2="351.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="407.2" y1="332" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="481.9" y1="356.7" x2="394.2" y2="186.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="481.9" y1="356.7" x2="354.1" y2="162.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="481.9" y1="356.7" x2="293.5" y2="351.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="481.9" y1="356.7" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="481.9" y1="356.7" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="394.2" y1="186.5" x2="354.1" y2="162.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="394.2" y1="186.5" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="394.2" y1="186.5" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="354.1" y1="162.2" x2="293.5" y2="351.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="354.1" y1="162.2" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="354.1" y1="162.2" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="293.5" y1="351.5" x2="437.1" y2="209.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="437.1" y1="209.2" x2="463" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+    <g>
+        <circle cx="395" cy="293.2" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="395" y="279.2" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">gpt, model, nano (39%)</text>
+      </g>
+<g>
+        <circle cx="384" cy="229.3" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="384" y="215.3" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">blog, html, go (25%)</text>
+      </g>
+<g>
+        <circle cx="240.5" cy="173.5" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="240.5" y="159.5" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">javascript, java, script (25%)</text>
+      </g>
+<g>
+        <circle cx="367.7" cy="280.8" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="367.7" y="266.8" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">neural, torch, notebook (33%)</text>
+      </g>
+<g>
+        <circle cx="393.5" cy="156.2" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="393.5" y="142.2" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">papers, paper, vectors (29%)</text>
+      </g>
+<g>
+        <circle cx="577" cy="189.5" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="577" y="175.5" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">follow, access, twitter (83%)</text>
+      </g>
+<g>
+        <circle cx="551.2" cy="231.2" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="551.2" y="217.2" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">matlab, arbitrary, svm (30%)</text>
+      </g>
+    <g>
+        <title>nanochat | Cài đặt để học (50%) | Python</title>
+        <polygon points="333.1,224.675 344.725,246.18125 321.475,246.18125" fill="#3572A5" fill-opacity="0.88" stroke="#0f172a" stroke-width="1" />
+        <text x="333.1" y="255.6" text-anchor="middle" font-size="9" fill="#94a3b8">nanochat</text>
+      </g>
+<g>
+        <title>micrograd | Thư viện (98%) | Jupyter Notebook</title>
+        <circle cx="455.7" cy="316.3" r="7.6" fill="#DA5B0B" fill-opacity="0.85" stroke="#0f172a" stroke-width="1" />
+        <text x="455.7" y="333.9" text-anchor="middle" font-size="9" fill="#94a3b8">micrograd</text>
+      </g>
+<g>
+        <title>karpathy.github.io | Cài đặt để học (50%) | CSS</title>
+        <polygon points="580.6,63.400000000000006 594.1,88.375 567.1,88.375" fill="#563d7c" fill-opacity="0.76" stroke="#0f172a" stroke-width="1" />
+        <text x="580.6" y="97.7" text-anchor="middle" font-size="9" fill="#94a3b8">karpathy.github.io</text>
+      </g>
+<g>
+        <title>autoresearch | Thư viện (57%) | Python</title>
+        <circle cx="324.3" cy="266.1" r="8.2" fill="#3572A5" fill-opacity="0.74" stroke="#0f172a" stroke-width="1" />
+        <text x="324.3" y="284.3" text-anchor="middle" font-size="9" fill="#94a3b8">autoresearch</text>
+      </g>
+<g>
+        <title>jobs | Sách hoặc ghi chép (52%) | HTML</title>
+        <polygon points="632.6,194.4 644,205.8 632.6,217.20000000000002 621.2,205.8" fill="#e34c26" fill-opacity="0.74" stroke="#0f172a" stroke-width="1" />
+        <text x="632.6" y="225.3" text-anchor="middle" font-size="9" fill="#94a3b8">jobs</text>
+      </g>
+<g>
+        <title>rustbpe | Thư viện (83%) | Rust</title>
+        <circle cx="362.8" cy="356.2" r="6.3" fill="#dea584" fill-opacity="0.69" stroke="#0f172a" stroke-width="1" />
+        <text x="362.8" y="372.5" text-anchor="middle" font-size="9" fill="#94a3b8">rustbpe</text>
+      </g>
+<g>
+        <title>hn-time-capsule | Thư viện (57%) | Python</title>
+        <circle cx="437.5" cy="272" r="8.2" fill="#3572A5" fill-opacity="0.67" stroke="#0f172a" stroke-width="1" />
+        <text x="437.5" y="290.2" text-anchor="middle" font-size="9" fill="#94a3b8">hn-time-capsule</text>
+      </g>
+<g>
+        <title>llm-council | Plugin hoặc tiện ích mở rộng (50%) | Python</title>
+        <circle cx="552.8" cy="293.7" r="7.7" fill="#3572A5" fill-opacity="0.66" stroke="#0f172a" stroke-width="1" />
+        <text x="552.8" y="311.4" text-anchor="middle" font-size="9" fill="#94a3b8">llm-council</text>
+      </g>
+<g>
+        <title>reader3 | Dịch vụ API và backend (55%) | Python</title>
+        <circle cx="288.1" cy="219.2" r="7.7" fill="#3572A5" fill-opacity="0.66" stroke="#0f172a" stroke-width="1" />
+        <text x="288.1" y="236.9" text-anchor="middle" font-size="9" fill="#94a3b8">reader3</text>
+      </g>
+<g>
+        <title>nanoGPT | Cài đặt để học (75%) | Python</title>
+        <polygon points="274.3,254.35000000000002 285.05,274.2375 263.55,274.2375" fill="#3572A5" fill-opacity="0.66" stroke="#0f172a" stroke-width="1" />
+        <text x="274.3" y="283.7" text-anchor="middle" font-size="9" fill="#94a3b8">nanoGPT</text>
+      </g>
+<g>
+        <title>rendergit | Thư viện (83%) | Python</title>
+        <circle cx="377.8" cy="255.7" r="5.5" fill="#3572A5" fill-opacity="0.61" stroke="#0f172a" stroke-width="1" />
+        <text x="377.8" y="271.2" text-anchor="middle" font-size="9" fill="#94a3b8">rendergit</text>
+      </g>
+<g>
+        <title>llm.c | Cài đặt để học (50%) | Cuda</title>
+        <polygon points="407.2,320.5 418.7,341.775 395.7,341.775" fill="#3A4E3A" fill-opacity="0.59" stroke="#0f172a" stroke-width="1" />
+        <text x="407.2" y="351.2" text-anchor="middle" font-size="9" fill="#94a3b8">llm.c</text>
+      </g>
+<g>
+        <title>nn-zero-to-hero | Cài đặt để học (98%) | Jupyter Notebook</title>
+        <polygon points="352.4,282.25 360.65,297.5125 344.15,297.5125" fill="#DA5B0B" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="352.4" y="307.1" text-anchor="middle" font-size="9" fill="#94a3b8">nn-zero-to-hero</text>
+      </g>
+<g>
+        <title>minGPT | Thư viện (83%) | Python</title>
+        <circle cx="338.7" cy="321.8" r="8.9" fill="#3572A5" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="338.7" y="340.7" text-anchor="middle" font-size="9" fill="#94a3b8">minGPT</text>
+      </g>
+<g>
+        <title>build-nanogpt | Cài đặt để học (80%) | Python</title>
+        <polygon points="403.6,286.775 413.725,305.50624999999997 393.475,305.50624999999997" fill="#3572A5" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="403.6" y="315.0" text-anchor="middle" font-size="9" fill="#94a3b8">build-nanogpt</text>
+      </g>
+<g>
+        <title>llama2.c | Cài đặt để học (50%) | C</title>
+        <polygon points="481.9,345.7 492.9,366.05 470.9,366.05" fill="#555555" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="481.9" y="375.5" text-anchor="middle" font-size="9" fill="#94a3b8">llama2.c</text>
+      </g>
+<g>
+        <title>LLM101n | Cài đặt để học (50%) | N/A</title>
+        <polygon points="381.8,212.475 391.425,230.28125 372.175,230.28125" fill="#94a3b8" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="381.8" y="239.8" text-anchor="middle" font-size="9" fill="#94a3b8">LLM101n</text>
+      </g>
+<g>
+        <title>minbpe | Chưa rõ (0%) | Python</title>
+        <circle cx="530.3" cy="332.7" r="7.7" fill="#3572A5" fill-opacity="0.47" stroke="#0f172a" stroke-width="1" />
+        <text x="530.3" y="350.4" text-anchor="middle" font-size="9" fill="#94a3b8">minbpe</text>
+      </g>
+<g>
+        <title>makemore | Cài đặt để học (50%) | Python</title>
+        <polygon points="537.7,246.75 546.95,263.8625 528.45,263.8625" fill="#3572A5" fill-opacity="0.47" stroke="#0f172a" stroke-width="1" />
+        <text x="537.7" y="273.4" text-anchor="middle" font-size="9" fill="#94a3b8">makemore</text>
+      </g>
+<g>
+        <title>calorie | Ứng dụng web (85%) | HTML</title>
+        <circle cx="266.1" cy="403.6" r="7.1" fill="#e34c26" fill-opacity="0.47" stroke="#0f172a" stroke-width="1" />
+        <text x="266.1" y="420.7" text-anchor="middle" font-size="9" fill="#94a3b8">calorie</text>
+      </g>
+<g>
+        <title>lecun1989-repro | Chưa rõ (0%) | Jupyter Notebook</title>
+        <circle cx="285.4" cy="306" r="7.6" fill="#DA5B0B" fill-opacity="0.44" stroke="#0f172a" stroke-width="1" />
+        <text x="285.4" y="323.6" text-anchor="middle" font-size="9" fill="#94a3b8">lecun1989-repro</text>
+      </g>
+<g>
+        <title>ng-video-lecture | Cài đặt để học (50%) | Python</title>
+        <polygon points="485.5,213.875 495.625,232.60625 475.375,232.60625" fill="#3572A5" fill-opacity="0.44" stroke="#0f172a" stroke-width="1" />
+        <text x="485.5" y="242.1" text-anchor="middle" font-size="9" fill="#94a3b8">ng-video-lecture</text>
+      </g>
+<g>
+        <title>char-rnn | Chưa rõ (0%) | Lua</title>
+        <circle cx="214.5" cy="333.5" r="10.5" fill="#000080" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="214.5" y="354.0" text-anchor="middle" font-size="9" fill="#94a3b8">char-rnn</text>
+      </g>
+<g>
+        <title>notpygamejs | Thư viện (57%) | JavaScript</title>
+        <circle cx="56" cy="190.1" r="7.1" fill="#f1e05a" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="56" y="207.2" text-anchor="middle" font-size="9" fill="#94a3b8">notpygamejs</text>
+      </g>
+<g>
+        <title>researchpooler | Bộ dữ liệu (52%) | Python</title>
+        <circle cx="348.2" cy="121.3" r="7.1" fill="none" stroke="#3572A5" stroke-opacity="0.42" stroke-width="2.5" />
+        <text x="348.2" y="138.4" text-anchor="middle" font-size="9" fill="#94a3b8">researchpooler</text>
+      </g>
+<g>
+        <title>karpathy | Hồ sơ cá nhân (75%) | N/A</title>
+        <polygon points="323.3,185.98 328.82,191.5 323.3,197.02 317.78000000000003,191.5" fill="#94a3b8" fill-opacity="0.41" stroke="#0f172a" stroke-width="1" />
+        <text x="323.3" y="206.1" text-anchor="middle" font-size="9" fill="#94a3b8">karpathy</text>
+      </g>
+<g>
+        <title>arxiv-sanity-lite | Dịch vụ API và backend (55%) | Python</title>
+        <circle cx="394.2" cy="186.5" r="8.6" fill="#3572A5" fill-opacity="0.41" stroke="#0f172a" stroke-width="1" />
+        <text x="394.2" y="205.1" text-anchor="middle" font-size="9" fill="#94a3b8">arxiv-sanity-lite</text>
+      </g>
+<g>
+        <title>randomfun | Sổ tay thí nghiệm (60%) | Jupyter Notebook</title>
+        <polygon points="486.6,241.075 497.225,260.73125 475.975,260.73125" fill="#DA5B0B" fill-opacity="0.4" stroke="#0f172a" stroke-width="1" />
+        <text x="486.6" y="270.2" text-anchor="middle" font-size="9" fill="#94a3b8">randomfun</text>
+      </g>
+<g>
+        <title>convnetjs | Chưa rõ (0%) | JavaScript</title>
+        <circle cx="188.4" cy="179.4" r="10.8" fill="#f1e05a" fill-opacity="0.39" stroke="#0f172a" stroke-width="1" />
+        <text x="188.4" y="200.2" text-anchor="middle" font-size="9" fill="#94a3b8">convnetjs</text>
+      </g>
+<g>
+        <title>arxiv-sanity-preserver | Dịch vụ API và backend (55%) | Python</title>
+        <circle cx="354.1" cy="162.2" r="8.6" fill="#3572A5" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="354.1" y="180.8" text-anchor="middle" font-size="9" fill="#94a3b8">arxiv-sanity-prese</text>
+      </g>
+<g>
+        <title>deep-vector-quantization | Chưa rõ (0%) | Jupyter Notebook</title>
+        <circle cx="293.5" cy="351.5" r="7.8" fill="#DA5B0B" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="293.5" y="369.3" text-anchor="middle" font-size="9" fill="#94a3b8">deep-vector-quanti</text>
+      </g>
+<g>
+        <title>cryptos | Cài đặt để học (80%) | Jupyter Notebook</title>
+        <polygon points="425,365.9 434.5,383.47499999999997 415.5,383.47499999999997" fill="#DA5B0B" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="425" y="393.0" text-anchor="middle" font-size="9" fill="#94a3b8">cryptos</text>
+      </g>
+<g>
+        <title>neuraltalk | Công cụ dòng lệnh (55%) | Python</title>
+        <circle cx="437.1" cy="209.2" r="9.8" fill="#3572A5" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="437.1" y="229.0" text-anchor="middle" font-size="9" fill="#94a3b8">neuraltalk</text>
+      </g>
+<g>
+        <title>ulogme | Ứng dụng web (55%) | Python</title>
+        <circle cx="200.2" cy="260.4" r="10.4" fill="#3572A5" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="200.2" y="280.8" text-anchor="middle" font-size="9" fill="#94a3b8">ulogme</text>
+      </g>
+<g>
+        <title>covid-sanity | Dịch vụ API và backend (55%) | Python</title>
+        <circle cx="463" cy="176" r="7.8" fill="#3572A5" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="463" y="193.8" text-anchor="middle" font-size="9" fill="#94a3b8">covid-sanity</text>
+      </g>
+<g>
+        <title>gitstats | Ứng dụng web (55%) | HTML</title>
+        <circle cx="193.2" cy="130.6" r="6.3" fill="#e34c26" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="193.2" y="146.9" text-anchor="middle" font-size="9" fill="#94a3b8">gitstats</text>
+      </g>
+<g>
+        <title>pytorch-normalizing-flows | Chưa rõ (0%) | Jupyter Notebook</title>
+        <circle cx="491.5" cy="291.6" r="9.2" fill="#DA5B0B" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="491.5" y="310.8" text-anchor="middle" font-size="9" fill="#94a3b8">pytorch-normalizin</text>
+      </g>
+<g>
+        <title>tsnejs | Chưa rõ (0%) | JavaScript</title>
+        <circle cx="264" cy="108.6" r="5.7" fill="#f1e05a" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="264" y="124.3" text-anchor="middle" font-size="9" fill="#94a3b8">tsnejs</text>
+      </g>
+<g>
+        <title>reinforcejs | Ứng dụng web (55%) | HTML</title>
+        <circle cx="256" cy="188.6" r="8.3" fill="#e34c26" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="256" y="206.9" text-anchor="middle" font-size="9" fill="#94a3b8">reinforcejs</text>
+      </g>
+<g>
+        <title>pytorch-made | Công cụ dòng lệnh (50%) | Python</title>
+        <circle cx="227.4" cy="298.8" r="6.9" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="227.4" y="315.7" text-anchor="middle" font-size="9" fill="#94a3b8">pytorch-made</text>
+      </g>
+<g>
+        <title>svmjs | Trò chơi hoặc demo đồ họa (52%) | JavaScript</title>
+        <circle cx="411.8" cy="150.4" r="7.6" fill="#f1e05a" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="411.8" y="168.0" text-anchor="middle" font-size="9" fill="#94a3b8">svmjs</text>
+      </g>
+<g>
+        <title>find-birds | Bot và tự động hóa (52%) | Python</title>
+        <circle cx="569" cy="215.3" r="7.5" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="569" y="232.8" text-anchor="middle" font-size="9" fill="#94a3b8">find-birds</text>
+      </g>
+<g>
+        <title>neuraltalk2 | Cài đặt để học (50%) | Jupyter Notebook</title>
+        <polygon points="425.8,234.125 435.675,252.39375 415.925,252.39375" fill="#DA5B0B" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="425.8" y="261.9" text-anchor="middle" font-size="9" fill="#94a3b8">neuraltalk2</text>
+      </g>
+<g>
+        <title>tf-agent | Chưa rõ (0%) | Python</title>
+        <circle cx="228.1" cy="226.3" r="5.1" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="228.1" y="241.4" text-anchor="middle" font-size="9" fill="#94a3b8">tf-agent</text>
+      </g>
+<g>
+        <title>nipspreview | Chưa rõ (0%) | Python</title>
+        <circle cx="441.4" cy="121.8" r="7.4" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="441.4" y="139.2" text-anchor="middle" font-size="9" fill="#94a3b8">nipspreview</text>
+      </g>
+<g>
+        <title>paper-notes | Sách hoặc ghi chép (52%) | N/A</title>
+        <polygon points="485.2,80.36000000000001 496.24,91.4 485.2,102.44 474.15999999999997,91.4" fill="#94a3b8" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="485.2" y="110.6" text-anchor="middle" font-size="9" fill="#94a3b8">paper-notes</text>
+      </g>
+<g>
+        <title>recurrentjs | Chưa rõ (0%) | HTML</title>
+        <circle cx="162.2" cy="230.3" r="7.9" fill="#e34c26" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="162.2" y="248.2" text-anchor="middle" font-size="9" fill="#94a3b8">recurrentjs</text>
+      </g>
+<g>
+        <title>EigenLibSVM | Thư viện (57%) | C++</title>
+        <circle cx="614.4" cy="263.3" r="7.1" fill="#f34b7d" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="614.4" y="280.4" text-anchor="middle" font-size="9" fill="#94a3b8">EigenLibSVM</text>
+      </g>
+<g>
+        <title>scholaroctopus | Ứng dụng web (55%) | N/A</title>
+        <circle cx="289.5" cy="148.8" r="8.8" fill="#94a3b8" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="289.5" y="167.6" text-anchor="middle" font-size="9" fill="#94a3b8">scholaroctopus</text>
+      </g>
+<g>
+        <title>Random-Forest-Matlab | Chưa rõ (0%) | Matlab</title>
+        <circle cx="522.5" cy="190.7" r="7.3" fill="#94a3b8" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="522.5" y="208.0" text-anchor="middle" font-size="9" fill="#94a3b8">Random-Forest-Matl</text>
+      </g>
+<g>
+        <title>researchlei | Ứng dụng web (55%) | Python</title>
+        <circle cx="384.6" cy="83.5" r="7.6" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="384.6" y="101.1" text-anchor="middle" font-size="9" fill="#94a3b8">researchlei</text>
+      </g>
+<g>
+        <title>twoolpy | Thư viện (57%) | Python</title>
+        <circle cx="585.1" cy="163.8" r="7.1" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="585.1" y="180.9" text-anchor="middle" font-size="9" fill="#94a3b8">twoolpy</text>
+      </g>
+<g>
+        <title>forestjs | Trò chơi hoặc demo đồ họa (52%) | JavaScript</title>
+        <circle cx="516.3" cy="143.8" r="7.4" fill="#f1e05a" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="516.3" y="161.2" text-anchor="middle" font-size="9" fill="#94a3b8">forestjs</text>
+      </g>
+<g>
+        <title>MatlabWrapper | Chưa rõ (0%) | C++</title>
+        <circle cx="656" cy="320.2" r="7" fill="#f34b7d" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="656" y="337.2" text-anchor="middle" font-size="9" fill="#94a3b8">MatlabWrapper</text>
+      </g>
+  </svg>
+    <h3>Phát hiện chính</h3>
+    <ul class="findings"><li><strong>Tóm tắt cấu trúc hồ sơ:</strong> Suy từ văn bản cho karpathy: 14 repo về gpt, model, nano, 11 repo về neural, torch, notebook, 10 repo về papers, paper, vectors.</li>
+<li><strong>Repo cầu nối: nn-zero-to-hero:</strong> Nằm giữa chòm &quot;neural, torch, notebook&quot; (0.33) và chòm &quot;gpt, model, nano&quot; (0.306).</li>
+<li><strong>Repo cầu nối: micrograd:</strong> Nằm giữa chòm &quot;neural, torch, notebook&quot; (0.305) và chòm &quot;gpt, model, nano&quot; (0.283).</li>
+<li><strong>Repo cầu nối: LLM101n:</strong> Nằm giữa chòm &quot;gpt, model, nano&quot; (0.291) và chòm &quot;neural, torch, notebook&quot; (0.271).</li>
+<li><strong>Chòm sao đã tạm lắng: javascript, java, script:</strong> Cụm gồm 6 repo, lần cập nhật gần nhất vào 2023-10.</li>
+<li><strong>Chòm sao đã tạm lắng: follow, access, twitter:</strong> Cụm gồm 2 repo, lần cập nhật gần nhất vào 2018-04.</li>
+<li><strong>Chòm sao đã tạm lắng: matlab, arbitrary, svm:</strong> Cụm gồm 4 repo, lần cập nhật gần nhất vào 2018-04.</li>
+<li><strong>Dòng chảy chủ đề 2012–2026:</strong> Năm 2026, nhóm nổi bật nhất là &quot;gpt, model, nano&quot; chiếm 50% repo hoạt động.</li></ul>
+    <h3>Chi tiết các chòm sao</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Chòm sao</th><th>Repo</th><th>Tin cậy</th><th>Phủ từ khóa</th><th>Từ khóa</th><th>Thành phần và loại repo</th></tr>
+        </thead>
+        <tbody><tr>
+        <td><strong>gpt, model, nano</strong></td>
+        <td>14</td>
+        <td>39%</td>
+        <td>86%</td>
+        <td><code>gpt, model, nano, llm, training, bpe</code></td>
+        <td><span class="repo-chip" title="Khớp tên repo">nanochat <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Có file pyproject.toml">autoresearch <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Cargo.toml">rustbpe <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp tên repo">llm-council <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Khớp tên repo, Khớp nội dung README">nanoGPT <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp nội dung README">llm.c <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file setup.py">minGPT <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">build-nanogpt <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp nội dung README">llama2.c <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp nội dung README">LLM101n <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="">minbpe <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README">ng-video-lecture <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">cryptos <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="">tf-agent <small>(Chưa rõ)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>blog, html, go</strong></td>
+        <td>7</td>
+        <td>25%</td>
+        <td>100%</td>
+        <td><code>blog, html, go, human, directory, browser</code></td>
+        <td><span class="repo-chip" title="Khớp tên repo">karpathy.github.io <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp mô tả">jobs <small>(Sách hoặc ghi chép)</small></span> <span class="repo-chip" title="Có file pyproject.toml">hn-time-capsule <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">rendergit <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file index.html">calorie <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Có file render/index.html">ulogme <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Có file deploy/index.html">gitstats <small>(Ứng dụng web)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>javascript, java, script</strong> <span class="badge-dormant">Tạm lắng</span></td>
+        <td>6</td>
+        <td>25%</td>
+        <td>100%</td>
+        <td><code>javascript, java, script, deep, networks, neural</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả">notpygamejs <small>(Thư viện)</small></span> <span class="repo-chip" title="">convnetjs <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">tsnejs <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Có file index.html">reinforcejs <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="">recurrentjs <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp mô tả">forestjs <small>(Trò chơi hoặc demo đồ họa)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>neural, torch, notebook</strong></td>
+        <td>11</td>
+        <td>33%</td>
+        <td>100%</td>
+        <td><code>neural, torch, notebook, jupyter, like, training</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file setup.py">micrograd <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp tên repo, Khớp mô tả, Khớp nội dung README">nn-zero-to-hero <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="Khớp nội dung README">makemore <small>(Cài đặt để học)</small></span> <span class="repo-chip" title="">lecun1989-repro <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">char-rnn <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Tên repo trùng tên tài khoản">karpathy <small>(Hồ sơ cá nhân)</small></span> <span class="repo-chip" title="">deep-vector-quantization <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Thư viện argparse">neuraltalk <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="">pytorch-normalizing-flows <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README">pytorch-made <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp nội dung README">neuraltalk2 <small>(Cài đặt để học)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>papers, paper, vectors</strong></td>
+        <td>10</td>
+        <td>29%</td>
+        <td>90%</td>
+        <td><code>papers, paper, vectors, tfidf, server, python</code></td>
+        <td><span class="repo-chip" title="Thư viện fastapi">reader3 <small>(Dịch vụ API và backend)</small></span> <span class="repo-chip" title="Khớp mô tả">researchpooler <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Thư viện flask">arxiv-sanity-lite <small>(Dịch vụ API và backend)</small></span> <span class="repo-chip" title="70% file thuộc loại .ipynb">randomfun <small>(Sổ tay thí nghiệm)</small></span> <span class="repo-chip" title="Thư viện flask">arxiv-sanity-preserver <small>(Dịch vụ API và backend)</small></span> <span class="repo-chip" title="Thư viện flask">covid-sanity <small>(Dịch vụ API và backend)</small></span> <span class="repo-chip" title="">nipspreview <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp mô tả">paper-notes <small>(Sách hoặc ghi chép)</small></span> <span class="repo-chip" title="Có file render/index.html">scholaroctopus <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Có file client/index.html">researchlei <small>(Ứng dụng web)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>follow, access, twitter</strong> <span class="badge-dormant">Tạm lắng</span></td>
+        <td>2</td>
+        <td>83%</td>
+        <td>100%</td>
+        <td><code>follow, access, twitter, consumer, people, secret</code></td>
+        <td><span class="repo-chip" title="Thư viện tweepy">find-birds <small>(Bot và tự động hóa)</small></span> <span class="repo-chip" title="Khớp mô tả">twoolpy <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>matlab, arbitrary, svm</strong> <span class="badge-dormant">Tạm lắng</span></td>
+        <td>4</td>
+        <td>30%</td>
+        <td>100%</td>
+        <td><code>matlab, arbitrary, svm, matrices, wrapper, supports</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả">svmjs <small>(Trò chơi hoặc demo đồ họa)</small></span> <span class="repo-chip" title="Khớp mô tả">EigenLibSVM <small>(Thư viện)</small></span> <span class="repo-chip" title="">Random-Forest-Matlab <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">MatlabWrapper <small>(Chưa rõ)</small></span></td>
+      </tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="profile-card" id="profile-simonw">
+    <div class="profile-header">
+      <div>
+        <h2>simonw</h2>
+        <p class="summary">Suy từ văn bản cho simonw: 25 repo về datasette, plugin, database, 20 repo về scraping, hub, time, 20 repo về llm, models, model.</p>
+        <p class="disclaimer">Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối. Mô hình nhúng: <code>Xenova/all-MiniLM-L6-v2</code>, 95 repo, 256 cạnh chung thư viện.</p>
+      </div>
+    </div>
+    <svg viewBox="0 0 760 480" class="star-map" role="img" aria-label="Bản đồ sao simonw">
+    <rect width="760" height="480" rx="12" fill="#0b1220" />
+    <line x1="551.3" y1="245" x2="502" y2="254.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="551.3" y1="245" x2="543" y2="290.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="359.2" y2="245.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="376.5" y2="290.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="546.2" y2="176" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="290.5" y2="303.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="386.3" y2="168.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="382.2" y2="195.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="157.3" y2="270" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="99.4" y2="255" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="572.7" y2="267.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="145.4" y2="227.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="209" y2="285.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="188.6" y2="185.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="454.4" y1="262.6" x2="450.5" y2="180.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="376.5" y2="290.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="290.5" y2="303.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="386.3" y2="168.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="157.3" y2="270" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="99.4" y2="255" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="572.7" y2="267.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="145.4" y2="227.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="359.2" y1="245.5" x2="188.6" y2="185.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="290.5" y2="303.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="386.3" y2="168.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="313.6" y2="229.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="157.3" y2="270" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="122.6" y2="187.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="99.4" y2="255" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="572.7" y2="267.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="213.5" y2="239.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="186.6" y2="211.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="145.4" y2="227.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="286.5" y2="157.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="181" y2="249.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="188.6" y2="185.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="100.6" y2="213.1" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="227.7" y2="217.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="194.5" y2="145.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="376.5" y1="290.7" x2="240" y2="266.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="386.3" y2="168.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="382.2" y2="195.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="209" y2="285.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="450.5" y2="180.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="402.3" y2="243.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="546.2" y1="176" x2="252.4" y2="67.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="502" y1="254.5" x2="543" y2="290.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="386.3" y2="168.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="382.2" y2="195.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="157.3" y2="270" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="257.4" y2="176.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="403.7" y2="140.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="99.4" y2="255" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="572.7" y2="267.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="253.2" y2="119.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="253.7" y2="244.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="275.3" y2="225" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="324.7" y2="79.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="145.4" y2="227.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.5" y1="303.9" x2="188.6" y2="185.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+    <g>
+        <circle cx="542.4" cy="276.3" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="542.4" y="262.3" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">inaturalist, clumps, atom (40%)</text>
+      </g>
+<g>
+        <circle cx="488.3" cy="288.1" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="488.3" y="274.1" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">scraping, hub, time (29%)</text>
+      </g>
+<g>
+        <circle cx="354.8" cy="261" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="354.8" y="247" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">web, assembly, pyodide (33%)</text>
+      </g>
+<g>
+        <circle cx="234" cy="218.4" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="234" y="204.4" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">llm, models, model (40%)</text>
+      </g>
+<g>
+        <circle cx="384.8" cy="220.8" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="384.8" y="206.8" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">template, cookiecutter, creating (42%)</text>
+      </g>
+<g>
+        <circle cx="314.3" cy="188.5" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="314.3" y="174.5" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">datasette, plugin, database (33%)</text>
+      </g>
+<g>
+        <circle cx="294.7" cy="356.2" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="294.7" y="342.2" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">blender, render, bicycle (32%)</text>
+      </g>
+    <g>
+        <title>scrape-florida-outages | Cào dữ liệu theo lịch (78%) | N/A</title>
+        <circle cx="704" cy="277.4" r="10.8" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="704" y="298.2" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-florida-out</text>
+      </g>
+<g>
+        <title>pge-outages | Thư viện (53%) | Python</title>
+        <circle cx="551.3" cy="245" r="10.8" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="551.3" y="265.8" text-anchor="middle" font-size="9" fill="#94a3b8">pge-outages</text>
+      </g>
+<g>
+        <title>scrape-fema-shelters | Cào dữ liệu theo lịch (78%) | N/A</title>
+        <circle cx="604" cy="197.7" r="10.8" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="604" y="218.5" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-fema-shelte</text>
+      </g>
+<g>
+        <title>usgs-scraper | Cào dữ liệu theo lịch (78%) | N/A</title>
+        <circle cx="629.2" cy="276.2" r="10.8" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="629.2" y="297.0" text-anchor="middle" font-size="9" fill="#94a3b8">usgs-scraper</text>
+      </g>
+<g>
+        <title>package-stats | Bộ dữ liệu (52%) | Python</title>
+        <circle cx="454.4" cy="262.6" r="10.8" fill="none" stroke="#3572A5" stroke-opacity="1" stroke-width="2.5" />
+        <text x="454.4" y="283.4" text-anchor="middle" font-size="9" fill="#94a3b8">package-stats</text>
+      </g>
+<g>
+        <title>scrape-fediverse | Cào dữ liệu theo lịch (78%) | N/A</title>
+        <circle cx="627.9" cy="236.2" r="10.8" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="627.9" y="257.0" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-fediverse</text>
+      </g>
+<g>
+        <title>recent-california-brown-pelicans | Cào dữ liệu theo lịch (52%) | Python</title>
+        <circle cx="494.5" cy="283.6" r="8.6" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="494.5" y="302.2" text-anchor="middle" font-size="9" fill="#94a3b8">recent-california-</text>
+      </g>
+<g>
+        <title>scrape-roads-dot-ca-gov | Cào dữ liệu theo lịch (78%) | HTML</title>
+        <circle cx="569.3" cy="319.7" r="8.7" fill="#e34c26" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="569.3" y="338.4" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-roads-dot-c</text>
+      </g>
+<g>
+        <title>simonw | Hồ sơ cá nhân (75%) | Python</title>
+        <polygon points="359.2,233.74 370.96,245.5 359.2,257.26 347.44,245.5" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="359.2" y="265.3" text-anchor="middle" font-size="9" fill="#94a3b8">simonw</text>
+      </g>
+<g>
+        <title>research | Chưa rõ (0%) | Rust</title>
+        <circle cx="376.5" cy="290.7" r="10.8" fill="#dea584" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="376.5" y="311.5" text-anchor="middle" font-size="9" fill="#94a3b8">research</text>
+      </g>
+<g>
+        <title>ollama-models-atom-feed | Cào dữ liệu theo lịch (52%) | Python</title>
+        <circle cx="546.2" cy="176" r="8.4" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="546.2" y="194.4" text-anchor="middle" font-size="9" fill="#94a3b8">ollama-models-atom</text>
+      </g>
+<g>
+        <title>usgs-demo | Cào dữ liệu theo lịch (52%) | Shell</title>
+        <circle cx="564.1" cy="219.1" r="8.5" fill="#89e051" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="564.1" y="237.6" text-anchor="middle" font-size="9" fill="#94a3b8">usgs-demo</text>
+      </g>
+<g>
+        <title>scrape-hacker-news-by-domain | Cào dữ liệu theo lịch (78%) | Python</title>
+        <circle cx="502" cy="254.5" r="9.4" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="502" y="273.9" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-hacker-news</text>
+      </g>
+<g>
+        <title>simonwillisonblog-backup | Bộ dữ liệu (52%) | Python</title>
+        <circle cx="290.5" cy="303.9" r="10.8" fill="none" stroke="#3572A5" stroke-opacity="1" stroke-width="2.5" />
+        <text x="290.5" y="324.7" text-anchor="middle" font-size="9" fill="#94a3b8">simonwillisonblog-</text>
+      </g>
+<g>
+        <title>datasette.io | Ứng dụng web (85%) | HTML</title>
+        <circle cx="386.3" cy="168.7" r="10.8" fill="#e34c26" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="386.3" y="189.5" text-anchor="middle" font-size="9" fill="#94a3b8">datasette.io</text>
+      </g>
+<g>
+        <title>datasette-lite | Plugin hoặc tiện ích mở rộng (78%) | JavaScript</title>
+        <circle cx="288.8" cy="203.4" r="8.8" fill="#f1e05a" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="288.8" y="222.2" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-lite</text>
+      </g>
+<g>
+        <title>free-threaded-wheels-results | Cào dữ liệu theo lịch (52%) | Shell</title>
+        <circle cx="473.8" cy="354.9" r="7.7" fill="#89e051" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="473.8" y="372.6" text-anchor="middle" font-size="9" fill="#94a3b8">free-threaded-whee</text>
+      </g>
+<g>
+        <title>scrape-github-actions-package-versions | Cào dữ liệu theo lịch (78%) | N/A</title>
+        <circle cx="523.4" cy="338.7" r="8.2" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="523.4" y="356.9" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-github-acti</text>
+      </g>
+<g>
+        <title>docs-for-llms | Chưa rõ (0%) | Shell</title>
+        <circle cx="235.2" cy="194.6" r="10.1" fill="#89e051" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="235.2" y="214.7" text-anchor="middle" font-size="9" fill="#94a3b8">docs-for-llms</text>
+      </g>
+<g>
+        <title>inaturalist-clumps | Chưa rõ (0%) | N/A</title>
+        <circle cx="556.1" cy="378.3" r="9.6" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="556.1" y="397.9" text-anchor="middle" font-size="9" fill="#94a3b8">inaturalist-clumps</text>
+      </g>
+<g>
+        <title>scrape-faa-releasable-aircraft | Plugin hoặc tiện ích mở rộng (53%) | N/A</title>
+        <circle cx="621.8" cy="314.6" r="10.8" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="621.8" y="335.4" text-anchor="middle" font-size="9" fill="#94a3b8">scrape-faa-releasa</text>
+      </g>
+<g>
+        <title>pypi-datasette-packages | Bộ dữ liệu (82%) | Shell</title>
+        <circle cx="435.4" cy="109.6" r="9.8" fill="none" stroke="#89e051" stroke-opacity="1" stroke-width="2.5" />
+        <text x="435.4" y="129.4" text-anchor="middle" font-size="9" fill="#94a3b8">pypi-datasette-pac</text>
+      </g>
+<g>
+        <title>ijson-pyodide | Thư viện (57%) | CMake</title>
+        <circle cx="373" cy="222.4" r="5.6" fill="#94a3b8" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="373" y="238.0" text-anchor="middle" font-size="9" fill="#94a3b8">ijson-pyodide</text>
+      </g>
+<g>
+        <title>datasette | Thư viện (83%) | Python</title>
+        <circle cx="333.4" cy="210.2" r="10.7" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="333.4" y="230.9" text-anchor="middle" font-size="9" fill="#94a3b8">datasette</text>
+      </g>
+<g>
+        <title>llm-openai-via-codex | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="313.6" cy="229.6" r="6.2" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="313.6" y="245.8" text-anchor="middle" font-size="9" fill="#94a3b8">llm-openai-via-cod</text>
+      </g>
+<g>
+        <title>uv-init-demos | Cào dữ liệu theo lịch (52%) | Shell</title>
+        <circle cx="374.3" cy="424" r="6.9" fill="#89e051" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="374.3" y="440.9" text-anchor="middle" font-size="9" fill="#94a3b8">uv-init-demos</text>
+      </g>
+<g>
+        <title>tools | Ứng dụng web (55%) | HTML</title>
+        <circle cx="426.4" cy="321.5" r="10.8" fill="#e34c26" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="426.4" y="342.3" text-anchor="middle" font-size="9" fill="#94a3b8">tools</text>
+      </g>
+<g>
+        <title>re2-pyodide | Thư viện (57%) | Python</title>
+        <circle cx="299" cy="272.7" r="5.9" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="299" y="288.6" text-anchor="middle" font-size="9" fill="#94a3b8">re2-pyodide</text>
+      </g>
+<g>
+        <title>sqlite-utils | Thư viện (98%) | Python</title>
+        <circle cx="492" cy="156.6" r="9.4" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="492" y="176.0" text-anchor="middle" font-size="9" fill="#94a3b8">sqlite-utils</text>
+      </g>
+<g>
+        <title>llm | Công cụ dòng lệnh (85%) | Python</title>
+        <circle cx="382.2" cy="195.4" r="9.4" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="382.2" y="214.8" text-anchor="middle" font-size="9" fill="#94a3b8">llm</text>
+      </g>
+<g>
+        <title>llm-openrouter | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="157.3" cy="270" r="7.9" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="157.3" y="287.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-openrouter</text>
+      </g>
+<g>
+        <title>sf-tree-history | Chưa rõ (0%) | Python</title>
+        <circle cx="543" cy="290.9" r="10.8" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="543" y="311.7" text-anchor="middle" font-size="9" fill="#94a3b8">sf-tree-history</text>
+      </g>
+<g>
+        <title>battledrones | Trò chơi hoặc demo đồ họa (52%) | TypeScript</title>
+        <circle cx="189.5" cy="380.8" r="10.8" fill="#3178c6" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="189.5" y="401.6" text-anchor="middle" font-size="9" fill="#94a3b8">battledrones</text>
+      </g>
+<g>
+        <title>zero-likes | Chưa rõ (0%) | C++</title>
+        <circle cx="285.7" cy="401.8" r="10.8" fill="#f34b7d" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="285.7" y="422.6" text-anchor="middle" font-size="9" fill="#94a3b8">zero-likes</text>
+      </g>
+<g>
+        <title>datasette-graphql | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="247.5" cy="147.6" r="8.9" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="247.5" y="166.5" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-graphql</text>
+      </g>
+<g>
+        <title>llm-prices | Plugin hoặc tiện ích mở rộng (78%) | HTML</title>
+        <circle cx="186.1" cy="109.3" r="7.2" fill="#e34c26" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="186.1" y="126.5" text-anchor="middle" font-size="9" fill="#94a3b8">llm-prices</text>
+      </g>
+<g>
+        <title>simonwillisonblog | Ứng dụng web (55%) | Python</title>
+        <circle cx="259.3" cy="290.7" r="9.6" fill="#3572A5" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="259.3" y="310.3" text-anchor="middle" font-size="9" fill="#94a3b8">simonwillisonblog</text>
+      </g>
+<g>
+        <title>cohere-transcribe-ui | Hạ tầng và triển khai (52%) | Zig</title>
+        <circle cx="270.1" cy="360.2" r="7.2" fill="#94a3b8" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="270.1" y="377.4" text-anchor="middle" font-size="9" fill="#94a3b8">cohere-transcribe-</text>
+      </g>
+<g>
+        <title>shot-scraper | Thư viện (83%) | Python</title>
+        <circle cx="445.4" cy="290.7" r="8.2" fill="#3572A5" fill-opacity="0.98" stroke="#0f172a" stroke-width="1" />
+        <text x="445.4" y="308.9" text-anchor="middle" font-size="9" fill="#94a3b8">shot-scraper</text>
+      </g>
+<g>
+        <title>datasette-auth-github | Plugin hoặc tiện ích mở rộng (78%) | Python</title>
+        <circle cx="328.1" cy="291.8" r="7.1" fill="#3572A5" fill-opacity="0.98" stroke="#0f172a" stroke-width="1" />
+        <text x="328.1" y="308.9" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-auth-git</text>
+      </g>
+<g>
+        <title>monthly-newsletter-archive | Chưa rõ (0%) | Shell</title>
+        <circle cx="107.7" cy="299.1" r="7.2" fill="#89e051" fill-opacity="0.98" stroke="#0f172a" stroke-width="1" />
+        <text x="107.7" y="316.3" text-anchor="middle" font-size="9" fill="#94a3b8">monthly-newsletter</text>
+      </g>
+<g>
+        <title>misc-datasette-notes | Bộ dữ liệu (52%) | Python</title>
+        <circle cx="403.7" cy="266.7" r="10.7" fill="none" stroke="#3572A5" stroke-opacity="0.98" stroke-width="2.5" />
+        <text x="403.7" y="287.4" text-anchor="middle" font-size="9" fill="#94a3b8">misc-datasette-not</text>
+      </g>
+<g>
+        <title>datasette-copyable | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="304.4" cy="118.2" r="6" fill="#3572A5" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="304.4" y="134.2" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-copyable</text>
+      </g>
+<g>
+        <title>llm-glm | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="122.6" cy="187.3" r="6.4" fill="#3572A5" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="122.6" y="203.7" text-anchor="middle" font-size="9" fill="#94a3b8">llm-glm</text>
+      </g>
+<g>
+        <title>micropython-wasm | Thư viện (98%) | Python</title>
+        <circle cx="450" cy="206.1" r="8.4" fill="#3572A5" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="450" y="224.5" text-anchor="middle" font-size="9" fill="#94a3b8">micropython-wasm</text>
+      </g>
+<g>
+        <title>datasette-remote-metadata | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="257.4" cy="176.3" r="6.1" fill="#3572A5" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="257.4" y="192.4" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-remote-m</text>
+      </g>
+<g>
+        <title>datasette-cluster-map | Plugin hoặc tiện ích mở rộng (78%) | JavaScript</title>
+        <circle cx="128.1" cy="130.7" r="7.1" fill="#f1e05a" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="128.1" y="147.8" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-cluster-</text>
+      </g>
+<g>
+        <title>datasette-psutil | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="403.7" cy="140.3" r="5.8" fill="#3572A5" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="403.7" y="156.1" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-psutil</text>
+      </g>
+<g>
+        <title>github-zip-cors-proxy | Công cụ dòng lệnh (50%) | JavaScript</title>
+        <circle cx="420.9" cy="373.7" r="5.5" fill="#f1e05a" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="420.9" y="389.2" text-anchor="middle" font-size="9" fill="#94a3b8">github-zip-cors-pr</text>
+      </g>
+<g>
+        <title>llm-gemini | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="99.4" cy="255" r="8" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="99.4" y="273.0" text-anchor="middle" font-size="9" fill="#94a3b8">llm-gemini</text>
+      </g>
+<g>
+        <title>claude-system-prompts | Cào dữ liệu theo lịch (52%) | Python</title>
+        <circle cx="244.6" cy="336.4" r="8.6" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="244.6" y="355.0" text-anchor="middle" font-size="9" fill="#94a3b8">claude-system-prom</text>
+      </g>
+<g>
+        <title>inaturalist-clumper | Thư viện (83%) | Python</title>
+        <circle cx="572.7" cy="267.2" r="7.3" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="572.7" y="284.5" text-anchor="middle" font-size="9" fill="#94a3b8">inaturalist-clumpe</text>
+      </g>
+<g>
+        <title>datasette-scan | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="253.2" cy="119.3" r="6.1" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="253.2" y="135.4" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-scan</text>
+      </g>
+<g>
+        <title>datasette-seaborn | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="477.8" cy="227.2" r="6.2" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="477.8" y="243.4" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-seaborn</text>
+      </g>
+<g>
+        <title>datasette-vega | Ứng dụng web (85%) | JavaScript</title>
+        <circle cx="253.7" cy="244.2" r="7.9" fill="#f1e05a" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="253.7" y="262.1" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-vega</text>
+      </g>
+<g>
+        <title>datasette-explain | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="275.3" cy="225" r="7.3" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="275.3" y="242.3" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-explain</text>
+      </g>
+<g>
+        <title>datasette-leaflet | Plugin hoặc tiện ích mở rộng (98%) | JavaScript</title>
+        <circle cx="324.7" cy="79.7" r="7.9" fill="#f1e05a" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="324.7" y="97.6" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-leaflet</text>
+      </g>
+<g>
+        <title>llm-apple-foundation | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="213.5" cy="239.7" r="6.6" fill="#3572A5" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="213.5" y="256.3" text-anchor="middle" font-size="9" fill="#94a3b8">llm-apple-foundati</text>
+      </g>
+<g>
+        <title>beep-locator | Thư viện (57%) | Python</title>
+        <circle cx="333" cy="360.9" r="7.6" fill="#3572A5" fill-opacity="0.95" stroke="#0f172a" stroke-width="1" />
+        <text x="333" y="378.5" text-anchor="middle" font-size="9" fill="#94a3b8">beep-locator</text>
+      </g>
+<g>
+        <title>llm-anthropic | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="186.6" cy="211.9" r="8" fill="#3572A5" fill-opacity="0.95" stroke="#0f172a" stroke-width="1" />
+        <text x="186.6" y="229.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-anthropic</text>
+      </g>
+<g>
+        <title>sqlite-dateutil | Thư viện (98%) | C</title>
+        <circle cx="310.7" cy="251.1" r="7.8" fill="#555555" fill-opacity="0.95" stroke="#0f172a" stroke-width="1" />
+        <text x="310.7" y="268.9" text-anchor="middle" font-size="9" fill="#94a3b8">sqlite-dateutil</text>
+      </g>
+<g>
+        <title>datasplore | Ứng dụng web (55%) | HTML</title>
+        <circle cx="149.8" cy="316.3" r="6.2" fill="#e34c26" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="149.8" y="332.5" text-anchor="middle" font-size="9" fill="#94a3b8">datasplore</text>
+      </g>
+<g>
+        <title>sqlite-chronicle | Thư viện (83%) | Python</title>
+        <circle cx="318.1" cy="330.4" r="7.4" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="318.1" y="347.8" text-anchor="middle" font-size="9" fill="#94a3b8">sqlite-chronicle</text>
+      </g>
+<g>
+        <title>python-lib | Mẫu khởi tạo (82%) | Python</title>
+        <polygon points="460.5,127.89999999999999 468.3,135.7 460.5,143.5 452.7,135.7" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="460.5" y="152.2" text-anchor="middle" font-size="9" fill="#94a3b8">python-lib</text>
+      </g>
+<g>
+        <title>llm-public-ai | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="145.4" cy="227.3" r="6.6" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="145.4" y="243.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-public-ai</text>
+      </g>
+<g>
+        <title>llm-tools-datasette | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="286.5" cy="157.2" r="5.7" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="286.5" y="172.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-tools-datasett</text>
+      </g>
+<g>
+        <title>llm-echo | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="181" cy="249.2" r="6.6" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="181" y="265.8" text-anchor="middle" font-size="9" fill="#94a3b8">llm-echo</text>
+      </g>
+<g>
+        <title>web-edit | Ứng dụng web (85%) | Python</title>
+        <circle cx="209" cy="285.2" r="8.3" fill="#3572A5" fill-opacity="0.93" stroke="#0f172a" stroke-width="1" />
+        <text x="209" y="303.5" text-anchor="middle" font-size="9" fill="#94a3b8">web-edit</text>
+      </g>
+<g>
+        <title>llm-meta-ai | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="188.6" cy="185.6" r="6.1" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="188.6" y="201.7" text-anchor="middle" font-size="9" fill="#94a3b8">llm-meta-ai</text>
+      </g>
+<g>
+        <title>datasette-plugin-template-demo | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="365.7" cy="127.4" r="6.3" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="365.7" y="143.7" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-plugin-t</text>
+      </g>
+<g>
+        <title>datasette-plugin | Mẫu khởi tạo (82%) | Python</title>
+        <polygon points="347.2,256.18 355.71999999999997,264.7 347.2,273.21999999999997 338.68,264.7" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="347.2" y="281.8" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-plugin</text>
+      </g>
+<g>
+        <title>click-app-template-repository | Mẫu khởi tạo (78%) | N/A</title>
+        <polygon points="429,156.60000000000002 436.2,163.8 429,171 421.8,163.8" fill="#94a3b8" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="429" y="179.8" text-anchor="middle" font-size="9" fill="#94a3b8">click-app-template</text>
+      </g>
+<g>
+        <title>llm-plugin | Mẫu khởi tạo (82%) | Python</title>
+        <polygon points="343.8,181.34 351.36,188.9 343.8,196.46 336.24,188.9" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="343.8" y="205.2" text-anchor="middle" font-size="9" fill="#94a3b8">llm-plugin</text>
+      </g>
+<g>
+        <title>click-app | Mẫu khởi tạo (82%) | Python</title>
+        <polygon points="439.6,229.5 447.40000000000003,237.3 439.6,245.10000000000002 431.8,237.3" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="439.6" y="253.8" text-anchor="middle" font-size="9" fill="#94a3b8">click-app</text>
+      </g>
+<g>
+        <title>python-lib-template-repository | Mẫu khởi tạo (78%) | N/A</title>
+        <polygon points="414.3,204.98000000000002 421.62,212.3 414.3,219.62 406.98,212.3" fill="#94a3b8" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="414.3" y="228.4" text-anchor="middle" font-size="9" fill="#94a3b8">python-lib-templat</text>
+      </g>
+<g>
+        <title>python-lib-template-demo | Thư viện (83%) | Python</title>
+        <circle cx="363.7" cy="102" r="6.2" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="363.7" y="118.2" text-anchor="middle" font-size="9" fill="#94a3b8">python-lib-templat</text>
+      </g>
+<g>
+        <title>datasette-plugin-template-repository | Plugin hoặc tiện ích mở rộng (78%) | N/A</title>
+        <circle cx="330.8" cy="144" r="6.2" fill="#94a3b8" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="330.8" y="160.2" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-plugin-t</text>
+      </g>
+<g>
+        <title>click-app-template-demo | Công cụ dòng lệnh (80%) | Python</title>
+        <circle cx="450.5" cy="180.2" r="6.2" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="450.5" y="196.4" text-anchor="middle" font-size="9" fill="#94a3b8">click-app-template</text>
+      </g>
+<g>
+        <title>actions-latest | GitHub Action hoặc CI (75%) | Python</title>
+        <circle cx="484.9" cy="314.7" r="6.1" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="484.9" y="330.8" text-anchor="middle" font-size="9" fill="#94a3b8">actions-latest</text>
+      </g>
+<g>
+        <title>ttok | Thư viện (83%) | Python</title>
+        <circle cx="523.3" cy="131.2" r="6.4" fill="#3572A5" fill-opacity="0.92" stroke="#0f172a" stroke-width="1" />
+        <text x="523.3" y="147.6" text-anchor="middle" font-size="9" fill="#94a3b8">ttok</text>
+      </g>
+<g>
+        <title>llm-openai-decisions | Plugin hoặc tiện ích mở rộng (78%) | Python</title>
+        <circle cx="100.6" cy="213.1" r="5.8" fill="#3572A5" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="100.6" y="228.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-openai-decisio</text>
+      </g>
+<g>
+        <title>llm-mistral | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="227.7" cy="217.9" r="7.1" fill="#3572A5" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="227.7" y="235.0" text-anchor="middle" font-size="9" fill="#94a3b8">llm-mistral</text>
+      </g>
+<g>
+        <title>til | Ứng dụng web (55%) | HTML</title>
+        <circle cx="402.3" cy="243.6" r="9.7" fill="#e34c26" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="402.3" y="263.3" text-anchor="middle" font-size="9" fill="#94a3b8">til</text>
+      </g>
+<g>
+        <title>datasette-atom | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="347" cy="165" r="6.4" fill="#3572A5" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="347" y="181.4" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-atom</text>
+      </g>
+<g>
+        <title>museums | Ứng dụng web (85%) | JavaScript</title>
+        <circle cx="252.4" cy="67.2" r="9.1" fill="#f1e05a" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="252.4" y="86.3" text-anchor="middle" font-size="9" fill="#94a3b8">museums</text>
+      </g>
+<g>
+        <title>micro-javascript | Thư viện (83%) | Python</title>
+        <circle cx="496" cy="186.7" r="8.5" fill="#3572A5" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="496" y="205.2" text-anchor="middle" font-size="9" fill="#94a3b8">micro-javascript</text>
+      </g>
+<g>
+        <title>pwasm | Thư viện (83%) | WebAssembly</title>
+        <circle cx="508.8" cy="211.5" r="10" fill="#04133b" fill-opacity="0.91" stroke="#0f172a" stroke-width="1" />
+        <text x="508.8" y="231.5" text-anchor="middle" font-size="9" fill="#94a3b8">pwasm</text>
+      </g>
+<g>
+        <title>commit-rewriter | Ứng dụng web (85%) | Python</title>
+        <circle cx="404.1" cy="306" r="7.2" fill="#3572A5" fill-opacity="0.9" stroke="#0f172a" stroke-width="1" />
+        <text x="404.1" y="323.2" text-anchor="middle" font-size="9" fill="#94a3b8">commit-rewriter</text>
+      </g>
+<g>
+        <title>llm-typesafe | Plugin hoặc tiện ích mở rộng (78%) | Python</title>
+        <circle cx="194.5" cy="145.2" r="5.7" fill="#3572A5" fill-opacity="0.9" stroke="#0f172a" stroke-width="1" />
+        <text x="194.5" y="160.9" text-anchor="middle" font-size="9" fill="#94a3b8">llm-typesafe</text>
+      </g>
+<g>
+        <title>llm-keys-ui | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="240" cy="266.3" r="6.1" fill="#3572A5" fill-opacity="0.9" stroke="#0f172a" stroke-width="1" />
+        <text x="240" y="282.4" text-anchor="middle" font-size="9" fill="#94a3b8">llm-keys-ui</text>
+      </g>
+<g>
+        <title>datasette-app | Ứng dụng máy tính (80%) | JavaScript</title>
+        <circle cx="305.4" cy="181.2" r="8.2" fill="#f1e05a" fill-opacity="0.89" stroke="#0f172a" stroke-width="1" />
+        <text x="305.4" y="199.4" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-app</text>
+      </g>
+<g>
+        <title>datasette-publish-fly | Plugin hoặc tiện ích mở rộng (98%) | Python</title>
+        <circle cx="165.5" cy="164.1" r="6.8" fill="#3572A5" fill-opacity="0.89" stroke="#0f172a" stroke-width="1" />
+        <text x="165.5" y="180.9" text-anchor="middle" font-size="9" fill="#94a3b8">datasette-publish-</text>
+      </g>
+<g>
+        <title>vibe-coded-blender-projects | Chưa rõ (0%) | Python</title>
+        <circle cx="212.2" cy="315.6" r="10.8" fill="#3572A5" fill-opacity="0.89" stroke="#0f172a" stroke-width="1" />
+        <text x="212.2" y="336.4" text-anchor="middle" font-size="9" fill="#94a3b8">vibe-coded-blender</text>
+      </g>
+<g>
+        <title>gpt-6-astra-blender-pelican-bicycle | Chưa rõ (0%) | Python</title>
+        <circle cx="386.2" cy="351.2" r="10.4" fill="#3572A5" fill-opacity="0.88" stroke="#0f172a" stroke-width="1" />
+        <text x="386.2" y="371.6" text-anchor="middle" font-size="9" fill="#94a3b8">gpt-6-astra-blende</text>
+      </g>
+<g>
+        <title>chonkers-alert | Cào dữ liệu theo lịch (52%) | Python</title>
+        <circle cx="361.4" cy="315.5" r="6.6" fill="#3572A5" fill-opacity="0.87" stroke="#0f172a" stroke-width="1" />
+        <text x="361.4" y="332.1" text-anchor="middle" font-size="9" fill="#94a3b8">chonkers-alert</text>
+      </g>
+  </svg>
+    <h3>Phát hiện chính</h3>
+    <ul class="findings"><li><strong>Tóm tắt cấu trúc hồ sơ:</strong> Suy từ văn bản cho simonw: 25 repo về datasette, plugin, database, 20 repo về scraping, hub, time, 20 repo về llm, models, model.</li>
+<li><strong>Repo cầu nối: chonkers-alert:</strong> Nằm giữa chòm &quot;scraping, hub, time&quot; (0.242) và chòm &quot;inaturalist, clumps, atom&quot; (0.321).</li>
+<li><strong>Repo cầu nối: datasette-atom:</strong> Nằm giữa chòm &quot;datasette, plugin, database&quot; (0.225) và chòm &quot;inaturalist, clumps, atom&quot; (0.285).</li>
+<li><strong>Repo cầu nối: datasette-lite:</strong> Nằm giữa chòm &quot;web, assembly, pyodide&quot; (0.278) và chòm &quot;datasette, plugin, database&quot; (0.284).</li>
+<li><strong>Cặp repo rất gần nhau:</strong> click-app-template-repository và python-lib-template-repository có độ giống 0.798.</li></ul>
+    <h3>Chi tiết các chòm sao</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Chòm sao</th><th>Repo</th><th>Tin cậy</th><th>Phủ từ khóa</th><th>Từ khóa</th><th>Thành phần và loại repo</th></tr>
+        </thead>
+        <tbody><tr>
+        <td><strong>inaturalist, clumps, atom</strong></td>
+        <td>4</td>
+        <td>40%</td>
+        <td>100%</td>
+        <td><code>inaturalist, clumps, atom, clumper, naturalist, feed</code></td>
+        <td><span class="repo-chip" title="Có file .github/workflows/scrape.yml">recent-california-brown-pelicans <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Có file .github/workflows/scrape.yml">ollama-models-atom-feed <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="">inaturalist-clumps <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">inaturalist-clumper <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>scraping, hub, time</strong></td>
+        <td>20</td>
+        <td>29%</td>
+        <td>100%</td>
+        <td><code>scraping, hub, time, python, scrape, scraper</code></td>
+        <td><span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-florida-outages <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp nội dung README">pge-outages <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-fema-shelters <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">usgs-scraper <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="98% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv">package-stats <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-fediverse <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-roads-dot-ca-gov <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="">research <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Có file .github/workflows/scrape.yml">usgs-demo <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-hacker-news-by-domain <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Có file .github/workflows/scrape.yml">free-threaded-wheels-results <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp tên repo, Có file .github/workflows/scrape.yml">scrape-github-actions-package-versions <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Tiền tố nhóm scrape-*">scrape-faa-releasable-aircraft <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="">sf-tree-history <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">monthly-newsletter-archive <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README">github-zip-cors-proxy <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Có file .github/workflows/update.yml">claude-system-prompts <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">actions-latest <small>(GitHub Action hoặc CI)</small></span> <span class="repo-chip" title="Có file templates/index.html">til <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Có file .github/workflows/scrape.yml">chonkers-alert <small>(Cào dữ liệu theo lịch)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>web, assembly, pyodide</strong></td>
+        <td>11</td>
+        <td>33%</td>
+        <td>100%</td>
+        <td><code>web, assembly, pyodide, module, script, quick</code></td>
+        <td><span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo">datasette-lite <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file pyproject.toml">ijson-pyodide <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file pyproject.toml">re2-pyodide <small>(Thư viện)</small></span> <span class="repo-chip" title="Thư viện three">battledrones <small>(Trò chơi hoặc demo đồ họa)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file setup.py">shot-scraper <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file pyproject.toml">micropython-wasm <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file pyproject.toml">beep-locator <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file pyproject.toml">sqlite-dateutil <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file web_edit/static/index.html">web-edit <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">micro-javascript <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">pwasm <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>llm, models, model</strong></td>
+        <td>20</td>
+        <td>40%</td>
+        <td>95%</td>
+        <td><code>llm, models, model, key, api, reasoning</code></td>
+        <td><span class="repo-chip" title="">docs-for-llms <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-openai-via-codex <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file .github/workflows/pages.yml">tools <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp mô tả, Thư viện click">llm <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-openrouter <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo">llm-prices <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file fly/Dockerfile">cohere-transcribe-ui <small>(Hạ tầng và triển khai)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-glm <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-gemini <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-apple-foundation <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-anthropic <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-public-ai <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-tools-datasette <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-echo <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-meta-ai <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file setup.py">ttok <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo">llm-openai-decisions <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-mistral <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo">llm-typesafe <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm llm-*, Khớp tên repo, Khớp nội dung README">llm-keys-ui <small>(Plugin hoặc tiện ích mở rộng)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>template, cookiecutter, creating</strong></td>
+        <td>12</td>
+        <td>42%</td>
+        <td>100%</td>
+        <td><code>template, cookiecutter, creating, app, hub, python</code></td>
+        <td><span class="repo-chip" title="Có file .github/workflows/update.yml">uv-init-demos <small>(Cào dữ liệu theo lịch)</small></span> <span class="repo-chip" title="Có file templates/projects/index.html">simonwillisonblog <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file cookiecutter.json">python-lib <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file cookiecutter.json">datasette-plugin <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp tên repo, Khớp mô tả">click-app-template-repository <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file cookiecutter.json">llm-plugin <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file cookiecutter.json">click-app <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp tên repo, Khớp mô tả">python-lib-template-repository <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">python-lib-template-demo <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo">datasette-plugin-template-repository <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Khớp nội dung README, Thư viện click">click-app-template-demo <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file commit_rewriter/index.html">commit-rewriter <small>(Ứng dụng web)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>datasette, plugin, database</strong></td>
+        <td>25</td>
+        <td>33%</td>
+        <td>100%</td>
+        <td><code>datasette, plugin, database, sqlite, sql, like</code></td>
+        <td><span class="repo-chip" title="Tên repo trùng tên tài khoản">simonw <small>(Hồ sơ cá nhân)</small></span> <span class="repo-chip" title="45% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv">simonwillisonblog-backup <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file templates/index.html">datasette.io <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp mô tả, 99% file thuộc loại .csv,.json,.jsonl,.parquet,.tsv">pypi-datasette-packages <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file setup.py">datasette <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file setup.py">sqlite-utils <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-graphql <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo">datasette-auth-github <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Khớp mô tả">misc-datasette-notes <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-copyable <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-remote-metadata <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo">datasette-cluster-map <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp mô tả, Khớp nội dung README">datasette-psutil <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-scan <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-seaborn <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file public/index.html, Thư viện react">datasette-vega <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-explain <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp mô tả, Khớp nội dung README">datasette-leaflet <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file index.html">datasplore <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file pyproject.toml">sqlite-chronicle <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-plugin-template-demo <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-atom <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file templates/index.html">museums <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp mô tả, Thư viện electron">datasette-app <small>(Ứng dụng máy tính)</small></span> <span class="repo-chip" title="Tiền tố nhóm datasette-*, Khớp tên repo, Khớp nội dung README">datasette-publish-fly <small>(Plugin hoặc tiện ích mở rộng)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>blender, render, bicycle</strong></td>
+        <td>3</td>
+        <td>32%</td>
+        <td>100%</td>
+        <td><code>blender, render, bicycle, agents, pelican, scene</code></td>
+        <td><span class="repo-chip" title="">zero-likes <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">vibe-coded-blender-projects <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">gpt-6-astra-blender-pelican-bicycle <small>(Chưa rõ)</small></span></td>
+      </tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="profile-card" id="profile-BurntSushi">
+    <div class="profile-header">
+      <div>
+        <h2>BurntSushi</h2>
+        <p class="summary">Suy từ văn bản cho BurntSushi: 14 repo về crate, minimum, rust, 12 repo về rust, blog, pcre2, 12 repo về benchmark, tool, benchmarks.</p>
+        <p class="disclaimer">Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối. Mô hình nhúng: <code>Xenova/all-MiniLM-L6-v2</code>, 62 repo, 102 cạnh chung thư viện.</p>
+      </div>
+    </div>
+    <svg viewBox="0 0 760 480" class="star-map" role="img" aria-label="Bản đồ sao BurntSushi">
+    <rect width="760" height="480" rx="12" fill="#0b1220" />
+    <line x1="402.4" y1="209.4" x2="395.4" y2="275.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="347.3" y2="189.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="320.8" y2="233.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="290.3" y2="242.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="346.8" y2="300.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="308" y2="318.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="287.2" y2="174.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="402.4" y1="209.4" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="347.3" y2="189.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="320.8" y2="233.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="290.3" y2="242.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="346.8" y2="300.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="324" y2="284" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="389.3" y2="224.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="266.5" y2="226.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="308" y2="318.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="287.2" y2="174.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="213.4" y2="259" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="395.4" y1="275.5" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="320.8" y2="233.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="290.3" y2="242.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="346.8" y2="300.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="242.9" y2="209.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="324" y2="284" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="389.3" y2="224.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="266.5" y2="226.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="308" y2="318.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="414.6" y2="235.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="287.2" y2="174.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="213.4" y2="259" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="347.3" y1="189.8" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="389.8" y1="189.4" x2="320.8" y2="233.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="389.8" y1="189.4" x2="334.9" y2="250.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="389.8" y1="189.4" x2="213.4" y2="259" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="389.8" y1="189.4" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="427.9" y1="195.4" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="427.9" y1="195.4" x2="419.5" y2="170.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="290.3" y2="242.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="346.8" y2="300.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="308" y2="318.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="287.2" y2="174.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="213.4" y2="259" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="320.8" y1="233.8" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="282.2" y1="199.6" x2="242.9" y2="209.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="282.2" y1="199.6" x2="264.7" y2="299.6" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="282.2" y1="199.6" x2="449.1" y2="242.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="346.8" y2="300.8" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="242.9" y2="209.4" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="308" y2="318.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="287.2" y2="174.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="362.8" y2="279.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="290.3" y1="242.5" x2="468.6" y2="262.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="346.8" y1="300.8" x2="311.1" y2="262.2" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="346.8" y1="300.8" x2="324" y2="284" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="346.8" y1="300.8" x2="389.3" y2="224.7" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+    <g>
+        <circle cx="364.4" cy="231.8" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="364.4" y="217.8" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">crate, minimum, rust (38%)</text>
+      </g>
+<g>
+        <circle cx="451.4" cy="261.9" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="451.4" y="247.89999999999998" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">rust, blog, pcre2 (25%)</text>
+      </g>
+<g>
+        <circle cx="336.7" cy="248.1" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="336.7" y="234.1" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">benchmark, tool, benchmarks (39%)</text>
+      </g>
+<g>
+        <circle cx="265.6" cy="235.2" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="265.6" y="221.2" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">randomly, quick, index (45%)</text>
+      </g>
+<g>
+        <circle cx="341.7" cy="232.8" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="341.7" y="218.8" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">unicode, byte, character (47%)</text>
+      </g>
+<g>
+        <circle cx="520.1" cy="163.7" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="520.1" y="149.7" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">go, binding, ewmh (27%)</text>
+      </g>
+<g>
+        <circle cx="451.8" cy="184.8" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="451.8" y="170.8" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">go, language, reflection (38%)</text>
+      </g>
+<g>
+        <circle cx="497.4" cy="267.7" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="497.4" y="253.7" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">nfl, game, nflgame (72%)</text>
+      </g>
+    <g>
+        <title>jiff | Thư viện (98%) | Rust</title>
+        <circle cx="408.7" cy="254.8" r="9.8" fill="#dea584" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="408.7" y="274.6" text-anchor="middle" font-size="9" fill="#94a3b8">jiff</text>
+      </g>
+<g>
+        <title>walkdir | Thư viện (98%) | Rust</title>
+        <circle cx="433.6" cy="270.3" r="8" fill="#dea584" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="433.6" y="288.3" text-anchor="middle" font-size="9" fill="#94a3b8">walkdir</text>
+      </g>
+<g>
+        <title>memchr | Thư viện (57%) | Rust</title>
+        <circle cx="402.4" cy="209.4" r="10.4" fill="#dea584" fill-opacity="0.98" stroke="#0f172a" stroke-width="1" />
+        <text x="402.4" y="229.8" text-anchor="middle" font-size="9" fill="#94a3b8">memchr</text>
+      </g>
+<g>
+        <title>byteorder | Thư viện (88%) | Rust</title>
+        <circle cx="333.2" cy="213.6" r="7.8" fill="#dea584" fill-opacity="0.98" stroke="#0f172a" stroke-width="1" />
+        <text x="333.2" y="231.4" text-anchor="middle" font-size="9" fill="#94a3b8">byteorder</text>
+      </g>
+<g>
+        <title>ripgrep | Thư viện (57%) | Rust</title>
+        <circle cx="395.4" cy="275.5" r="9.9" fill="#dea584" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="395.4" y="295.4" text-anchor="middle" font-size="9" fill="#94a3b8">ripgrep</text>
+      </g>
+<g>
+        <title>bttf | Công cụ dòng lệnh (55%) | Rust</title>
+        <circle cx="347.3" cy="189.8" r="7.5" fill="#dea584" fill-opacity="0.97" stroke="#0f172a" stroke-width="1" />
+        <text x="347.3" y="207.3" text-anchor="middle" font-size="9" fill="#94a3b8">bttf</text>
+      </g>
+<g>
+        <title>same-file | Thư viện (88%) | Rust</title>
+        <circle cx="386.8" cy="301.1" r="6.8" fill="#dea584" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="386.8" y="317.9" text-anchor="middle" font-size="9" fill="#94a3b8">same-file</text>
+      </g>
+<g>
+        <title>dotfiles | Cấu hình cá nhân (78%) | Vim Script</title>
+        <polygon points="569.1,322.76 579.5400000000001,333.2 569.1,343.64 558.66,333.2" fill="#94a3b8" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="569.1" y="351.9" text-anchor="middle" font-size="9" fill="#94a3b8">dotfiles</text>
+      </g>
+<g>
+        <title>bstr | Thư viện (83%) | Rust</title>
+        <circle cx="389.8" cy="189.4" r="9.3" fill="#dea584" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="389.8" y="208.7" text-anchor="middle" font-size="9" fill="#94a3b8">bstr</text>
+      </g>
+<g>
+        <title>ucd-generate | Công cụ dòng lệnh (55%) | Rust</title>
+        <circle cx="427.9" cy="195.4" r="9.3" fill="#dea584" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="427.9" y="214.7" text-anchor="middle" font-size="9" fill="#94a3b8">ucd-generate</text>
+      </g>
+<g>
+        <title>present | Chưa rõ (0%) | HTML</title>
+        <circle cx="704" cy="253.3" r="8.7" fill="#e34c26" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="704" y="272.0" text-anchor="middle" font-size="9" fill="#94a3b8">present</text>
+      </g>
+<g>
+        <title>blog | Công cụ dòng lệnh (55%) | Rust</title>
+        <circle cx="470.5" cy="310.4" r="9.2" fill="#dea584" fill-opacity="0.96" stroke="#0f172a" stroke-width="1" />
+        <text x="470.5" y="329.6" text-anchor="middle" font-size="9" fill="#94a3b8">blog</text>
+      </g>
+<g>
+        <title>toml | Thư viện (83%) | Go</title>
+        <circle cx="471.5" cy="194.3" r="8.5" fill="#00ADD8" fill-opacity="0.87" stroke="#0f172a" stroke-width="1" />
+        <text x="471.5" y="212.8" text-anchor="middle" font-size="9" fill="#94a3b8">toml</text>
+      </g>
+<g>
+        <title>aho-corasick | Thư viện (83%) | Rust</title>
+        <circle cx="320.8" cy="233.8" r="9.8" fill="#dea584" fill-opacity="0.86" stroke="#0f172a" stroke-width="1" />
+        <text x="320.8" y="253.6" text-anchor="middle" font-size="9" fill="#94a3b8">aho-corasick</text>
+      </g>
+<g>
+        <title>encoding_rs_io | Thư viện (57%) | Rust</title>
+        <circle cx="327.2" cy="169.3" r="6.6" fill="#dea584" fill-opacity="0.85" stroke="#0f172a" stroke-width="1" />
+        <text x="327.2" y="185.9" text-anchor="middle" font-size="9" fill="#94a3b8">encoding_rs_io</text>
+      </g>
+<g>
+        <title>rust-csv | Thư viện (83%) | Rust</title>
+        <circle cx="334.9" cy="250.2" r="9.4" fill="#dea584" fill-opacity="0.85" stroke="#0f172a" stroke-width="1" />
+        <text x="334.9" y="269.6" text-anchor="middle" font-size="9" fill="#94a3b8">rust-csv</text>
+      </g>
+<g>
+        <title>rust-snappy | Plugin hoặc tiện ích mở rộng (53%) | Rust</title>
+        <circle cx="355.1" cy="229.8" r="8.8" fill="#dea584" fill-opacity="0.83" stroke="#0f172a" stroke-width="1" />
+        <text x="355.1" y="248.6" text-anchor="middle" font-size="9" fill="#94a3b8">rust-snappy</text>
+      </g>
+<g>
+        <title>mempool | Thư viện (57%) | Rust</title>
+        <circle cx="241.9" cy="184.2" r="5.8" fill="#dea584" fill-opacity="0.82" stroke="#0f172a" stroke-width="1" />
+        <text x="241.9" y="200.0" text-anchor="middle" font-size="9" fill="#94a3b8">mempool</text>
+      </g>
+<g>
+        <title>rust-cbor | Plugin hoặc tiện ích mở rộng (53%) | Rust</title>
+        <circle cx="282.2" cy="199.6" r="7.1" fill="#dea584" fill-opacity="0.82" stroke="#0f172a" stroke-width="1" />
+        <text x="282.2" y="216.7" text-anchor="middle" font-size="9" fill="#94a3b8">rust-cbor</text>
+      </g>
+<g>
+        <title>rebar | Chưa rõ (0%) | Python</title>
+        <circle cx="431.2" cy="292.4" r="10.8" fill="#3572A5" fill-opacity="0.82" stroke="#0f172a" stroke-width="1" />
+        <text x="431.2" y="313.2" text-anchor="middle" font-size="9" fill="#94a3b8">rebar</text>
+      </g>
+<g>
+        <title>wingo | Thư viện (83%) | Go</title>
+        <circle cx="547.9" cy="228.7" r="9.9" fill="#00ADD8" fill-opacity="0.79" stroke="#0f172a" stroke-width="1" />
+        <text x="547.9" y="248.6" text-anchor="middle" font-size="9" fill="#94a3b8">wingo</text>
+      </g>
+<g>
+        <title>quickcheck | Thư viện (57%) | Rust</title>
+        <circle cx="290.3" cy="242.5" r="8.5" fill="#dea584" fill-opacity="0.75" stroke="#0f172a" stroke-width="1" />
+        <text x="290.3" y="261.0" text-anchor="middle" font-size="9" fill="#94a3b8">quickcheck</text>
+      </g>
+<g>
+        <title>notes | Chưa rõ (0%) | N/A</title>
+        <circle cx="387.6" cy="345.2" r="5.8" fill="#94a3b8" fill-opacity="0.7" stroke="#0f172a" stroke-width="1" />
+        <text x="387.6" y="361.0" text-anchor="middle" font-size="9" fill="#94a3b8">notes</text>
+      </g>
+<g>
+        <title>ripgrep-release-test | Thư viện (57%) | Rust</title>
+        <circle cx="346.8" cy="300.8" r="9.8" fill="#dea584" fill-opacity="0.64" stroke="#0f172a" stroke-width="1" />
+        <text x="346.8" y="320.6" text-anchor="middle" font-size="9" fill="#94a3b8">ripgrep-release-te</text>
+      </g>
+<g>
+        <title>rust-pcre2 | Thư viện (83%) | C</title>
+        <circle cx="311.1" cy="262.2" r="8.8" fill="#555555" fill-opacity="0.63" stroke="#0f172a" stroke-width="1" />
+        <text x="311.1" y="281.0" text-anchor="middle" font-size="9" fill="#94a3b8">rust-pcre2</text>
+      </g>
+<g>
+        <title>tabwriter | Thư viện (57%) | Rust</title>
+        <circle cx="359.9" cy="261" r="7.1" fill="#dea584" fill-opacity="0.63" stroke="#0f172a" stroke-width="1" />
+        <text x="359.9" y="278.1" text-anchor="middle" font-size="9" fill="#94a3b8">tabwriter</text>
+      </g>
+<g>
+        <title>winapi-util | Thư viện (83%) | Rust</title>
+        <circle cx="315.3" cy="193.2" r="6.3" fill="#dea584" fill-opacity="0.62" stroke="#0f172a" stroke-width="1" />
+        <text x="315.3" y="209.5" text-anchor="middle" font-size="9" fill="#94a3b8">winapi-util</text>
+      </g>
+<g>
+        <title>xsv | Thư viện (88%) | Rust</title>
+        <circle cx="242.9" cy="209.4" r="8.2" fill="#dea584" fill-opacity="0.56" stroke="#0f172a" stroke-width="1" />
+        <text x="242.9" y="227.6" text-anchor="middle" font-size="9" fill="#94a3b8">xsv</text>
+      </g>
+<g>
+        <title>go-sumtype | Thư viện (83%) | Go</title>
+        <circle cx="495.8" cy="214.8" r="5.9" fill="#00ADD8" fill-opacity="0.55" stroke="#0f172a" stroke-width="1" />
+        <text x="495.8" y="230.7" text-anchor="middle" font-size="9" fill="#94a3b8">go-sumtype</text>
+      </g>
+<g>
+        <title>rg-cratesio-typosquat | Thư viện (57%) | Rust</title>
+        <circle cx="251.1" cy="275.5" r="5.3" fill="#dea584" fill-opacity="0.55" stroke="#0f172a" stroke-width="1" />
+        <text x="251.1" y="290.8" text-anchor="middle" font-size="9" fill="#94a3b8">rg-cratesio-typosq</text>
+      </g>
+<g>
+        <title>duration-unit-lookup | Thư viện (57%) | Rust</title>
+        <circle cx="324" cy="284" r="6.6" fill="#dea584" fill-opacity="0.53" stroke="#0f172a" stroke-width="1" />
+        <text x="324" y="300.6" text-anchor="middle" font-size="9" fill="#94a3b8">duration-unit-look</text>
+      </g>
+<g>
+        <title>termcolor | Thư viện (83%) | Rust</title>
+        <circle cx="379.2" cy="244.8" r="8.9" fill="#dea584" fill-opacity="0.52" stroke="#0f172a" stroke-width="1" />
+        <text x="379.2" y="263.7" text-anchor="middle" font-size="9" fill="#94a3b8">termcolor</text>
+      </g>
+<g>
+        <title>rust-cmail | Công cụ dòng lệnh (80%) | Rust</title>
+        <circle cx="389.3" cy="224.7" r="6.4" fill="#dea584" fill-opacity="0.52" stroke="#0f172a" stroke-width="1" />
+        <text x="389.3" y="241.1" text-anchor="middle" font-size="9" fill="#94a3b8">rust-cmail</text>
+      </g>
+<g>
+        <title>critcmp | Công cụ dòng lệnh (80%) | Rust</title>
+        <circle cx="266.5" cy="226.8" r="6.7" fill="#dea584" fill-opacity="0.49" stroke="#0f172a" stroke-width="1" />
+        <text x="266.5" y="243.5" text-anchor="middle" font-size="9" fill="#94a3b8">critcmp</text>
+      </g>
+<g>
+        <title>imdb-rename | Công cụ dòng lệnh (85%) | Rust</title>
+        <circle cx="308" cy="318.2" r="7.9" fill="#dea584" fill-opacity="0.49" stroke="#0f172a" stroke-width="1" />
+        <text x="308" y="336.1" text-anchor="middle" font-size="9" fill="#94a3b8">imdb-rename</text>
+      </g>
+<g>
+        <title>fst | Thư viện (57%) | Rust</title>
+        <circle cx="299.5" cy="217.5" r="9.2" fill="#dea584" fill-opacity="0.49" stroke="#0f172a" stroke-width="1" />
+        <text x="299.5" y="236.7" text-anchor="middle" font-size="9" fill="#94a3b8">fst</text>
+      </g>
+<g>
+        <title>erd | Hạ tầng và triển khai (78%) | Haskell</title>
+        <circle cx="330.4" cy="143.1" r="7.8" fill="#94a3b8" fill-opacity="0.49" stroke="#0f172a" stroke-width="1" />
+        <text x="330.4" y="160.9" text-anchor="middle" font-size="9" fill="#94a3b8">erd</text>
+      </g>
+<g>
+        <title>cargo-benchcmp | Đánh giá và chuẩn đo (78%) | Rust</title>
+        <rect x="406.8" y="227.5" width="15.6" height="15.6" fill="#dea584" fill-opacity="0.49" stroke="#0f172a" stroke-width="1" />
+        <text x="414.6" y="253.1" text-anchor="middle" font-size="9" fill="#94a3b8">cargo-benchcmp</text>
+      </g>
+<g>
+        <title>globset | Thư viện (88%) | Rust</title>
+        <circle cx="287.2" cy="174.9" r="9.4" fill="#dea584" fill-opacity="0.44" stroke="#0f172a" stroke-width="1" />
+        <text x="287.2" y="194.3" text-anchor="middle" font-size="9" fill="#94a3b8">globset</text>
+      </g>
+<g>
+        <title>rure-go | Thư viện (83%) | Go</title>
+        <circle cx="369.9" cy="173.8" r="7.7" fill="#00ADD8" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="369.9" y="191.5" text-anchor="middle" font-size="9" fill="#94a3b8">rure-go</text>
+      </g>
+<g>
+        <title>memchr-2.6-mov-regression | Thư viện (57%) | Rust</title>
+        <circle cx="213.4" cy="259" r="7.4" fill="#dea584" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="213.4" y="276.4" text-anchor="middle" font-size="9" fill="#94a3b8">memchr-2.6-mov-reg</text>
+      </g>
+<g>
+        <title>rsc-regexp | Thư viện (57%) | Rust</title>
+        <circle cx="232.8" cy="234" r="6.2" fill="#dea584" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="232.8" y="250.2" text-anchor="middle" font-size="9" fill="#94a3b8">rsc-regexp</text>
+      </g>
+<g>
+        <title>suffix | Thư viện (57%) | Rust</title>
+        <circle cx="291.8" cy="277.9" r="7.5" fill="#dea584" fill-opacity="0.42" stroke="#0f172a" stroke-width="1" />
+        <text x="291.8" y="295.4" text-anchor="middle" font-size="9" fill="#94a3b8">suffix</text>
+      </g>
+<g>
+        <title>regex-automata | Thư viện (88%) | Rust</title>
+        <circle cx="362.8" cy="279.9" r="10.8" fill="#dea584" fill-opacity="0.41" stroke="#0f172a" stroke-width="1" />
+        <text x="362.8" y="300.7" text-anchor="middle" font-size="9" fill="#94a3b8">regex-automata</text>
+      </g>
+<g>
+        <title>graphics-go | Chưa rõ (0%) | Go</title>
+        <circle cx="552.9" cy="150.8" r="9.1" fill="#00ADD8" fill-opacity="0.41" stroke="#0f172a" stroke-width="1" />
+        <text x="552.9" y="169.9" text-anchor="middle" font-size="9" fill="#94a3b8">graphics-go</text>
+      </g>
+<g>
+        <title>rust-stats | Plugin hoặc tiện ích mở rộng (53%) | Rust</title>
+        <circle cx="263.5" cy="253.7" r="6.8" fill="#dea584" fill-opacity="0.39" stroke="#0f172a" stroke-width="1" />
+        <text x="263.5" y="270.5" text-anchor="middle" font-size="9" fill="#94a3b8">rust-stats</text>
+      </g>
+<g>
+        <title>utf8-ranges | Thư viện (57%) | Rust</title>
+        <circle cx="365.4" cy="206.5" r="6.2" fill="#dea584" fill-opacity="0.38" stroke="#0f172a" stroke-width="1" />
+        <text x="365.4" y="222.7" text-anchor="middle" font-size="9" fill="#94a3b8">utf8-ranges</text>
+      </g>
+<g>
+        <title>xgb | Chưa rõ (0%) | Go</title>
+        <circle cx="436.8" cy="127.8" r="9.1" fill="#00ADD8" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="436.8" y="146.9" text-anchor="middle" font-size="9" fill="#94a3b8">xgb</text>
+      </g>
+<g>
+        <title>advent-of-code | Thư viện (57%) | Rust</title>
+        <circle cx="441.5" cy="219.5" r="7.5" fill="#dea584" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="441.5" y="237.0" text-anchor="middle" font-size="9" fill="#94a3b8">advent-of-code</text>
+      </g>
+<g>
+        <title>chan | Thư viện (57%) | Rust</title>
+        <circle cx="468.6" cy="262.3" r="7" fill="#dea584" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="468.6" y="279.3" text-anchor="middle" font-size="9" fill="#94a3b8">chan</text>
+      </g>
+<g>
+        <title>nfldb | Thư viện (88%) | Python</title>
+        <circle cx="451.2" cy="337.4" r="8.1" fill="#3572A5" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="451.2" y="355.5" text-anchor="middle" font-size="9" fill="#94a3b8">nfldb</text>
+      </g>
+<g>
+        <title>nakala | Thư viện (57%) | Rust</title>
+        <circle cx="419.5" cy="170.4" r="7.3" fill="#dea584" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="419.5" y="187.7" text-anchor="middle" font-size="9" fill="#94a3b8">nakala</text>
+      </g>
+<g>
+        <title>rum | Thư viện (57%) | N/A</title>
+        <circle cx="264.7" cy="299.6" r="9.7" fill="#94a3b8" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="264.7" y="319.3" text-anchor="middle" font-size="9" fill="#94a3b8">rum</text>
+      </g>
+<g>
+        <title>xgbutil | Thư viện (57%) | Go</title>
+        <circle cx="469.4" cy="149.6" r="8.6" fill="#00ADD8" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="469.4" y="168.2" text-anchor="middle" font-size="9" fill="#94a3b8">xgbutil</text>
+      </g>
+<g>
+        <title>gohead | Chưa rõ (0%) | Go</title>
+        <circle cx="625.3" cy="151.9" r="5.7" fill="#00ADD8" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="625.3" y="167.6" text-anchor="middle" font-size="9" fill="#94a3b8">gohead</text>
+      </g>
+<g>
+        <title>gribble | Chưa rõ (0%) | Go</title>
+        <circle cx="388.1" cy="145.1" r="6.4" fill="#00ADD8" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="388.1" y="161.5" text-anchor="middle" font-size="9" fill="#94a3b8">gribble</text>
+      </g>
+<g>
+        <title>nflgame | Thư viện (57%) | Python</title>
+        <circle cx="543.5" cy="198.1" r="10.8" fill="#3572A5" fill-opacity="0.36" stroke="#0f172a" stroke-width="1" />
+        <text x="543.5" y="218.9" text-anchor="middle" font-size="9" fill="#94a3b8">nflgame</text>
+      </g>
+<g>
+        <title>crev-proofs | Chưa rõ (0%) | N/A</title>
+        <circle cx="554" cy="271.1" r="5.5" fill="#94a3b8" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="554" y="286.6" text-anchor="middle" font-size="9" fill="#94a3b8">crev-proofs</text>
+      </g>
+<g>
+        <title>chan-signal | Thư viện (57%) | Rust</title>
+        <circle cx="494.3" cy="241.4" r="6.4" fill="#dea584" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="494.3" y="257.8" text-anchor="middle" font-size="9" fill="#94a3b8">chan-signal</text>
+      </g>
+<g>
+        <title>xpybutil | Thư viện (83%) | Python</title>
+        <circle cx="488.5" cy="173.6" r="7.5" fill="#3572A5" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="488.5" y="191.1" text-anchor="middle" font-size="9" fill="#94a3b8">xpybutil</text>
+      </g>
+<g>
+        <title>pcre2-mirror | Chưa rõ (0%) | N/A</title>
+        <circle cx="515.2" cy="292.7" r="9.6" fill="#94a3b8" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="515.2" y="312.3" text-anchor="middle" font-size="9" fill="#94a3b8">pcre2-mirror</text>
+      </g>
+<g>
+        <title>rust-error-handling-case-study | Plugin hoặc tiện ích mở rộng (53%) | Rust</title>
+        <circle cx="449.1" cy="242.4" r="5.2" fill="#dea584" fill-opacity="0.35" stroke="#0f172a" stroke-width="1" />
+        <text x="449.1" y="257.6" text-anchor="middle" font-size="9" fill="#94a3b8">rust-error-handlin</text>
+      </g>
+  </svg>
+    <h3>Phát hiện chính</h3>
+    <ul class="findings"><li><strong>Tóm tắt cấu trúc hồ sơ:</strong> Suy từ văn bản cho BurntSushi: 14 repo về crate, minimum, rust, 12 repo về rust, blog, pcre2, 12 repo về benchmark, tool, benchmarks.</li>
+<li><strong>Repo cầu nối: rust-csv:</strong> Nằm giữa chòm &quot;crate, minimum, rust&quot; (0.278) và chòm &quot;randomly, quick, index&quot; (0.392).</li>
+<li><strong>Repo cầu nối: rure-go:</strong> Nằm giữa chòm &quot;benchmark, tool, benchmarks&quot; (0.298) và chòm &quot;unicode, byte, character&quot; (0.346).</li>
+<li><strong>Repo cầu nối: cargo-benchcmp:</strong> Nằm giữa chòm &quot;benchmark, tool, benchmarks&quot; (0.344) và chòm &quot;randomly, quick, index&quot; (0.345).</li>
+<li><strong>Chòm sao đã tạm lắng: nfl, game, nflgame:</strong> Cụm gồm 2 repo, lần cập nhật gần nhất vào 2021-01.</li>
+<li><strong>Cặp repo rất gần nhau:</strong> ripgrep và ripgrep-release-test có độ giống 0.932.</li>
+<li><strong>Dòng chảy chủ đề 2018–2026:</strong> Năm 2026, nhóm nổi bật nhất là &quot;crate, minimum, rust&quot; chiếm 35% repo hoạt động.</li></ul>
+    <h3>Chi tiết các chòm sao</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Chòm sao</th><th>Repo</th><th>Tin cậy</th><th>Phủ từ khóa</th><th>Từ khóa</th><th>Thành phần và loại repo</th></tr>
+        </thead>
+        <tbody><tr>
+        <td><strong>crate, minimum, rust</strong></td>
+        <td>14</td>
+        <td>38%</td>
+        <td>100%</td>
+        <td><code>crate, minimum, rust, newer, policy, require</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file Cargo.toml">walkdir <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file Cargo.toml">byteorder <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file Cargo.toml">same-file <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">encoding_rs_io <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Cargo.toml">rust-csv <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm rust-*">rust-snappy <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file Cargo.toml">mempool <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm rust-*">rust-cbor <small>(Plugin hoặc tiện ích mở rộng)</small></span> <span class="repo-chip" title="Có file Cargo.toml">tabwriter <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Cargo.toml">winapi-util <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Cargo.toml">termcolor <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">rust-cmail <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Có file Cargo.toml">chan <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">chan-signal <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>rust, blog, pcre2</strong></td>
+        <td>12</td>
+        <td>25%</td>
+        <td>92%</td>
+        <td><code>rust, blog, pcre2, collection, presentations, crev</code></td>
+        <td><span class="repo-chip" title="Khớp tên repo, Có file .bashrc">dotfiles <small>(Cấu hình cá nhân)</small></span> <span class="repo-chip" title="">present <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Có file code/rust-error-handling/src/bin/error-def.rs">blog <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="">notes <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Cargo.toml">rust-pcre2 <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file Dockerfile">erd <small>(Hạ tầng và triển khai)</small></span> <span class="repo-chip" title="Có file aoc01/Cargo.toml">advent-of-code <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">nakala <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">rum <small>(Thư viện)</small></span> <span class="repo-chip" title="">crev-proofs <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">pcre2-mirror <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Tiền tố nhóm rust-*">rust-error-handling-case-study <small>(Plugin hoặc tiện ích mở rộng)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>benchmark, tool, benchmarks</strong></td>
+        <td>12</td>
+        <td>39%</td>
+        <td>83%</td>
+        <td><code>benchmark, tool, benchmarks, regex, results, command</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả, Khớp nội dung README, Có file bench/Cargo.toml">jiff <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">ripgrep <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả">bttf <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="">rebar <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Có file Cargo.toml">ripgrep-release-test <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">rg-cratesio-typosquat <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">critcmp <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp mô tả, Thư viện clap">imdb-rename <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">cargo-benchcmp <small>(Đánh giá và chuẩn đo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file Cargo.toml">globset <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file go.mod">rure-go <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">memchr-2.6-mov-regression <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>randomly, quick, index</strong></td>
+        <td>3</td>
+        <td>45%</td>
+        <td>100%</td>
+        <td><code>randomly, quick, index, show, rust, either</code></td>
+        <td><span class="repo-chip" title="Có file Cargo.toml">quickcheck <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file Cargo.toml">xsv <small>(Thư viện)</small></span> <span class="repo-chip" title="Tiền tố nhóm rust-*">rust-stats <small>(Plugin hoặc tiện ích mở rộng)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>unicode, byte, character</strong></td>
+        <td>10</td>
+        <td>47%</td>
+        <td>100%</td>
+        <td><code>unicode, byte, character, string, state, finite</code></td>
+        <td><span class="repo-chip" title="Có file benchmarks/engines/libc/Cargo.toml">memchr <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file bench/Cargo.toml">bstr <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả">ucd-generate <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file aho-corasick-debug/Cargo.toml">aho-corasick <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">duration-unit-lookup <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file bench/Cargo.toml">fst <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file dumb-translation/Cargo.toml">rsc-regexp <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">suffix <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file bench/Cargo.toml">regex-automata <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file Cargo.toml">utf8-ranges <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>go, binding, ewmh</strong></td>
+        <td>6</td>
+        <td>27%</td>
+        <td>100%</td>
+        <td><code>go, binding, ewmh, icccm, graphics, xcb</code></td>
+        <td><span class="repo-chip" title="Khớp nội dung README, Có file go.mod">wingo <small>(Thư viện)</small></span> <span class="repo-chip" title="">graphics-go <small>(Chưa rõ)</small></span> <span class="repo-chip" title="">xgb <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp mô tả">xgbutil <small>(Thư viện)</small></span> <span class="repo-chip" title="">gohead <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file setup.py">xpybutil <small>(Thư viện)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>go, language, reflection</strong></td>
+        <td>3</td>
+        <td>38%</td>
+        <td>100%</td>
+        <td><code>go, language, reflection, struct, types, defined</code></td>
+        <td><span class="repo-chip" title="Khớp nội dung README, Có file go.mod">toml <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp nội dung README, Có file go.mod">go-sumtype <small>(Thư viện)</small></span> <span class="repo-chip" title="">gribble <small>(Chưa rõ)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>nfl, game, nflgame</strong> <span class="badge-dormant">Tạm lắng</span></td>
+        <td>2</td>
+        <td>72%</td>
+        <td>100%</td>
+        <td><code>nfl, game, nflgame, center, json, python</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả, Có file setup.py">nfldb <small>(Thư viện)</small></span> <span class="repo-chip" title="Có file setup.py">nflgame <small>(Thư viện)</small></span></td>
+      </tr></tbody>
+      </table>
+    </div>
+  </section>
+<section class="profile-card" id="profile-DoHaiSon">
+    <div class="profile-header">
+      <div>
+        <h2>DoHaiSon</h2>
+        <p class="summary">Suy từ văn bản cho DoHaiSon: 10 repo về blockchain, detection, smart, 9 repo về estimation, channel, matlab, 7 repo về student, template, uet.</p>
+        <p class="disclaimer">Suy từ văn bản công khai trên GitHub, độ chính xác không tuyệt đối. Mô hình nhúng: <code>Xenova/all-MiniLM-L6-v2</code>, 26 repo, 4 cạnh chung thư viện.</p>
+      </div>
+    </div>
+    <svg viewBox="0 0 760 480" class="star-map" role="img" aria-label="Bản đồ sao DoHaiSon">
+    <rect width="760" height="480" rx="12" fill="#0b1220" />
+    <line x1="519.4" y1="166.9" x2="600" y2="280.5" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="519.4" y1="166.9" x2="544.8" y2="334.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="600" y1="280.5" x2="544.8" y2="334.9" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+<line x1="587.6" y1="201.2" x2="328.8" y2="187.3" stroke="#475569" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,3" />
+    <g>
+        <circle cx="348.8" cy="326.4" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="348.8" y="312.4" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">estimation, channel, matlab (33%)</text>
+      </g>
+<g>
+        <circle cx="380.3" cy="237.1" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="380.3" y="223.1" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">blockchain, detection, smart (26%)</text>
+      </g>
+<g>
+        <circle cx="432.3" cy="137.3" r="36" fill="#38bdf8" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-dasharray="4,4" />
+        <text x="432.3" y="123.30000000000001" text-anchor="middle" font-size="11" font-weight="600" fill="#e2e8f0">student, template, uet (37%)</text>
+      </g>
+    <g>
+        <title>cfp | Tài liệu khóa học (52%) | Python</title>
+        <polygon points="519.4,153.4 532.9,178.375 505.9,178.375" fill="#3572A5" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="519.4" y="187.7" text-anchor="middle" font-size="9" fill="#94a3b8">cfp</text>
+      </g>
+<g>
+        <title>reachable | Ứng dụng web (85%) | JavaScript</title>
+        <circle cx="600" cy="280.5" r="9.2" fill="#f1e05a" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="600" y="299.7" text-anchor="middle" font-size="9" fill="#94a3b8">reachable</text>
+      </g>
+<g>
+        <title>dohaison.github.io | Sổ tay thí nghiệm (50%) | HTML</title>
+        <polygon points="587.6,187.7 601.1,212.67499999999998 574.1,212.67499999999998" fill="#e34c26" fill-opacity="1" stroke="#0f172a" stroke-width="1" />
+        <text x="587.6" y="222.0" text-anchor="middle" font-size="9" fill="#94a3b8">dohaison.github.io</text>
+      </g>
+<g>
+        <title>filedrop | Ứng dụng web (85%) | JavaScript</title>
+        <circle cx="544.8" cy="334.9" r="10.4" fill="#f1e05a" fill-opacity="0.99" stroke="#0f172a" stroke-width="1" />
+        <text x="544.8" y="355.3" text-anchor="middle" font-size="9" fill="#94a3b8">filedrop</text>
+      </g>
+<g>
+        <title>RACNN | Công cụ dòng lệnh (50%) | Python</title>
+        <circle cx="441.4" cy="346.2" r="10.8" fill="#3572A5" fill-opacity="0.88" stroke="#0f172a" stroke-width="1" />
+        <text x="441.4" y="367.0" text-anchor="middle" font-size="9" fill="#94a3b8">RACNN</text>
+      </g>
+<g>
+        <title>gr-ofdm_testbed | Thư viện (57%) | C++</title>
+        <circle cx="415.5" cy="404.8" r="10.6" fill="#f34b7d" fill-opacity="0.8" stroke="#0f172a" stroke-width="1" />
+        <text x="415.5" y="425.4" text-anchor="middle" font-size="9" fill="#94a3b8">gr-ofdm_testbed</text>
+      </g>
+<g>
+        <title>DoHaiSon | Hồ sơ cá nhân (75%) | N/A</title>
+        <polygon points="514.8,242.34 524.76,252.3 514.8,262.26 504.84,252.3" fill="#94a3b8" fill-opacity="0.76" stroke="#0f172a" stroke-width="1" />
+        <text x="514.8" y="270.6" text-anchor="middle" font-size="9" fill="#94a3b8">DoHaiSon</text>
+      </g>
+<g>
+        <title>ViT_NLP | Mã đi kèm bài báo (75%) | Python</title>
+        <rect x="324.6" y="234.1" width="14.0" height="14.0" fill="#3572A5" fill-opacity="0.69" stroke="#0f172a" stroke-width="1" />
+        <text x="331.6" y="258.1" text-anchor="middle" font-size="9" fill="#94a3b8">ViT_NLP</text>
+      </g>
+<g>
+        <title>SDR_NC | Mã đi kèm bài báo (50%) | C</title>
+        <rect x="360.9" y="288.6" width="21.6" height="21.6" fill="#555555" fill-opacity="0.6" stroke="#0f172a" stroke-width="1" />
+        <text x="371.7" y="320.2" text-anchor="middle" font-size="9" fill="#94a3b8">SDR_NC</text>
+      </g>
+<g>
+        <title>ISDNN | Mã đi kèm bài báo (50%) | Jupyter Notebook</title>
+        <rect x="269.0" y="303.4" width="15.6" height="15.6" fill="#DA5B0B" fill-opacity="0.53" stroke="#0f172a" stroke-width="1" />
+        <text x="276.8" y="329.0" text-anchor="middle" font-size="9" fill="#94a3b8">ISDNN</text>
+      </g>
+<g>
+        <title>InSI | Chưa rõ (0%) | MATLAB</title>
+        <circle cx="259.7" cy="397.2" r="10.8" fill="#e16737" fill-opacity="0.52" stroke="#0f172a" stroke-width="1" />
+        <text x="259.7" y="418.0" text-anchor="middle" font-size="9" fill="#94a3b8">InSI</text>
+      </g>
+<g>
+        <title>BNaT | Bộ dữ liệu (52%) | N/A</title>
+        <circle cx="162.6" cy="278.5" r="10.6" fill="none" stroke="#94a3b8" stroke-opacity="0.52" stroke-width="2.5" />
+        <text x="162.6" y="299.1" text-anchor="middle" font-size="9" fill="#94a3b8">BNaT</text>
+      </g>
+<g>
+        <title>Beamer_template | Mẫu khởi tạo (98%) | TeX</title>
+        <polygon points="220.9,66.75999999999999 230.74,76.6 220.9,86.44 211.06,76.6" fill="#3D6117" fill-opacity="0.51" stroke="#0f172a" stroke-width="1" />
+        <text x="220.9" y="94.8" text-anchor="middle" font-size="9" fill="#94a3b8">Beamer_template</text>
+      </g>
+<g>
+        <title>CRB_of_3D_Antenna_Arrays_on_Performance_of_Semi-blind_Structured_Channel_Estimation | Mã đi kèm bài báo (75%) | MATLAB</title>
+        <rect x="172.9" y="333.5" width="21.6" height="21.6" fill="#e16737" fill-opacity="0.5" stroke="#0f172a" stroke-width="1" />
+        <text x="183.7" y="365.1" text-anchor="middle" font-size="9" fill="#94a3b8">CRB_of_3D_Antenna_</text>
+      </g>
+<g>
+        <title>BTAT | Bộ dữ liệu (52%) | N/A</title>
+        <circle cx="144.8" cy="224.5" r="10.8" fill="none" stroke="#94a3b8" stroke-opacity="0.48" stroke-width="2.5" />
+        <text x="144.8" y="245.3" text-anchor="middle" font-size="9" fill="#94a3b8">BTAT</text>
+      </g>
+<g>
+        <title>W2E_smart_contract | Công cụ dòng lệnh (50%) | JavaScript</title>
+        <circle cx="328.8" cy="187.3" r="7.8" fill="#f1e05a" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="328.8" y="205.1" text-anchor="middle" font-size="9" fill="#94a3b8">W2E_smart_contract</text>
+      </g>
+<g>
+        <title>DAE-MLP | Mã đi kèm bài báo (75%) | Jupyter Notebook</title>
+        <rect x="208.7" y="171.9" width="21.4" height="21.4" fill="#DA5B0B" fill-opacity="0.48" stroke="#0f172a" stroke-width="1" />
+        <text x="219.4" y="203.3" text-anchor="middle" font-size="9" fill="#94a3b8">DAE-MLP</text>
+      </g>
+<g>
+        <title>SmartFac_ETH | Mã đi kèm bài báo (50%) | Go</title>
+        <rect x="236.5" y="236.7" width="21.6" height="21.6" fill="#00ADD8" fill-opacity="0.46" stroke="#0f172a" stroke-width="1" />
+        <text x="247.3" y="268.3" text-anchor="middle" font-size="9" fill="#94a3b8">SmartFac_ETH</text>
+      </g>
+<g>
+        <title>Semi-blind_Mutually_Referenced_Equalizers | Mã đi kèm bài báo (75%) | MATLAB</title>
+        <rect x="320.8" y="354.9" width="12.0" height="12.0" fill="#e16737" fill-opacity="0.43" stroke="#0f172a" stroke-width="1" />
+        <text x="326.8" y="376.9" text-anchor="middle" font-size="9" fill="#94a3b8">Semi-blind_Mutuall</text>
+      </g>
+<g>
+        <title>Master_Thesis | Mẫu khởi tạo (82%) | TeX</title>
+        <polygon points="327.6,98.52 340.08000000000004,111 327.6,123.48 315.12,111" fill="#3D6117" fill-opacity="0.41" stroke="#0f172a" stroke-width="1" />
+        <text x="327.6" y="131.4" text-anchor="middle" font-size="9" fill="#94a3b8">Master_Thesis</text>
+      </g>
+<g>
+        <title>Student_Research | Mẫu khởi tạo (82%) | TeX</title>
+        <polygon points="420.5,74.14 429.86,83.5 420.5,92.86 411.14,83.5" fill="#3D6117" fill-opacity="0.4" stroke="#0f172a" stroke-width="1" />
+        <text x="420.5" y="101.3" text-anchor="middle" font-size="9" fill="#94a3b8">Student_Research</text>
+      </g>
+<g>
+        <title>Graduate_Thesis | Mẫu khởi tạo (82%) | TeX</title>
+        <polygon points="420.4,119.53999999999999 433.35999999999996,132.5 420.4,145.46 407.44,132.5" fill="#3D6117" fill-opacity="0.4" stroke="#0f172a" stroke-width="1" />
+        <text x="420.4" y="153.3" text-anchor="middle" font-size="9" fill="#94a3b8">Graduate_Thesis</text>
+      </g>
+<g>
+        <title>Master_student | Chưa rõ (0%) | AMPL</title>
+        <circle cx="533.9" cy="104" r="10.8" fill="#94a3b8" fill-opacity="0.38" stroke="#0f172a" stroke-width="1" />
+        <text x="533.9" y="124.8" text-anchor="middle" font-size="9" fill="#94a3b8">Master_student</text>
+      </g>
+<g>
+        <title>WPS | Mã đi kèm bài báo (80%) | C++</title>
+        <rect x="421.7" y="255.2" width="20.8" height="20.8" fill="#f34b7d" fill-opacity="0.38" stroke="#0f172a" stroke-width="1" />
+        <text x="432.1" y="286.0" text-anchor="middle" font-size="9" fill="#94a3b8">WPS</text>
+      </g>
+<g>
+        <title>gr-DoA_BladeRF | Mã đi kèm bài báo (50%) | CMake</title>
+        <rect x="420.9" y="196.9" width="21.6" height="21.6" fill="#94a3b8" fill-opacity="0.38" stroke="#0f172a" stroke-width="1" />
+        <text x="431.7" y="228.5" text-anchor="middle" font-size="9" fill="#94a3b8">gr-DoA_BladeRF</text>
+      </g>
+<g>
+        <title>Mirai_Botnet | Cài đặt để học (50%) | C</title>
+        <polygon points="704,214.075 716.625,237.43124999999998 691.375,237.43124999999998" fill="#555555" fill-opacity="0.37" stroke="#0f172a" stroke-width="1" />
+        <text x="704" y="246.8" text-anchor="middle" font-size="9" fill="#94a3b8">Mirai_Botnet</text>
+      </g>
+  </svg>
+    <h3>Phát hiện chính</h3>
+    <ul class="findings"><li><strong>Tóm tắt cấu trúc hồ sơ:</strong> Suy từ văn bản cho DoHaiSon: 10 repo về blockchain, detection, smart, 9 repo về estimation, channel, matlab, 7 repo về student, template, uet.</li>
+<li><strong>Cặp repo rất gần nhau:</strong> Master_Thesis và Graduate_Thesis có độ giống 0.797.</li>
+<li><strong>Dòng chảy chủ đề 2021–2026:</strong> Năm 2026, nhóm nổi bật nhất là &quot;blockchain, detection, smart&quot; chiếm 43% repo hoạt động.</li></ul>
+    <h3>Chi tiết các chòm sao</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Chòm sao</th><th>Repo</th><th>Tin cậy</th><th>Phủ từ khóa</th><th>Từ khóa</th><th>Thành phần và loại repo</th></tr>
+        </thead>
+        <tbody><tr>
+        <td><strong>estimation, channel, matlab</strong></td>
+        <td>9</td>
+        <td>33%</td>
+        <td>78%</td>
+        <td><code>estimation, channel, matlab, mimo, systems, signal</code></td>
+        <td><span class="repo-chip" title="Khớp nội dung README">RACNN <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp mô tả">gr-ofdm_testbed <small>(Thư viện)</small></span> <span class="repo-chip" title="Khớp mô tả">SDR_NC <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả">ISDNN <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="">InSI <small>(Chưa rõ)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">CRB_of_3D_Antenna_Arrays_on_Performance_of_Semi-blind_Structured_Channel_Estimation <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">Semi-blind_Mutually_Referenced_Equalizers <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file paper.pdf">WPS <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả">gr-DoA_BladeRF <small>(Mã đi kèm bài báo)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>blockchain, detection, smart</strong></td>
+        <td>10</td>
+        <td>26%</td>
+        <td>80%</td>
+        <td><code>blockchain, detection, smart, network, viet, minh</code></td>
+        <td><span class="repo-chip" title="Khớp mô tả">cfp <small>(Tài liệu khóa học)</small></span> <span class="repo-chip" title="Có file index.html, Thư viện vite">reachable <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Có file .github/workflows/pages.yml, Thư viện vite">filedrop <small>(Ứng dụng web)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">ViT_NLP <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả">BNaT <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Khớp mô tả">BTAT <small>(Bộ dữ liệu)</small></span> <span class="repo-chip" title="Khớp nội dung README">W2E_smart_contract <small>(Công cụ dòng lệnh)</small></span> <span class="repo-chip" title="Khớp mô tả, Khớp nội dung README">DAE-MLP <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp mô tả">SmartFac_ETH <small>(Mã đi kèm bài báo)</small></span> <span class="repo-chip" title="Khớp nội dung README">Mirai_Botnet <small>(Cài đặt để học)</small></span></td>
+      </tr>
+<tr>
+        <td><strong>student, template, uet</strong></td>
+        <td>7</td>
+        <td>37%</td>
+        <td>71%</td>
+        <td><code>student, template, uet, latex, vnu, te</code></td>
+        <td><span class="repo-chip" title="Khớp nội dung README">dohaison.github.io <small>(Sổ tay thí nghiệm)</small></span> <span class="repo-chip" title="Tên repo trùng tên tài khoản">DoHaiSon <small>(Hồ sơ cá nhân)</small></span> <span class="repo-chip" title="Khớp tên repo, Khớp mô tả, Có file figures/example_tikz.tex">Beamer_template <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file chapters/Chap0_Intro.tex">Master_Thesis <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file chapter/Appendix.tex">Student_Research <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="Khớp mô tả, Có file chapter/Chap0_Introduction.tex">Graduate_Thesis <small>(Mẫu khởi tạo)</small></span> <span class="repo-chip" title="">Master_student <small>(Chưa rõ)</small></span></td>
+      </tr></tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+</body>
+</html>

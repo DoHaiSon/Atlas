@@ -1,0 +1,359 @@
+[
+  {
+    "id": "profile-readme",
+    "labelVi": "Hồ sơ cá nhân",
+    "shape": "diamond",
+    "priority": 100,
+    "minScore": 1.0,
+    "signals": {
+      "isProfileRepo": true
+    }
+  },
+  {
+    "id": "fork-or-mirror",
+    "labelVi": "Fork hoặc bản sao",
+    "shape": "diamond",
+    "priority": 95,
+    "minScore": 1.0,
+    "signals": {
+      "isFork": true
+    }
+  },
+  {
+    "id": "paper-code",
+    "labelVi": "Mã đi kèm bài báo",
+    "shape": "square",
+    "priority": 90,
+    "minScore": 1.2,
+    "signals": {
+      "descRegex": "(code for|paper|arxiv|neurips|icml|iclr|cvpr|iccv|eccv|acl|emnlp|aaai|ijcai|ieee|acm)\\b.*(19|20)\\d{2}|code for [\"“].+[\"”]",
+      "readmeRegex": "(@article\\{|@inproceedings\\{|arxiv\\.org/abs/|accepted (at|to|in) (neurips|icml|iclr|cvpr|acl|emnlp|ieee|acm)|if you find this (work|paper|code) useful.{0,40}cite)",
+      "fileRegex": "(paper\\.pdf|bibtex\\.bib)"
+    }
+  },
+  {
+    "id": "official-impl",
+    "labelVi": "Cài đặt chính thức",
+    "shape": "square",
+    "priority": 88,
+    "minScore": 1.2,
+    "signals": {
+      "descRegex": "(official (pytorch |tensorflow |jax )?(implementation|code|repository)|pytorch implementation of)",
+      "readmeRegex": "(official (pytorch |tensorflow |jax )?(implementation|repository|codebase) of|this is the official implementation)"
+    }
+  },
+  {
+    "id": "learning-impl",
+    "labelVi": "Cài đặt để học",
+    "shape": "triangle",
+    "priority": 86,
+    "minScore": 1.0,
+    "signals": {
+      "nameRegex": "(^nano|^mini|from-scratch|tutorial|zero-to-hero|karpathy|100-days|learn-)",
+      "descRegex": "(from scratch|step by step|zero to hero|tutorial|educational|minimal(ist)? implementation|toy )",
+      "readmeRegex": "(from scratch|built for learning|step-by-step|educational|zero to hero)"
+    }
+  },
+  {
+    "id": "scheduled-scraper",
+    "labelVi": "Cào dữ liệu theo lịch",
+    "shape": "circle",
+    "priority": 84,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(^scrape-|-scraper$|^crawl-|-crawler$)",
+      "descRegex": "(automatically (scrapes?|updated?|fetched?)|scheduled scraper|cron)",
+      "readmeRegex": "(github actions.*(cron|schedule)|scraped (daily|hourly|automatically)|flat-data)",
+      "fileRegex": "\\.github/workflows/.*(scrape|cron|update|schedule)\\.ya?ml"
+    }
+  },
+  {
+    "id": "plugin",
+    "labelVi": "Plugin hoặc tiện ích mở rộng",
+    "shape": "circle",
+    "priority": 82,
+    "minScore": 1.0,
+    "signals": {
+      "prefixGroup": true,
+      "nameRegex": "^(datasette|llm|pytest|eslint|babel|rollup|vite|webpack|gatsby|jekyll|mkdocs|sphinx|flask|django)-",
+      "descRegex": "(^plugin for |plugin adding |extension for )",
+      "readmeRegex": "(install this plugin|plugin for (datasette|llm|pytest|vite|webpack|mkdocs))"
+    }
+  },
+  {
+    "id": "notebook-experiments",
+    "labelVi": "Sổ tay thí nghiệm",
+    "shape": "triangle",
+    "priority": 80,
+    "minScore": 1.0,
+    "signals": {
+      "fileExtRatio": { "ext": ".ipynb", "minRatio": 0.45, "weight": 1.4 },
+      "descRegex": "(jupyter notebook|colab|experiments|exploratory)",
+      "readmeRegex": "(open in colab|jupyter notebook)"
+    }
+  },
+  {
+    "id": "dataset",
+    "labelVi": "Bộ dữ liệu",
+    "shape": "ring",
+    "priority": 78,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(-dataset$|^dataset-|corpus$|benchmark-data)",
+      "descRegex": "(dataset|corpus|curated collection of .* data|jsonl|parquet)",
+      "readmeRegex": "(dataset summary|data fields|dataset structure|download the dataset)",
+      "fileExtRatio": { "ext": ".csv,.json,.jsonl,.parquet,.tsv", "minRatio": 0.4, "weight": 1.2 }
+    }
+  },
+  {
+    "id": "benchmark-eval",
+    "labelVi": "Đánh giá và chuẩn đo",
+    "shape": "square",
+    "priority": 76,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(benchmark|evals?|leaderboard)",
+      "descRegex": "(benchmark(ing| suite)?|evaluation harness|leaderboard|accuracy comparison)",
+      "readmeRegex": "(benchmark results|evaluation suite|throughput|latency comparison)"
+    }
+  },
+  {
+    "id": "browser-extension",
+    "labelVi": "Tiện ích trình duyệt",
+    "shape": "circle",
+    "priority": 75,
+    "minScore": 1.2,
+    "signals": {
+      "fileRegex": "(^|/)manifest\\.json$",
+      "descRegex": "(chrome extension|firefox (add-on|extension)|browser extension|userscript)",
+      "readmeRegex": "(chrome web store|load unpacked|browser extension)"
+    }
+  },
+  {
+    "id": "editor-extension",
+    "labelVi": "Tiện ích trình soạn thảo",
+    "shape": "circle",
+    "priority": 74,
+    "minScore": 1.2,
+    "signals": {
+      "nameRegex": "(^vscode-|-vscode$|^nvim-|^vim-|emacs-)",
+      "descRegex": "(vs ?code extension|neovim plugin|vim plugin|sublime|jetbrains plugin)",
+      "readmeRegex": "(visual studio marketplace|packer\\.nvim|lazy\\.nvim|vscode)"
+    }
+  },
+  {
+    "id": "ci-action",
+    "labelVi": "GitHub Action hoặc CI",
+    "shape": "circle",
+    "priority": 73,
+    "minScore": 1.2,
+    "signals": {
+      "fileRegex": "(^|/)action\\.ya?ml$",
+      "descRegex": "(github action|ci/cd workflow|reusable workflow)",
+      "readmeRegex": "(uses: [a-z0-9_-]+/[a-z0-9_-]+@|github action)"
+    }
+  },
+  {
+    "id": "iac-devops",
+    "labelVi": "Hạ tầng và triển khai",
+    "shape": "circle",
+    "priority": 72,
+    "minScore": 1.1,
+    "signals": {
+      "fileRegex": "(^|/)(dockerfile|docker-compose\\.ya?ml|helm/|chart\\.yaml|terraform/|main\\.tf|ansible/)",
+      "descRegex": "(terraform|kubernetes|helm chart|docker image|ansible|infrastructure as code)",
+      "readmeRegex": "(docker run|docker-compose up|terraform apply|helm install)"
+    }
+  },
+  {
+    "id": "dotfiles-config",
+    "labelVi": "Cấu hình cá nhân",
+    "shape": "diamond",
+    "priority": 71,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(^dotfiles$|\\.dotfiles|^nvim$|^zsh|^tmux|^nixos)",
+      "descRegex": "(my dotfiles|personal (config|configuration|setup)|neovim config)",
+      "fileRegex": "(\\.zshrc|\\.bashrc|\\.vimrc|\\.tmux\\.conf|init\\.lua)"
+    }
+  },
+  {
+    "id": "awesome-list",
+    "labelVi": "Danh sách tổng hợp",
+    "shape": "diamond",
+    "priority": 70,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(^awesome-|-awesome$|^curated-|-resources$)",
+      "descRegex": "(curated list of|awesome list|collection of resources|reading list)",
+      "readmeRegex": "(awesome badge|curated list of|table of contents)"
+    }
+  },
+  {
+    "id": "template",
+    "labelVi": "Mẫu khởi tạo",
+    "shape": "diamond",
+    "priority": 69,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(template|starter|boilerplate|cookiecutter|scaffold)",
+      "descRegex": "(template|starter kit|boilerplate|cookiecutter)",
+      "fileRegex": "(cookiecutter\\.json|\\.tex$)"
+    }
+  },
+  {
+    "id": "course-materials",
+    "labelVi": "Tài liệu khóa học",
+    "shape": "triangle",
+    "priority": 68,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(course|lecture|homework|assignment|syllabus|workshop|bootcamp)",
+      "descRegex": "(course|lecture notes|assignments|syllabus|workshop|homework)",
+      "readmeRegex": "(course schedule|lecture slides|homework|syllabus)"
+    }
+  },
+  {
+    "id": "book-or-notes",
+    "labelVi": "Sách hoặc ghi chép",
+    "shape": "diamond",
+    "priority": 67,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(^notes$|study-notes|handbook|cheatsheet|guide$|book$)",
+      "descRegex": "(notes on|handbook|cheat ?sheet|study guide|ebook|technical notes)",
+      "fileRegex": "(mkdocs\\.yml|book\\.toml|_quarto\\.yml)"
+    }
+  },
+  {
+    "id": "bot-automation",
+    "labelVi": "Bot và tự động hóa",
+    "shape": "circle",
+    "priority": 66,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(-bot$|^bot-|discord|telegram|slack-bot)",
+      "descRegex": "(discord bot|telegram bot|slack bot|twitter bot|automation bot)",
+      "depPackages": ["discord.js", "discord.py", "telegraf", "python-telegram-bot", "tweepy", "playwright", "puppeteer"]
+    }
+  },
+  {
+    "id": "mobile-app",
+    "labelVi": "Ứng dụng di động",
+    "shape": "circle",
+    "priority": 65,
+    "minScore": 1.2,
+    "signals": {
+      "fileRegex": "(android/app/build\\.gradle|ios/.*\\.xcodeproj|pubspec\\.yaml|app\\.json)",
+      "descRegex": "(android app|ios app|flutter app|react native|mobile app)",
+      "depPackages": ["react-native", "expo", "flutter"]
+    }
+  },
+  {
+    "id": "desktop-app",
+    "labelVi": "Ứng dụng máy tính",
+    "shape": "circle",
+    "priority": 64,
+    "minScore": 1.2,
+    "signals": {
+      "fileRegex": "(src-tauri/tauri\\.conf\\.json|electron-builder)",
+      "descRegex": "(desktop app|electron app|tauri app|macos app|windows app|menubar app)",
+      "depPackages": ["electron", "@tauri-apps/api", "pyqt5", "pyqt6", "pyside6", "tkinter"]
+    }
+  },
+  {
+    "id": "hardware-firmware",
+    "labelVi": "Phần cứng và nhúng",
+    "shape": "circle",
+    "priority": 63,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(esp32|stm32|arduino|fpga|firmware|sdr|rtl-)",
+      "descRegex": "(firmware|microcontroller|esp32|arduino|fpga|verilog|vhdl|software defined radio|pcb)",
+      "fileRegex": "(platformio\\.ini|\\.ino$|\\.v$|\\.kicad_pcb$)"
+    }
+  },
+  {
+    "id": "game-or-demo",
+    "labelVi": "Trò chơi hoặc demo đồ họa",
+    "shape": "circle",
+    "priority": 62,
+    "minScore": 1.1,
+    "signals": {
+      "descRegex": "(2d game|3d game|pygame|phaser|godot|unity|shader|raytracer|demo)",
+      "depPackages": ["phaser", "pygame", "three", "babylonjs", "pixi.js"],
+      "fileRegex": "(project\\.godot|Assets/.*\\.unity)"
+    }
+  },
+  {
+    "id": "monorepo",
+    "labelVi": "Kho đa gói",
+    "shape": "circle",
+    "priority": 60,
+    "minScore": 1.2,
+    "signals": {
+      "fileRegex": "(pnpm-workspace\\.yaml|lerna\\.json|turbo\\.json|nx\\.json)",
+      "descRegex": "(monorepo|workspace containing multiple packages)"
+    }
+  },
+  {
+    "id": "cli-tool",
+    "labelVi": "Công cụ dòng lệnh",
+    "shape": "circle",
+    "priority": 58,
+    "minScore": 1.0,
+    "signals": {
+      "nameRegex": "(-cli$|^cli-)",
+      "descRegex": "(command[- ]line|cli tool|terminal utility|shell utility)",
+      "readmeRegex": "(## usage|usage:|console_scripts|npx )",
+      "fileRegex": "(^|/)bin/[^/]+$",
+      "depPackages": ["commander", "yargs", "clap", "click", "typer", "argparse", "cobra"]
+    }
+  },
+  {
+    "id": "api-service",
+    "labelVi": "Dịch vụ API và backend",
+    "shape": "circle",
+    "priority": 56,
+    "minScore": 1.0,
+    "signals": {
+      "descRegex": "(rest api|graphql api|backend service|microservice|webhook server)",
+      "depPackages": ["fastapi", "flask", "django", "express", "fastify", "hono", "nestjs", "actix-web", "axum", "gin"]
+    }
+  },
+  {
+    "id": "web-app",
+    "labelVi": "Ứng dụng web",
+    "shape": "circle",
+    "priority": 54,
+    "minScore": 1.0,
+    "signals": {
+      "fileRegex": "(^|/)index\\.html$|\\.github/workflows/.*pages.*\\.ya?ml|vite\\.config\\.|next\\.config\\.",
+      "descRegex": "(web app|website|dashboard|frontend|landing page|interactive visualization)",
+      "depPackages": ["react", "vue", "svelte", "next", "astro", "vite", "tailwindcss"]
+    }
+  },
+  {
+    "id": "sdk-wrapper",
+    "labelVi": "SDK hoặc bộ bọc API",
+    "shape": "circle",
+    "priority": 52,
+    "minScore": 1.1,
+    "signals": {
+      "nameRegex": "(-sdk$|-client$|-wrapper$|-api$)",
+      "descRegex": "(client library for|python wrapper for|javascript sdk|api wrapper|unofficial api)"
+    }
+  },
+  {
+    "id": "library",
+    "labelVi": "Thư viện",
+    "shape": "circle",
+    "priority": 50,
+    "minScore": 0.9,
+    "signals": {
+      "fileRegex": "(^|/)(pyproject\\.toml|setup\\.py|cargo\\.toml|go\\.mod)$",
+      "descRegex": "(library|package|module|toolkit|framework|utilities for)",
+      "readmeRegex": "(pip install |npm install |cargo add |go get )"
+    }
+  }
+]
