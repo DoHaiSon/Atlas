@@ -1,0 +1,169 @@
+name: Build site
+
+# Publishes the site to GitHub Pages. Runs when the site changes on master and
+# by hand. No schedule. A push runs unit tests, a build, the publish check and
+# the deploy, no browsers (Actions quota).
+#
+# The full end to end run (Chromium, Firefox and WebKit) runs only by hand,
+# with full_e2e, after a major merge.
+#
+# The publish check blocks an empty or broken build: missing built pages,
+# missing Open Graph PNG cards, missing robots.txt or sitemap.xml, or missing
+# or invalid dist/data/manifest.json and bundled sample atlas JSON files.
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "test/**"
+      - "*.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "tools/og/**"
+      - "playwright.config.js"
+      - ".github/workflows/build-site.yml"
+  workflow_dispatch:
+    inputs:
+      full_e2e:
+        description: "Run the full end to end matrix before publishing"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # SHA-256 repository: actions/checkout cannot fetch it, so plain git.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git clone --depth 1 --branch "${{ github.event.repository.default_branch }}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build
+      - name: Install Chromium, Firefox and WebKit for Playwright
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.full_e2e == 'true'
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Full end to end tests
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.full_e2e == 'true'
+        env:
+          CI: "true"
+          E2E_FULL: "1"
+        run: npx playwright test
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      # Stops a broken build before the deploy, so GitHub Pages keeps the last
+      # good site. Writes dist/build-info.json for reference.
+      - name: Check the built site before publishing
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          problems = []
+          required_files = (
+              "index.html",
+              "how.html",
+              "about.html",
+              "og/index.png",
+              "og/how.png",
+              "og/about.png",
+              "robots.txt",
+              "sitemap.xml",
+          )
+          for rel in required_files:
+              file = Path("dist") / rel
+              if not file.is_file() or file.stat().st_size == 0:
+                  problems.append(f"dist/{rel} is missing or empty")
+
+          manifest_file = Path("dist/data/manifest.json")
+          profiles = []
+          if not manifest_file.is_file() or manifest_file.stat().st_size == 0:
+              problems.append("dist/data/manifest.json is missing or empty")
+          else:
+              try:
+                  manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+              except (OSError, json.JSONDecodeError) as exc:
+                  problems.append(f"dist/data/manifest.json is not valid JSON: {exc}")
+                  manifest = None
+
+              if manifest is not None:
+                  raw_profiles = manifest.get("profiles") if isinstance(manifest, dict) else None
+                  if not isinstance(raw_profiles, list) or len(raw_profiles) == 0:
+                      problems.append("dist/data/manifest.json has no profiles list")
+                  else:
+                      for idx, profile in enumerate(raw_profiles):
+                          if not isinstance(profile, str) or not profile.strip():
+                              problems.append(f"manifest profile[{idx}] is invalid: {profile!r}")
+                              continue
+                          profiles.append(profile)
+                          atlas_file = Path("dist/data") / f"{profile}.atlas.json"
+                          if not atlas_file.is_file() or atlas_file.stat().st_size == 0:
+                              problems.append(f"missing or empty sample data dist/data/{profile}.atlas.json")
+                          else:
+                              try:
+                                  atlas_data = json.loads(atlas_file.read_text(encoding="utf-8"))
+                                  if not isinstance(atlas_data, dict) or not isinstance(atlas_data.get("nodes"), list):
+                                      problems.append(f"dist/data/{profile}.atlas.json has no nodes list")
+                              except (OSError, json.JSONDecodeError) as exc:
+                                  problems.append(f"dist/data/{profile}.atlas.json is not valid JSON: {exc}")
+
+          if problems:
+              for problem in problems:
+                  print(f"::error::{problem}. Nothing is published, the live site stays as it was.")
+              sys.exit(1)
+
+          commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+          info = {
+              "profiles": len(profiles),
+              "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "commit": commit,
+          }
+          Path("dist/build-info.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
+          print("Publish check: OK")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

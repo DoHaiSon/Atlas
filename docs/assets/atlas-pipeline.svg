@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="atlas-pipe-title">
+  <title id="atlas-pipe-title">Atlas browser-side semantic pipeline from GitHub data sources to 3D worlds</title>
+  <defs>
+    <pattern id="atlas-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle class="vd-grid-dot" cx="11" cy="11" r="1"/>
+    </pattern>
+  </defs>
+  <style>
+    .vd-card { fill: #ffffff; stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vd-grid-dot { fill: rgba(60, 60, 67, 0.14); }
+    .vd-halo { transform-box: fill-box; transform-origin: center; opacity: 0.1; }
+    .vd-halo-accent { fill: #0060d0; animation: vd-halo-breathe 4.5s ease-in-out infinite; }
+    .vd-halo-ok { fill: #1a7f37; animation: vd-halo-breathe 4.5s ease-in-out 2.2s infinite; }
+    .vd-node { fill: #ffffff; stroke: rgba(60, 60, 67, 0.32); stroke-width: 1.5; }
+    .vd-stage-card { stroke: rgba(0, 96, 208, 0.32); }
+    .vd-engine-card { stroke: rgba(122, 63, 209, 0.34); }
+    .vd-worlds-card { stroke: rgba(26, 127, 55, 0.40); }
+    .vd-divider { stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vd-win-dot { opacity: 0.85; }
+    .vd-win-r { fill: #c4251a; }
+    .vd-win-y { fill: #9a5800; }
+    .vd-win-g { fill: #1a7f37; }
+    .vd-rail { fill: none; stroke: rgba(60, 60, 67, 0.28); stroke-width: 1.5; stroke-linecap: round; }
+    .vd-dash {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-dasharray: 4 6;
+      opacity: 0.55;
+      animation: vd-dash-flow 1.4s linear infinite;
+    }
+    .vd-flow-b { stroke: #1a7f37; animation-duration: 1.2s; }
+    .vd-flow-c { stroke: #7a3fd1; animation-duration: 1.6s; }
+    .vd-packet {
+      fill: none;
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 0.5 99.5;
+      animation: vd-pkt-travel 2.5s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+    .vd-pkt-a { stroke: #0060d0; animation-delay: 0s; }
+    .vd-pkt-b { stroke: #1a7f37; animation-delay: -0.8s; }
+    .vd-pkt-c { stroke: #7a3fd1; animation-delay: -1.6s; }
+    .vd-pkt-d { stroke: #0060d0; animation-delay: -0.4s; }
+    .vd-pkt-e { stroke: #1a7f37; animation-delay: -1.2s; }
+    .vd-pkt-f { stroke: #7a3fd1; animation-delay: -2.0s; }
+    .vd-pulse-ring {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 1.6;
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: vd-ring-out 2.8s ease-out infinite;
+    }
+    .vd-ring-delay { animation-delay: 1.4s; }
+    .vd-core-dot, .vd-dot-accent { fill: #0060d0; }
+    .vd-dot-ok { fill: #1a7f37; }
+    .vd-dot-region { fill: #7a3fd1; }
+    .vd-icon-bg { stroke: none; }
+    .vd-bg-accent { fill: rgba(0, 96, 208, 0.12); }
+    .vd-bg-ok { fill: rgba(26, 127, 55, 0.12); }
+    .vd-bg-region { fill: rgba(122, 63, 209, 0.12); }
+    .vd-bar {
+      fill: #1a7f37;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: vd-bar-eq 1.6s ease-in-out infinite;
+    }
+    .vd-bar-2 { animation-delay: -0.45s; animation-duration: 1.35s; }
+    .vd-bar-3 { animation-delay: -0.9s; animation-duration: 1.8s; }
+    .vd-spin {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: vd-spin 6s linear infinite;
+    }
+    .vd-wire { fill: none; stroke: #7a3fd1; stroke-width: 1.35; }
+    .vd-anchor { fill: rgba(0, 0, 0, 0); }
+    .vd-node-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .vd-box-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .vd-box-sub {
+      fill: #55555c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9px;
+    }
+    .vd-vlabel {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .vd-vrow { opacity: 0.1; stroke-width: 1; animation: vd-row-cycle 4.5s ease-in-out infinite; }
+    .vd-vrow-1 { fill: rgba(0, 96, 208, 0.20); stroke: rgba(0, 96, 208, 0.45); animation-delay: 0s; }
+    .vd-vrow-2 { fill: rgba(26, 127, 55, 0.20); stroke: rgba(26, 127, 55, 0.45); animation-delay: 1.5s; }
+    .vd-vrow-3 { fill: rgba(122, 63, 209, 0.20); stroke: rgba(122, 63, 209, 0.45); animation-delay: 3s; }
+    .vd-vdot { opacity: 0.35; animation: vd-dot-cycle 4.5s ease-in-out infinite; }
+    .vd-cyc-1 { animation-delay: 0s; }
+    .vd-cyc-2 { animation-delay: 1.5s; }
+    .vd-cyc-3 { animation-delay: 3s; }
+
+    @media (prefers-color-scheme: dark) {
+      .vd-card { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.16); }
+      .vd-grid-dot { fill: rgba(235, 235, 245, 0.13); }
+      .vd-halo-accent { fill: #4da3ff; }
+      .vd-halo-ok { fill: #4fd08a; }
+      .vd-node { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.30); }
+      .vd-stage-card { stroke: rgba(77, 163, 255, 0.40); }
+      .vd-engine-card { stroke: rgba(185, 160, 255, 0.40); }
+      .vd-worlds-card { stroke: rgba(79, 208, 138, 0.42); }
+      .vd-divider { stroke: rgba(235, 235, 245, 0.16); }
+      .vd-win-r { fill: #ff7a6e; }
+      .vd-win-y { fill: #ffa057; }
+      .vd-win-g { fill: #4fd08a; }
+      .vd-rail { stroke: rgba(235, 235, 245, 0.28); }
+      .vd-dash, .vd-pkt-a, .vd-pkt-d, .vd-pulse-ring { stroke: #4da3ff; }
+      .vd-flow-b, .vd-pkt-b, .vd-pkt-e { stroke: #4fd08a; }
+      .vd-flow-c, .vd-pkt-c, .vd-pkt-f, .vd-wire { stroke: #b9a0ff; }
+      .vd-core-dot, .vd-dot-accent { fill: #4da3ff; }
+      .vd-dot-ok, .vd-bar { fill: #4fd08a; }
+      .vd-dot-region { fill: #b9a0ff; }
+      .vd-bg-accent { fill: rgba(77, 163, 255, 0.16); }
+      .vd-bg-ok { fill: rgba(79, 208, 138, 0.16); }
+      .vd-bg-region { fill: rgba(185, 160, 255, 0.16); }
+      .vd-node-title, .vd-box-title, .vd-vlabel { fill: #f2f2f7; }
+      .vd-box-sub { fill: #a1a1aa; }
+      .vd-vrow-1 { fill: rgba(77, 163, 255, 0.20); stroke: rgba(77, 163, 255, 0.45); }
+      .vd-vrow-2 { fill: rgba(79, 208, 138, 0.20); stroke: rgba(79, 208, 138, 0.45); }
+      .vd-vrow-3 { fill: rgba(185, 160, 255, 0.20); stroke: rgba(185, 160, 255, 0.45); }
+    }
+
+    @keyframes vd-dash-flow {
+      from { stroke-dashoffset: 20; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-pkt-travel {
+      from { stroke-dashoffset: 100; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-ring-out {
+      0% { transform: scale(0.45); opacity: 0.8; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    @keyframes vd-halo-breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.07; }
+      50% { transform: scale(1.03); opacity: 0.16; }
+    }
+    @keyframes vd-bar-eq {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes vd-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes vd-row-cycle {
+      0%, 6% { opacity: 0.1; }
+      12%, 28% { opacity: 1; }
+      34%, 100% { opacity: 0.1; }
+    }
+    @keyframes vd-dot-cycle {
+      0%, 6% { opacity: 0.35; }
+      12%, 28% { opacity: 1; }
+      34%, 100% { opacity: 0.35; }
+    }
+  </style>
+
+  <rect class="vd-card" x="1" y="1" width="718" height="228" rx="20"/>
+  <rect x="1" y="1" width="718" height="228" rx="20" fill="url(#atlas-grid)"/>
+
+  <g transform="translate(76 115)"><circle class="vd-halo vd-halo-accent" cx="0" cy="0" r="52"/></g>
+  <g transform="translate(644 115)"><circle class="vd-halo vd-halo-ok" cx="0" cy="0" r="52"/></g>
+
+  <path class="vd-rail" d="M134 115 C154 115 156 48 176 48"/>
+  <path class="vd-dash" d="M134 115 C154 115 156 48 176 48"/>
+  <path class="vd-packet vd-pkt-a" pathLength="100" d="M134 115 C154 115 156 48 176 48"/>
+
+  <path class="vd-rail" d="M134 115 L176 115"/>
+  <path class="vd-dash vd-flow-b" d="M134 115 L176 115"/>
+  <path class="vd-packet vd-pkt-b" pathLength="100" d="M134 115 L176 115"/>
+
+  <path class="vd-rail" d="M134 115 C154 115 156 182 176 182"/>
+  <path class="vd-dash vd-flow-c" d="M134 115 C154 115 156 182 176 182"/>
+  <path class="vd-packet vd-pkt-c" pathLength="100" d="M134 115 C154 115 156 182 176 182"/>
+
+  <path class="vd-rail" d="M338 48 L378 48"/>
+  <path class="vd-dash" d="M338 48 L378 48"/>
+  <path class="vd-packet vd-pkt-d" pathLength="100" d="M338 48 L378 48"/>
+
+  <path class="vd-rail" d="M338 115 L378 115"/>
+  <path class="vd-dash vd-flow-b" d="M338 115 L378 115"/>
+  <path class="vd-packet vd-pkt-e" pathLength="100" d="M338 115 L378 115"/>
+
+  <path class="vd-rail" d="M338 182 L378 182"/>
+  <path class="vd-dash vd-flow-c" d="M338 182 L378 182"/>
+  <path class="vd-packet vd-pkt-f" pathLength="100" d="M338 182 L378 182"/>
+
+  <path class="vd-rail" d="M548 48 C568 48 568 115 586 115"/>
+  <path class="vd-dash" d="M548 48 C568 48 568 115 586 115"/>
+  <path class="vd-packet vd-pkt-a" pathLength="100" d="M548 48 C568 48 568 115 586 115"/>
+
+  <path class="vd-rail" d="M548 115 L586 115"/>
+  <path class="vd-dash vd-flow-b" d="M548 115 L586 115"/>
+  <path class="vd-packet vd-pkt-b" pathLength="100" d="M548 115 L586 115"/>
+
+  <path class="vd-rail" d="M548 182 C568 182 568 115 586 115"/>
+  <path class="vd-dash vd-flow-c" d="M548 182 C568 182 568 115 586 115"/>
+  <path class="vd-packet vd-pkt-c" pathLength="100" d="M548 182 C568 182 568 115 586 115"/>
+
+  <g>
+    <rect class="vd-node" x="18" y="64" width="116" height="102" rx="16"/>
+    <line class="vd-divider" x1="18" y1="84" x2="134" y2="84"/>
+    <circle class="vd-win-dot vd-win-r" cx="32" cy="74" r="2.5"/>
+    <circle class="vd-win-dot vd-win-y" cx="40" cy="74" r="2.5"/>
+    <circle class="vd-win-dot vd-win-g" cx="48" cy="74" r="2.5"/>
+    <g transform="translate(76 114)">
+      <circle class="vd-pulse-ring" cx="0" cy="0" r="14"/>
+      <circle class="vd-pulse-ring vd-ring-delay" cx="0" cy="0" r="14"/>
+      <circle class="vd-core-dot" cx="0" cy="0" r="5"/>
+    </g>
+    <text x="76" y="152" text-anchor="middle" class="vd-node-title">Your Browser</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-stage-card" x="176" y="25" width="162" height="46" rx="12"/>
+    <circle class="vd-icon-bg vd-bg-accent" cx="198" cy="48" r="12"/>
+    <circle class="vd-dot-accent" cx="198" cy="48" r="4"/>
+    <text x="218" y="45" class="vd-box-title">GitHub REST</text>
+    <text x="218" y="59" class="vd-box-sub">repos · topics · dates</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-stage-card" x="176" y="92" width="162" height="46" rx="12"/>
+    <rect class="vd-icon-bg vd-bg-ok" x="186" y="103" width="24" height="24" rx="7"/>
+    <g transform="translate(192 121)"><rect class="vd-bar" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <g transform="translate(197 121)"><rect class="vd-bar vd-bar-2" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <g transform="translate(202 121)"><rect class="vd-bar vd-bar-3" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <text x="218" y="112" class="vd-box-title">raw.github</text>
+    <text x="218" y="126" class="vd-box-sub">README · dependencies</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-stage-card" x="176" y="159" width="162" height="46" rx="12"/>
+    <g transform="translate(198 182)">
+      <circle class="vd-icon-bg vd-bg-region" cx="0" cy="0" r="12"/>
+      <circle class="vd-wire" cx="0" cy="0" r="7"/>
+      <g class="vd-spin">
+        <circle class="vd-anchor" cx="-9" cy="0" r="2"/>
+        <circle class="vd-dot-region" cx="9" cy="0" r="2.2"/>
+      </g>
+    </g>
+    <text x="218" y="179" class="vd-box-title">jsDelivr</text>
+    <text x="218" y="193" class="vd-box-sub">flat file tree · CORS</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-engine-card" x="378" y="25" width="170" height="46" rx="12"/>
+    <circle class="vd-icon-bg vd-bg-accent" cx="400" cy="48" r="12"/>
+    <circle class="vd-dot-accent" cx="400" cy="48" r="4"/>
+    <text x="420" y="45" class="vd-box-title">TF-IDF + Deps</text>
+    <text x="420" y="59" class="vd-box-sub">terms · Jaccard overlap</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-engine-card" x="378" y="92" width="170" height="46" rx="12"/>
+    <rect class="vd-icon-bg vd-bg-ok" x="388" y="103" width="24" height="24" rx="7"/>
+    <g transform="translate(394 121)"><rect class="vd-bar" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <g transform="translate(399 121)"><rect class="vd-bar vd-bar-2" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <g transform="translate(404 121)"><rect class="vd-bar vd-bar-3" x="0" y="-11" width="3" height="11" rx="1.5"/></g>
+    <text x="420" y="112" class="vd-box-title">Optional MiniLM</text>
+    <text x="420" y="126" class="vd-box-sub">384-d WASM embeddings</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-engine-card" x="378" y="159" width="170" height="46" rx="12"/>
+    <g transform="translate(400 182)">
+      <circle class="vd-icon-bg vd-bg-region" cx="0" cy="0" r="12"/>
+      <circle class="vd-wire" cx="0" cy="0" r="7"/>
+      <g class="vd-spin">
+        <circle class="vd-anchor" cx="-9" cy="0" r="2"/>
+        <circle class="vd-dot-region" cx="9" cy="0" r="2.2"/>
+      </g>
+    </g>
+    <text x="420" y="179" class="vd-box-title">Louvain + Roles</text>
+    <text x="420" y="193" class="vd-box-sub">clusters · bridges · rules</text>
+  </g>
+
+  <g>
+    <rect class="vd-node vd-worlds-card" x="586" y="54" width="116" height="122" rx="16"/>
+    <rect class="vd-vrow vd-vrow-1" x="596" y="68" width="96" height="19" rx="9.5"/>
+    <circle class="vd-vdot vd-cyc-1 vd-dot-accent" cx="607" cy="77.5" r="3.4"/>
+    <text x="617" y="81.5" class="vd-vlabel">Observatory</text>
+    <rect class="vd-vrow vd-vrow-2" x="596" y="92" width="96" height="19" rx="9.5"/>
+    <circle class="vd-vdot vd-cyc-2 vd-dot-ok" cx="607" cy="101.5" r="3.4"/>
+    <text x="617" y="105.5" class="vd-vlabel">Library</text>
+    <rect class="vd-vrow vd-vrow-3" x="596" y="116" width="96" height="19" rx="9.5"/>
+    <circle class="vd-vdot vd-cyc-3 vd-dot-region" cx="607" cy="125.5" r="3.4"/>
+    <text x="617" y="129.5" class="vd-vlabel">Zoning</text>
+    <text x="644" y="159" text-anchor="middle" class="vd-node-title">3D Worlds</text>
+  </g>
+</svg>

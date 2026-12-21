@@ -1,0 +1,18 @@
+# Atlas
+
+> Browser-only 3D semantic explorer for GitHub profiles. Static site on GitHub Pages with zero backend servers, no account, and no tracking.
+
+Atlas turns any public GitHub profile into an interactive 3D semantic world directly in your browser. For live profiles, it fetches repository metadata from the GitHub REST API, READMEs and dependency manifests from `raw.githubusercontent.com`, and file trees from jsDelivr (`data.jsdelivr.com`). It computes repository similarity using TF-IDF, dependency overlap, and optional local MiniLM embeddings (`Xenova/all-MiniLM-L6-v2` via `@huggingface/transformers`), groups related repositories using Louvain community detection, and classifies repository roles (such as libraries, CLI tools, web apps, paper implementations, tutorials, datasets, and templates) from static JSON rules. The resulting `AtlasData` model powers three switchable 3D worlds built with Three.js — Observatory, Library, and Zoning — sharing five exploration verbs (Read, Follow, Compare, Regroup, and Note), profile comparison (`#a=...&b=...`), semantic search, and bundled precomputed sample profiles (`DoHaiSon`, `karpathy`, `simonw`, `BurntSushi`). Unauthenticated GitHub REST calls are limited to 60 requests per hour per IP, any optional GitHub token stays strictly in browser memory, and semantic clusters are inferred from public text rather than definitive ground truth. The live site records only anonymous page views, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
+
+## Pages
+
+- [Atlas](https://dohaison.github.io/Atlas/): Explore bundled sample profiles or turn any public GitHub username into three interactive 3D worlds.
+- [How it works](https://dohaison.github.io/Atlas/how.html): Overview of the browser data sources, TF-IDF and MiniLM pipeline, Louvain clustering, and the three 3D worlds.
+- [About](https://dohaison.github.io/Atlas/about.html): Privacy model, author homepage, source repository, license, and disclaimer links.
+
+## Data and Source
+
+- [Sample profile manifest](https://dohaison.github.io/Atlas/data/manifest.json): Machine-readable index of bundled precomputed `AtlasData` sample profiles.
+- [Source repository](https://github.com/DoHaiSon/Atlas): Source code, semantic rules, benchmarks, build scripts, and tests on GitHub.
+- [Disclaimer](https://github.com/DoHaiSon/Atlas/blob/master/DISCLAIMER.md): No-warranty notice, third-party service disclosures, and responsible use guidance.
+- [License](https://github.com/DoHaiSon/Atlas/blob/master/LICENSE): GNU General Public License v3.0 or later.

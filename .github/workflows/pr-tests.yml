@@ -1,0 +1,58 @@
+name: PR tests
+
+# Runs on pull requests to master that change the site, data, or tools:
+# unit tests and a Vite build (no Playwright, to save Actions quota, E2E runs
+# locally and via manual "Build site" with full_e2e). Pull requests that only
+# touch docs/ or Markdown files run nothing. Nothing is deployed and the token
+# can only read.
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "test/**"
+      - "tools/**"
+      - "scripts/**"
+      - "benchmarks/**"
+      - "*.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "playwright.config.js"
+      - ".github/workflows/pr-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  unit-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # SHA-256 repository: actions/checkout cannot fetch it, so plain git.
+      # The pull request's own head is checked out, also from a fork.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth 1 origin "refs/pull/${PR_NUMBER}/head"
+          git checkout --detach FETCH_HEAD
+          git log --oneline -1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build

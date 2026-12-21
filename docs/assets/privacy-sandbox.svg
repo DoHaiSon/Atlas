@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="priv-title">
+  <title id="priv-title">Browser-only sandbox with zero backend servers and in-memory-only optional token</title>
+  <defs>
+    <pattern id="priv-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle class="vd-grid-dot" cx="11" cy="11" r="1"/>
+    </pattern>
+  </defs>
+  <style>
+    .vd-card { fill: #ffffff; stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vd-grid-dot { fill: rgba(60, 60, 67, 0.14); }
+    .vd-halo { transform-box: fill-box; transform-origin: center; opacity: 0.1; }
+    .vd-halo-accent { fill: #0060d0; animation: vd-halo-breathe 4.5s ease-in-out infinite; }
+    .vd-sandbox-bg { fill: #f0f5fc; }
+    .vd-sandbox-ring {
+      fill: none;
+      stroke: rgba(0, 96, 208, 0.55);
+      stroke-width: 1.8;
+      stroke-dasharray: 8 6;
+      animation: vd-dash-flow 3.2s linear infinite;
+    }
+    .vd-orbit-track { fill: none; stroke: rgba(0, 96, 208, 0.22); stroke-width: 1.25; }
+    .vd-orbit-track-inner { stroke-dasharray: 3 4; stroke: rgba(26, 127, 55, 0.28); }
+    .vd-orbit-dot {
+      fill: none;
+      stroke-width: 8.5;
+      stroke-linecap: round;
+      stroke-dasharray: 0.2 99.8;
+      animation: vd-pkt-travel 9s linear infinite;
+    }
+    .vd-orb-1 { stroke: #1a7f37; animation-delay: 0s; }
+    .vd-orb-2 { stroke: #0060d0; animation-delay: -3s; }
+    .vd-orb-3 { stroke: #7a3fd1; animation-delay: -6s; }
+    .vd-orb-4 { stroke: #9a5800; animation-duration: 6.5s; animation-direction: reverse; animation-delay: -1s; }
+    .vd-orb-5 { stroke: #1a7f37; animation-duration: 6.5s; animation-direction: reverse; animation-delay: -4.25s; }
+    .vd-pulse-ring {
+      fill: none;
+      stroke: rgba(0, 96, 208, 0.65);
+      stroke-width: 1.6;
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: vd-ring-out 2.8s ease-out infinite;
+    }
+    .vd-ring-delay { animation-delay: 1.4s; }
+    .vd-big-shield {
+      fill: #d6e6f7;
+      stroke: #0060d0;
+      stroke-width: 2.2;
+      stroke-linejoin: round;
+    }
+    .vd-lock-shackle { fill: none; stroke: #0060d0; stroke-width: 2.4; stroke-linecap: round; }
+    .vd-lock-body { fill: #0060d0; }
+    .vd-lock-hole { fill: #ffffff; }
+    .vd-node-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .vd-muted-title { fill: #55555c; }
+    .vd-probe-sub {
+      fill: #55555c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.5px;
+    }
+    .vd-barrier-line {
+      stroke: rgba(196, 37, 26, 0.52);
+      stroke-width: 1.8;
+      stroke-dasharray: 5 5;
+      animation: vd-fade-pulse 2.6s ease-in-out infinite;
+    }
+    .vd-barrier-pkt {
+      fill: none;
+      stroke: #c4251a;
+      stroke-width: 5.5;
+      stroke-linecap: round;
+      stroke-dasharray: 0.6 99.4;
+      animation: vd-barrier-stop 2.4s ease-out infinite;
+    }
+    .vd-barrier-badge { fill: #ffffff; stroke: #c4251a; stroke-width: 1.6; }
+    .vd-barrier-x { fill: none; stroke: #c4251a; stroke-width: 1.8; stroke-linecap: round; }
+    .vd-cloud-group { opacity: 0.85; }
+    .vd-cloud {
+      fill: #eeeeef;
+      stroke: #55555c;
+      stroke-width: 1.6;
+      stroke-dasharray: 5 4;
+      opacity: 0.68;
+    }
+    .vd-server-bar { fill: #55555c; opacity: 0.35; }
+    .vd-slash {
+      stroke: #c4251a;
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      opacity: 0.8;
+      animation: vd-fade-pulse 2.8s ease-in-out infinite;
+    }
+    .vd-strip-pill {
+      fill: #f7f7fa;
+      stroke: rgba(60, 60, 67, 0.32);
+      stroke-width: 1.2;
+    }
+    .vd-strip-dot { animation: vd-fade-pulse 2.4s ease-in-out infinite; }
+    .vd-strip-2 { animation-delay: 0.6s; }
+    .vd-strip-3 { animation-delay: 1.2s; }
+    .vd-strip-4 { animation-delay: 1.8s; }
+    .vd-dot-ok { fill: #1a7f37; }
+    .vd-dot-accent { fill: #0060d0; }
+    .vd-dot-amber { fill: #9a5800; }
+    .vd-dot-region { fill: #7a3fd1; }
+    .vd-strip-text {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10.2px;
+      font-weight: 600;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .vd-card { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.16); }
+      .vd-grid-dot { fill: rgba(235, 235, 245, 0.13); }
+      .vd-halo-accent { fill: #4da3ff; }
+      .vd-sandbox-bg { fill: #1f242c; }
+      .vd-sandbox-ring { stroke: rgba(77, 163, 255, 0.58); }
+      .vd-orbit-track { stroke: rgba(77, 163, 255, 0.24); }
+      .vd-orbit-track-inner { stroke: rgba(79, 208, 138, 0.28); }
+      .vd-orb-1, .vd-orb-5 { stroke: #4fd08a; }
+      .vd-orb-2 { stroke: #4da3ff; }
+      .vd-orb-3 { stroke: #b9a0ff; }
+      .vd-orb-4 { stroke: #ffa057; }
+      .vd-pulse-ring { stroke: rgba(77, 163, 255, 0.65); }
+      .vd-big-shield { fill: #243242; stroke: #4da3ff; }
+      .vd-lock-shackle { stroke: #4da3ff; }
+      .vd-lock-body, .vd-dot-accent { fill: #4da3ff; }
+      .vd-lock-hole { fill: #1c1c1e; }
+      .vd-node-title, .vd-strip-text { fill: #f2f2f7; }
+      .vd-muted-title, .vd-probe-sub { fill: #a1a1aa; }
+      .vd-barrier-line { stroke: rgba(255, 122, 110, 0.55); }
+      .vd-barrier-pkt, .vd-barrier-x, .vd-slash { stroke: #ff7a6e; }
+      .vd-barrier-badge { fill: #1c1c1e; stroke: #ff7a6e; }
+      .vd-cloud { fill: #29292c; stroke: #a1a1aa; }
+      .vd-server-bar { fill: #a1a1aa; }
+      .vd-strip-pill { fill: #141416; stroke: rgba(235, 235, 245, 0.30); }
+      .vd-dot-ok { fill: #4fd08a; }
+      .vd-dot-amber { fill: #ffa057; }
+      .vd-dot-region { fill: #b9a0ff; }
+    }
+
+    @keyframes vd-dash-flow {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-pkt-travel {
+      from { stroke-dashoffset: 100; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-ring-out {
+      0% { transform: scale(0.45); opacity: 0.8; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    @keyframes vd-fade-pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    @keyframes vd-halo-breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.07; }
+      50% { transform: scale(1.03); opacity: 0.16; }
+    }
+    @keyframes vd-barrier-stop {
+      0% { stroke-dashoffset: 100; opacity: 0; }
+      20% { opacity: 1; }
+      62% { stroke-dashoffset: 4; opacity: 1; }
+      82%, 100% { stroke-dashoffset: 16; opacity: 0; }
+    }
+  </style>
+
+  <rect class="vd-card" x="1" y="1" width="718" height="228" rx="20"/>
+  <rect x="1" y="1" width="718" height="228" rx="20" fill="url(#priv-grid)"/>
+
+  <g transform="translate(0 8)">
+    <g transform="translate(235 90)"><ellipse class="vd-halo vd-halo-accent" cx="0" cy="0" rx="188" ry="68"/></g>
+    <rect class="vd-sandbox-bg" x="36" y="16" width="398" height="148" rx="74"/>
+    <rect class="vd-sandbox-ring" x="36" y="16" width="398" height="148" rx="74"/>
+    <ellipse class="vd-orbit-track" cx="235" cy="76" rx="142" ry="42"/>
+    <ellipse class="vd-orbit-track vd-orbit-track-inner" cx="235" cy="76" rx="92" ry="28"/>
+    <ellipse class="vd-orbit-dot vd-orb-1" pathLength="100" cx="235" cy="76" rx="142" ry="42"/>
+    <ellipse class="vd-orbit-dot vd-orb-2" pathLength="100" cx="235" cy="76" rx="142" ry="42"/>
+    <ellipse class="vd-orbit-dot vd-orb-3" pathLength="100" cx="235" cy="76" rx="142" ry="42"/>
+    <ellipse class="vd-orbit-dot vd-orb-4" pathLength="100" cx="235" cy="76" rx="92" ry="28"/>
+    <ellipse class="vd-orbit-dot vd-orb-5" pathLength="100" cx="235" cy="76" rx="92" ry="28"/>
+    <g transform="translate(235 76)">
+      <circle class="vd-pulse-ring" cx="0" cy="0" r="28"/>
+      <circle class="vd-pulse-ring vd-ring-delay" cx="0" cy="0" r="28"/>
+      <path class="vd-big-shield" d="M0 -26 l22 8 v16 c0 14.5-9.5 23.5-22 28-12.5-4.5-22-13.5-22-28v-16z"/>
+      <path class="vd-lock-shackle" d="M-6.5 -2 v-5 a6.5 6.5 0 0 1 13 0 v5"/>
+      <rect class="vd-lock-body" x="-9.5" y="-2" width="19" height="14" rx="3.5"/>
+      <circle class="vd-lock-hole" cx="0" cy="5" r="2.1"/>
+    </g>
+    <text x="235" y="138" text-anchor="middle" class="vd-node-title">Browser-Only Sandbox</text>
+    <text x="235" y="153" text-anchor="middle" class="vd-probe-sub">optional token in memory only</text>
+
+    <line class="vd-barrier-line" x1="468" y1="24" x2="468" y2="156"/>
+    <path class="vd-barrier-pkt" pathLength="100" d="M436 82 L462 82"/>
+    <g transform="translate(468 82)">
+      <circle class="vd-barrier-badge" cx="0" cy="0" r="10"/>
+      <path class="vd-barrier-x" d="M-3.5 -3.5 l7 7 m0 -7 l-7 7"/>
+    </g>
+
+    <g class="vd-cloud-group">
+      <path class="vd-cloud" d="M556 102 h80 a18 18 0 0 0 3-35.7 a24 24 0 0 0-46-6 a17 17 0 0 0-27 11.5 a15 15 0 0 0-10 30.2 z"/>
+      <rect class="vd-server-bar" x="576" y="75" width="40" height="6" rx="2"/>
+      <rect class="vd-server-bar" x="576" y="86" width="40" height="6" rx="2"/>
+      <line class="vd-slash" x1="548" y1="110" x2="646" y2="48"/>
+      <text x="596" y="136" text-anchor="middle" class="vd-node-title vd-muted-title">0 Backend Servers</text>
+      <text x="596" y="152" text-anchor="middle" class="vd-probe-sub">0 uploads · 0 token storage</text>
+    </g>
+
+    <g class="vd-badge-strip">
+      <rect class="vd-strip-pill" x="51" y="175" width="144" height="24" rx="12"/>
+      <circle class="vd-strip-dot vd-dot-ok" cx="66" cy="187" r="3.4"/>
+      <text x="128" y="191" text-anchor="middle" class="vd-strip-text">Browser-Only</text>
+
+      <rect class="vd-strip-pill" x="209" y="175" width="144" height="24" rx="12"/>
+      <circle class="vd-strip-dot vd-strip-2 vd-dot-amber" cx="224" cy="187" r="3.4"/>
+      <text x="286" y="191" text-anchor="middle" class="vd-strip-text">In-Memory Token</text>
+
+      <rect class="vd-strip-pill" x="367" y="175" width="144" height="24" rx="12"/>
+      <circle class="vd-strip-dot vd-strip-3 vd-dot-accent" cx="382" cy="187" r="3.4"/>
+      <text x="444" y="191" text-anchor="middle" class="vd-strip-text">0 Backend Servers</text>
+
+      <rect class="vd-strip-pill" x="525" y="175" width="144" height="24" rx="12"/>
+      <circle class="vd-strip-dot vd-strip-4 vd-dot-region" cx="540" cy="187" r="3.4"/>
+      <text x="602" y="191" text-anchor="middle" class="vd-strip-text">GPL-3.0</text>
+    </g>
+  </g>
+</svg>
