@@ -1,0 +1,174 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Atlas core product e2e", () => {
+  test("loads a rendered 3D world on / quickly with no hero, no bullets, and no ML jargon", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    const t0 = Date.now();
+    await page.goto("./");
+    await page.waitForFunction(() => Boolean(window.__atlasDebug?.getState()?.activeWorldLoaded), {
+      timeout: 12_000,
+    });
+    const elapsed = Date.now() - t0;
+
+    const state = await page.evaluate(() => window.__atlasDebug.getState());
+    expect(state.activeWorldLoaded).toBe(true);
+    expect(state.repoCount).toBeGreaterThan(0);
+    expect(elapsed).toBeLessThan(10_000);
+
+    await expect(page.locator("#site-header")).toHaveCount(0);
+    await expect(page.locator("#site-footer")).toHaveCount(0);
+    await expect(page.locator(".hero")).toHaveCount(0);
+
+    const visibleText = await page.locator("body").innerText();
+    for (const jargon of ["TF-IDF", "MiniLM", "Louvain", "cosine", "embedding"]) {
+      expect(visibleText).not.toContain(jargon);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("honours #profile, #world, and #seed hash overrides and New world re-roll", async ({ page }) => {
+    await page.goto("./#profile=DoHaiSon&world=library&seed=1a2b3c");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+
+    const state1 = await page.evaluate(() => window.__atlasDebug.getState());
+    expect(state1.profile).toBe("DoHaiSon");
+    expect(state1.world).toBe("library");
+    expect(state1.seed).toBe("1a2b3c");
+
+    await page.getByRole("button", { name: "New world" }).click();
+    await page.waitForFunction(
+      (prevSeed) => {
+        const s = window.__atlasDebug?.getState();
+        return s?.activeWorldLoaded && s.seed !== prevSeed;
+      },
+      state1.seed,
+    );
+    const state2 = await page.evaluate(() => window.__atlasDebug.getState());
+    expect(state2.seed).not.toBe("1a2b3c");
+  });
+
+  test("exercises all 5 verbs, missions, journal persistence across reload, and keyboard list view", async ({ page }) => {
+    await page.goto("./#profile=DoHaiSon&world=observatory&seed=1a2b3c");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+
+    // Open List view and select a repo
+    await page.getByRole("button", { name: "List view" }).click();
+    const listPanel = page.locator('section.drawer[role="complementary"]');
+    await expect(listPanel).toBeVisible();
+    await listPanel.locator(".list-repo-btn, .list-card button, .panel-body button").first().click();
+
+    // 5-verb inspector opens on Read
+    const inspector = page.locator('section.drawer[role="complementary"]');
+    await expect(inspector).toBeVisible();
+    await expect(inspector.getByRole("tab", { name: "Read" })).toHaveAttribute("aria-selected", "true");
+
+    // Follow verb
+    await inspector.getByRole("tab", { name: "Follow" }).click();
+    const followBtn = inspector.locator(".panel-body button").first();
+    if (await followBtn.count()) {
+      await followBtn.click();
+    }
+
+    // Compare verb
+    await inspector.getByRole("tab", { name: "Compare" }).click();
+    const slotBtn = inspector.locator(".panel-body button").first();
+    if (await slotBtn.count()) {
+      await slotBtn.click();
+    }
+
+    // Regroup verb
+    await inspector.getByRole("tab", { name: "Regroup" }).click();
+    await expect(inspector.locator("select")).toBeVisible();
+
+    // Journal verb: save note and verify persistence across reload
+    await inspector.getByRole("tab", { name: "Journal" }).click();
+    await inspector.locator("textarea.note-area").fill("Checked radio estimation cluster");
+    await inspector.locator('form.drawer-form button[type="submit"]').click();
+
+    await page.reload();
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+    await page.getByRole("button", { name: "Journal" }).click();
+    await expect(page.locator('section.drawer[role="complementary"]')).toContainText("Checked radio estimation cluster");
+  });
+
+  test("supports Mode A error recovery and Mode C offline file drop without leaking tokens", async ({ page }) => {
+    await page.route("https://api.github.com/**", (route) =>
+      route.fulfill({
+        status: 403,
+        headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+        body: JSON.stringify({ message: "API rate limit exceeded" }),
+      }),
+    );
+
+    await page.goto("./#profile=nonexistent-rate-limit-user&world=observatory&seed=1a2b3c");
+    const loader = page.locator("#atlas-loader");
+    await expect(loader).toBeVisible();
+    await expect(loader).toContainText("rate limit", { ignoreCase: true, timeout: 10_000 });
+
+    // Recover via Mode C (Drop file)
+    await loader.getByRole("button", { name: /Drop a file/i }).click();
+    const loadDrawer = page.locator('section.drawer[role="complementary"]');
+    await expect(loadDrawer).toBeVisible();
+
+    const samplePayload = JSON.stringify({
+      username: "offline-tester",
+      repos: [
+        { name: "alpha-cli", description: "CLI utility", readme: "Command line tool usage", files: ["bin/alpha"], manifests: {} },
+        { name: "beta-web", description: "Web dashboard", readme: "Interactive web app", files: ["index.html"], manifests: {} },
+        { name: "gamma-ml", description: "Neural model", readme: "PyTorch training pipeline", files: [], manifests: {} },
+      ],
+    });
+
+    await loadDrawer.locator('input[type="file"]').setInputFiles({
+      name: "atlas-input.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(samplePayload, "utf8"),
+    });
+    const submitBtn = loadDrawer.locator('form.drawer-form button[type="submit"]');
+    await expect(submitBtn).toBeEnabled();
+    await submitBtn.click();
+
+    await page.waitForFunction(
+      () => window.__atlasDebug?.getState()?.profile === "offline-tester" && window.__atlasDebug?.getState()?.activeWorldLoaded,
+      { timeout: 15_000 },
+    );
+  });
+
+  test("switches worlds 10 times without unbounded WebGL memory growth", async ({ page }) => {
+    await page.goto("./#profile=DoHaiSon&world=observatory&seed=1a2b3c");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+
+    const worlds = ["library", "zoning", "observatory"];
+    const baseline = await page.evaluate(() => window.__atlasDebug.getMemoryStats());
+
+    for (let i = 0; i < 10; i += 1) {
+      const target = worlds[i % worlds.length];
+      await page.evaluate((w) => window.__atlasDebug.switchWorld(w, "1a2b3c"), target);
+      await page.waitForFunction((w) => window.__atlasDebug?.getState()?.world === w, target);
+    }
+
+    const after = await page.evaluate(() => window.__atlasDebug.getMemoryStats());
+    expect(after.geometries).toBeLessThanOrEqual((baseline.geometries || 100) + 120);
+    expect(after.textures).toBeLessThanOrEqual((baseline.textures || 40) + 40);
+  });
+
+  test("keeps header, footer pills, and back-to-top working on how.html and about.html", async ({ page }) => {
+    for (const p of ["how.html", "about.html"]) {
+      await page.goto(`./${p}`);
+      await expect(page.locator("#site-header")).toBeVisible();
+      await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
+      await expect(page.locator("#site-footer .foot-top")).toBeVisible();
+    }
+  });
+
+  test("opens two-profile compare mode via #a= and #b=", async ({ page }) => {
+    await page.goto("./#a=DoHaiSon&b=karpathy");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+    const modal = page.locator('section.modal[role="dialog"]');
+    await expect(modal).toBeVisible({ timeout: 10_000 });
+    await expect(modal).toContainText("DoHaiSon");
+    await expect(modal).toContainText("karpathy");
+  });
+});

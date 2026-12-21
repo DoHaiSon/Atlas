@@ -2,3 +2,5 @@ node_modules/
 dist/
 .cache/
 *.log
+playwright-report/
+test-results/
