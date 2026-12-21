@@ -5,7 +5,7 @@
 <h1 align="center">Atlas</h1>
 
 <p align="center">
-  Turn any GitHub profile into an interactive 3D semantic world, right in your browser.<br>
+  Your GitHub, as a world. Drop in a profile and walk around what they build.<br>
   <a href="https://dohaison.github.io/Atlas/"><b>Open Atlas</b></a> ·
   <a href="https://dohaison.github.io/Atlas/how.html">How it works</a> ·
   <a href="https://dohaison.github.io/Atlas/about.html">About</a> ·
@@ -19,7 +19,19 @@
 </p>
 
 <p align="center">
-  <img src="https://dohaison.github.io/Atlas/og/index.png" alt="Atlas: turn any GitHub profile into an interactive 3D semantic world" width="600">
+  <img src="docs/screens/observatory-1280-dark.png" alt="Atlas Observatory 3D world rendered from a GitHub profile" width="760">
+</p>
+
+## Three semantic worlds
+
+Every page load picks a world and layout seed at random over the same browser-computed profile map (`Observatory`, `Library`, or `Zoning`).
+
+| Observatory (Night Atlas) | Library (Warm Reading Hall) | Zoning (Daylight Low-Poly City) |
+|---|---|---|
+| ![Observatory world](docs/screens/observatory-1280-dark.png) | ![Library world](docs/screens/library-1280-light.png) | ![Zoning world](docs/screens/zoning-1280-light.png) |
+
+<p align="center">
+  <img src="docs/assets/three-worlds.svg" alt="Shared AtlasData feeding Observatory, Library, and Zoning worlds with five exploration verbs" width="720">
 </p>
 
 ## How it works
@@ -28,13 +40,7 @@
   <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and Louvain to 3D Worlds" width="720">
 </p>
 
-<p align="center">
-  <img src="docs/assets/three-worlds.svg" alt="Shared AtlasData feeding Observatory, Library, and Zoning worlds with five exploration verbs" width="720">
-</p>
-
-<p align="center">
-  Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to explore bundled sample profiles right away or enter any public GitHub username. Results are inferred from public repository text and metadata, not definitive ground truth.
-</p>
+Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in a 3D world. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`tools/export-profile.sh` offline JSON). Results are inferred from public text and metadata, not definitive ground truth.
 
 ## Privacy
 
@@ -42,20 +48,18 @@
   <img src="docs/assets/privacy-sandbox.svg" alt="Browser-only sandbox with zero backend servers, in-memory-only optional token, and GPL-3.0 license" width="720">
 </p>
 
-<p align="center">
-  Static site on GitHub Pages with zero backend servers, no account, and no tracking. Any optional GitHub token stays strictly in browser memory and is never saved to storage or sent anywhere outside GitHub.
-</p>
+Static site on GitHub Pages with zero backend servers, no account, and no tracking. Any optional GitHub token stays strictly in browser memory and is never saved to storage or sent anywhere outside GitHub.
 
 ## Features
 
-- 🌌 **Three 3D semantic worlds** — switch between Observatory, Library, and Zoning over the same `AtlasData` model
-- 🧭 **Five shared verbs** — Read evidence, Follow links, Compare two repos, Regroup clusters locally, and Note findings
-- 🧠 **Browser-side semantic engine** — combines TF-IDF, dependency overlap, optional local MiniLM embeddings, and Louvain clustering
-- 🏷️ **Rule-based repository roles** — identifies libraries, CLI tools, web apps, paper code, tutorials, datasets, and templates from JSON rules
-- 🌉 **Bridge and flow insights** — surfaces cross-cluster bridge repositories, topic shifts over time, and potential duplicates
-- ⚖️ **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning, and share `#u=...` links
-- 📦 **Bundled sample profiles** — explore `DoHaiSon`, `karpathy`, `simonw`, and `BurntSushi` instantly with zero API calls
-- 🌗 **Light and dark themes** — follows System, Light, or Dark mode
+- **Three 3D worlds** — Observatory, Library, and Zoning built with `three` over one shared `AtlasData` + `ProfileStats` model
+- **Five shared verbs** — Read evidence and stats, Follow links, Compare two repos, Regroup clusters locally with Undo/Reset, and Journal findings
+- **Missions and journal** — auto-generated missions from bridge repos, quiet clusters, and similar pairs saved per profile in `localStorage`
+- **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or offline `atlas-input.json` drop
+- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share `#profile=...&world=...&seed=...` links
+- **Accessible List view** — keyboard-operable repository list with `prefers-reduced-motion` support
+- **English and Vietnamese** — switch languages anytime without reloading
+- **System, Light, and Dark themes** — no flash on load
 
 ## Develop
 
@@ -64,32 +68,29 @@ npm ci
 npm run dev              # site at http://localhost:5173/Atlas/
 npm test                 # unit tests (Vitest)
 npm run build            # build static site to dist/
-npm run preview          # preview built site locally
+npm run test:e2e         # browser e2e and world gallery screenshots (Playwright)
 npm run verify:sources   # check GitHub REST topics, jsDelivr CORS, and MiniLM timings
 npm run benchmark        # run clustering benchmarks against labeled profiles
 ```
 
-`npm run build` outputs to `dist/` with OG preview cards, `robots.txt`, and `sitemap.xml` via [tools/og/plugin.js](tools/og/plugin.js).
-
 ## Project layout
 
 ```
-index.html  how.html  about.html   the three pages
-docs/assets/                       animated SVG diagrams embedded in README.md
+index.html  how.html  about.html   world entry, how-it-works, and about pages
+docs/assets/                       animated SVG diagrams
+docs/screens/                      24 world gallery screenshots (4 viewports x 2 themes)
 src/
-  semantic/                        GitHub fetchers, TF-IDF, MiniLM, Louvain, role rules, layout
-  worlds/                          Observatory, Library, Zoning scenes and shared 5-verb controls
-  ui/                              atlas UI, profile picker, evidence inspector, compare, search
+  semantic/                        GitHub fetchers, stats/rank, TF-IDF, MiniLM, Louvain, role rules
+  worlds/                          contract, registry, shared 3D kit, Observatory, Library, Zoning
+  ui/                              tokens.css, style.css, staged loader, overlay chrome
+  i18n/                            English and Vietnamese dictionaries
   rules/                           repo-types.json and stopwords.json
-  config.js  gtag.js  page.js  shell.js  theme.js  main.js
-public/                            favicon.svg, llms.txt, theme.js, data/ (*.atlas.json, manifest.json)
-scripts/                           fixture fetcher, sketch generator, benchmarks, source checks
-benchmarks/                        labeled fixtures and ground-truth cluster labels
-tools/og/                          SEO/Open Graph plugin and bundled Inter fonts
-test/                              unit and integration tests
+public/                            favicon.svg, llms.txt, theme.js, data/ (*.atlas.json)
+tools/                             export-profile.sh and OG/SEO Vite plugin
+test/                              unit/ (Vitest) and e2e/ (Playwright)
 .github/workflows/                 PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
 ```
 
-## Licence and disclaimer
+## Licence, attribution, and disclaimer
 
-Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Results are inferred from public text and metadata, not definitive ground truth. Repository names and metadata belong to their owners. See the [Disclaimer](DISCLAIMER.md).
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Engineering layout, theme, i18n, and CI patterns mirror the sibling project `DoHaiSon/reachable`. See [ATTRIBUTION.md](docs/ATTRIBUTION.md), [ASSETS.md](docs/ASSETS.md), and [DISCLAIMER.md](DISCLAIMER.md).

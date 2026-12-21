@@ -42,3 +42,17 @@ Ghi chú:
 - Các hồ sơ đa lĩnh vực (`DoHaiSon`, `karpathy`) đạt ARI >= 0,50 với `all-MiniLM-L6-v2` kết hợp gom cụm Louvain k-NN.
 - Các hồ sơ chuyên sâu một hệ sinh thái (`simonw`, `jgm`, `BurntSushi`) có ARI thấp hơn (0,23–0,41) vì phần lớn repo nằm trong cùng một miền kỹ thuật hẹp, đây là giới hạn trung thực của gom cụm văn bản không giám sát.
 - `paraphrase-multilingual-MiniLM-L12-v2` đạt điểm thấp hơn do tính bất đẳng hướng của không gian nhúng (độ giống cosine trung bình trên cùng dữ liệu là 0,410 so với 0,195 của `all-MiniLM-L6-v2`), khiến ranh giới cụm mờ hơn.
+
+## Phase 3 WebGL2 Performance & Memory Trace (Playwright SwiftShader)
+
+Measured against built `dist/` (`DoHaiSon`, `#seed=1a2b3c`, 1280x800 dark, headless Chromium ANGLE SwiftShader software rendering):
+
+| World | Load to World Frame (ms) | Geometries | Textures | Quality Tier |
+|---|---|---|---|---|
+| observatory | 268 | 48 | 20 | medium |
+| library | 275 | 91 | 26 | medium |
+| zoning | 278 | 46 | 19 | medium |
+
+Notes:
+- Software rendering (SwiftShader) makes raw frame-rate timings slower than hardware GPUs, while geometry/texture counts and 10-switch memory stability (`test/e2e/atlas.spec.js`) are exact WebGL2 numbers.
+- Headless scene verification budgets for each world: Observatory 96–238 draw calls (40k–99k tris), Library 101–153 draw calls (8k–12k tris), Zoning 49–54 draw calls (11k–32k tris).
