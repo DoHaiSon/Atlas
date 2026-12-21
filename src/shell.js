@@ -1,22 +1,25 @@
 /**
- * The page shell as static HTML: header, page content with its loading
- * state, footer and the phone tab bar. Vite writes it into each page at build
- * and dev time so the page renders before scripts run. ``src/page.js`` then
- * wires up interactivity.
+ * The page shell as static HTML.
  *
- * Text defaults to English and carries ``data-i18n`` keys so another language
- * swaps in place once loaded. Icons are Lucide (ISC license), inlined here so
- * the browser loads no icon runtime.
+ * On ``page === "atlas"`` (``/``) Vite writes only the full-bleed stage,
+ * overlay root, and static themed staged loading screen with a ``<noscript>``
+ * fallback so the world owns the entire viewport. Secondary links live in the
+ * overlay Info menu.
+ *
+ * On ``how.html`` and ``about.html`` Vite keeps the full static header,
+ * navigation bar, content sections, footer pills, and phone tab bar.
  */
 import {
-  ArrowUp, BookOpen, ChevronDown, Code2, Compass, Copyright, Cpu, ExternalLink,
-  GitBranch, Github, Globe, Info, Layers, Lock, Monitor, Moon, Network, RefreshCw,
-  Scale, Shield, Sparkles, Sun, Tag, TriangleAlert,
+  ArrowUp, BookOpen, Check, ChevronDown, Code2, Compass, Copy, Copyright, Cpu,
+  Dices, ExternalLink, FileJson, FolderGit2, GitBranch, GitCompare, Github, Globe,
+  Info, KeyRound, Layers, List, Lock, Monitor, Moon, Move, Network, NotebookPen,
+  RefreshCw, RotateCcw, Scale, Search, Share2, Shield, SlidersHorizontal, Sparkles,
+  Sun, Tag, Trash2, TriangleAlert, Undo2, Upload, X,
 } from "lucide";
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL, REPO_URL } from "./config.js";
 import en from "./i18n/en.js";
 import { LANGUAGES, isSupported } from "./i18n/index.js";
-import { aboutContentHtml, heroChipsHtml, howContentHtml } from "./pages-content.js";
+import { aboutContentHtml, howContentHtml } from "./pages-content.js";
 
 export { AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
 
@@ -27,8 +30,13 @@ export const PAGES = [
   ["about", "about.html", "nav.about", "about"],
 ];
 
-/** Sections of each page that fill in after the first paint. */
-export const SECTIONS = { atlas: ["overview"], how: [], about: [] };
+/** Staged loading step identifiers rendered in the static Atlas loader. */
+export const LOADER_STAGES = [
+  ["repos", "loader.stage.repos"],
+  ["readmes", "loader.stage.readmes"],
+  ["grouping", "loader.stage.grouping"],
+  ["world", "loader.stage.world"],
+];
 
 const ICONS = {
   up: ArrowUp,
@@ -59,15 +67,43 @@ const ICONS = {
 
 /** Runtime icons kept as a hidden SVG sprite so client code loads no icon library. */
 export const SPRITE = {
+  book: BookOpen,
+  check: Check,
+  chevron: ChevronDown,
+  compass: Compass,
+  copy: Copy,
+  dices: Dices,
   external: ExternalLink,
+  file: FileJson,
+  folder: FolderGit2,
   git: GitBranch,
+  compare: GitCompare,
+  globe: Globe,
   info: Info,
+  key: KeyRound,
   layers: Layers,
+  list: List,
+  lock: Lock,
+  dark: Moon,
+  move: Move,
   network: Network,
+  journal: NotebookPen,
   refresh: RefreshCw,
+  reset: RotateCcw,
+  scale: Scale,
+  search: Search,
+  share: Share2,
+  sliders: SlidersHorizontal,
   sparkles: Sparkles,
+  light: Sun,
+  system: Monitor,
   tag: Tag,
+  trash: Trash2,
+  undo: Undo2,
+  upload: Upload,
   warn: TriangleAlert,
+  close: X,
+  github: Github,
 };
 
 /**
@@ -153,7 +189,7 @@ export function spriteHtml() {
 }
 
 /**
- * Render the Atlas compass/constellation mark matching ``public/favicon.svg``.
+ * Render the Atlas compass and constellation mark matching ``public/favicon.svg``.
  *
  * Parameters
  * ----------
@@ -238,6 +274,45 @@ function pageLinks(page, className, withIcon) {
 }
 
 /**
+ * Render the static themed loading screen for ``/`` before scripts hydrate.
+ *
+ * Returns
+ * -------
+ * Markup for ``#atlas-loader`` with logo, 4 stages, progress bar, and noscript fallback.
+ */
+export function loaderHtml() {
+  const stages = LOADER_STAGES.map(([id, key]) => (
+    `<li class="loader-stage" data-stage="${id}" data-status="pending">`
+    + '<span class="loader-stage-dot" aria-hidden="true"></span>'
+    + text("span", key, 'class="loader-stage-label"')
+    + '<span class="loader-stage-detail" data-role="detail"></span>'
+    + "</li>"
+  )).join("");
+
+  return (
+    '<div id="atlas-loader" class="atlas-loader" role="status" aria-live="polite" data-state="loading">'
+    + '<div class="loader-card glass">'
+    + `<div class="loader-brand">${logo(44)}<div class="loader-titles">`
+    + `<p class="loader-app">${escapeHtml(APP_NAME)}</p>`
+    + text("h1", "atlas.title", 'class="loader-title" data-role="heading"')
+    + text("p", "atlas.lead", 'class="loader-sub"')
+    + "</div></div>"
+    + `<ol class="loader-stages">${stages}</ol>`
+    + '<div class="loader-progress-wrap">'
+    + '<progress class="loader-progress" max="100" value="8" data-role="progress"></progress>'
+    + '<span class="loader-pct" data-role="pct">8%</span>'
+    + "</div>"
+    + '<p class="loader-rate" data-role="rate" hidden></p>'
+    + '<div class="loader-actions" data-role="actions">'
+    + `<button type="button" class="btn loader-cancel" data-role="cancel">${escapeHtml(en["action.cancel"])}</button>`
+    + "</div>"
+    + '<div class="loader-error" data-role="error" hidden role="alert"></div>'
+    + `<noscript><p class="loader-noscript">${escapeHtml(en["noscript.message"])}</p></noscript>`
+    + "</div></div>"
+  );
+}
+
+/**
  * Render the header bar with brand, navigation links, theme toggle, and language picker.
  *
  * Parameters
@@ -263,7 +338,7 @@ export function headerHtml(page) {
 }
 
 /**
- * Render the main content region with placeholders for dynamic sections.
+ * Render the main content region.
  *
  * Parameters
  * ----------
@@ -275,16 +350,15 @@ export function headerHtml(page) {
  * Inner markup of ``#main``.
  */
 export function mainHtml(page) {
-  const helpers = { text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
-  const sections = SECTIONS[page].map((name) => `<section class="wrap panel" data-section="${name}" aria-busy="true">`
-    + text("p", "loading", 'class="loading" role="status"') + "</section>").join("");
   if (page === "atlas") {
-    return `<section class="wrap hero">${text("h1", "atlas.title", 'class="page-title"')}${text("p", "atlas.lead", 'class="page-lead"')}${heroChipsHtml(helpers)}</section>`
-      + sections;
+    return '<div id="world-stage" class="world-stage"></div>'
+      + '<div id="world-overlay" class="world-overlay"></div>'
+      + loaderHtml();
   }
+  const helpers = { text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
   const content = page === "how" ? howContentHtml(helpers) : page === "about" ? aboutContentHtml(helpers) : "";
   return `<section class="wrap hero">${text("h1", page + ".title", 'class="page-title"')}${text("p", page + ".lead", 'class="page-lead"')}</section>`
-    + content + sections;
+    + content;
 }
 
 /**
@@ -308,7 +382,7 @@ export function footerHtml() {
 }
 
 /**
- * Render the bottom tab bar shown on phone viewports.
+ * Render the bottom tab bar shown on phone viewports on static pages.
  *
  * Parameters
  * ----------
@@ -337,10 +411,18 @@ export function tabbarHtml(page) {
  */
 export function renderShell(html) {
   const page = pageName((/<html[^>]*\sdata-page="([^"]*)"/.exec(html) || [])[1]);
+  if (page === "atlas") {
+    return html
+      .replace('<header id="site-header"></header>', "")
+      .replace('<main id="main"></main>', `<main id="main" class="atlas-main" tabindex="-1">${mainHtml(page)}</main>`)
+      .replace('<footer id="site-footer"></footer>', "")
+      .replace('<nav id="tabbar"></nav>', spriteHtml())
+      .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
+  }
   return html
     .replace('<header id="site-header"></header>', `<header id="site-header">${headerHtml(page)}</header>`)
     .replace('<main id="main"></main>', `<main id="main" tabindex="-1">${mainHtml(page)}</main>`)
     .replace('<footer id="site-footer"></footer>', `<footer id="site-footer">${footerHtml()}</footer>`)
-    .replace('<nav id="tabbar"></nav>', tabbarHtml(page) + (page === "atlas" ? spriteHtml() : ""))
+    .replace('<nav id="tabbar"></nav>', tabbarHtml(page))
     .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
 }

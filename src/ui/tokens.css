@@ -1,0 +1,155 @@
+/*
+ * Atlas design tokens. Liquid Glass tier 0 (solid) and tier 1 (blur and saturate)
+ * custom properties for light and dark themes, plus z-index layers and motion tokens.
+ */
+
+/* ---------- Tokens: light ---------- */
+:root {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-elevated: #fbfbfd;
+  --text: #1c1c1e;
+  --muted: #52525b;
+  --accent: #0060d0;
+  --accent-hover: #004eb0;
+  --accent-text: #ffffff;
+  --border: rgba(60, 60, 67, 0.16);
+  --border-strong: rgba(60, 60, 67, 0.30);
+  --logo-plate: #161b24;
+  --logo-ink: #ffffff;
+  --logo-accent: #34d399;
+
+  --glass-blur: 22px;
+  --glass-saturate: 180%;
+  --glass-tint: rgba(255, 255, 255, 0.72);
+  --glass-tint-strong: rgba(255, 255, 255, 0.88);
+  --glass-solid: #ffffff;
+  --glass-rim: rgba(255, 255, 255, 0.86);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --backdrop: rgba(15, 23, 42, 0.34);
+
+  /* World loader backdrop tints */
+  --loader-bg: #eef2f9;
+  --loader-glow-a: rgba(0, 96, 208, 0.16);
+  --loader-glow-b: rgba(52, 211, 153, 0.14);
+
+  /* Status and grouping tones, at least 4.5:1 contrast on --surface */
+  --ok: #1a7f37;
+  --partial: #9a5800;
+  --blocked: #c4251a;
+  --region: #7a3fd1;
+  --unknown: #5f6368;
+
+  /* Language bar palette */
+  --lang-1: #0060d0;
+  --lang-2: #1a7f37;
+  --lang-3: #9a5800;
+  --lang-4: #7a3fd1;
+  --lang-5: #0e7490;
+  --lang-6: #c4251a;
+  --lang-7: #4b5563;
+  --lang-8: #be185d;
+
+  /* Radii, layout, and typography */
+  --r-8: 8px;
+  --r-12: 12px;
+  --r-16: 16px;
+  --r-20: 20px;
+  --r-24: 24px;
+  --r-28: 28px;
+  --tap: 44px;
+  --wrap: 1120px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Stacking layers */
+  --z-stage: 1;
+  --z-chrome: 20;
+  --z-hint: 25;
+  --z-menu: 32;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-loader: 80;
+  --z-skip: 100;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-mid: 260ms;
+}
+
+/* ---------- Tokens: dark, following device setting or forced theme ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-elevated: #242428;
+    --text: #f2f2f7;
+    --muted: #a1a1aa;
+    --accent: #4da3ff;
+    --accent-hover: #74b8ff;
+    --accent-text: #000000;
+    --border: rgba(235, 235, 245, 0.16);
+    --border-strong: rgba(235, 235, 245, 0.30);
+    --glass-tint: rgba(28, 28, 32, 0.68);
+    --glass-tint-strong: rgba(24, 24, 28, 0.88);
+    --glass-solid: #1c1c1e;
+    --glass-rim: rgba(255, 255, 255, 0.14);
+    --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.58), 0 1px 3px rgba(0, 0, 0, 0.42);
+    --backdrop: rgba(0, 0, 0, 0.56);
+    --loader-bg: #0b101b;
+    --loader-glow-a: rgba(77, 163, 255, 0.18);
+    --loader-glow-b: rgba(52, 211, 153, 0.14);
+    --ok: #4fd08a;
+    --partial: #ffa057;
+    --blocked: #ff7a6e;
+    --region: #b9a0ff;
+    --unknown: #a1a1aa;
+    --lang-1: #4da3ff;
+    --lang-2: #4fd08a;
+    --lang-3: #ffa057;
+    --lang-4: #b9a0ff;
+    --lang-5: #22d3ee;
+    --lang-6: #ff7a6e;
+    --lang-7: #9ca3af;
+    --lang-8: #f472b6;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-elevated: #242428;
+  --text: #f2f2f7;
+  --muted: #a1a1aa;
+  --accent: #4da3ff;
+  --accent-hover: #74b8ff;
+  --accent-text: #000000;
+  --border: rgba(235, 235, 245, 0.16);
+  --border-strong: rgba(235, 235, 245, 0.30);
+  --glass-tint: rgba(28, 28, 32, 0.68);
+  --glass-tint-strong: rgba(24, 24, 28, 0.88);
+  --glass-solid: #1c1c1e;
+  --glass-rim: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.58), 0 1px 3px rgba(0, 0, 0, 0.42);
+  --backdrop: rgba(0, 0, 0, 0.56);
+  --loader-bg: #0b101b;
+  --loader-glow-a: rgba(77, 163, 255, 0.18);
+  --loader-glow-b: rgba(52, 211, 153, 0.14);
+  --ok: #4fd08a;
+  --partial: #ffa057;
+  --blocked: #ff7a6e;
+  --region: #b9a0ff;
+  --unknown: #a1a1aa;
+  --lang-1: #4da3ff;
+  --lang-2: #4fd08a;
+  --lang-3: #ffa057;
+  --lang-4: #b9a0ff;
+  --lang-5: #22d3ee;
+  --lang-6: #ff7a6e;
+  --lang-7: #9ca3af;
+  --lang-8: #f472b6;
+}

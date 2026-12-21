@@ -1,22 +1,22 @@
 /**
- * Pure static HTML builders for the Atlas hero highlight chips and the
- * How / About page content sections, including animated inline SVG diagrams.
+ * Pure static HTML builders for the How it works and About page sections,
+ * including animated inline SVG diagrams using ``vd-stage-*`` and ``vd-output-*``
+ * classes.
  *
  * Accepts helper callbacks and constants from ``src/shell.js`` so there are no
  * circular imports.
  */
 
-const HERO_CHIPS = [
-  ["compass", "chip.browser"],
-  ["sparkles", "chip.pipeline"],
-  ["lock", "chip.noaccount"],
-  ["code", "chip.opensource"],
-];
-
 const HOW_STEPS = [
   ["01", "git", "how.step1.title", "how.step1.body", 0],
   ["02", "network", "how.step2.title", "how.step2.body", 1],
-  ["03", "tag", "how.step3.title", "how.step3.body", 2],
+  ["03", "compass", "how.step3.title", "how.step3.body", 2],
+];
+
+const HOW_WORLDS = [
+  ["sparkles", "how.world1.title", "how.world1.body", "accent"],
+  ["how", "how.world2.title", "how.world2.body", "partial"],
+  ["layers", "how.world3.title", "how.world3.body", "ok"],
 ];
 
 const HOW_KINDS = [
@@ -26,9 +26,15 @@ const HOW_KINDS = [
   ["info", "how.kind4.title", "how.kind4.body", "partial"],
 ];
 
+const HOW_HOOD = [
+  ["cpu", "how.hood.item1.title", "how.hood.item1.body"],
+  ["network", "how.hood.item2.title", "how.hood.item2.body"],
+  ["code", "how.hood.item3.title", "how.hood.item3.body"],
+];
+
 const HOW_LIMITS = [
   ["globe", "how.limit1.title", "how.limit1.body"],
-  ["cpu", "how.limit2.title", "how.limit2.body"],
+  ["layers", "how.limit2.title", "how.limit2.body"],
   ["shield", "how.limit3.title", "how.limit3.body"],
 ];
 
@@ -83,53 +89,53 @@ function howPipelineSvg(text) {
     + '</g>'
     + text("text", "how.diag.source", 'x="85" y="140" text-anchor="middle" class="vd-node-title"')
     + '</g>'
-    + '<g class="vd-probe-group">'
-    + '<rect class="vd-node vd-probe-card" x="242" y="18" width="236" height="48" rx="12"/>'
+    + '<g class="vd-stage-group">'
+    + '<rect class="vd-node vd-stage-card" x="242" y="18" width="236" height="48" rx="12"/>'
     + '<g transform="translate(268 42)">'
     + '<circle class="vd-icon-bg vd-bg-accent" cx="0" cy="0" r="14"/>'
     + '<circle class="vd-radar-ring vd-radar-1" cx="0" cy="0" r="9"/>'
     + '<circle class="vd-radar-ring vd-radar-2" cx="0" cy="0" r="9"/>'
     + '<circle class="vd-dot-accent" cx="0" cy="0" r="3.2"/>'
     + '</g>'
-    + text("text", "how.diag.stage1", 'x="292" y="39" class="vd-probe-title"')
-    + text("text", "how.diag.stage1.sub", 'x="292" y="54" class="vd-probe-sub"')
+    + text("text", "how.diag.stage1", 'x="292" y="39" class="vd-stage-title"')
+    + text("text", "how.diag.stage1.sub", 'x="292" y="54" class="vd-stage-sub"')
     + '</g>'
-    + '<g class="vd-probe-group">'
-    + '<rect class="vd-node vd-probe-card" x="242" y="81" width="236" height="48" rx="12"/>'
+    + '<g class="vd-stage-group">'
+    + '<rect class="vd-node vd-stage-card" x="242" y="81" width="236" height="48" rx="12"/>'
     + '<rect class="vd-icon-bg vd-bg-ok" x="254" y="91" width="28" height="28" rx="8"/>'
     + '<g transform="translate(260 112)"><rect class="vd-bar vd-bar-1" x="0" y="-14" width="3" height="14" rx="1.5"/></g>'
     + '<g transform="translate(265 112)"><rect class="vd-bar vd-bar-2" x="0" y="-14" width="3" height="14" rx="1.5"/></g>'
     + '<g transform="translate(270 112)"><rect class="vd-bar vd-bar-3" x="0" y="-14" width="3" height="14" rx="1.5"/></g>'
     + '<g transform="translate(275 112)"><rect class="vd-bar vd-bar-4" x="0" y="-14" width="3" height="14" rx="1.5"/></g>'
-    + text("text", "how.diag.stage2", 'x="292" y="102" class="vd-probe-title"')
-    + text("text", "how.diag.stage2.sub", 'x="292" y="117" class="vd-probe-sub"')
+    + text("text", "how.diag.stage2", 'x="292" y="102" class="vd-stage-title"')
+    + text("text", "how.diag.stage2.sub", 'x="292" y="117" class="vd-stage-sub"')
     + '</g>'
-    + '<g class="vd-probe-group">'
-    + '<rect class="vd-node vd-probe-card" x="242" y="144" width="236" height="48" rx="12"/>'
+    + '<g class="vd-stage-group">'
+    + '<rect class="vd-node vd-stage-card" x="242" y="144" width="236" height="48" rx="12"/>'
     + '<g transform="translate(268 168)">'
     + '<circle class="vd-icon-bg vd-bg-region" cx="0" cy="0" r="14"/>'
     + '<circle class="vd-globe-wire" cx="0" cy="0" r="8.5"/>'
     + '<ellipse class="vd-globe-wire" cx="0" cy="0" rx="4" ry="8.5"/>'
     + '<line class="vd-globe-wire" x1="-8.5" y1="0" x2="8.5" y2="0"/>'
-    + '<g class="vd-dns-spin"><circle class="vd-dot-region" cx="11" cy="0" r="2.5"/></g>'
+    + '<g class="vd-orbit-spin"><circle class="vd-dot-region" cx="11" cy="0" r="2.5"/></g>'
     + '</g>'
-    + text("text", "how.diag.stage3", 'x="292" y="165" class="vd-probe-title"')
-    + text("text", "how.diag.stage3.sub", 'x="292" y="180" class="vd-probe-sub"')
+    + text("text", "how.diag.stage3", 'x="292" y="165" class="vd-stage-title"')
+    + text("text", "how.diag.stage3.sub", 'x="292" y="180" class="vd-stage-sub"')
     + '</g>'
-    + '<g class="vd-verdict-node">'
-    + '<rect class="vd-node vd-verdict-card" x="570" y="42" width="130" height="126" rx="16"/>'
-    + '<rect class="vd-vrow vd-vrow-1" x="582" y="56" width="106" height="17" rx="8.5"/>'
-    + '<circle class="vd-vdot vd-cyc-1 vd-dot-ok" cx="593" cy="64.5" r="3.6"/>'
-    + text("text", "how.diag.cluster", 'x="603" y="68.5" class="vd-vlabel"')
-    + '<rect class="vd-vrow vd-vrow-2" x="582" y="76" width="106" height="17" rx="8.5"/>'
-    + '<circle class="vd-vdot vd-cyc-2 vd-dot-region" cx="593" cy="84.5" r="3.6"/>'
-    + text("text", "how.diag.keywords", 'x="603" y="88.5" class="vd-vlabel"')
-    + '<rect class="vd-vrow vd-vrow-3" x="582" y="96" width="106" height="17" rx="8.5"/>'
-    + '<circle class="vd-vdot vd-cyc-3 vd-dot-partial" cx="593" cy="104.5" r="3.6"/>'
-    + text("text", "how.diag.kinds", 'x="603" y="108.5" class="vd-vlabel"')
-    + '<rect class="vd-vrow vd-vrow-4" x="582" y="116" width="106" height="17" rx="8.5"/>'
-    + '<circle class="vd-vdot vd-cyc-4 vd-dot-accent" cx="593" cy="124.5" r="3.6"/>'
-    + text("text", "how.diag.confidence", 'x="603" y="128.5" class="vd-vlabel"')
+    + '<g class="vd-output-node">'
+    + '<rect class="vd-node vd-output-card" x="570" y="42" width="130" height="126" rx="16"/>'
+    + '<rect class="vd-orow vd-orow-1" x="582" y="56" width="106" height="17" rx="8.5"/>'
+    + '<circle class="vd-odot vd-cyc-1 vd-dot-ok" cx="593" cy="64.5" r="3.6"/>'
+    + text("text", "how.diag.cluster", 'x="603" y="68.5" class="vd-olabel"')
+    + '<rect class="vd-orow vd-orow-2" x="582" y="76" width="106" height="17" rx="8.5"/>'
+    + '<circle class="vd-odot vd-cyc-2 vd-dot-region" cx="593" cy="84.5" r="3.6"/>'
+    + text("text", "how.diag.keywords", 'x="603" y="88.5" class="vd-olabel"')
+    + '<rect class="vd-orow vd-orow-3" x="582" y="96" width="106" height="17" rx="8.5"/>'
+    + '<circle class="vd-odot vd-cyc-3 vd-dot-partial" cx="593" cy="104.5" r="3.6"/>'
+    + text("text", "how.diag.kinds", 'x="603" y="108.5" class="vd-olabel"')
+    + '<rect class="vd-orow vd-orow-4" x="582" y="116" width="106" height="17" rx="8.5"/>'
+    + '<circle class="vd-odot vd-cyc-4 vd-dot-accent" cx="593" cy="124.5" r="3.6"/>'
+    + text("text", "how.diag.confidence", 'x="603" y="128.5" class="vd-olabel"')
     + text("text", "how.diag.output", 'x="635" y="153" text-anchor="middle" class="vd-node-title"')
     + '</g>'
     + '</svg>'
@@ -142,7 +148,7 @@ function howPipelineSvg(text) {
  * Parameters
  * ----------
  * index
- *     Zero-based step index (0 fetching, 1 clustering, 2 classification).
+ *     Zero-based step index (0 picking, 1 grouping, 2 exploring worlds).
  *
  * Returns
  * -------
@@ -165,7 +171,7 @@ function stepMiniSvg(index) {
       + '<rect class="vm-pill vm-fb-2" x="156" y="38" width="52" height="20" rx="10"/>'
       + '<text class="vm-mono vm-fb-txt" x="182" y="50.5" text-anchor="middle">README</text>'
       + '<rect class="vm-pill vm-fb-3" x="156" y="66" width="52" height="20" rx="10"/>'
-      + '<text class="vm-mono vm-fb-txt" x="182" y="78.5" text-anchor="middle">trees</text>'
+      + '<text class="vm-mono vm-fb-txt" x="182" y="78.5" text-anchor="middle">files</text>'
       + '</svg>'
     );
   }
@@ -206,11 +212,11 @@ function stepMiniSvg(index) {
     + '<circle class="vd-core-dot" cx="0" cy="0" r="3.5"/>'
     + '</g>'
     + '<circle class="vd-dot-ok" cx="162" cy="22" r="3.8"/>'
-    + '<text class="vm-label-sm" x="171" y="25">App</text>'
+    + '<text class="vm-label-sm" x="171" y="25">Stars</text>'
     + '<circle class="vd-dot-region" cx="162" cy="48" r="3.8"/>'
-    + '<text class="vm-label-sm" x="171" y="51">Library</text>'
+    + '<text class="vm-label-sm" x="171" y="51">Shelves</text>'
     + '<circle class="vd-dot-partial" cx="162" cy="74" r="3.8"/>'
-    + '<text class="vm-label-sm" x="171" y="77">Paper</text>'
+    + '<text class="vm-label-sm" x="171" y="77">City</text>'
     + '</svg>'
   );
 }
@@ -262,7 +268,7 @@ function aboutPrivacySvg(text) {
     + '<rect class="vd-server-bar" x="576" y="86" width="40" height="6" rx="2"/>'
     + '<line class="vd-slash" x1="548" y1="110" x2="646" y2="48"/>'
     + text("text", "about.diag.nobackend", 'x="596" y="136" text-anchor="middle" class="vd-node-title vd-muted-title"')
-    + text("text", "about.diag.noupload", 'x="596" y="152" text-anchor="middle" class="vd-probe-sub"')
+    + text("text", "about.diag.noupload", 'x="596" y="152" text-anchor="middle" class="vd-stage-sub"')
     + '</g>'
     + '<g class="vd-badge-strip">'
     + '<rect class="vd-strip-pill" x="156" y="175" width="128" height="24" rx="12"/>'
@@ -280,27 +286,9 @@ function aboutPrivacySvg(text) {
 }
 
 /**
- * Build hero highlight chips for the main Atlas page.
- *
- * Parameters
- * ----------
- * helpers
- *     Shell helpers ``{ text, icon }``.
- *
- * Returns
- * -------
- * The ``<ul class="hero-chips">`` markup with four feature pills.
- */
-export function heroChipsHtml({ text, icon }) {
-  const items = HERO_CHIPS.map(
-    ([ic, key]) => `<li class="hero-chip">${icon(ic, 16)}${text("span", key)}</li>`,
-  ).join("");
-  return `<ul class="hero-chips">${items}</ul>`;
-}
-
-/**
  * Build content sections for ``how.html``: pipeline hero diagram, 3-step flow,
- * repository kind classification overview, and browser limits & privacy.
+ * three worlds overview, project kind overview, Under the hood details, and
+ * browser limits & privacy.
  *
  * Parameters
  * ----------
@@ -309,7 +297,7 @@ export function heroChipsHtml({ text, icon }) {
  *
  * Returns
  * -------
- * The visual pipeline section plus three info sections.
+ * Combined HTML markup for ``how.html``.
  */
 export function howContentHtml({ text, icon }) {
   const steps = HOW_STEPS.map(
@@ -323,10 +311,28 @@ export function howContentHtml({ text, icon }) {
       + `</li>`,
   ).join("");
 
+  const worlds = HOW_WORLDS.map(
+    ([ic, titleKey, bodyKey, tone]) =>
+      `<li class="card info-card legend-card" data-tone="${tone}">`
+      + `<div class="info-card-head"><span class="info-glyph info-glyph-tone">${icon(ic, 20)}</span>`
+      + `${text("h3", titleKey, 'class="info-card-title"')}</div>`
+      + `${text("p", bodyKey, 'class="info-card-body"')}`
+      + `</li>`,
+  ).join("");
+
   const kinds = HOW_KINDS.map(
     ([ic, titleKey, bodyKey, tone]) =>
       `<li class="card info-card legend-card" data-tone="${tone}">`
       + `<div class="info-card-head"><span class="info-glyph info-glyph-tone">${icon(ic, 20)}</span>`
+      + `${text("h3", titleKey, 'class="info-card-title"')}</div>`
+      + `${text("p", bodyKey, 'class="info-card-body"')}`
+      + `</li>`,
+  ).join("");
+
+  const hood = HOW_HOOD.map(
+    ([ic, titleKey, bodyKey]) =>
+      `<li class="card info-card limit-card">`
+      + `<div class="info-card-head"><span class="info-glyph">${icon(ic, 20)}</span>`
       + `${text("h3", titleKey, 'class="info-card-title"')}</div>`
       + `${text("p", bodyKey, 'class="info-card-body"')}`
       + `</li>`,
@@ -351,8 +357,17 @@ export function howContentHtml({ text, icon }) {
     + `<ol class="steps-grid">${steps}</ol>`
     + `</section>`
     + `<section class="wrap info-section">`
+    + `${text("h2", "how.worlds.title", 'class="info-title"')}`
+    + `<ul class="limits-grid">${worlds}</ul>`
+    + `</section>`
+    + `<section class="wrap info-section">`
     + `${text("h2", "how.kinds.title", 'class="info-title"')}`
     + `<ul class="legend-grid">${kinds}</ul>`
+    + `</section>`
+    + `<section class="wrap info-section" id="under-the-hood">`
+    + `${text("h2", "how.hood.title", 'class="info-title"')}`
+    + `${text("p", "how.hood.lead", 'class="info-lead"')}`
+    + `<ul class="limits-grid">${hood}</ul>`
     + `</section>`
     + `<section class="wrap info-section">`
     + `${text("h2", "how.limits.title", 'class="info-title"')}`
@@ -372,7 +387,7 @@ export function howContentHtml({ text, icon }) {
  *
  * Returns
  * -------
- * The visual privacy section plus principles and links sections.
+ * Combined HTML markup for ``about.html``.
  */
 export function aboutContentHtml({
   text,
