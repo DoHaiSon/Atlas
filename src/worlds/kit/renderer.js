@@ -105,7 +105,7 @@ const TEXTURE_KEYS = Object.freeze([
  * material
  *     Three.js Material instance to dispose along with attached textures.
  */
-function disposeMaterial(material) {
+function disposeMaterial(material, retired = null) {
   if (!material || typeof material !== "object") {
     return;
   }
@@ -115,9 +115,11 @@ function disposeMaterial(material) {
       tex.dispose();
     }
   }
-  if (typeof material.dispose === "function") {
-    material.dispose();
-  }
+  if (typeof material.dispose !== "function") return;
+  // A retired material is disposed after the next frame, so the next scene's
+  // matching materials reuse its compiled shader instead of compiling again.
+  if (retired) retired.add(material);
+  else material.dispose();
 }
 
 /**
@@ -128,7 +130,7 @@ function disposeMaterial(material) {
  * root
  *     Root Three.js Object3D subtree to release.
  */
-export function disposeObject3D(root) {
+export function disposeObject3D(root, retired = null) {
   if (!root || typeof root.traverse !== "function") {
     return;
   }
@@ -139,10 +141,10 @@ export function disposeObject3D(root) {
     if (obj.material) {
       if (Array.isArray(obj.material)) {
         for (const mat of obj.material) {
-          disposeMaterial(mat);
+          disposeMaterial(mat, retired);
         }
       } else {
-        disposeMaterial(obj.material);
+        disposeMaterial(obj.material, retired);
       }
     }
   });
@@ -280,6 +282,7 @@ export class SharedRenderer {
     this.bloomEnabled = true;
     this.bloomStrengthOverride = null;
     this.shadowLights = [];
+    this.retiredMaterials = new Set();
     this.needsRender = true;
     this.frameStats = null;
     this.resizeObserver = null;
@@ -715,7 +718,7 @@ export class SharedRenderer {
     while (this.scene.children.length > 0) {
       const child = this.scene.children[0];
       this.scene.remove(child);
-      disposeObject3D(child);
+      disposeObject3D(child, this.retiredMaterials);
     }
     this.scene.fog = null;
     this.scene.background = null;
@@ -767,6 +770,12 @@ export class SharedRenderer {
    * fn
    *     Callback receiving delta time in seconds and total elapsed seconds.
    */
+  flushRetiredMaterials() {
+    if (!this.retiredMaterials?.size) return;
+    for (const mat of this.retiredMaterials) mat.dispose();
+    this.retiredMaterials.clear();
+  }
+
   setRenderCallback(fn) {
     this.renderCallback = typeof fn === "function" ? fn : null;
   }
@@ -786,6 +795,8 @@ export class SharedRenderer {
       this.renderer.render(this.scene, this.camera);
     }
     if (this.labelRenderer) this.renderLabels();
+    // The new scene has compiled what it needs, reusing the old shaders: release the old materials.
+    this.flushRetiredMaterials();
     if (info?.render) {
       this.frameStats = { drawCalls: info.render.calls, triangles: info.render.triangles };
     }
@@ -953,6 +964,7 @@ export class SharedRenderer {
     }
 
     this.clearScene();
+    this.flushRetiredMaterials();
 
     if (this.composer) {
       if (typeof this.composer.dispose === "function") {
