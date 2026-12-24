@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { portraitFov, signFitDistance } from "../../src/worlds/kit/framing.js";
 import { applySceneLook, pageIsDark, sceneLook } from "../../src/worlds/kit/scene-theme.js";
 import { SharedRenderer } from "../../src/worlds/kit/renderer.js";
-import { SIGN_MIN_PX, signGrowth } from "../../src/worlds/zoning/signs.js";
+import { createDistrictSign, signHalfTan, signWidthPx } from "../../src/worlds/zoning/signs.js";
 import { ISO_DIRECTION } from "../../src/worlds/zoning/answer-look.js";
 import { LIBRARY_STYLE } from "../../src/worlds/library/style.js";
 import { ZONING_STYLE } from "../../src/worlds/zoning/style.js";
@@ -36,13 +36,14 @@ describe("phone framing", () => {
     expect(signFitDistance([], ISO_DIRECTION, 1, 48)).toBe(0);
   });
 
-  it("grows district signs only on short screens", () => {
-    expect(signGrowth(844, 48)).toBe(1);
-    const g = signGrowth(568, 48);
-    expect(g).toBeGreaterThan(1);
-    const px = (0.04 / (2 * Math.tan((48 * Math.PI) / 360))) * 568 * g;
-    expect(px).toBeCloseTo(SIGN_MIN_PX, 5);
-    expect(signGrowth(0, 48)).toBe(1);
+  it("sizes HTML signs for camera fitting", () => {
+    const short = signWidthPx("Wireless signals", "9 repos");
+    expect(signWidthPx("Blockchain and security", "10 repos")).toBeGreaterThan(short);
+    expect(signWidthPx("A", "", () => 100)).toBe(122);
+    // Same pixel width covers a wider angle on a shorter screen.
+    expect(signHalfTan(200, 568, 48)).toBeGreaterThan(signHalfTan(200, 844, 48));
+    expect(signHalfTan(200, 0, 48)).toBe(0);
+    expect(createDistrictSign("Plaza", "3 repos", {}).userData.widthPx).toBeGreaterThan(0);
   });
 });
 

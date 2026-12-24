@@ -4,6 +4,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { QUALITY_TIERS } from "../contract.js";
 
 /**
@@ -96,6 +97,63 @@ export function disposeObject3D(root) {
 }
 
 /**
+ * Move overlapping labels apart on screen: a lower label steps down just below
+ * any label it would cover. Offsets are worked out from the unshifted spots each
+ * frame, so labels settle and do not jitter.
+ *
+ * Parameters
+ * ----------
+ * layer
+ *     The label layer element holding one element per label.
+ */
+export function spreadLabels(layer) {
+  const items = [];
+  for (const el of layer.children) {
+    if (el.style.display === "none") continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const nudge = Number(el.dataset.nudge || 0);
+    items.push({ el, left: r.left, right: r.right, top: r.top - nudge, h: r.height, nudge });
+  }
+  if (items.length < 2 && items.every((it) => it.nudge === 0)) return;
+  items.sort((a, b) => a.top - b.top);
+  const placed = [];
+  for (const it of items) {
+    let top = it.top;
+    for (let pass = 0; pass <= placed.length; pass += 1) {
+      const hit = placed.find((p) => it.left < p.right && it.right > p.left && top < p.top + p.h + 2 && top + it.h > p.top);
+      if (!hit) break;
+      top = hit.top + hit.h + 2;
+    }
+    const n = Math.round(top - it.top);
+    if (n !== it.nudge) {
+      it.el.style.marginTop = n ? `${n}px` : "";
+      it.el.dataset.nudge = String(n);
+    }
+    placed.push({ left: it.left, right: it.right, top, h: it.h });
+  }
+}
+
+/**
+ * Text size factor for world labels on narrow screens.
+ *
+ * Parameters
+ * ----------
+ * width
+ *     Canvas width in CSS pixels.
+ *
+ * Returns
+ * -------
+ * factor
+ *     0.8 under 360 px, 0.9 under 480 px, else 1.
+ */
+export function labelNarrowFactor(width) {
+  if (width < 360) return 0.8;
+  if (width < 480) return 0.9;
+  return 1;
+}
+
+/**
  * Build renderer quality preset parameters for a named tier.
  *
  * Parameters
@@ -179,6 +237,8 @@ export class SharedRenderer {
     this.bloomPass = null;
     this.outputPass = null;
     this.controls = null;
+    this.labelRenderer = null;
+    this.labelEpoch = 0;
     this.fallbackCanvas = null;
     this.fallback = false;
     this.contextLost = false;
@@ -287,6 +347,7 @@ export class SharedRenderer {
       canvas.style.display = "block";
       if (this.container && typeof this.container.appendChild === "function") {
         this.container.appendChild(canvas);
+        this.setupLabelLayer();
       }
 
       this.controls = new OrbitControls(this.camera, canvas);
@@ -321,6 +382,65 @@ export class SharedRenderer {
       this.renderer = null;
       this.setupFallbackCanvas();
     }
+  }
+
+  /**
+   * Add the HTML label layer over the canvas. Labels made by the kit are
+   * CSS2DObjects, so their text is drawn by the browser and stays sharp at any zoom.
+   */
+  setupLabelLayer() {
+    try {
+      this.labelRenderer = new CSS2DRenderer();
+      this.labelRenderer.setSize(this.width, this.height);
+      const layer = this.labelRenderer.domElement;
+      layer.className = "world-labels";
+      Object.assign(layer.style, {
+        position: "absolute",
+        inset: "0",
+        pointerEvents: "none",
+        overflow: "hidden",
+      });
+      this.container.appendChild(layer);
+    } catch {
+      this.labelRenderer = null;
+    }
+  }
+
+  /**
+   * Draw the HTML labels, sized by distance between 75% and 100%, and drop any
+   * whose object has left the scene (three only removes a label's element when
+   * the label itself is removed, not when a parent group goes).
+   */
+  renderLabels() {
+    const layer = this.labelRenderer.domElement;
+    const live = new Set();
+    const camPos = this.camera.position;
+    const narrow = labelNarrowFactor(this.width);
+    const at = this.labelPos ?? (this.labelPos = new THREE.Vector3());
+    this.scene.traverse((obj) => {
+      if (!obj.isCSS2DObject) return;
+      live.add(obj.element);
+      // Shrink a little when zoomed out past the framed view (down to 75%), never
+      // grow; phones get slightly smaller text so names overlap less. Never under 10 px.
+      const ud = obj.userData;
+      if (!ud.fontPx) return;
+      const d = obj.getWorldPosition(at).distanceTo(camPos);
+      if (!ud.refDist || ud.labelEpoch !== this.labelEpoch) {
+        ud.refDist = d;
+        ud.labelEpoch = this.labelEpoch;
+      }
+      const zoom = Math.min(1, Math.max(0.75, Math.round((ud.refDist / Math.max(d, 0.001)) * 20) / 20));
+      const px = Math.max(10, Math.round(ud.fontPx * zoom * narrow * 2) / 2);
+      if (ud.labelPx !== px) {
+        ud.labelPx = px;
+        obj.element.style.fontSize = `${px}px`;
+      }
+    });
+    for (const el of [...layer.children]) {
+      if (!live.has(el)) el.remove();
+    }
+    this.labelRenderer.render(this.scene, this.camera);
+    spreadLabels(layer);
   }
 
   /**
@@ -628,6 +748,9 @@ export class SharedRenderer {
       if (this.bloomPass) {
         this.bloomPass.setSize(safeWidth, safeHeight);
       }
+      this.labelRenderer?.setSize(safeWidth, safeHeight);
+      // Worlds re-frame after a resize; labels take their size from the new view.
+      this.labelEpoch += 1;
     } else if (this.fallbackCanvas) {
       this.fallbackCanvas.width = safeWidth;
       this.fallbackCanvas.height = safeHeight;
@@ -661,6 +784,7 @@ export class SharedRenderer {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    if (this.labelRenderer) this.renderLabels();
     if (info?.render) {
       this.frameStats = { drawCalls: info.render.calls, triangles: info.render.triangles };
     }
@@ -818,6 +942,11 @@ export class SharedRenderer {
       }
       this.renderer.dispose();
       this.renderer = null;
+    }
+
+    if (this.labelRenderer) {
+      this.labelRenderer.domElement.remove();
+      this.labelRenderer = null;
     }
 
     if (this.fallbackCanvas && this.fallbackCanvas.parentNode) {

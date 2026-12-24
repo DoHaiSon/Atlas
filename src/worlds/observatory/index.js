@@ -1762,7 +1762,9 @@ function setAreaEmphasis(areaId) {
   const uFocus = state.constellations?.material?.uniforms?.uFocus;
   if (uFocus) uFocus.value = entry ? entry.index : -1;
   for (const label of state.areaLabels) {
-    label.sprite.material.opacity = !entry || label.areaId === areaId ? 1 : 0.35;
+    const opacity = !entry || label.areaId === areaId ? 1 : 0.35;
+    if (label.sprite.element) label.sprite.element.style.opacity = String(opacity);
+    else if (label.sprite.material) label.sprite.material.opacity = opacity;
   }
   state.focusedArea = entry ? areaId : null;
   state.kit.renderer.needsRender = true;

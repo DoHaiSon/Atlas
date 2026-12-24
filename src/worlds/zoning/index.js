@@ -10,7 +10,7 @@ import {
   startHereHeight,
   zoneAtlasByArea,
 } from "./answer-look.js";
-import { createDistrictSign, signGrowth } from "./signs.js";
+import { createDistrictSign, signHalfTan } from "./signs.js";
 import { signFitDistance } from "../kit/framing.js";
 import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
 
@@ -3405,7 +3405,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     });
     sign.position.set(d.x, d.elevation + d.maxBuildingHeight + 2.4, d.z);
     renderer.scene.add(sign);
-    signFit.push({ x: d.x, y: sign.position.y - 1.0, z: d.z, halfTan: sign.scale.x / 2, sprite: sign, base: sign.scale.clone() });
+    signFit.push({ x: d.x, y: sign.position.y - 1.0, z: d.z, halfTan: 0, widthPx: sign.userData.widthPx });
   }
   // Signs keep their size on screen; on phones step back until none is cut at the edge.
   // Until the visitor moves the camera, a resize or rotation re-frames the city.
@@ -3415,12 +3415,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   const frameCity = () => {
     framedAspect = renderer.camera.aspect;
     const { aspect, fov } = renderer.camera;
-    // Short screens: keep signs at least SIGN_MIN_PX tall so the names stay readable.
-    const grow = signGrowth(renderer.height, fov);
-    for (const entry of signFit) {
-      entry.sprite.scale.set(entry.base.x * grow, entry.base.y * grow, 1);
-      entry.halfTan = entry.sprite.scale.x / 2;
-    }
+    // Signs are fixed-size HTML; their width as a view angle depends on the screen height.
+    for (const entry of signFit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
     placeCamera(Math.max(fitIsoDistance(cityR, aspect, fov), signFitDistance(signFit, ISO_DIRECTION, aspect, fov)));
     renderer.needsRender = true;
   };

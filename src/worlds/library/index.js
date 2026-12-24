@@ -2206,7 +2206,6 @@ export function init(atlas, seed, kit) {
   const shelfByArea = new Map();
   const hintOf = (name) => plan.hints.get(name) ?? null;
 
-  const shelfPlaques = [];
   renderClusters.forEach((cluster, idx) => {
     const t = renderClusters.length === 1 ? 0 : idx / (renderClusters.length - 1) - 0.5;
     const angle = t * layout.arcSpread;
@@ -2235,9 +2234,6 @@ export function init(atlas, seed, kit) {
     });
     plaque.position.set(0, layout.shelfHeight + 0.6, 0.28);
     plaque.renderOrder = 3;
-    plaque.material.fog = false;
-    plaque.material.toneMapped = false;
-    shelfPlaques.push({ sprite: plaque, base: plaque.scale.clone() });
     shelf.add(plaque);
 
     const shelfYs = shelf.userData.shelfYs ?? [0.28, 1.24, 2.2, 3.16];
@@ -2837,12 +2833,6 @@ export function init(atlas, seed, kit) {
     framedAspect = renderer.camera.aspect;
     renderer.camera.fov = portraitFov(state.prevFov, framedAspect, LIBRARY_PHONE_HALF_TAN, 76);
     renderer.camera.updateProjectionMatrix();
-    // The wider view shrinks everything; grow shelf names back, up to the shelf's width.
-    const grow = renderer.camera.fov > state.prevFov ? 1.25 : 1;
-    for (const { sprite, base } of shelfPlaques) {
-      const factor = Math.min(grow, (layout.shelfWidth * 0.96) / base.x);
-      sprite.scale.set(base.x * factor, base.y * factor, 1);
-    }
     renderer.needsRender = true;
   };
   frameForAspect();

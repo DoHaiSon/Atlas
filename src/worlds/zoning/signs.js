@@ -1,16 +1,42 @@
 import * as THREE from "three";
+import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import { createLabelElement } from "../kit/builders.js";
 
-/** Sign height as a share of the viewport's height (about 36 px on an 800 px screen). */
-export const SIGN_SCREEN_HEIGHT = 0.04;
-
-/** Smallest sign height on screen, in CSS pixels. */
-export const SIGN_MIN_PX = 34;
+/** Title size of a district sign, in CSS pixels. */
+export const SIGN_FONT_PX = 15;
 
 /**
- * Scale factor that keeps signs at least SIGN_MIN_PX tall on short screens.
+ * Estimated on-screen width of a sign, in CSS pixels.
  *
  * Parameters
  * ----------
+ * title, subtitle
+ *     Sign text.
+ * measure
+ *     Optional ``(text, font) => width``; defaults to a rough per-letter width.
+ *
+ * Returns
+ * -------
+ * width
+ *     Text width plus the sign's padding and border.
+ */
+export function signWidthPx(title, subtitle = "", measure = null) {
+  const titleFont = `600 ${SIGN_FONT_PX}px Inter, system-ui, sans-serif`;
+  const subFont = `500 ${Math.round(SIGN_FONT_PX * 0.76)}px Inter, system-ui, sans-serif`;
+  const width = (text, font, px) =>
+    measure ? measure(text, font) : String(text).length * px * 0.56;
+  const tw = width(title, titleFont, SIGN_FONT_PX);
+  const sw = subtitle ? width(subtitle, subFont, SIGN_FONT_PX * 0.76) : 0;
+  return Math.ceil(Math.max(tw, sw) + 22);
+}
+
+/**
+ * Half a sign's width as a view tangent, for camera fitting.
+ *
+ * Parameters
+ * ----------
+ * widthPx
+ *     Sign width in CSS pixels.
  * viewportHeight
  *     Canvas height in CSS pixels.
  * fovDeg
@@ -18,18 +44,43 @@ export const SIGN_MIN_PX = 34;
  *
  * Returns
  * -------
- * factor
- *     1 on tall screens, larger on short ones (at most 1.6).
+ * halfTan
+ *     Tangent of the angle covered by half the sign.
  */
-export function signGrowth(viewportHeight, fovDeg) {
+export function signHalfTan(widthPx, viewportHeight, fovDeg) {
   const h = Number(viewportHeight);
-  if (!Number.isFinite(h) || h <= 0) return 1;
-  const px = (SIGN_SCREEN_HEIGHT / (2 * Math.tan(((fovDeg * Math.PI) / 180) * 0.5))) * h;
-  return Math.min(1.6, Math.max(1, SIGN_MIN_PX / px));
+  if (!Number.isFinite(h) || h <= 0) return 0;
+  const tanV = Math.tan(((fovDeg * Math.PI) / 180) * 0.5);
+  return (widthPx * tanV) / h;
+}
+
+let measureCtx = null;
+
+/**
+ * Measure text with a shared 2D canvas when one is available.
+ *
+ * Returns
+ * -------
+ * measure
+ *     ``(text, font) => width`` or null outside the browser.
+ */
+function canvasMeasure() {
+  if (measureCtx === null && typeof document !== "undefined") {
+    try {
+      measureCtx = document.createElement("canvas").getContext?.("2d") ?? false;
+    } catch {
+      measureCtx = false;
+    }
+  }
+  if (!measureCtx) return null;
+  return (text, font) => {
+    measureCtx.font = font;
+    return measureCtx.measureText(String(text)).width;
+  };
 }
 
 /**
- * District sign that keeps the same size on screen at any zoom, sized to its text.
+ * District sign: sharp HTML text that keeps the same size on screen at any zoom.
  *
  * Parameters
  * ----------
@@ -42,67 +93,33 @@ export function signGrowth(viewportHeight, fovDeg) {
  *
  * Returns
  * -------
- * sprite
- *     THREE.Sprite with sizeAttenuation off; dispose its material and map.
+ * sign
+ *     THREE.Object3D anchored at its bottom centre. ``userData.widthPx`` holds
+ *     its estimated width for camera fitting.
  */
 export function createDistrictSign(title, subtitle, colors) {
   const safeTitle = String(title ?? "");
   const safeSub = String(subtitle ?? "");
-  const h = 128;
-  let width = 512;
-  let texture = null;
+  const widthPx = signWidthPx(safeTitle, safeSub, canvasMeasure());
+  const userData = { builder: "district-sign", title: safeTitle, subtitle: safeSub, widthPx };
 
-  if (typeof document !== "undefined" && typeof document.createElement === "function") {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext?.("2d");
-    if (ctx) {
-      const titleFont = "600 50px Inter, system-ui, -apple-system, sans-serif";
-      const subFont = "500 30px Inter, system-ui, -apple-system, sans-serif";
-      ctx.font = titleFont;
-      const tw = ctx.measureText(safeTitle).width;
-      ctx.font = subFont;
-      const sw = ctx.measureText(safeSub).width;
-      width = Math.ceil(Math.min(1024, Math.max(tw, sw) + 64));
-      canvas.width = width;
-      canvas.height = h;
-      ctx.beginPath();
-      ctx.roundRect?.(3, 3, width - 6, h - 6, 22);
-      if (!ctx.roundRect) ctx.rect(3, 3, width - 6, h - 6);
-      ctx.fillStyle = colors.bg;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = colors.border;
-      ctx.stroke();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = titleFont;
-      ctx.fillStyle = colors.title;
-      ctx.fillText(safeTitle, width / 2, safeSub ? 50 : 64, width - 40);
-      if (safeSub) {
-        ctx.font = subFont;
-        ctx.fillStyle = colors.subtitle;
-        ctx.fillText(safeSub, width / 2, 96, width - 40);
-      }
-      texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-    }
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    const stand = new THREE.Object3D();
+    stand.userData = userData;
+    return stand;
   }
 
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    color: texture ? 0xffffff : colors.title,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    sizeAttenuation: false,
-    // Keep sign colors exact: no fog haze or tone mapping washing out the text.
-    fog: false,
-    toneMapped: false,
+  const element = createLabelElement(safeTitle, safeSub, {
+    bg: colors.bg,
+    border: colors.border,
+    titleColor: colors.title,
+    subtitleColor: colors.subtitle,
+    fontPx: SIGN_FONT_PX,
   });
-  const sprite = new THREE.Sprite(material);
-  sprite.center.set(0.5, 0);
-  sprite.scale.set((SIGN_SCREEN_HEIGHT * width) / h, SIGN_SCREEN_HEIGHT, 1);
-  sprite.renderOrder = 8;
-  sprite.userData = { builder: "district-sign", title: safeTitle, subtitle: safeSub };
-  return sprite;
+  element.style.maxWidth = "none";
+  element.style.whiteSpace = "nowrap";
+  const sign = new CSS2DObject(element);
+  sign.center.set(0.5, 1);
+  sign.userData = { ...userData, fontPx: SIGN_FONT_PX };
+  return sign;
 }
