@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 export const STAR_SHAPES = Object.freeze([
   "circle",
@@ -886,56 +887,70 @@ export function buildCharacter(costume = "astronomer") {
 }
 
 /**
- * Draw a rounded rectangle path onto a 2D canvas context.
+ * Build an HTML text element styled as a world label.
  *
  * Parameters
  * ----------
- * ctx
- *     Canvas 2D rendering context.
- * x
- *     Left edge coordinate.
- * y
- *     Top edge coordinate.
- * width
- *     Rectangle width.
- * height
- *     Rectangle height.
- * radius
- *     Corner radius in pixels.
+ * title, subtitle
+ *     Lines of text; the subtitle is left out when empty.
+ * style
+ *     { bg, border, titleColor, subtitleColor, fontPx }.
+ *
+ * Returns
+ * -------
+ * element
+ *     HTMLDivElement ready for a CSS2DObject.
  */
-function drawRoundedRect(ctx, x, y, width, height, radius) {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
+export function createLabelElement(title, subtitle, style) {
+  const el = document.createElement("div");
+  el.className = "world-label";
+  Object.assign(el.style, {
+    background: style.bg,
+    border: `1px solid ${style.border}`,
+    borderRadius: "8px",
+    padding: "3px 10px",
+    color: style.titleColor,
+    font: `600 ${style.fontPx}px Inter, system-ui, -apple-system, sans-serif`,
+    lineHeight: "1.25",
+    textAlign: "center",
+    // Long names wrap to a second line on phones instead of running off screen.
+    width: "max-content",
+    maxWidth: "min(30vw, 280px)",
+    overflowWrap: "break-word",
+    pointerEvents: "none",
+    userSelect: "none",
+  });
+  el.textContent = title;
+  if (subtitle) {
+    const sub = document.createElement("div");
+    Object.assign(sub.style, { color: style.subtitleColor, fontSize: "0.76em", fontWeight: "500" });
+    sub.textContent = subtitle;
+    el.appendChild(sub);
+  }
+  return el;
 }
 
 /**
- * Build a crisp floating text label sprite using a canvas texture.
+ * Build a floating text label that stays sharp at any zoom.
  *
- * Safely returns a plain sprite when document is absent in Node unit tests.
+ * In the browser the label is HTML (a CSS2DObject drawn by the kit's label
+ * layer), so the text keeps a fixed, readable size on screen. Without a
+ * document (Node unit tests) a plain sprite stands in.
  *
  * Parameters
  * ----------
  * title
- *     Primary line of text rendered on the sprite.
+ *     Primary line of text.
  * subtitle
  *     Optional secondary line rendered beneath title.
  * options
- *     Optional styling settings including bg, border, titleColor, subtitleColor,
- *     scale, and depthTest.
+ *     Optional styling: bg, border, titleColor, subtitleColor, and scale
+ *     (text size factor; the font stays between 12 and 16 px).
  *
  * Returns
  * -------
- * sprite
- *     Three.js Sprite configured with depthWrite set to false.
+ * label
+ *     THREE.Object3D placed like a sprite; set its position only.
  */
 export function createLabelSprite(title, subtitle = "", options = {}) {
   const safeTitle = String(title ?? "");
@@ -955,53 +970,17 @@ export function createLabelSprite(title, subtitle = "", options = {}) {
     return sprite;
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 160;
-  const ctx = canvas.getContext("2d");
-
-  const bg = options.bg ?? "rgba(10, 18, 34, 0.82)";
-  const border = options.border ?? "rgba(148, 163, 184, 0.42)";
-  const titleColor = options.titleColor ?? "#f8fafc";
-  const subtitleColor = options.subtitleColor ?? "#cbd5e1";
-
-  drawRoundedRect(ctx, 10, 14, 492, 132, 26);
-  ctx.fillStyle = bg;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = border;
-  ctx.stroke();
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = titleColor;
-  ctx.font = "600 38px Inter, system-ui, -apple-system, sans-serif";
-  const displayTitle =
-    safeTitle.length > 26 ? `${safeTitle.slice(0, 24)}...` : safeTitle;
-  ctx.fillText(displayTitle, 256, safeSubtitle ? 64 : 80);
-
-  if (safeSubtitle) {
-    ctx.fillStyle = subtitleColor;
-    ctx.font = "500 26px Inter, system-ui, -apple-system, sans-serif";
-    const displaySub =
-      safeSubtitle.length > 34 ? `${safeSubtitle.slice(0, 32)}...` : safeSubtitle;
-    ctx.fillText(displaySub, 256, 110);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    depthTest: options.depthTest ?? true,
+  const fontPx = Math.round(Math.min(16, Math.max(12, 15 * scaleFactor)));
+  const element = createLabelElement(safeTitle, safeSubtitle, {
+    bg: options.bg ?? "rgba(10, 18, 34, 0.86)",
+    border: options.border ?? "rgba(148, 163, 184, 0.42)",
+    titleColor: options.titleColor ?? "#f8fafc",
+    subtitleColor: options.subtitleColor ?? "#cbd5e1",
+    fontPx,
   });
-  const sprite = new THREE.Sprite(material);
-  sprite.scale.set(4.2 * scaleFactor, 1.32 * scaleFactor, 1);
-  sprite.userData = { builder: "label", title: safeTitle, subtitle: safeSubtitle };
-  return sprite;
+  const label = new CSS2DObject(element);
+  label.userData = { builder: "label", title: safeTitle, subtitle: safeSubtitle, fontPx };
+  return label;
 }
 
 /**
