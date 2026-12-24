@@ -14,7 +14,7 @@ import {
   BookOpen, Check, ChevronDown, Code2, Compass, Copy, Copyright, Cpu,
   ExternalLink, FileJson, FolderGit2, GitBranch, GitCompare, Github, Globe, ImageDown,
   Info, KeyRound, Layers, List, Lock, Menu, Monitor, Moon, Move, Network, NotebookPen,
-  RefreshCw, RotateCcw, Scale, Search, Share2, Shield, SlidersHorizontal, Sparkles,
+  RefreshCw, RotateCcw, Scale, Search, Share2, Shield, Sparkles,
   Sun, Tag, Trash2, TriangleAlert, Undo2, X,
 } from "lucide";
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL, REPO_URL } from "./config.js";
@@ -87,7 +87,6 @@ export const SPRITE = {
   reset: RotateCcw,
   search: Search,
   share: Share2,
-  sliders: SlidersHorizontal,
   sparkles: Sparkles,
   light: Sun,
   system: Monitor,

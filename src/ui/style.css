@@ -318,10 +318,6 @@ a { color: var(--accent); }
     var(--loader-bg);
   color: var(--text);
 }
-.atlas-loader[data-world="library"] {
-  --loader-glow-a: rgba(154, 88, 0, 0.16);
-  --loader-glow-b: rgba(0, 96, 208, 0.12);
-}
 .atlas-loader[data-world="zoning"] {
   --loader-glow-a: rgba(26, 127, 55, 0.16);
   --loader-glow-b: rgba(122, 63, 209, 0.14);

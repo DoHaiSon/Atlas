@@ -139,8 +139,7 @@ function stubKit() {
     registerShadowLight() {},
     setRenderCallback(fn) { this.callback = fn; },
     start() {},
-    setQualityTier() {},
-    getStats: () => ({ drawCalls: 0, triangles: 0, geometries: 0, textures: 0, tier: "low" }),
+    getStats: () => ({ drawCalls: 0, triangles: 0, geometries: 0, textures: 0 }),
   };
   return {
     renderer,

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="atlas-pipe-title">
-  <title id="atlas-pipe-title">Atlas browser-side semantic pipeline from GitHub data sources to 3D worlds</title>
+  <title id="atlas-pipe-title">Atlas browser-side semantic pipeline from GitHub data sources to a 3D world</title>
   <defs>
     <pattern id="atlas-grid" width="22" height="22" patternUnits="userSpaceOnUse">
       <circle class="vd-grid-dot" cx="11" cy="11" r="1"/>
@@ -297,15 +297,9 @@
 
   <g>
     <rect class="vd-node vd-worlds-card" x="586" y="54" width="116" height="122" rx="16"/>
-    <rect class="vd-vrow vd-vrow-1" x="596" y="68" width="96" height="19" rx="9.5"/>
-    <circle class="vd-vdot vd-cyc-1 vd-dot-accent" cx="607" cy="77.5" r="3.4"/>
-    <text x="617" y="81.5" class="vd-vlabel">Observatory</text>
     <rect class="vd-vrow vd-vrow-2" x="596" y="92" width="96" height="19" rx="9.5"/>
-    <circle class="vd-vdot vd-cyc-2 vd-dot-ok" cx="607" cy="101.5" r="3.4"/>
-    <text x="617" y="105.5" class="vd-vlabel">Library</text>
-    <rect class="vd-vrow vd-vrow-3" x="596" y="116" width="96" height="19" rx="9.5"/>
-    <circle class="vd-vdot vd-cyc-3 vd-dot-region" cx="607" cy="125.5" r="3.4"/>
-    <text x="617" y="129.5" class="vd-vlabel">Zoning</text>
-    <text x="644" y="159" text-anchor="middle" class="vd-node-title">3D Worlds</text>
+    <circle class="vd-vdot vd-cyc-2 vd-dot-region" cx="607" cy="101.5" r="3.4"/>
+    <text x="617" y="105.5" class="vd-vlabel">Zoning</text>
+    <text x="644" y="159" text-anchor="middle" class="vd-node-title">3D World</text>
   </g>
 </svg>

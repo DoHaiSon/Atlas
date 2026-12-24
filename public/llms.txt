@@ -2,7 +2,7 @@
 
 > Turn any GitHub profile into an interactive 3D semantic world, right in your browser. Static site on GitHub Pages with no backend, no account, and no logs.
 
-Atlas loads a GitHub profile via public APIs, an optional in-memory read-only token, or an offline exported JSON file, then computes topic clusters, repository kinds, shared dependency links, bridge repositories, and profile statistics directly in the browser. It presents the shared data across three distinct 3D worlds (Observatory, Library, and Zoning) with a controllable character and five exploration verbs (Read, Follow, Compare, Regroup, and Journal). Atlas supports English and Vietnamese, light and dark themes, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
+Atlas loads a GitHub profile via public APIs, an optional in-memory read-only token, or an offline exported JSON file, then computes topic clusters, repository kinds, shared dependency links, bridge repositories, and profile statistics directly in the browser. It presents the shared data as one 3D city (Zoning) with a controllable character and five exploration verbs (Read, Follow, Compare, Regroup, and Journal). Atlas supports English and Vietnamese, light and dark themes, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
 
 ## Pages
 

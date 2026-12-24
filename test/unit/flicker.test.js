@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composerSamplesFor, shadowNormalBias } from "../../src/worlds/kit/renderer.js";
-import { SHELF_JOINT_LIFT, SPINE_LABEL_Z, buildBindingBands } from "../../src/worlds/library/index.js";
+import { composerSamplesFor, renderPreset, shadowNormalBias } from "../../src/worlds/kit/renderer.js";
 import { districtSlabTops } from "../../src/worlds/zoning/index.js";
 
 describe("district slabs", () => {
@@ -34,20 +33,11 @@ describe("shadow acne", () => {
   });
 });
 
-describe("library surfaces", () => {
-  it("keeps spine labels in front of every binding band", () => {
-    const labelBack = SPINE_LABEL_Z - 0.006;
-    for (const shape of ["square", "diamond", "ring", "triangle", "circle"]) {
-      for (const band of buildBindingBands(shape, 0.12, 1.1)) {
-        const bandFront = band.z - 0.72 / 2 + band.sz / 2;
-        expect(SPINE_LABEL_Z + 0.006 - bandFront).toBeGreaterThanOrEqual(0.005);
-        expect(labelBack).toBeGreaterThan(0);
-      }
-    }
-  });
 
-  it("lifts every other shelf enough to part overlapping tops", () => {
-    expect(SHELF_JOINT_LIFT).toBeGreaterThanOrEqual(0.005);
-    expect(SHELF_JOINT_LIFT).toBeLessThan(0.02);
+describe("render quality", () => {
+  it("always uses the High preset", () => {
+    const p = renderPreset();
+    expect(p).toMatchObject({ shadows: true, bloom: true, shadowMapSize: 2048, bloomStrength: 0.45 });
+    expect(p.pixelRatio).toBeLessThanOrEqual(2);
   });
 });

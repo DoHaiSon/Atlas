@@ -17,8 +17,8 @@ import {
 const SAMPLE_ATLAS = JSON.parse(readFileSync("public/data/DoHaiSon.atlas.json", "utf8"));
 
 describe("World contract, builders, and 5-verb logic", () => {
-  it("exposes three world ids and validates WorldModule contract", () => {
-    expect(WORLD_IDS).toEqual(["observatory", "library", "zoning"]);
+  it("exposes the one world id and validates WorldModule contract", () => {
+    expect(WORLD_IDS).toEqual(["zoning"]);
     expect(validateWorldModule({ init() {}, dispose() {} }).ok).toBe(true);
     expect(validateWorldModule({ init() {} }).ok).toBe(false);
   });

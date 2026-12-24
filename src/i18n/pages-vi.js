@@ -5,16 +5,9 @@ export default {
   "how.step1.body": "Mở hồ sơ mẫu, nhập tên người dùng GitHub công khai, dán token chỉ đọc ngắn hạn, hoặc thả tệp swarm.json.",
   "how.step2.title": "Gom những dự án gần nhau",
   "how.step2.body": "Atlas đọc tên kho mã, mô tả, phần mở đầu README, danh sách tệp và tệp thư viện để gom các dự án cùng chủ đề thành từng khu vực dễ khám phá.",
-  "how.step3.title": "Bước vào ba thế giới",
-  "how.step3.body": "Khám phá cùng một hồ sơ dưới dạng Đài thiên văn đầy sao, Thư viện ấm cúng, hoặc Quy hoạch phố xá. Mỗi hình khối, kệ sách hay khu phố đều gắn với bằng chứng thật.",
+  "how.step3.title": "Dạo quanh thành phố",
+  "how.step3.body": "Mỗi mảng việc là một khu phố, mỗi kho mã là một toà nhà. Mọi hình khối đều gắn với bằng chứng thật mà bạn xem kỹ được.",
 
-  "how.worlds.title": "Ba góc nhìn cho cùng một hồ sơ",
-  "how.world1.title": "Đài thiên văn",
-  "how.world1.body": "Người này đang tập trung vào điều gì và phần nào đã lắng xuống? Các chòm sao đang hoạt động tỏa sáng rõ hơn so với nhóm dự án đã tạm nghỉ.",
-  "how.world2.title": "Thư viện",
-  "how.world2.body": "Kệ sách nào chứa công việc chính và cuốn nào nối liền hai chủ đề? Gáy sách dày thể hiện dự án lớn, còn sách cầu nối nằm giữa hai dãy kệ.",
-  "how.world3.title": "Quy hoạch",
-  "how.world3.body": "Họ làm những loại phần mềm nào và các khu phố nối với nhau ra sao? Ứng dụng, thư viện, mã nghiên cứu và công cụ mỗi nhóm có một khu riêng.",
 
   "how.kinds.title": "Cách gắn nhãn loại dự án",
   "how.kind1.title": "Nghiên cứu & học tập",
@@ -39,7 +32,7 @@ export default {
   "how.limit1.title": "Dữ liệu công khai & hạn mức API",
   "how.limit1.body": "Yêu cầu ẩn danh tới GitHub API có hạn mức 60 lần mỗi giờ trên mỗi IP và chỉ thấy kho mã công khai. Dùng token chỉ đọc hoặc tệp xuất sẵn cho hồ sơ lớn.",
   "how.limit2.title": "Nhẹ ngay từ đầu",
-  "how.limit2.body": "Hồ sơ mẫu mở nhanh mà không gọi API. Bộ dựng 3D có sẵn mức chất lượng để laptop cũ và điện thoại vẫn mượt.",
+  "how.limit2.body": "Hồ sơ mẫu mở nhanh mà không gọi API, và thành phố tự vừa với màn hình.",
   "how.limit3.title": "Nhãn mang tính tham khảo",
   "how.limit3.body": "Các nhóm và loại dự án được suy luận từ văn bản công khai, tên tệp và cấu hình. Hãy xem đây là bản đồ khám phá thay vì kết quả đánh giá tuyệt đối.",
 
@@ -76,7 +69,7 @@ export default {
   "how.diag.confidence": "Bằng chứng",
 
   "about.diag.title": "Chạy hoàn toàn trên trình duyệt, không qua máy chủ trung gian",
-  "about.diag.caption": "Toàn bộ quá trình phân tích diễn ra ngay trên trình duyệt của bạn, không có thế giới nào được gửi tới máy chủ của Atlas.",
+  "about.diag.caption": "Toàn bộ quá trình phân tích diễn ra ngay trên trình duyệt của bạn. Không có gì được gửi tới máy chủ của Atlas.",
   "about.diag.device": "Chạy cục bộ trên trình duyệt",
   "about.diag.nobackend": "Không có máy chủ",
   "about.diag.noupload": "Không tải lên · Không tài khoản",

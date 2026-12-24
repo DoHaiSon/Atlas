@@ -153,7 +153,7 @@ export function LoaderController(root) {
    * Parameters
    * ----------
    * worldId
-   *     One of ``observatory``, ``library``, or ``zoning``.
+   *     World id (``zoning``).
    */
   function setWorldTheme(worldId) {
     if (worldId) root.dataset.world = String(worldId);

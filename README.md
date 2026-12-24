@@ -19,28 +19,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/screens/observatory-1280-dark.png" alt="Atlas Observatory 3D world rendered from a GitHub profile" width="760">
+  <img src="docs/screens/zoning-1280-light.png" alt="Atlas Zoning city rendered from a GitHub profile" width="760">
 </p>
 
-## Three semantic worlds
+## One world: Zoning
 
-Each world draws the same profile map, and the same profile always gives the same map (`Observatory`, `Library`, or `Zoning`).
-
-| Observatory (Night Atlas) | Library (Warm Reading Hall) | Zoning (Daylight Low-Poly City) |
-|---|---|---|
-| ![Observatory world](docs/screens/observatory-1280-dark.png) | ![Library world](docs/screens/library-1280-light.png) | ![Zoning world](docs/screens/zoning-1280-light.png) |
-
-<p align="center">
-  <img src="docs/assets/three-worlds.svg" alt="Shared AtlasData feeding Observatory, Library, and Zoning worlds with five exploration verbs" width="720">
-</p>
+Each profile becomes one city. Areas of work are districts, repos are buildings, and the same profile always gives the same city.
 
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and Louvain to 3D Worlds" width="720">
+  <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and Louvain to the 3D world" width="720">
 </p>
 
-Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in a 3D world. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`swarm.json` made with `gh`, see [docs/export.md](docs/export.md)). Results are inferred from public text and metadata, not definitive ground truth.
+Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in the city. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`swarm.json` made with `gh`, see [docs/export.md](docs/export.md)). Results are inferred from public text and metadata, not definitive ground truth.
 
 ## Privacy
 
@@ -52,11 +44,11 @@ Static site on GitHub Pages with zero backend servers, no account, and no tracki
 
 ## Features
 
-- **Three 3D worlds** — Observatory, Library, and Zoning built with `three` over one shared `AtlasData` + `ProfileStats` model
+- **One 3D world** — Zoning, built with `three` over one shared `AtlasData` + `ProfileStats` model
 - **Five shared verbs** — Read evidence and stats, Follow links, Compare two repos, Regroup clusters locally with Undo/Reset, and Journal findings
 - **Missions and journal** — auto-generated missions from bridge repos, quiet clusters, and similar pairs saved per profile in `localStorage`
 - **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or `swarm.json` drop
-- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share the current view (`#profile=...&world=...&repo=...`) or save it as a PNG
+- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share the current view (`#profile=...&repo=...`) or save it as a PNG
 - **Accessible List view** — keyboard-operable repository list with `prefers-reduced-motion` support
 - **English and Vietnamese** — switch languages anytime without reloading
 - **System, Light, and Dark themes** — no flash on load
@@ -68,7 +60,7 @@ npm ci
 npm run dev              # site at http://localhost:5173/Atlas/
 npm test                 # unit tests (Vitest)
 npm run build            # build static site to dist/
-npm run test:e2e         # browser e2e and world gallery screenshots (Playwright)
+npm run test:e2e         # browser e2e and gallery screenshots (Playwright)
 npm run verify:sources   # check GitHub REST topics, jsDelivr CORS, and MiniLM timings
 npm run benchmark        # run clustering benchmarks against labeled profiles
 ```
@@ -78,10 +70,10 @@ npm run benchmark        # run clustering benchmarks against labeled profiles
 ```
 index.html  how.html  about.html   world entry, how-it-works, and about pages
 docs/assets/                       animated SVG diagrams
-docs/screens/                      24 world gallery screenshots (4 viewports x 2 themes)
+docs/screens/                      8 gallery screenshots (4 viewports x 2 themes)
 src/
   semantic/                        GitHub fetchers, stats/rank, TF-IDF, MiniLM, Louvain, role rules
-  worlds/                          contract, registry, shared 3D kit, Observatory, Library, Zoning
+  worlds/                          contract, registry, shared 3D kit, Zoning
   ui/                              tokens.css, style.css, staged loader, overlay chrome
   i18n/                            English and Vietnamese dictionaries
   rules/                           repo-types.json and stopwords.json

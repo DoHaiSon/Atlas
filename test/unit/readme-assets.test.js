@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ASSETS_DIR = join(ROOT, "docs", "assets");
 const README_PATH = join(ROOT, "README.md");
-const EXPECTED_SVGS = ["atlas-pipeline.svg", "three-worlds.svg", "privacy-sandbox.svg"];
+const EXPECTED_SVGS = ["atlas-pipeline.svg", "privacy-sandbox.svg"];
 const SVG_XMLNS = 'xmlns="http://www.w3.org/2000/svg"';
 
 /**
