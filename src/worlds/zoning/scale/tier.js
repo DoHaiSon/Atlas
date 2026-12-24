@@ -26,6 +26,10 @@ export const TIERS = Object.freeze([
     ringRoad: false,
     suburbs: 0,
     lod: false,
+    houseFontPx: 13,
+    districtLabels: false,
+    cloudsAboveCamera: true,
+    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 0.25,
@@ -43,13 +47,17 @@ export const TIERS = Object.freeze([
     walkCam: Object.freeze([18, 30]),
     walkSpeed: 7,
     rooms: 6,
-    houseLabels: false,
+    houseLabels: true,
     lanes: true,
     fields: true,
     stream: true,
     ringRoad: false,
     suburbs: 0,
     lod: false,
+    houseFontPx: 12,
+    districtLabels: false,
+    cloudsAboveCamera: true,
+    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 0.5,
@@ -74,6 +82,10 @@ export const TIERS = Object.freeze([
     ringRoad: false,
     suburbs: 0,
     lod: false,
+    houseFontPx: 13,
+    districtLabels: true,
+    cloudsAboveCamera: false,
+    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 1,
@@ -98,6 +110,10 @@ export const TIERS = Object.freeze([
     ringRoad: true,
     suburbs: 48,
     lod: true,
+    houseFontPx: 13,
+    districtLabels: true,
+    cloudsAboveCamera: false,
+    hideEdgeLabels: true,
     labelFontPx: 17,
     minDistrictRepos: 2,
     traffic: 1.4,
@@ -122,6 +138,10 @@ export const TIERS = Object.freeze([
     ringRoad: true,
     suburbs: 110,
     lod: true,
+    houseFontPx: 13,
+    districtLabels: true,
+    cloudsAboveCamera: false,
+    hideEdgeLabels: true,
     labelFontPx: 19,
     minDistrictRepos: 4,
     traffic: 1.8,
@@ -206,6 +226,8 @@ export function viewDirection(tier = DEFAULT_TIER) {
  *     Boolean.
  */
 export function districtLabelShown(tier, repoCount, rank = 0) {
+  // Hamlets and villages name their houses instead.
+  if (tier?.districtLabels === false) return false;
   if (rank < 6) return true;
   return repoCount >= (tier?.minDistrictRepos ?? 1);
 }
@@ -213,21 +235,47 @@ export function districtLabelShown(tier, repoCount, rank = 0) {
 /**
  * Height band for drifting clouds that never sits in front of the opening
  * camera: the usual band when the camera is well above it, otherwise a band
- * a little above the camera, where clouds float in the distance.
+ * a little above the camera, where clouds float in the distance. Small
+ * places always keep them above the camera, also on phones.
  *
  * Parameters
  * ----------
  * cameraY
  *     Height of the opening camera.
+ * tier
+ *     Settlement tier (cloudsAboveCamera), optional.
  *
  * Returns
  * -------
  * band
  *     [low, high] heights.
  */
-export function cloudBand(cameraY) {
+export function cloudBand(cameraY, tier = null) {
   const lo = 16.5;
   const hi = 23;
-  if (!(cameraY < hi + 2)) return [lo, hi];
+  if (!tier?.cloudsAboveCamera && !(cameraY < hi + 2)) return [lo, hi];
   return [cameraY + 5, cameraY + 11.5];
+}
+
+/**
+ * Whether a floating label fits inside the screen.
+ *
+ * Parameters
+ * ----------
+ * ndc
+ *     { x, y, z } of the label's anchor in normalised device coordinates.
+ * halfWidthPx
+ *     Half the label's width in CSS pixels.
+ * width
+ *     Viewport width in CSS pixels.
+ *
+ * Returns
+ * -------
+ * fits
+ *     True when the whole label is on screen and in front of the camera.
+ */
+export function labelFits(ndc, halfWidthPx, width) {
+  if (!ndc || !(width > 0) || ndc.z > 1 || ndc.z < -1 || Math.abs(ndc.y) > 1) return false;
+  const x = ((ndc.x + 1) / 2) * width;
+  return x - halfWidthPx >= 4 && x + halfWidthPx <= width - 4;
 }

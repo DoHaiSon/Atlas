@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   TIERS,
   cloudBand,
+  labelFits,
   createDistrictLod,
   detailShown,
   districtLabelShown,
@@ -71,6 +72,8 @@ describe("settlement tiers", () => {
 
   it("keeps clouds out of the opening camera's way", () => {
     expect(cloudBand(60)).toEqual([16.5, 23]);
+    expect(cloudBand(60, tierForCount(3))[0]).toBeGreaterThan(60);
+    expect(cloudBand(60, tierForCount(30))).toEqual([16.5, 23]);
     const [lo, hi] = cloudBand(18);
     expect(lo).toBeGreaterThan(18);
     expect(hi).toBeGreaterThan(lo);
@@ -81,7 +84,16 @@ describe("settlement tiers", () => {
     expect(districtLabelShown(metro, 1, 2)).toBe(true);
     expect(districtLabelShown(metro, 2, 10)).toBe(false);
     expect(districtLabelShown(metro, 9, 10)).toBe(true);
-    expect(districtLabelShown(tierForCount(3), 1, 20)).toBe(true);
+    expect(districtLabelShown(tierForCount(3), 1, 0)).toBe(false);
+    expect(districtLabelShown(tierForCount(12), 5, 0)).toBe(false);
+    expect(districtLabelShown(tierForCount(30), 1, 20)).toBe(true);
+  });
+
+  it("knows when a label is cut at the screen edge", () => {
+    expect(labelFits({ x: 0, y: 0, z: 0.5 }, 60, 390)).toBe(true);
+    expect(labelFits({ x: 0.9, y: 0, z: 0.5 }, 60, 390)).toBe(false);
+    expect(labelFits({ x: -0.95, y: 0, z: 0.5 }, 30, 390)).toBe(false);
+    expect(labelFits({ x: 0, y: 0, z: 1.2 }, 10, 390)).toBe(false);
   });
 });
 
@@ -230,6 +242,8 @@ describe("zoning at every scale", () => {
     expect(city.stats.tier).toBe("hamlet");
     expect(city.picks).toBe(3);
     for (const n of atlas.nodes) expect(city.signs.some((s) => s.title === n.repoName)).toBe(true);
+    // House names only: no area sign sits on top of them.
+    expect(city.signs).toHaveLength(atlas.nodes.length);
     expect(city.names.has("zoning-outskirts")).toBe(true);
     const town = mountCity(sample("DoHaiSon"));
     expect(town.stats.tier).toBe("town");
@@ -241,6 +255,7 @@ describe("zoning at every scale", () => {
     const village = mountCity(fixture("atlas-village.json"));
     expect(village.stats.tier).toBe("village");
     expect(village.picks).toBe(12);
+    expect(village.signs).toHaveLength(12);
 
     const big = makeBigAtlas(300);
     const metro = mountCity(big);
