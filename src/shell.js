@@ -21,6 +21,7 @@ import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL, REPO_URL } from "./c
 import en from "./i18n/en.js";
 import { LANGUAGES, isSupported } from "./i18n/index.js";
 import { aboutContentHtml, howContentHtml } from "./pages-content.js";
+import { loaderArtSvg } from "./ui/loader-art.js";
 
 export { AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
 
@@ -245,7 +246,7 @@ function attrs(pairs) {
  *
  * Returns
  * -------
- * Markup for ``#atlas-loader`` with logo, 4 stages, progress bar, and noscript fallback.
+ * Markup for ``#atlas-loader`` with logo, animation, 4 stages, progress bar, and noscript fallback.
  */
 export function loaderHtml() {
   const stages = LOADER_STAGES.map(([id, key]) => (
@@ -259,11 +260,12 @@ export function loaderHtml() {
   return (
     '<div id="atlas-loader" class="atlas-loader" role="status" aria-live="polite" data-state="loading">'
     + '<div class="loader-card glass">'
-    + `<div class="loader-brand">${logo(44)}<div class="loader-titles">`
-    + `<p class="loader-app">${escapeHtml(APP_NAME)}</p>`
+    + `<p class="loader-brand">${logo(28)}<span class="loader-app">${escapeHtml(APP_NAME)}</span></p>`
+    + `<div class="loader-art" aria-hidden="true">${loaderArtSvg()}</div>`
+    + '<div class="loader-titles">'
     + text("h1", "atlas.title", 'class="loader-title" data-role="heading"')
     + text("p", "atlas.lead", 'class="loader-sub"')
-    + "</div></div>"
+    + "</div>"
     + `<ol class="loader-stages">${stages}</ol>`
     + '<div class="loader-progress-wrap">'
     + '<progress class="loader-progress" max="100" value="8" data-role="progress"></progress>'

@@ -2,7 +2,7 @@
  * Controller for the static themed staged loading screen (``#atlas-loader``).
  *
  * Updates the four loading stages (``repos``, ``readmes``, ``grouping``,
- * ``world``), progress bar percentage, GitHub API rate-limit readout, cancel
+ * ``world``), the ``data-stage`` hint the CSS animation follows, progress bar percentage, GitHub API rate-limit readout, cancel
  * action, and recovery error card without blocking the first paint.
  */
 import { bind, t } from "../i18n/index.js";
@@ -107,6 +107,22 @@ export function LoaderController(root) {
       progressEl.value = pct;
     }
     if (pctEl) pctEl.textContent = `${pct}%`;
+    root.dataset.stage = activeStage();
+  }
+
+  /**
+   * Pick the stage the animation should highlight.
+   *
+   * Returns
+   * -------
+   * The running stage, else the first failed or pending one, else ``done``.
+   */
+  function activeStage() {
+    for (const want of ["running", "failed", "pending"]) {
+      const hit = STAGES.find((id) => stageState.get(id).status === want);
+      if (hit) return hit;
+    }
+    return "done";
   }
 
   /**
