@@ -1,41 +1,6 @@
-import { WORLD_IDS } from "./contract.js";
-
 export const WORLD_META = Object.freeze({
-  observatory: Object.freeze({
-    id: "observatory",
-    weight: 1,
-    nameKey: "world.observatory.name",
-    questionKey: "world.observatory.question",
-    /**
-     * Dynamically import the observatory world module.
-     *
-     * Returns
-     * -------
-     * modulePromise
-     *     Promise resolving to the observatory world module namespace.
-     */
-    load: () => import("./observatory/index.js"),
-  }),
-  library: Object.freeze({
-    id: "library",
-    weight: 1,
-    nameKey: "world.library.name",
-    questionKey: "world.library.question",
-    /**
-     * Dynamically import the library world module.
-     *
-     * Returns
-     * -------
-     * modulePromise
-     *     Promise resolving to the library world module namespace.
-     */
-    load: () => import("./library/index.js"),
-  }),
   zoning: Object.freeze({
     id: "zoning",
-    weight: 1,
-    nameKey: "world.zoning.name",
-    questionKey: "world.zoning.question",
     /**
      * Dynamically import the zoning world module.
      *
@@ -76,41 +41,6 @@ export function cryptoUint32(cryptoObj = globalThis.crypto) {
  * Layout seed used for every profile, so the same profile is always the same map.
  */
 export const LAYOUT_SEED = 42;
-
-/**
- * Pick a world ID using weighted random selection over candidate IDs.
- *
- * Parameters
- * ----------
- * ids
- *     Array of candidate world IDs present in WORLD_META.
- * cryptoObj
- *     Optional crypto object for random sampling.
- *
- * Returns
- * -------
- * worldId
- *     Selected world identifier from ids.
- */
-function pickWeightedWorld(ids, cryptoObj) {
-  let totalWeight = 0;
-  for (const id of ids) {
-    totalWeight += Math.max(0, Number(WORLD_META[id]?.weight ?? 1));
-  }
-  if (totalWeight <= 0) {
-    return ids[0];
-  }
-  const ratio = cryptoUint32(cryptoObj) / 0x100000000;
-  let threshold = ratio * totalWeight;
-  for (const id of ids) {
-    const weight = Math.max(0, Number(WORLD_META[id]?.weight ?? 1));
-    threshold -= weight;
-    if (threshold < 0) {
-      return id;
-    }
-  }
-  return ids[ids.length - 1];
-}
 
 /**
  * Normalize a profile value supplied as a string or profile record object.
@@ -158,8 +88,9 @@ function parseYear(value) {
 /**
  * Parse Atlas URL hash parameters into a view object.
  *
- * Supports #profile=<p>&world=<w>&y=<year>&repo=<name> or &area=<id>, legacy
- * #u=<p>, and comparison links #a=<u1>&b=<u2>. A legacy seed is ignored.
+ * Supports #profile=<p>&y=<year>&repo=<name> or &area=<id>, legacy #u=<p>,
+ * and comparison links #a=<u1>&b=<u2>. A legacy world or seed is ignored, so
+ * old links open the one world with their other keys.
  *
  * Parameters
  * ----------
@@ -169,12 +100,11 @@ function parseYear(value) {
  * Returns
  * -------
  * parsed
- *     Object with profile, world, year, repo, area, compareA and compareB.
+ *     Object with profile, year, repo, area, compareA and compareB.
  */
 export function parseAtlasHash(hash = "") {
   const empty = {
     profile: null,
-    world: null,
     year: null,
     repo: null,
     area: null,
@@ -193,11 +123,9 @@ export function parseAtlasHash(hash = "") {
     const raw = params.get(key);
     return raw && raw.trim() ? raw.trim() : null;
   };
-  const world = pick("world");
   const repo = pick("repo");
   return {
     profile: pick("profile") ?? pick("u"),
-    world: world ? world.toLowerCase() : null,
     year: parseYear(params.get("y")),
     repo,
     area: repo ? null : pick("area"),
@@ -212,7 +140,7 @@ export function parseAtlasHash(hash = "") {
  * Parameters
  * ----------
  * view
- *     Object with optional profile, world, year, repo, area, compareA and compareB.
+ *     Object with optional profile, year, repo, area, compareA and compareB.
  *
  * Returns
  * -------
@@ -221,7 +149,6 @@ export function parseAtlasHash(hash = "") {
  */
 export function formatAtlasHash({
   profile = null,
-  world = null,
   year = null,
   repo = null,
   area = null,
@@ -235,7 +162,6 @@ export function formatAtlasHash({
   put("a", compareA);
   put("b", compareB);
   put("profile", profile);
-  put("world", world ? String(world).toLowerCase() : null);
   if (Number.isInteger(year)) put("y", year);
   if (repo) put("repo", repo);
   else put("area", area);
@@ -244,7 +170,7 @@ export function formatAtlasHash({
 }
 
 /**
- * Choose the initial profile, world and view for page load.
+ * Choose the initial profile and view for page load.
  *
  * Hash parameters take precedence over lastProfile, and lastProfile takes
  * precedence over uniform random sampling from samples.
@@ -257,7 +183,7 @@ export function formatAtlasHash({
  * Returns
  * -------
  * selection
- *     Object with profile, world, year, repo, area, compareA and compareB.
+ *     Object with profile, year, repo, area, compareA and compareB.
  */
 export function pickInitialSelection({
   samples = [],
@@ -276,14 +202,8 @@ export function pickInitialSelection({
     profile = extractProfileName(samples[idx]);
   }
 
-  const world =
-    parsed.world && WORLD_IDS.includes(parsed.world)
-      ? parsed.world
-      : pickWeightedWorld(WORLD_IDS, cryptoObj);
-
   return {
     profile,
-    world,
     year: parsed.year,
     repo: parsed.repo,
     area: parsed.area,

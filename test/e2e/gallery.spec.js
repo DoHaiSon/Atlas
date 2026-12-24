@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
-const WORLDS = ["observatory", "library", "zoning"];
+const WORLDS = ["zoning"];
 const VIEWPORTS = [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
@@ -12,7 +12,7 @@ const VIEWPORTS = [
 const THEMES = ["light", "dark"];
 const SCREENS_DIR = path.resolve("docs/screens");
 
-test.describe("World gallery screenshots and responsive checks", () => {
+test.describe("Gallery screenshots and responsive checks", () => {
   for (const world of WORLDS) {
     test(`captures ${world} across four viewports and two themes`, async ({ page }) => {
       test.setTimeout(120_000);
@@ -27,7 +27,7 @@ test.describe("World gallery screenshots and responsive checks", () => {
           // Reset malformed metrics file
         }
       }
-      existing.metrics = existing.metrics.filter((m) => m.world !== world);
+      existing.metrics = existing.metrics.filter((m) => WORLDS.includes(m.world) && m.world !== world);
 
       for (const theme of THEMES) {
         await page.emulateMedia({ colorScheme: theme });
@@ -47,7 +47,7 @@ test.describe("World gallery screenshots and responsive checks", () => {
           page.on("pageerror", onErr);
 
           const t0 = Date.now();
-          await page.goto(`./#profile=DoHaiSon&world=${world}`);
+          await page.goto("./#profile=DoHaiSon");
           await page.waitForFunction(
             (w) =>
               window.__atlasDebug?.getState()?.activeWorldLoaded &&

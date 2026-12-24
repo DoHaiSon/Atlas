@@ -1,6 +1,4 @@
-export const WORLD_IDS = Object.freeze(["observatory", "library", "zoning"]);
-
-export const QUALITY_TIERS = Object.freeze(["low", "medium", "high"]);
+export const WORLD_IDS = Object.freeze(["zoning"]);
 
 const REQUIRED_MODULE_METHODS = Object.freeze(["init", "dispose"]);
 
@@ -27,7 +25,7 @@ const REQUIRED_MODULE_METHODS = Object.freeze(["init", "dispose"]);
  * - setYear(year): show the world as it stood in that year (the shared timeline
  *   in ui/timeline.js calls it; worlds without it get no timeline).
  * - focusRepo(name), highlightFollowPath(names), setSearchFilter(query),
- *   updateQuality(tier), getStats(): older optional methods, unchanged.
+ *   getStats(): older optional methods, unchanged.
  *
  * Reduced motion: update(dt) receives a slowed dt (kit REDUCED_MOTION_SCALE),
  * never 0, so ambient motion keeps going; skip camera flights and big moves
@@ -44,7 +42,6 @@ export const OPTIONAL_MODULE_METHODS = Object.freeze([
   "focusRepo",
   "highlightFollowPath",
   "setSearchFilter",
-  "updateQuality",
   "getStats",
 ]);
 

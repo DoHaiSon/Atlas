@@ -5,7 +5,6 @@ import { applySceneLook, pageIsDark, sceneLook } from "../../src/worlds/kit/scen
 import { SharedRenderer } from "../../src/worlds/kit/renderer.js";
 import { createDistrictSign, signHalfTan, signWidthPx } from "../../src/worlds/zoning/signs.js";
 import { ISO_DIRECTION } from "../../src/worlds/zoning/answer-look.js";
-import { LIBRARY_STYLE } from "../../src/worlds/library/style.js";
 import { ZONING_STYLE } from "../../src/worlds/zoning/style.js";
 import { aboutContentHtml } from "../../src/pages-content.js";
 
@@ -76,11 +75,9 @@ describe("scene theme", () => {
     expect(hemi.groundColor.getHexString()).toBe("00ff00");
   });
 
-  it("gives Library and Zoning a night look, keeps the Observatory as is", () => {
-    for (const style of [LIBRARY_STYLE, ZONING_STYLE]) {
-      expect(style.nightLook.background).toMatch(/^#/);
-      expect(style.nightLook.sunIntensity).toBeLessThan(style.keyLightIntensity ?? style.sunIntensity);
-    }
+  it("gives Zoning a night look", () => {
+    expect(ZONING_STYLE.nightLook.background).toMatch(/^#/);
+    expect(ZONING_STYLE.nightLook.sunIntensity).toBeLessThan(ZONING_STYLE.keyLightIntensity ?? ZONING_STYLE.sunIntensity);
   });
 });
 
@@ -96,7 +93,6 @@ describe("renderer stats", () => {
       bloomPass: { strength: 0.2 },
       composer: { render() { pass(); pass(); pass(); } },
       renderer: { info, render: pass },
-      tier: "medium",
     });
     r.renderOnce();
     r.renderOnce();

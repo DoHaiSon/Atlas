@@ -2,28 +2,6 @@
   "measuredAt": "2026-12-24T15:00:40.921Z",
   "metrics": [
     {
-      "world": "observatory",
-      "loadMs": 267,
-      "drawCalls": 113,
-      "triangles": 41426,
-      "geometries": 48,
-      "textures": 17,
-      "tier": "medium",
-      "repoCount": 26,
-      "clusterCount": 3
-    },
-    {
-      "world": "library",
-      "loadMs": 264,
-      "drawCalls": 149,
-      "triangles": 10014,
-      "geometries": 91,
-      "textures": 24,
-      "tier": "medium",
-      "repoCount": 26,
-      "clusterCount": 3
-    },
-    {
       "world": "zoning",
       "loadMs": 265,
       "drawCalls": 82,

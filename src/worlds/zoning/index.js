@@ -3157,25 +3157,12 @@ export function highlightRepo(repoName, { moveCamera = true } = {}) {
 }
 
 /**
- * Update renderer quality tier for the zoning world.
- *
- * Parameters
- * ----------
- * tier
- *     Quality tier string ("low", "medium", or "high").
- */
-export function updateQuality(tier) {
-  const kit = state?.kit ?? pending?.kit;
-  kit?.renderer.setQualityTier(tier);
-}
-
-/**
  * Return renderer metrics and zoning district counts.
  *
  * Returns
  * -------
  * stats
- *     Object with drawCalls, triangles, geometries, textures, tier, world, repoCount, and clusterCount.
+ *     Object with drawCalls, triangles, geometries, textures, world, repoCount, and clusterCount.
  */
 export function getStats() {
   flushPending();
@@ -3185,7 +3172,6 @@ export function getStats() {
       triangles: 0,
       geometries: 0,
       textures: 0,
-      tier: "low",
       world: ZONING_STYLE.id,
       repoCount: 0,
       clusterCount: 0,
@@ -3905,6 +3891,5 @@ export default {
   focusRepo,
   setSearchFilter,
   highlightFollowPath,
-  updateQuality,
   getStats,
 };

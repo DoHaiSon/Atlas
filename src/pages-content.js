@@ -15,12 +15,6 @@ const HOW_STEPS = [
   ["03", "compass", "how.step3.title", "how.step3.body", 2],
 ];
 
-const HOW_WORLDS = [
-  ["sparkles", "how.world1.title", "how.world1.body", "accent"],
-  ["how", "how.world2.title", "how.world2.body", "partial"],
-  ["layers", "how.world3.title", "how.world3.body", "ok"],
-];
-
 const HOW_KINDS = [
   ["how", "how.kind1.title", "how.kind1.body", "ok"],
   ["globe", "how.kind2.title", "how.kind2.body", "accent"],
@@ -150,7 +144,7 @@ function howPipelineSvg(text) {
  * Parameters
  * ----------
  * index
- *     Zero-based step index (0 picking, 1 grouping, 2 exploring worlds).
+ *     Zero-based step index (0 picking, 1 grouping, 2 exploring the city).
  *
  * Returns
  * -------
@@ -289,7 +283,7 @@ function aboutPrivacySvg(text) {
 
 /**
  * Build content sections for ``how.html``: pipeline hero diagram, 3-step flow,
- * three worlds overview, project kind overview, Under the hood details, and
+ * project kind overview, Under the hood details, and
  * browser limits & privacy.
  *
  * Parameters
@@ -309,15 +303,6 @@ export function howContentHtml({ text, icon }) {
       + `<span class="info-glyph">${icon(ic, 20)}</span></div>`
       + `<div class="step-visual">${stepMiniSvg(idx)}</div>`
       + `${text("h3", titleKey, 'class="info-card-title"')}`
-      + `${text("p", bodyKey, 'class="info-card-body"')}`
-      + `</li>`,
-  ).join("");
-
-  const worlds = HOW_WORLDS.map(
-    ([ic, titleKey, bodyKey, tone]) =>
-      `<li class="card info-card legend-card" data-tone="${tone}">`
-      + `<div class="info-card-head"><span class="info-glyph info-glyph-tone">${icon(ic, 20)}</span>`
-      + `${text("h3", titleKey, 'class="info-card-title"')}</div>`
       + `${text("p", bodyKey, 'class="info-card-body"')}`
       + `</li>`,
   ).join("");
@@ -357,10 +342,6 @@ export function howContentHtml({ text, icon }) {
     + `<section class="wrap info-section">`
     + `${text("h2", "how.steps.title", 'class="info-title"')}`
     + `<ol class="steps-grid">${steps}</ol>`
-    + `</section>`
-    + `<section class="wrap info-section">`
-    + `${text("h2", "how.worlds.title", 'class="info-title"')}`
-    + `<ul class="limits-grid">${worlds}</ul>`
     + `</section>`
     + `<section class="wrap info-section">`
     + `${text("h2", "how.kinds.title", 'class="info-title"')}`

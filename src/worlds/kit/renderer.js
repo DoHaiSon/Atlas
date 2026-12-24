@@ -5,7 +5,6 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
-import { QUALITY_TIERS } from "../contract.js";
 
 /** Speed of world motion while the system asks for reduced motion. */
 export const REDUCED_MOTION_SCALE = 0.2;
@@ -70,7 +69,7 @@ export function shadowNormalBias(shadowCamera, mapSize, floor = 0) {
  * Parameters
  * ----------
  * preset
- *     Tier preset with pixelRatio and bloom (the composer only runs with bloom).
+ *     Render preset with pixelRatio and bloom (the composer only runs with bloom).
  *
  * Returns
  * -------
@@ -207,54 +206,29 @@ export function labelNarrowFactor(width) {
 }
 
 /**
- * Build renderer quality preset parameters for a named tier.
- *
- * Parameters
- * ----------
- * tier
- *     Tier identifier from QUALITY_TIERS.
+ * Build the one render preset Atlas uses (High quality).
  *
  * Returns
  * -------
  * preset
  *     Rendering configuration containing pixelRatio, shadowMapSize, shadows, and bloom.
  */
-function getTierPreset(tier) {
+export function renderPreset() {
   const dpr =
     typeof globalThis.devicePixelRatio === "number"
       ? globalThis.devicePixelRatio
       : 1;
-  switch (tier) {
-    case "low":
-      return {
-        pixelRatio: 1,
-        shadowMapSize: 512,
-        shadows: false,
-        bloom: false,
-        bloomStrength: 0,
-      };
-    case "high":
-      return {
-        pixelRatio: Math.min(dpr, 2),
-        shadowMapSize: 2048,
-        shadows: true,
-        bloom: true,
-        bloomStrength: 0.45,
-      };
-    case "medium":
-    default:
-      return {
-        pixelRatio: Math.min(dpr, 1.5),
-        shadowMapSize: 1024,
-        shadows: true,
-        bloom: true,
-        bloomStrength: 0.3,
-      };
-  }
+  return {
+    pixelRatio: Math.min(dpr, 2),
+    shadowMapSize: 2048,
+    shadows: true,
+    bloom: true,
+    bloomStrength: 0.45,
+  };
 }
 
 /**
- * Shared Three.js rendering host with postprocessing, quality tiers, and lifecycle guards.
+ * Shared Three.js rendering host with postprocessing and lifecycle guards.
  */
 export class SharedRenderer {
   /**
@@ -265,7 +239,7 @@ export class SharedRenderer {
    * container
    *     DOM element hosting the canvas.
    * options
-   *     Optional settings including fov, near, far, exposure, tier, and shadows.
+   *     Optional settings including fov, near, far, exposure, and shadows.
    */
   constructor(container, options = {}) {
     this.container = container;
@@ -303,7 +277,6 @@ export class SharedRenderer {
     this.elapsed = 0;
     this.renderCallback = null;
     this.frameHooks = new Set();
-    this.tier = "medium";
     this.bloomEnabled = true;
     this.bloomStrengthOverride = null;
     this.shadowLights = [];
@@ -325,12 +298,7 @@ export class SharedRenderer {
     this.setupMotionPreference();
     this.setupRenderer();
     this.setupListeners();
-
-    const initialTier =
-      options.tier && QUALITY_TIERS.includes(options.tier)
-        ? options.tier
-        : this.selectInitialTier();
-    this.setQualityTier(initialTier);
+    this.applyPreset();
   }
 
   /**
@@ -413,7 +381,7 @@ export class SharedRenderer {
       this.controls.maxPolarAngle = Math.PI * 0.49;
       this.controls.addEventListener("change", this.handleControlsChange);
 
-      // Multisampled targets; setQualityTier sets the sample count per tier.
+      // Multisampled targets; applyPreset sets the sample count.
       this.composer = new EffectComposer(
         this.renderer,
         new THREE.WebGLRenderTarget(this.width, this.height, {
@@ -530,41 +498,6 @@ export class SharedRenderer {
   }
 
   /**
-   * Run a lightweight warmup frame check to pick an appropriate initial quality tier.
-   *
-   * Returns
-   * -------
-   * tier
-   *     Selected tier string from QUALITY_TIERS.
-   */
-  selectInitialTier() {
-    if (this.fallback || !this.renderer) {
-      return "low";
-    }
-    if (this.reducedMotion) {
-      return "low";
-    }
-    try {
-      const start =
-        typeof performance !== "undefined" ? performance.now() : Date.now();
-      this.renderer.render(this.scene, this.camera);
-      const end =
-        typeof performance !== "undefined" ? performance.now() : Date.now();
-      const duration = end - start;
-      if (duration > 40) {
-        return "low";
-      }
-      const cores = globalThis.navigator?.hardwareConcurrency ?? 4;
-      if (duration < 10 && cores >= 6) {
-        return "high";
-      }
-    } catch {
-      return "low";
-    }
-    return "medium";
-  }
-
-  /**
    * Attach resize, visibility, reduced-motion, and WebGL context event listeners.
    */
   setupListeners() {
@@ -664,18 +597,18 @@ export class SharedRenderer {
   }
 
   /**
-   * Track shadow-casting lights so quality changes can update shadow resolution.
+   * Track shadow-casting lights so the preset sets their shadow resolution.
    *
    * Parameters
    * ----------
    * light
-   *     Three.js Light whose shadow map size should track quality tier.
+   *     Three.js Light whose shadow map size follows the preset.
    */
   registerShadowLight(light) {
     if (light && light.shadow && !this.shadowLights.includes(light)) {
       this.shadowLights.push(light);
       light.userData.baseNormalBias ??= light.shadow.normalBias ?? 0;
-      const preset = getTierPreset(this.tier);
+      const preset = renderPreset();
       light.castShadow = preset.shadows;
       this.applyShadowMapSize(light, preset.shadowMapSize);
     }
@@ -701,17 +634,10 @@ export class SharedRenderer {
   }
 
   /**
-   * Apply one of the canonical quality tiers to renderer and postprocessing.
-   *
-   * Parameters
-   * ----------
-   * tier
-   *     Tier name from QUALITY_TIERS ("low", "medium", or "high").
+   * Apply the render preset to the renderer and postprocessing.
    */
-  setQualityTier(tier) {
-    const safeTier = QUALITY_TIERS.includes(tier) ? tier : "medium";
-    this.tier = safeTier;
-    const preset = getTierPreset(safeTier);
+  applyPreset() {
+    const preset = renderPreset();
     this.bloomEnabled = preset.bloom;
 
     if (!this.fallback && this.renderer) {
@@ -967,12 +893,12 @@ export class SharedRenderer {
   }
 
   /**
-   * Return current rendering statistics and quality tier.
+   * Return current rendering statistics.
    *
    * Returns
    * -------
    * stats
-   *     Object containing drawCalls, triangles, geometries, textures, and tier.
+   *     Object containing drawCalls, triangles, geometries, and textures.
    */
   getStats() {
     if (this.fallback || !this.renderer?.info) {
@@ -981,7 +907,6 @@ export class SharedRenderer {
         triangles: 0,
         geometries: 0,
         textures: 0,
-        tier: this.tier,
       };
     }
     const { render, memory } = this.renderer.info;
@@ -991,7 +916,6 @@ export class SharedRenderer {
       triangles: frame?.triangles ?? render?.triangles ?? 0,
       geometries: memory?.geometries ?? 0,
       textures: memory?.textures ?? 0,
-      tier: this.tier,
     };
   }
 

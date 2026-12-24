@@ -139,8 +139,7 @@ function stubKit() {
     registerShadowLight() {},
     setRenderCallback(fn) { this.callback = fn; },
     start() {},
-    setQualityTier(tier) { this.tier = tier; },
-    getStats: () => ({ drawCalls: 0, triangles: 0, geometries: 0, textures: 0, tier: "low" }),
+    getStats: () => ({ drawCalls: 0, triangles: 0, geometries: 0, textures: 0 }),
   };
   return {
     renderer,
@@ -156,7 +155,6 @@ describe("zoning world with answers", () => {
   it("builds once with the answers, signs each area, and focuses and highlights", async () => {
     const kit = stubKit();
     zoning.init(atlas, 42, kit);
-    zoning.updateQuality("low");
     zoning.setAnswers(answers);
     await Promise.resolve();
 
@@ -166,7 +164,6 @@ describe("zoning world with answers", () => {
     });
     expect(signs.sort()).toEqual(answers.areas.map((a) => a.name).sort());
     expect(signs.join(" ")).not.toMatch(/%|·/);
-    expect(kit.renderer.tier).toBe("low");
     expect(zoning.getStats().repoCount).toBe(atlas.nodes.length);
     expect(kit.renderer.controls.maxDistance).toBeGreaterThanOrEqual(85);
     expect(kit.renderer.scene.getObjectByName("zoning-landmark-beacons").children).toHaveLength(1);

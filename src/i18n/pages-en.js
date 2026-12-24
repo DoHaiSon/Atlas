@@ -5,16 +5,9 @@ export default {
   "how.step1.body": "Start with a sample, type a public GitHub username, paste a short-lived read-only token, or drop a swarm.json file.",
   "how.step2.title": "Group what belongs together",
   "how.step2.body": "Atlas reads repository names, descriptions, README intros, file lists, and dependency files to gather related projects into neighborhoods you can explore.",
-  "how.step3.title": "Step inside three worlds",
-  "how.step3.body": "Visit the same profile as a starry Observatory, a cozy Library, or a Zoning city. Every shape, shelf, or district reflects real signals you can inspect up close.",
+  "how.step3.title": "Walk the city",
+  "how.step3.body": "Areas of work become districts and repos become buildings. Every shape reflects real signals you can inspect up close.",
 
-  "how.worlds.title": "Three ways to read the same profile",
-  "how.world1.title": "Observatory",
-  "how.world1.body": "What does this person work on, and what has gone quiet? Star clusters glow brightly when active and dim down as projects rest.",
-  "how.world2.title": "Library",
-  "how.world2.body": "Which shelves hold their main work, and which bridge two topics? Thick spines mark bigger projects and bridge books connect neighboring aisles.",
-  "how.world3.title": "Zoning",
-  "how.world3.body": "What kinds of software do they build, and how do districts connect? Apps, libraries, research code, and tools each occupy their own block.",
 
   "how.kinds.title": "How project kinds are tagged",
   "how.kind1.title": "Research & learning",
@@ -39,7 +32,7 @@ export default {
   "how.limit1.title": "Public data & API limits",
   "how.limit1.body": "Signed-out GitHub API requests share a 60 requests per hour cap per IP and only see public work. Use a read-only token or offline export file for bigger profiles.",
   "how.limit2.title": "Light by default",
-  "how.limit2.body": "Bundled sample worlds load fast with zero API calls. 3D rendering adjusts quality tiers automatically so older laptops and phones stay responsive.",
+  "how.limit2.body": "Bundled samples load fast with zero API calls, and the city scales to your screen.",
   "how.limit3.title": "Approximate labels",
   "how.limit3.body": "Groups and project kinds are inferred from public text, filenames, and manifests. Treat them as an exploratory map rather than a final audit of someone's work.",
 
@@ -76,7 +69,7 @@ export default {
   "how.diag.confidence": "Evidence",
 
   "about.diag.title": "Local browser sandbox with no backend server",
-  "about.diag.caption": "All analysis runs inside your own browser with zero generated worlds uploaded to any Atlas server.",
+  "about.diag.caption": "All analysis runs inside your own browser. Nothing is uploaded to any Atlas server.",
   "about.diag.device": "Local Browser Sandbox",
   "about.diag.nobackend": "No Backend Server",
   "about.diag.noupload": "0 uploads · 0 accounts",

@@ -12,7 +12,6 @@ import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL } from "../config.js"
 import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i18n/index.js";
 import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
 import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
-import { WORLD_IDS, QUALITY_TIERS } from "../worlds/contract.js";
 import { areaNameOf } from "../worlds/kit/answer-hints.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -264,7 +263,7 @@ function renderLanguageBar(topLanguages) {
  *     The ``#world-overlay`` container element.
  * callbacks
  *     Event handlers for world actions, profile loading, local edits, search,
- *     theme, language, quality, comparison, journal notes, and touch joystick.
+ *     theme, language, comparison, journal notes, and touch joystick.
  *
  * Returns
  * -------
@@ -277,8 +276,6 @@ export function OverlayController(root, callbacks = {}) {
   const state = {
     atlas: null,
     profile: "DoHaiSon",
-    world: "observatory",
-    quality: "medium",
     theme: "system",
     source: "sample",
     rateLimit: null,
@@ -309,7 +306,7 @@ export function OverlayController(root, callbacks = {}) {
 
   // ---------- Persistent HUD elements ----------
   // The world fills the screen. One round button opens a compact sheet with every
-  // action, and one thin footer line names the profile and world.
+  // action, and one thin footer line names the profile.
   const menuBtn = el("button", "hud-menu-btn glass");
   menuBtn.type = "button";
   menuBtn.setAttribute("aria-haspopup", "dialog");
@@ -401,17 +398,6 @@ export function OverlayController(root, callbacks = {}) {
     menuItem("reset", "menu.reset_profile", () => callbacks.onResetProfile?.()),
   );
 
-  const worldSelect = el("select", "menu-select-input");
-  worldSelect.id = "hud-world-select";
-  bind(worldSelect, "world.label", {}, "aria-label");
-  for (const wid of WORLD_IDS) {
-    const opt = el("option");
-    opt.value = wid;
-    bind(opt, `world.${wid}`);
-    worldSelect.appendChild(opt);
-  }
-  worldSelect.addEventListener("change", () => callbacks.onSwitchWorld?.(worldSelect.value));
-
   const listItem = menuItem("list", "action.list_view", (trigger) => togglePanel("list", trigger));
   const journalItem = menuItem("journal", "action.journal", (trigger) => togglePanel("journal", trigger));
   const shareItem = el("button", "menu-item");
@@ -448,17 +434,6 @@ export function OverlayController(root, callbacks = {}) {
     setTimeout(() => bind(imageLabel, "action.save_image"), 1800);
   });
 
-  const qualitySelect = el("select", "menu-select-input");
-  qualitySelect.id = "hud-quality-select";
-  bind(qualitySelect, "quality.label", {}, "aria-label");
-  for (const tier of QUALITY_TIERS) {
-    const opt = el("option");
-    opt.value = tier;
-    bind(opt, `quality.${tier}`);
-    qualitySelect.appendChild(opt);
-  }
-  qualitySelect.addEventListener("change", () => callbacks.onQualityChange?.(qualitySelect.value));
-
   const themeBtn = el("button", "menu-item theme-btn");
   themeBtn.type = "button";
   const themeLabel = el("span", "menu-item-label");
@@ -486,10 +461,9 @@ export function OverlayController(root, callbacks = {}) {
   menu.append(
     readingItem,
     menuGroup("action.load", loadItems),
-    menuGroup("world.label", [selectRow("compass", worldSelect)]),
     menuGroup("menu.view", [listItem, journalItem]),
     menuGroup("action.share", [shareItem, imageItem]),
-    menuGroup("menu.settings", [selectRow("sliders", qualitySelect), themeBtn, selectRow("globe", langSelect)]),
+    menuGroup("menu.settings", [themeBtn, selectRow("globe", langSelect)]),
   );
 
   menuBtn.addEventListener("click", (e) => {
@@ -523,7 +497,7 @@ export function OverlayController(root, callbacks = {}) {
     if (restoreFocus) menuBtn.focus?.();
   }
 
-  // Footer: one thin line with the app, the loaded profile and world, and a few links.
+  // Footer: one thin line with the app, the loaded profile, and a few links.
   const footer = el("footer", "world-foot glass");
   const footApp = el("span", "foot-app", APP_NAME);
   const footWhere = el("span", "foot-where");
@@ -664,12 +638,7 @@ export function OverlayController(root, callbacks = {}) {
    * Update the footer line, sheet select values, and theme label.
    */
   function updateHud() {
-    bind(footWhere, "footer.where", {
-      profile: state.profile || "DoHaiSon",
-      world: () => t(`world.${state.world}`),
-    });
-    worldSelect.value = state.world;
-    qualitySelect.value = state.quality;
+    bind(footWhere, "footer.where", { profile: state.profile || "DoHaiSon" });
     langSelect.value = currentLang();
     themeBtn.dataset.mode = state.theme;
     bind(themeLabel, "theme.button", { mode: () => t(`theme.${state.theme}`) });

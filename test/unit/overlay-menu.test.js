@@ -40,7 +40,8 @@ describe("world overlay menu", () => {
     for (const label of ["Read", "Public username", "Token", "Drop file", "List view", "Journal", "Copy link", "Save image"]) {
       expect(labels).toContain(label);
     }
-    for (const id of ["hud-world-select", "hud-quality-select", "lang"]) expect(menu.querySelector(`#${id}`)).toBeTruthy();
+    expect(menu.querySelector("#lang")).toBeTruthy();
+    for (const id of ["hud-world-select", "hud-quality-select"]) expect(menu.querySelector(`#${id}`)).toBeNull();
     expect(menu.querySelector(".theme-btn")).toBeTruthy();
     key("Escape");
     expect(menu.hidden).toBe(true);
@@ -81,12 +82,12 @@ describe("world overlay menu", () => {
 });
 
 describe("world footer", () => {
-  it("is one line with the profile, world and a few links", () => {
+  it("is one line with the profile and a few links", () => {
     overlay = OverlayController(root, {});
-    overlay.update({ profile: "DoHaiSon", world: "library" });
+    overlay.update({ profile: "DoHaiSon" });
     const foot = root.querySelector("footer.world-foot");
     expect(foot.querySelector(".foot-app").textContent).toBe("Atlas");
-    expect(foot.querySelector(".foot-where").textContent).toBe("@DoHaiSon · Library");
+    expect(foot.querySelector(".foot-where").textContent).toBe("@DoHaiSon");
     const links = [...foot.querySelectorAll("a")].map((a) => a.textContent);
     expect(links).toEqual(["How it works", "About", "Disclaimer", "© 2026 Do Hai Son"]);
     expect(foot.querySelector(".foot-author").getAttribute("href")).toBe("https://dohaison.github.io/");
