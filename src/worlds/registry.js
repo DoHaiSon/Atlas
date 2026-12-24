@@ -73,21 +73,9 @@ export function cryptoUint32(cryptoObj = globalThis.crypto) {
 }
 
 /**
- * Format an unsigned 32-bit integer as an 8-character lowercase hex seed.
- *
- * Parameters
- * ----------
- * value
- *     Numeric unsigned 32-bit seed value.
- *
- * Returns
- * -------
- * seedHex
- *     Zero-padded 8-character hexadecimal string.
+ * Layout seed used for every profile, so the same profile is always the same map.
  */
-function toSeedHex(value) {
-  return (value >>> 0).toString(16).padStart(8, "0");
-}
+export const LAYOUT_SEED = 42;
 
 /**
  * Pick a world ID using weighted random selection over candidate IDs.
@@ -150,10 +138,28 @@ function extractProfileName(value) {
 }
 
 /**
- * Parse Atlas URL hash parameters into a structured selection object.
+ * Read a positive whole year from a hash value.
  *
- * Supports #profile=<p>&world=<w>&seed=<hex>, legacy #u=<p>, and comparison
- * links formatted as #a=<u1>&b=<u2>.
+ * Parameters
+ * ----------
+ * value
+ *     Raw string or null.
+ *
+ * Returns
+ * -------
+ * year
+ *     Year number, or null.
+ */
+function parseYear(value) {
+  if (!value || !/^\d{4}$/.test(value.trim())) return null;
+  return Number(value.trim());
+}
+
+/**
+ * Parse Atlas URL hash parameters into a view object.
+ *
+ * Supports #profile=<p>&world=<w>&y=<year>&repo=<name> or &area=<id>, legacy
+ * #u=<p>, and comparison links #a=<u1>&b=<u2>. A legacy seed is ignored.
  *
  * Parameters
  * ----------
@@ -163,13 +169,15 @@ function extractProfileName(value) {
  * Returns
  * -------
  * parsed
- *     Object containing profile, world, seed, compareA, and compareB fields.
+ *     Object with profile, world, year, repo, area, compareA and compareB.
  */
 export function parseAtlasHash(hash = "") {
   const empty = {
     profile: null,
     world: null,
-    seed: null,
+    year: null,
+    repo: null,
+    area: null,
     compareA: null,
     compareB: null,
   };
@@ -181,28 +189,30 @@ export function parseAtlasHash(hash = "") {
     return empty;
   }
   const params = new URLSearchParams(cleaned);
-  const rawProfile = params.get("profile") ?? params.get("u");
-  const rawWorld = params.get("world");
-  const rawSeed = params.get("seed");
-  const rawCompareA = params.get("a");
-  const rawCompareB = params.get("b");
-
-  const profile = rawProfile && rawProfile.trim() ? rawProfile.trim() : null;
-  const world = rawWorld && rawWorld.trim() ? rawWorld.trim().toLowerCase() : null;
-  const seed = rawSeed && rawSeed.trim() ? rawSeed.trim() : null;
-  const compareA = rawCompareA && rawCompareA.trim() ? rawCompareA.trim() : null;
-  const compareB = rawCompareB && rawCompareB.trim() ? rawCompareB.trim() : null;
-
-  return { profile, world, seed, compareA, compareB };
+  const pick = (key) => {
+    const raw = params.get(key);
+    return raw && raw.trim() ? raw.trim() : null;
+  };
+  const world = pick("world");
+  const repo = pick("repo");
+  return {
+    profile: pick("profile") ?? pick("u"),
+    world: world ? world.toLowerCase() : null,
+    year: parseYear(params.get("y")),
+    repo,
+    area: repo ? null : pick("area"),
+    compareA: pick("a"),
+    compareB: pick("b"),
+  };
 }
 
 /**
- * Serialize Atlas selection state into a URL hash fragment.
+ * Serialize the current view into a URL hash fragment.
  *
  * Parameters
  * ----------
- * state
- *     Object with optional profile, world, seed, compareA, and compareB fields.
+ * view
+ *     Object with optional profile, world, year, repo, area, compareA and compareB.
  *
  * Returns
  * -------
@@ -212,32 +222,29 @@ export function parseAtlasHash(hash = "") {
 export function formatAtlasHash({
   profile = null,
   world = null,
-  seed = null,
+  year = null,
+  repo = null,
+  area = null,
   compareA = null,
   compareB = null,
 } = {}) {
   const params = new URLSearchParams();
-  if (compareA && String(compareA).trim()) {
-    params.set("a", String(compareA).trim());
-  }
-  if (compareB && String(compareB).trim()) {
-    params.set("b", String(compareB).trim());
-  }
-  if (profile && String(profile).trim()) {
-    params.set("profile", String(profile).trim());
-  }
-  if (world && String(world).trim()) {
-    params.set("world", String(world).trim().toLowerCase());
-  }
-  if (seed !== null && seed !== undefined && String(seed).trim()) {
-    params.set("seed", String(seed).trim());
-  }
+  const put = (key, value) => {
+    if (value !== null && value !== undefined && String(value).trim()) params.set(key, String(value).trim());
+  };
+  put("a", compareA);
+  put("b", compareB);
+  put("profile", profile);
+  put("world", world ? String(world).toLowerCase() : null);
+  if (Number.isInteger(year)) put("y", year);
+  if (repo) put("repo", repo);
+  else put("area", area);
   const encoded = params.toString();
   return encoded ? `#${encoded}` : "";
 }
 
 /**
- * Choose the initial profile, world, and deterministic seed for page load.
+ * Choose the initial profile, world and view for page load.
  *
  * Hash parameters take precedence over lastProfile, and lastProfile takes
  * precedence over uniform random sampling from samples.
@@ -250,7 +257,7 @@ export function formatAtlasHash({
  * Returns
  * -------
  * selection
- *     Object containing profile, world, seed, seedInt, compareA, and compareB.
+ *     Object with profile, world, year, repo, area, compareA and compareB.
  */
 export function pickInitialSelection({
   samples = [],
@@ -274,50 +281,13 @@ export function pickInitialSelection({
       ? parsed.world
       : pickWeightedWorld(WORLD_IDS, cryptoObj);
 
-  let seed = parsed.seed;
-  let seedInt;
-  if (seed) {
-    const parsedInt = parseInt(seed, 16);
-    seedInt = Number.isFinite(parsedInt) ? parsedInt >>> 0 : 0;
-  } else {
-    const rand = cryptoUint32(cryptoObj);
-    seed = toSeedHex(rand);
-    seedInt = parseInt(seed, 16) >>> 0;
-  }
-
   return {
     profile,
     world,
-    seed,
-    seedInt,
+    year: parsed.year,
+    repo: parsed.repo,
+    area: parsed.area,
     compareA: parsed.compareA,
     compareB: parsed.compareB,
   };
-}
-
-/**
- * Roll a new world and random seed while preferring a different world.
- *
- * Parameters
- * ----------
- * options
- *     Optional object containing currentWorld and cryptoObj.
- *
- * Returns
- * -------
- * reroll
- *     Object containing the newly selected world, seed hex string, and seedInt.
- */
-export function rerollWorld({
-  currentWorld = null,
-  cryptoObj = globalThis.crypto,
-} = {}) {
-  const normalized =
-    typeof currentWorld === "string" ? currentWorld.trim().toLowerCase() : null;
-  const alternatives = WORLD_IDS.filter((id) => id !== normalized);
-  const pool = alternatives.length > 0 ? alternatives : WORLD_IDS;
-  const world = pickWeightedWorld(pool, cryptoObj);
-  const seed = toSeedHex(cryptoUint32(cryptoObj));
-  const seedInt = parseInt(seed, 16) >>> 0;
-  return { world, seed, seedInt };
 }

@@ -35,29 +35,63 @@ test.describe("Atlas core product e2e", () => {
     expect(errors).toEqual([]);
   });
 
-  test("honours #profile, #world, and #seed hash overrides and New world re-roll", async ({ page }) => {
-    await page.goto("./#profile=DoHaiSon&world=library&seed=1a2b3c");
+  test("shares the view: world and open repo in the link, no seed, card, copy link and PNG", async ({ page }) => {
+    // Old links with a seed still load; the seed is ignored.
+    await page.goto("./#profile=DoHaiSon&world=library&seed=1a2b3c&repo=cfp");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 
-    const state1 = await page.evaluate(() => window.__atlasDebug.getState());
-    expect(state1.profile).toBe("DoHaiSon");
-    expect(state1.world).toBe("library");
-    expect(state1.seed).toBe("1a2b3c");
+    const state = await page.evaluate(() => window.__atlasDebug.getState());
+    expect(state.profile).toBe("DoHaiSon");
+    expect(state.world).toBe("library");
+    expect(state).not.toHaveProperty("seed");
+    expect(state.selectedRepo).toBe("cfp");
 
-    await menuAction(page, "New world");
-    await page.waitForFunction(
-      (prevSeed) => {
-        const s = window.__atlasDebug?.getState();
-        return s?.activeWorldLoaded && s.seed !== prevSeed;
-      },
-      state1.seed,
-    );
-    const state2 = await page.evaluate(() => window.__atlasDebug.getState());
-    expect(state2.seed).not.toBe("1a2b3c");
+    const card = page.locator(".item-card");
+    await expect(card).toBeVisible();
+    await expect(card.locator(".item-card-title")).toHaveText("cfp");
+    await expect(card.locator("a.item-card-link").first()).toHaveAttribute("href", /github\.com/);
+    expect(page.url()).toContain("repo=cfp");
+    expect(page.url()).not.toContain("seed=");
+
+    // Esc closes the card and drops the repo from the link.
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+    expect(page.url()).not.toContain("repo=");
+
+    // Opening an area keeps it in the link across a world switch.
+    const areaId = await page.evaluate(() => {
+      window.__atlasDebug.openView({ area: "wireless-signals" });
+      return window.__atlasDebug.getState().selectedArea;
+    });
+    expect(areaId).toBe("wireless-signals");
+    await expect(card).toBeVisible();
+    await page.evaluate(() => window.__atlasDebug.switchWorld("zoning"));
+    await page.waitForFunction(() => {
+      const s = window.__atlasDebug.getState();
+      return s.world === "zoning" && s.activeWorldLoaded && !s.loading;
+    });
+    await expect(card).toBeVisible();
+    expect(page.url()).toContain("world=zoning");
+    expect(page.url()).toContain("area=wireless-signals");
+
+    // The menu has no New world; Share copies the link and saves a PNG.
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(page.locator("#hud-menu .menu-item", { hasText: "New world" })).toHaveCount(0);
+    await expect(page.locator("#hud-menu .menu-item", { hasText: "Copy link" })).toHaveCount(1);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#hud-menu .menu-item", { hasText: "Save image" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^atlas-DoHaiSon-zoning-wireless-signals\.png$/);
+    const path = await download.path();
+    const { readFileSync } = await import("node:fs");
+    const bytes = readFileSync(path);
+    expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+    expect(bytes.length).toBeGreaterThan(5000);
   });
 
   test("exercises all 5 verbs, missions, journal persistence across reload, and keyboard list view", async ({ page }) => {
-    await page.goto("./#profile=DoHaiSon&world=observatory&seed=1a2b3c");
+    await page.goto("./#profile=DoHaiSon&world=observatory");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 
     // Open List view and select a repo
@@ -109,7 +143,7 @@ test.describe("Atlas core product e2e", () => {
       }),
     );
 
-    await page.goto("./#profile=nonexistent-rate-limit-user&world=observatory&seed=1a2b3c");
+    await page.goto("./#profile=nonexistent-rate-limit-user&world=observatory");
     const loader = page.locator("#atlas-loader");
     await expect(loader).toBeVisible();
     await expect(loader).toContainText("rate limit", { ignoreCase: true, timeout: 10_000 });
@@ -133,7 +167,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("switches worlds 10 times without unbounded WebGL memory growth", async ({ page }) => {
-    await page.goto("./#profile=DoHaiSon&world=observatory&seed=1a2b3c");
+    await page.goto("./#profile=DoHaiSon&world=observatory");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 
     const worlds = ["library", "zoning", "observatory"];
@@ -162,7 +196,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("opens and closes the menu with the button, M and Esc", async ({ page }) => {
-    await page.goto("./#profile=DoHaiSon&world=zoning&seed=1a2b3c");
+    await page.goto("./#profile=DoHaiSon&world=zoning");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
     const btn = page.getByRole("button", { name: "Menu" });
     const menu = page.locator("#hud-menu");

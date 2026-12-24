@@ -47,7 +47,7 @@ test.describe("World gallery screenshots and responsive checks", () => {
           page.on("pageerror", onErr);
 
           const t0 = Date.now();
-          await page.goto(`./#profile=DoHaiSon&world=${world}&seed=1a2b3c`);
+          await page.goto(`./#profile=DoHaiSon&world=${world}`);
           await page.waitForFunction(
             (w) =>
               window.__atlasDebug?.getState()?.activeWorldLoaded &&

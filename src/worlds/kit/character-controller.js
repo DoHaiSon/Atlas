@@ -113,6 +113,10 @@ export class CharacterController {
    *     True when the event target is an input, textarea, select, or editable node.
    */
   shouldIgnoreKeyEvent(event) {
+    // Arrow keys already used to step between items (kit/interaction.js).
+    if (event?.defaultPrevented) {
+      return true;
+    }
     const target = event?.target;
     if (!target) {
       return false;

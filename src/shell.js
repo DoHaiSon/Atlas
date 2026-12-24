@@ -12,7 +12,7 @@
  */
 import {
   BookOpen, Check, ChevronDown, Code2, Compass, Copy, Copyright, Cpu,
-  Dices, ExternalLink, FileJson, FolderGit2, GitBranch, GitCompare, Github, Globe,
+  ExternalLink, FileJson, FolderGit2, GitBranch, GitCompare, Github, Globe, ImageDown,
   Info, KeyRound, Layers, List, Lock, Menu, Monitor, Moon, Move, Network, NotebookPen,
   RefreshCw, RotateCcw, Scale, Search, Share2, Shield, SlidersHorizontal, Sparkles,
   Sun, Tag, Trash2, TriangleAlert, Undo2, X,
@@ -67,13 +67,13 @@ export const SPRITE = {
   chevron: ChevronDown,
   compass: Compass,
   copy: Copy,
-  dices: Dices,
   external: ExternalLink,
   file: FileJson,
   folder: FolderGit2,
   git: GitBranch,
   compare: GitCompare,
   globe: Globe,
+  image: ImageDown,
   key: KeyRound,
   layers: Layers,
   list: List,

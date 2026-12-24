@@ -278,7 +278,6 @@ export function OverlayController(root, callbacks = {}) {
     atlas: null,
     profile: "DoHaiSon",
     world: "observatory",
-    seed: 42,
     quality: "medium",
     theme: "system",
     source: "sample",
@@ -412,14 +411,13 @@ export function OverlayController(root, callbacks = {}) {
     worldSelect.appendChild(opt);
   }
   worldSelect.addEventListener("change", () => callbacks.onSwitchWorld?.(worldSelect.value));
-  const newWorldItem = menuItem("dices", "action.new_world", () => callbacks.onNewWorld?.());
 
   const listItem = menuItem("list", "action.list_view", (trigger) => togglePanel("list", trigger));
   const journalItem = menuItem("journal", "action.journal", (trigger) => togglePanel("journal", trigger));
   const shareItem = el("button", "menu-item");
   shareItem.type = "button";
   const shareLabel = el("span", "menu-item-label");
-  bind(shareLabel, "action.share");
+  bind(shareLabel, "action.copy_link");
   shareItem.append(spriteIcon("share", 17), shareLabel);
   shareItem.addEventListener("click", async () => {
     const shareUrl = callbacks.onShare?.() || globalThis.location?.href || "";
@@ -429,7 +427,25 @@ export function OverlayController(root, callbacks = {}) {
       // Clipboard may be unavailable in headless or restricted contexts
     }
     bind(shareLabel, "action.copied");
-    setTimeout(() => bind(shareLabel, "action.share"), 1800);
+    setTimeout(() => bind(shareLabel, "action.copy_link"), 1800);
+  });
+
+  // Save image: a PNG of the current view, made in the browser.
+  const imageItem = el("button", "menu-item");
+  imageItem.type = "button";
+  const imageLabel = el("span", "menu-item-label");
+  bind(imageLabel, "action.save_image");
+  imageItem.append(spriteIcon("image", 17), imageLabel);
+  imageItem.addEventListener("click", async () => {
+    closeMenu(false);
+    let ok = false;
+    try {
+      ok = Boolean(await callbacks.onSaveImage?.());
+    } catch {
+      ok = false;
+    }
+    bind(imageLabel, ok ? "action.saved" : "action.save_failed");
+    setTimeout(() => bind(imageLabel, "action.save_image"), 1800);
   });
 
   const qualitySelect = el("select", "menu-select-input");
@@ -470,8 +486,9 @@ export function OverlayController(root, callbacks = {}) {
   menu.append(
     readingItem,
     menuGroup("action.load", loadItems),
-    menuGroup("world.label", [selectRow("compass", worldSelect), newWorldItem]),
-    menuGroup("menu.view", [listItem, journalItem, shareItem]),
+    menuGroup("world.label", [selectRow("compass", worldSelect)]),
+    menuGroup("menu.view", [listItem, journalItem]),
+    menuGroup("action.share", [shareItem, imageItem]),
     menuGroup("menu.settings", [selectRow("sliders", qualitySelect), themeBtn, selectRow("globe", langSelect)]),
   );
 

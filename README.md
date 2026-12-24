@@ -24,7 +24,7 @@
 
 ## Three semantic worlds
 
-Every page load picks a world and layout seed at random over the same browser-computed profile map (`Observatory`, `Library`, or `Zoning`).
+Each world draws the same profile map, and the same profile always gives the same map (`Observatory`, `Library`, or `Zoning`).
 
 | Observatory (Night Atlas) | Library (Warm Reading Hall) | Zoning (Daylight Low-Poly City) |
 |---|---|---|
@@ -56,7 +56,7 @@ Static site on GitHub Pages with zero backend servers, no account, and no tracki
 - **Five shared verbs** — Read evidence and stats, Follow links, Compare two repos, Regroup clusters locally with Undo/Reset, and Journal findings
 - **Missions and journal** — auto-generated missions from bridge repos, quiet clusters, and similar pairs saved per profile in `localStorage`
 - **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or `swarm.json` drop
-- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share `#profile=...&world=...&seed=...` links
+- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share the current view (`#profile=...&world=...&repo=...`) or save it as a PNG
 - **Accessible List view** — keyboard-operable repository list with `prefers-reduced-motion` support
 - **English and Vietnamese** — switch languages anytime without reloading
 - **System, Light, and Dark themes** — no flash on load
