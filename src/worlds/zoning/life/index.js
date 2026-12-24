@@ -13,6 +13,7 @@ import { villageHouses } from "../land/chunk.js";
 import {
   DAY_SECONDS,
   busRoutes,
+  lifeBudget,
   duskAt,
   newReposIn,
   nightAt,
@@ -113,6 +114,8 @@ export function createCityLife(options) {
   const placements = layout.nodePlacements ?? [];
   const roads = network.roadSegments ?? [];
   const terrainHalf = layout.terrainHalf ?? 30;
+  // Movers grow with the city: a hamlet gets few, a big city many.
+  const budget = lifeBudget(placements.length);
 
   const group = new THREE.Group();
   group.name = "zoning-life";
@@ -225,7 +228,7 @@ export function createCityLife(options) {
     edges = [];
   }
   const ring = ringRail(districts, 4.5);
-  const lines = railLines(ring, districts, edges, districtOf, 3);
+  const lines = railLines(ring, districts, edges, districtOf, budget.trains);
   if (ring && lines.length) {
     for (let i = 0; i < ring.points.length - 1; i += 1) {
       const a = ring.points[i];
@@ -275,7 +278,7 @@ export function createCityLife(options) {
 
   // ---------- Moving things share one box mesh ----------
   const trainCars = lines.map(() => 3);
-  const busIdx = busRoutes(roads, 4);
+  const busIdx = busRoutes(roads, budget.buses);
   const boxCount =
     trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_BOATS * 2 + MAX_VILLAGE_WALKERS;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -399,7 +402,7 @@ export function createCityLife(options) {
     };
     // Nearer water first so boats are seen from the city.
     const nearWater = scan.water.filter((w) => Math.hypot(w.x, w.z) < 150);
-    for (const w of pick(nearWater.length >= 4 ? nearWater : scan.water, MAX_BOATS, 18, 0xb0a7)) {
+    for (const w of pick(nearWater.length >= 4 ? nearWater : scan.water, budget.boats, 18, 0xb0a7)) {
       const kind = w.river ? "barge" : w.sea ? "ship" : "sail";
       boats.push({ x: w.x, z: w.z, heading: hash2(Math.round(w.x), 3, seed) * Math.PI * 2, kind, check: 0, speed: kind === "ship" ? 1.6 : kind === "barge" ? 1.1 : 0.9 });
     }
@@ -407,7 +410,7 @@ export function createCityLife(options) {
       boxes.setColorAt(boatStart + k * 2, C.set(b.kind === "barge" ? "#7c4a2d" : b.kind === "ship" ? "#1e3a8a" : "#f8fafc"));
       boxes.setColorAt(boatStart + k * 2 + 1, C.set(b.kind === "sail" ? "#fefce8" : "#e2e8f0"));
     });
-    for (const f of pick(scan.forest, MAX_FLOCKS, 45, 0xb12d)) {
+    for (const f of pick(scan.forest, budget.flocks, 45, 0xb12d)) {
       flocks.push({ x: f.x, z: f.z, y: field.heightAt(f.x, f.z) + 9 + hash2(Math.round(f.x), 5, seed) * 5, r: 6 + hash2(Math.round(f.z), 9, seed) * 6, a: hash2(Math.round(f.x), Math.round(f.z), seed) * 6.28, speed: 0.22 + hash2(2, Math.round(f.x), seed) * 0.15 });
     }
     if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
