@@ -1,12 +1,12 @@
 {
-  "measuredAt": "2026-12-24T16:12:22.460Z",
+  "measuredAt": "2026-12-24T16:42:10.402Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 273,
-      "drawCalls": 83,
-      "triangles": 49047,
-      "geometries": 51,
+      "loadMs": 287,
+      "drawCalls": 88,
+      "triangles": 58267,
+      "geometries": 55,
       "textures": 19,
       "repoCount": 26,
       "clusterCount": 3,
@@ -16,6 +16,19 @@
         "trees": 1967,
         "houses": 17,
         "pending": 0
+      },
+      "life": {
+        "railLines": 1,
+        "trains": 1,
+        "trainPasses": 0,
+        "buses": 2,
+        "boats": 10,
+        "flocks": 4,
+        "chimneys": 9,
+        "villageWindows": 41,
+        "lamps": 31,
+        "fireworks": 0,
+        "night": 1
       }
     }
   ]
