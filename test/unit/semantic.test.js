@@ -220,7 +220,7 @@ describe("semantic fetcher security and rate limits", () => {
     expect(() => assertAllowedUrl("https://evil.example.com/api")).toThrow(/disallowed host/i);
   });
 
-  it("isolates the optional GitHub token to api.github.com and parses rateLimit headers", async () => {
+  it("never sends a token from the public fetcher and parses rateLimit headers", async () => {
     const calls = [];
     const fetchImpl = async (url, init = {}) => {
       const host = new URL(url).hostname;
@@ -277,14 +277,11 @@ describe("semantic fetcher security and rate limits", () => {
     expect(result.repos).toHaveLength(1);
     expect(result.repos[0].manifests["package.json"]).toContain("lucide");
 
-    const apiCalls = calls.filter((c) => c.host === "api.github.com");
-    const nonApiCalls = calls.filter((c) => c.host !== "api.github.com");
-    expect(apiCalls.length).toBeGreaterThan(0);
-    expect(nonApiCalls.length).toBeGreaterThan(0);
-    for (const call of apiCalls) {
-      expect(call.headers.Authorization).toBe("Bearer ghp_secret_test");
-    }
-    for (const call of nonApiCalls) {
+    expect(calls.some((c) => c.url.includes("/languages"))).toBe(false);
+    expect(calls.some((c) => c.url.includes("/graphql"))).toBe(false);
+    expect(result.graphqlStats).toBeNull();
+    expect(result.languageBytes).toBeNull();
+    for (const call of calls) {
       expect(call.headers.Authorization).toBeUndefined();
       expect(JSON.stringify(call.headers)).not.toContain("ghp_secret_test");
     }

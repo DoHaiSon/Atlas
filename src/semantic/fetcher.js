@@ -268,122 +268,6 @@ async function fetchManifests(
   return manifests;
 }
 
-/**
- * Fetch basic GitHub user profile metadata.
- *
- * Parameters
- * ----------
- * username
- *     GitHub username.
- * apiHeaders
- *     Headers for api.github.com.
- * fetchImpl
- *     Fetch function.
- * signal
- *     Optional AbortSignal.
- *
- * Returns
- * -------
- * Object with ``user`` and updated ``rateLimit``.
- */
-async function fetchUserProfile(username, apiHeaders, fetchImpl, signal) {
-  const url = `https://api.github.com/users/${encodeURIComponent(username)}`;
-  try {
-    const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
-    const rl = parseRateLimit(res.headers);
-    if (!res.ok) {
-      return { user: null, rateLimit: rl };
-    }
-    return { user: await res.json(), rateLimit: rl };
-  } catch (err) {
-    if (err?.name === "AbortError") throw err;
-    return { user: null, rateLimit: null };
-  }
-}
-
-/**
- * Fetch full contribution statistics via GitHub GraphQL when a token is present.
- *
- * Parameters
- * ----------
- * username
- *     GitHub username.
- * apiHeaders
- *     Headers including Authorization Bearer token.
- * fetchImpl
- *     Fetch function.
- * signal
- *     Optional AbortSignal.
- *
- * Returns
- * -------
- * Parsed GraphQL stats object or null when unavailable.
- */
-async function fetchGraphqlStats(username, apiHeaders, fetchImpl, signal) {
-  const query = `query($login: String!) {
-    user(login: $login) {
-      pullRequests { totalCount }
-      mergedPRs: pullRequests(states: MERGED) { totalCount }
-      issues { totalCount }
-      contributionsCollection {
-        totalCommitContributions
-        totalPullRequestReviewContributions
-        contributionCalendar {
-          weeks {
-            contributionDays {
-              date
-              contributionCount
-            }
-          }
-        }
-      }
-    }
-  }`;
-  try {
-    const res = await safeFetch(
-      "https://api.github.com/graphql",
-      {
-        method: "POST",
-        headers: { ...apiHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ query, variables: { login: username } }),
-        signal,
-      },
-      fetchImpl,
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    const u = json?.data?.user;
-    if (!u) return null;
-    const cc = u.contributionsCollection || {};
-    const weeks = cc.contributionCalendar?.weeks || [];
-    const calendarDays = [];
-    const contributionsByYear = {};
-    for (const w of weeks) {
-      for (const d of w.contributionDays || []) {
-        const count = Number(d.contributionCount || 0);
-        const date = d.date || "";
-        calendarDays.push({ date, count });
-        if (date.length >= 4) {
-          const yr = date.slice(0, 4);
-          contributionsByYear[yr] = (contributionsByYear[yr] || 0) + count;
-        }
-      }
-    }
-    return {
-      totalCommits: Number(cc.totalCommitContributions || 0),
-      totalPRs: Number(u.pullRequests?.totalCount || 0),
-      mergedPRs: Number(u.mergedPRs?.totalCount || 0),
-      totalIssues: Number(u.issues?.totalCount || 0),
-      totalReviews: Number(cc.totalPullRequestReviewContributions || 0),
-      calendarDays,
-      contributionsByYear,
-    };
-  } catch (err) {
-    if (err?.name === "AbortError") throw err;
-    return null;
-  }
-}
-
 /** Most repo list pages read in public mode (100 repos each). */
 const PUBLIC_MAX_PAGES = 10;
 
@@ -500,27 +384,26 @@ async function fetchPublicListing(username, apiHeaders, fetchImpl, signal) {
 }
 
 /**
- * Fetch repository metadata, READMEs, file lists, manifests, and stats.
+ * Fetch public repository metadata, READMEs, file lists and manifests (Mode A).
  *
- * The optional GitHub token is only sent to api.github.com and never attached
- * to requests targeting raw.githubusercontent.com or data.jsdelivr.com.
+ * No token is used here: token mode reads GraphQL through fetchViewerGraphql.
  *
  * Parameters
  * ----------
  * username
  *     GitHub username to inspect.
  * options
- *     Optional settings including token, includeForks, maxRepos, concurrency,
+ *     Optional settings including includeForks, maxRepos, concurrency,
  *     fetchImpl, signal, and onProgress.
  *
  * Returns
  * -------
  * profileData
  *     Object with repos, user, searchCounts, graphqlStats, languageBytes, and rateLimit.
+ *     searchCounts, graphqlStats and languageBytes are always null in public mode.
  */
 export async function fetchProfileData(username, options = {}) {
   const {
-    token,
     includeForks = false,
     maxRepos = 100,
     concurrency = 6,
@@ -532,39 +415,13 @@ export async function fetchProfileData(username, options = {}) {
   const apiHeaders = {
     Accept: "application/vnd.github+json",
   };
-  if (token) {
-    apiHeaders.Authorization = `Bearer ${token}`;
-  }
 
   onProgress?.("repos", "running", { username });
 
-  let allItems = [];
-  let rateLimit = null;
-  let publicUser = null;
+  const listing = await fetchPublicListing(username, apiHeaders, fetchImpl, signal);
+  const rateLimit = listing.rateLimit;
 
-  if (!token) {
-    const listing = await fetchPublicListing(username, apiHeaders, fetchImpl, signal);
-    allItems = listing.items;
-    rateLimit = listing.rateLimit;
-    publicUser = listing.user;
-  } else {
-    const pageLimit = maxRepos > 100 ? 2 : 1;
-    for (let page = 1; page <= pageLimit; page += 1) {
-      const url = `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&page=${page}`;
-      const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
-      const pageRateLimit = parseRateLimit(res.headers);
-      if (pageRateLimit) {
-        rateLimit = pageRateLimit;
-      }
-      if (!res.ok) throw apiError(res, username, rateLimit);
-      const pageItems = await res.json();
-      if (!Array.isArray(pageItems) || pageItems.length === 0) break;
-      allItems.push(...pageItems);
-      if (pageItems.length < 100) break;
-    }
-  }
-
-  let filtered = includeForks ? allItems : allItems.filter((repo) => !repo.fork);
+  let filtered = includeForks ? listing.items : listing.items.filter((repo) => !repo.fork);
   if (filtered.length > maxRepos) {
     filtered = [...filtered]
       .sort((a, b) => {
@@ -580,16 +437,8 @@ export async function fetchProfileData(username, options = {}) {
   onProgress?.("repos", "done", { count: filtered.length, rateLimit });
   onProgress?.("readmes", "running", { count: filtered.length });
 
-  const userRes = token
-    ? await fetchUserProfile(username, apiHeaders, fetchImpl, signal)
-    : { user: publicUser, rateLimit: null };
-  if (userRes.rateLimit) rateLimit = userRes.rateLimit;
-
-  // Public mode: no per-repo /languages calls; stats fall back to primary language.
-  const langCap = token ? filtered.length : 0;
-  const languageBytes = {};
-
-  const repos = await mapWithConcurrency(filtered, concurrency, async (item, idx) => {
+  // No per-repo /languages calls; stats fall back to the primary language.
+  const repos = await mapWithConcurrency(filtered, concurrency, async (item) => {
     const branch = item.default_branch || "main";
     const [readme, tree] = await Promise.all([
       fetchReadme(username, item.name, branch, fetchImpl, signal),
@@ -604,22 +453,6 @@ export async function fetchProfileData(username, options = {}) {
       fetchImpl,
       signal,
     );
-
-    let repoLangs = {};
-    if (idx < langCap) {
-      try {
-        const langUrl = `https://api.github.com/repos/${encodeURIComponent(username)}/${encodeURIComponent(item.name)}/languages`;
-        const lRes = await safeFetch(langUrl, { headers: apiHeaders, signal }, fetchImpl);
-        if (lRes.ok) {
-          repoLangs = (await lRes.json()) || {};
-          for (const [k, v] of Object.entries(repoLangs)) {
-            languageBytes[k] = (languageBytes[k] || 0) + Number(v || 0);
-          }
-        }
-      } catch (err) {
-        if (err?.name === "AbortError") throw err;
-      }
-    }
 
     return {
       name: item.name,
@@ -641,24 +474,18 @@ export async function fetchProfileData(username, options = {}) {
       readme,
       files: tree.files,
       manifests,
-      languages: token ? repoLangs : null,
+      languages: null,
     };
   });
-
-  let searchCounts = null;
-  let graphqlStats = null;
-  if (token) {
-    graphqlStats = await fetchGraphqlStats(username, apiHeaders, fetchImpl, signal);
-  }
 
   onProgress?.("readmes", "done", { count: repos.length });
 
   return {
     repos,
-    user: userRes.user,
-    searchCounts,
-    graphqlStats,
-    languageBytes: token ? languageBytes : null,
+    user: listing.user,
+    searchCounts: null,
+    graphqlStats: null,
+    languageBytes: null,
     rateLimit,
   };
 }
