@@ -2,7 +2,7 @@
 export default {
   "how.steps.title": "From profile to walkable world",
   "how.step1.title": "Pick a profile",
-  "how.step1.body": "Start with a built-in sample, type any public GitHub username, add a temporary read-only token in memory, or drop an exported atlas-input.json file.",
+  "how.step1.body": "Start with a sample, type a public GitHub username, paste a short-lived read-only token, or drop a swarm.json file.",
   "how.step2.title": "Group what belongs together",
   "how.step2.body": "Atlas reads repository names, descriptions, README intros, file lists, and dependency files to gather related projects into neighborhoods you can explore.",
   "how.step3.title": "Step inside three worlds",

@@ -17,7 +17,7 @@ import { LoaderController } from "./ui/loader.js";
 import { OverlayController } from "./ui/overlay.js";
 import { ReadingPanel } from "./ui/reading-panel.js";
 import { TourCaption, buildTourSteps, createTour } from "./ui/tour.js";
-import { WORLD_IDS, validateWorldModule } from "./worlds/contract.js";
+import { WORLD_IDS, sendAnswersToWorld, validateWorldModule } from "./worlds/contract.js";
 import {
   addJournalEntry,
   applyOverrides,
@@ -259,6 +259,7 @@ export async function startAtlasApp(doc) {
       source: appState.source,
       rateLimit: appState.rateLimit,
       selectedRepo: appState.selectedRepo,
+      answers: currentAnswers(),
       ...activity,
     });
     if (reading.isOpen()) reading.setAnswers(currentAnswers());
@@ -409,6 +410,7 @@ export async function startAtlasApp(doc) {
     activeWorldMod = worldMod;
     activeWorldMod.init(atlas, seedInt, activeKit);
     activeWorldMod.updateQuality?.(appState.quality);
+    if (atlas === appState.atlas) sendAnswersToWorld(activeWorldMod, currentAnswers());
     appState.world = safeId;
     return true;
   }

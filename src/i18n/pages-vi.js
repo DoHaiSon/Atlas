@@ -2,7 +2,7 @@
 export default {
   "how.steps.title": "Từ hồ sơ GitHub thành thế giới để dạo chơi",
   "how.step1.title": "Chọn một hồ sơ",
-  "how.step1.body": "Mở nhanh hồ sơ mẫu có sẵn, nhập tên người dùng GitHub công khai, dùng token chỉ đọc lưu tạm trong bộ nhớ, hoặc thả tệp atlas-input.json đã xuất.",
+  "how.step1.body": "Mở hồ sơ mẫu, nhập tên người dùng GitHub công khai, dán token chỉ đọc ngắn hạn, hoặc thả tệp swarm.json.",
   "how.step2.title": "Gom những dự án gần nhau",
   "how.step2.body": "Atlas đọc tên kho mã, mô tả, phần mở đầu README, danh sách tệp và tệp thư viện để gom các dự án cùng chủ đề thành từng khu vực dễ khám phá.",
   "how.step3.title": "Bước vào ba thế giới",

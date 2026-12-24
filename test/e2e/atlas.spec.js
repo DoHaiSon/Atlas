@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 
 test.describe("Atlas core product e2e", () => {
   test("loads a rendered 3D world on / quickly with no hero, no bullets, and no ML jargon", async ({ page }) => {
@@ -112,26 +113,15 @@ test.describe("Atlas core product e2e", () => {
     const loadDrawer = page.locator('section.drawer[role="complementary"]');
     await expect(loadDrawer).toBeVisible();
 
-    const samplePayload = JSON.stringify({
-      username: "offline-tester",
-      repos: [
-        { name: "alpha-cli", description: "CLI utility", readme: "Command line tool usage", files: ["bin/alpha"], manifests: {} },
-        { name: "beta-web", description: "Web dashboard", readme: "Interactive web app", files: ["index.html"], manifests: {} },
-        { name: "gamma-ml", description: "Neural model", readme: "PyTorch training pipeline", files: [], manifests: {} },
-      ],
-    });
-
-    await loadDrawer.locator('input[type="file"]').setInputFiles({
-      name: "atlas-input.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(samplePayload, "utf8"),
-    });
+    await loadDrawer.locator('input[type="file"]').setInputFiles(
+      fileURLToPath(new URL("../fixtures/swarm-single.json", import.meta.url)),
+    );
     const submitBtn = loadDrawer.locator('form.drawer-form button[type="submit"]');
     await expect(submitBtn).toBeEnabled();
     await submitBtn.click();
 
     await page.waitForFunction(
-      () => window.__atlasDebug?.getState()?.profile === "offline-tester" && window.__atlasDebug?.getState()?.activeWorldLoaded,
+      () => window.__atlasDebug?.getState()?.profile === "tester" && window.__atlasDebug?.getState()?.activeWorldLoaded,
       { timeout: 15_000 },
     );
   });

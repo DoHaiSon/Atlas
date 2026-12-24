@@ -13,6 +13,7 @@ import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i
 import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
 import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
 import { WORLD_IDS, QUALITY_TIERS } from "../worlds/contract.js";
+import { areaNameOf } from "../worlds/kit/answer-hints.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SAMPLE_PROFILES = ["DoHaiSon", "karpathy", "simonw", "BurntSushi"];
@@ -1203,10 +1204,11 @@ export function OverlayController(root, callbacks = {}) {
         repoCard.appendChild(repoTitle);
 
         const badgeRow = el("div", "badge-row");
-        if (cluster) {
+        const areaName = areaNameOf(state.answers, node.repoName);
+        if (areaName || cluster) {
           const gBadge = el("span", "badge");
           gBadge.dataset.tone = "accent";
-          bind(gBadge, "read.group_label", { name: clusterLabel(cluster) });
+          bind(gBadge, "read.area_label", { name: areaName || clusterLabel(cluster) });
           badgeRow.appendChild(gBadge);
         }
         if (node.typeLabel) {
@@ -1232,17 +1234,6 @@ export function OverlayController(root, callbacks = {}) {
         if (node.description) {
           repoCard.appendChild(el("p", "evidence-desc", node.description));
         }
-
-        const confPct = toPct(cluster?.confidence ?? node.typeConfidence ?? 0);
-        const meterWrap = el("div", "meter-wrap");
-        const meterLabel = el("span", "meter-label");
-        bind(meterLabel, "read.confidence", { pct: confPct });
-        const meter = el("progress", "confidence-meter");
-        meter.max = 100;
-        meter.value = confPct;
-        bind(meter, "read.confidence", { pct: confPct }, "aria-label");
-        meterWrap.append(meterLabel, meter);
-        repoCard.appendChild(meterWrap);
 
         if (Array.isArray(node.typeEvidence) && node.typeEvidence.length > 0) {
           const h = el("h4", "mini-heading");

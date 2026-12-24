@@ -1,7 +1,8 @@
 /**
  * Guided tour: steps through the five answers, one caption each, and moves
  * focus in the current world through the world module's own methods
- * (focusRepo, highlightFollowPath). Stops on Esc or any other input.
+ * (focusArea, highlightRepo, highlightFollowPath; focusRepo when the newer
+ * ones are missing). Stops on Esc or any other input.
  * With reduced motion the camera stays put; only the highlight changes.
  */
 import { t } from "../i18n/index.js";
@@ -37,7 +38,8 @@ function joinNames(names) {
  * Returns
  * -------
  * steps
- *     { id, caption, focus: repo name or null, repos: repo names to highlight }[].
+ *     { id, caption, focus: repo name or null, areaId: area to show or null,
+ *       repos: repo names to highlight }[].
  */
 export function buildTourSteps(answers) {
   const areas = answers.areas.slice(0, 3);
@@ -70,12 +72,14 @@ export function buildTourSteps(answers) {
         ? t("tour.areas", { areas: joinNames(areas.map((a) => a.name)) })
         : t("tour.areas_none"),
       focus: areaRepos[0] ?? null,
+      areaId: areas[0]?.id ?? null,
       repos: areaRepos,
     },
     {
       id: "start",
       caption: first ? t("tour.start", { repo: first.repo }) : t("rp.start.none"),
       focus: first?.repo ?? null,
+      areaId: null,
       repos: picks.map((p) => p.repo),
     },
     {
@@ -84,21 +88,53 @@ export function buildTourSteps(answers) {
         ? t("tour.active", { n: active.length, repo: active[0].repo })
         : t("rp.active.none"),
       focus: active[0]?.repo ?? null,
+      areaId: null,
       repos: activeRepos,
     },
     {
       id: "stack",
       caption: topLangs.length ? t("tour.stack", { langs: joinNames(topLangs.map((l) => l.name)) }) : t("rp.stack.none"),
       focus: langRepos[0] ?? null,
+      areaId: null,
       repos: langRepos,
     },
     {
       id: "tidy",
       caption: tidyRepos.length ? t("tour.tidy", { n: tidyRepos.length }) : t("rp.tidy.none"),
       focus: tidyRepos[0] ?? null,
+      areaId: null,
       repos: tidyRepos.slice(0, 5),
     },
   ];
+}
+
+/**
+ * Point the world at one tour step: the area when the world can show areas,
+ * otherwise the step's repo. Uses the newer contract methods when present and
+ * falls back to focusRepo.
+ *
+ * Parameters
+ * ----------
+ * mod
+ *     Active world module.
+ * step
+ *     Tour step from buildTourSteps.
+ * moveCamera
+ *     False with reduced motion: highlight only, the camera stays put.
+ */
+export function moveFocus(mod, step, moveCamera) {
+  const hasArea = step.areaId !== null && step.areaId !== undefined;
+  if (moveCamera && hasArea && typeof mod.focusArea === "function") {
+    mod.focusArea(step.areaId);
+    if (step.focus) mod.highlightRepo?.(step.focus, { moveCamera: false });
+    return;
+  }
+  if (!step.focus) return;
+  if (typeof mod.highlightRepo === "function") {
+    mod.highlightRepo(step.focus, { moveCamera });
+  } else if (moveCamera) {
+    mod.focusRepo?.(step.focus);
+  }
 }
 
 /**
@@ -108,7 +144,7 @@ export function buildTourSteps(answers) {
  * ----------
  * options
  *     steps: from buildTourSteps.
- *     world: () => active world module or null (focusRepo, highlightFollowPath are optional).
+ *     world: () => active world module or null (all its focus methods are optional).
  *     reducedMotion: true to skip camera moves.
  *     onStep(step, index, total): called when a step starts.
  *     onEnd(reason): called once with "done", "esc", "input" or "stop".
@@ -171,7 +207,7 @@ export function createTour(options) {
     const mod = world();
     if (mod) {
       try {
-        if (!reducedMotion && step.focus) mod.focusRepo?.(step.focus);
+        moveFocus(mod, step, !reducedMotion);
         mod.highlightFollowPath?.(step.repos);
       } catch {
         // A world mid-switch may refuse; the caption still shows

@@ -107,7 +107,7 @@ describe("translations", () => {
       "nav.atlas", "nav.how", "nav.about", "theme.button",
       "footer.source", "footer.disclaimer", "footer.top",
       "overview.title", "overview.heading", "overview.summary",
-      "clusters.title", "clusters.confidence", "clusters.coverage",
+      "clusters.title", "clusters.coverage",
       "how.steps.title", "about.links.title",
     ]) {
       expect(t(key), key).not.toBe(key);
