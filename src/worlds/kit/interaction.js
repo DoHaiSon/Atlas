@@ -41,6 +41,7 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
   let down = null;
   let flight = null;
   let pointerScreen = null;
+  let domOff = [];
 
   const world = () => (typeof getWorld === "function" ? getWorld() : null);
 
@@ -58,6 +59,38 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
     items = list.filter((p) => p && p.id && p.object3D);
     model.state.focusIndex = -1;
     model.state.hoverId = null;
+    bindElements();
+  }
+
+  /**
+   * Make DOM labels (CSS2D) of pickables clickable, since rays miss them.
+   */
+  function bindElements() {
+    for (const off of domOff) off();
+    domOff = [];
+    for (const item of items) {
+      const node = item.element;
+      if (!node || typeof node.addEventListener !== "function") continue;
+      node.style.pointerEvents = "auto";
+      node.style.cursor = "pointer";
+      const onClick = (e) => {
+        e.stopPropagation();
+        model.select(item.id);
+      };
+      const onEnter = (e) => {
+        pointerScreen = { x: e.clientX, y: e.clientY };
+        model.hover(item.id);
+      };
+      const onLeave = () => model.hover(null);
+      node.addEventListener("click", onClick);
+      node.addEventListener("pointerenter", onEnter);
+      node.addEventListener("pointerleave", onLeave);
+      domOff.push(() => {
+        node.removeEventListener("click", onClick);
+        node.removeEventListener("pointerenter", onEnter);
+        node.removeEventListener("pointerleave", onLeave);
+      });
+    }
   }
 
   /**
@@ -263,6 +296,8 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
     canvas?.removeEventListener("pointermove", onPointerMove);
     canvas?.removeEventListener("pointerleave", onPointerLeave);
     doc?.removeEventListener?.("keydown", onKeyDown);
+    for (const off of domOff) off();
+    domOff = [];
     items = [];
   }
 

@@ -18,8 +18,10 @@ import { createInteraction } from "./interaction.js";
  * Returns
  * -------
  * kit
- *     WorldKit object exposing renderer, createCharacterController, builders,
- *     verbs, selectRepo, hoverRepo, notifyHintUsed, and dispose.
+ *     WorldKit object exposing renderer, createInteraction,
+ *     createCharacterController, builders, verbs, selectRepo (name, meta with
+ *     optional related list for the card), hoverRepo, regroupRepo,
+ *     notifyHintUsed, and dispose.
  */
 export function createWorldKit(container, callbacks = {}) {
   const renderer = new SharedRenderer(container, callbacks.rendererOptions ?? {});
@@ -71,6 +73,20 @@ export function createWorldKit(container, callbacks = {}) {
   };
 
   /**
+   * Move a repo to another group (drag to regroup), saved locally per profile.
+   *
+   * Parameters
+   * ----------
+   * repoName
+   *     Repository name.
+   * clusterId
+   *     Target cluster id.
+   */
+  const regroupRepo = (repoName, clusterId) => {
+    callbacks.onRegroupRepo?.(repoName, clusterId);
+  };
+
+  /**
    * Notify the host UI that a control hint was triggered by user input.
    *
    * Parameters
@@ -114,6 +130,7 @@ export function createWorldKit(container, callbacks = {}) {
     verbs,
     selectRepo,
     hoverRepo,
+    regroupRepo,
     notifyHintUsed,
     dispose,
   };

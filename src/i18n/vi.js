@@ -52,6 +52,7 @@ export default {
   "card.homepage": "Trang chủ",
   "card.best": "Nổi bật: {name}",
   "card.details": "Chi tiết",
+  "card.related": "Liên quan",
   "action.list_view": "Danh sách",
   "action.reset": "Đặt lại",
   "action.close": "Đóng",

@@ -340,9 +340,14 @@ export async function startAtlasApp(doc) {
     const { createWorldKit } = await import("./worlds/kit/index.js");
     kit = createWorldKit(stageEl, {
       // Worlds that still pick on their own report clicks and hovers here.
-      onSelectRepo: (repoName) => {
+      onSelectRepo: (repoName, meta) => {
         if (!repoName) return;
-        showItem({ id: repoName, kind: "repo" });
+        showItem({ id: repoName, kind: "repo" }, meta);
+      },
+      onRegroupRepo: (repoName, clusterId) => {
+        if (!repoName || clusterId === undefined || clusterId === null) return;
+        moveRepoToCluster(appState.profile, repoName, clusterId);
+        void refreshOverridesAndRemount();
       },
       onHoverRepo: (repoName) => {
         hoverItem(repoName ? { id: repoName, kind: "repo" } : null, lastPointer);
@@ -354,7 +359,12 @@ export async function startAtlasApp(doc) {
     interaction = kit.createInteraction({
       getWorld: () => activeWorldMod,
       onHover: (item, point) => hoverItem(item, point),
-      onSelect: (item) => showItem(item),
+      onSelect: (item) => {
+        // The world may already have opened it with details (kit.selectRepo).
+        const open = card.current();
+        if (open && open.id === item.id && open.kind === item.kind) return;
+        showItem(item);
+      },
       onClose: () => closeItem(),
       doc,
     });
@@ -775,6 +785,7 @@ export async function startAtlasApp(doc) {
       card.hide();
       overlay.openRepo(repoName, "read");
     },
+    onPickRelated: (repoName) => openView({ repo: repoName }),
     onClose: () => {
       interaction?.close();
       closeItem();
@@ -812,14 +823,16 @@ export async function startAtlasApp(doc) {
    * ----------
    * item
    *     { id, kind }.
+   * meta
+   *     Optional world details; meta.related lists related repos for the card.
    *
    * Returns
    * -------
    * shown
    *     True when the item is known.
    */
-  function showItem(item) {
-    const data = cardData(item, appState.atlas, currentAnswers());
+  function showItem(item, meta = null) {
+    const data = cardData(item, appState.atlas, currentAnswers(), meta);
     if (!data) return false;
     reading.close();
     overlay.closePanel();

@@ -45,6 +45,32 @@ describe("item card data", () => {
   });
 });
 
+describe("related repos on the card", () => {
+  it("keeps up to five known repos with their first reason and opens one on click", () => {
+    const names = atlas.nodes.map((n) => n.repoName);
+    const self = names[0];
+    const related = [
+      { repo: self, reasons: ["self"] },
+      { repo: "not-a-repo", reasons: ["x"] },
+      ...names.slice(1, 8).map((repo, i) => ({ repo, reasons: [`reason ${i}`, "more"] })),
+    ];
+    const data = cardData({ id: self, kind: "repo" }, atlas, answers, { related });
+    expect(data.related).toHaveLength(5);
+    expect(data.related[0]).toEqual({ repo: names[1], reason: "reason 0" });
+    expect(cardData({ id: self, kind: "repo" }, atlas, answers).related).toEqual([]);
+
+    const host = document.createElement("div");
+    const onPickRelated = vi.fn();
+    const card = RepoCard(host, { onPickRelated });
+    card.show(data);
+    const buttons = host.querySelectorAll(".item-card-rel");
+    expect(buttons).toHaveLength(5);
+    expect(buttons[0].textContent).toBe(`${names[1]}: reason 0`);
+    buttons[1].click();
+    expect(onPickRelated).toHaveBeenCalledWith(names[2]);
+  });
+});
+
 describe("item card and tooltip", () => {
   it("renders, opens details and closes", () => {
     const host = document.createElement("div");
