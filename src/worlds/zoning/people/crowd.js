@@ -4,17 +4,17 @@
  * walk cycle. A district shows people only in the years it stands.
  */
 import * as THREE from "three";
-import { buildFigureGeometry, createFigureMesh, patchFigureMaterial, walkAngles } from "./figure.js";
+import { createFigureMesh, figureGeometry, patchFigureMaterial, walkAngles } from "./figure.js";
 
 /** Most residents in the city, whatever its size. */
 export const MAX_RESIDENTS = 36;
 /** Height of a resident next to a door about 0.5 tall. */
 export const RESIDENT_HEIGHT = 0.52;
 
-const SKINS = ["#f1c7a4", "#e3b08a", "#c98e66", "#a46b4a", "#7b4b33", "#f6d8c2"];
-const HAIRS = ["#1d1815", "#3a281d", "#6a462b", "#a77a4c", "#d9c08c", "#8e8b86"];
-const TOPS = ["#e11d48", "#2563eb", "#f8fafc", "#d97706", "#059669", "#7c3aed", "#334155", "#f59e0b", "#0ea5e9", "#9f1239"];
-const BOTTOMS = ["#34507a", "#2b2f36", "#5b4a3c", "#7a7f88", "#c9b79c", "#1e3a5f"];
+export const SKINS = ["#f1c7a4", "#e3b08a", "#c98e66", "#a46b4a", "#7b4b33", "#f6d8c2"];
+export const HAIRS = ["#1d1815", "#3a281d", "#6a462b", "#a77a4c", "#d9c08c", "#8e8b86"];
+export const TOPS = ["#e11d48", "#2563eb", "#f8fafc", "#d97706", "#059669", "#7c3aed", "#334155", "#f59e0b", "#0ea5e9", "#9f1239"];
+export const BOTTOMS = ["#34507a", "#2b2f36", "#5b4a3c", "#7a7f88", "#c9b79c", "#1e3a5f"];
 
 /**
  * Plan the residents of each district.
@@ -126,9 +126,7 @@ export function createResidents(districts, rng) {
   const meshes = [false, true].map((dress) => {
     const list = walkers.filter((w) => w.dress === dress);
     if (list.length === 0) return null;
-    const geometry = buildFigureGeometry({ dress });
-    const mesh = createFigureMesh(geometry, list.length, material);
-    geometry.dispose();
+    const mesh = createFigureMesh(figureGeometry({ dress }), list.length, material);
     list.forEach((w, i) => {
       w.mesh = mesh;
       w.slot = i;
@@ -190,9 +188,7 @@ export function createResidents(districts, rng) {
       districtStates = states ?? null;
       sync();
     },
-    dispose() {
-      for (const mesh of meshes) mesh.geometry.dispose();
-      material.dispose();
-    },
+    // Scene clean-up disposes the meshes and retires the material for reuse.
+    dispose() {},
   };
 }

@@ -5,7 +5,7 @@
  * them as before; sync() copies their angles into the figure each frame.
  */
 import * as THREE from "three";
-import { buildFigureGeometry, createFigureMesh, patchFigureMaterial } from "./figure.js";
+import { createFigureMesh, figureDepthMaterial, figureGeometry, patchFigureMaterial } from "./figure.js";
 
 /** Same height as the kit avatar, so the camera and scooter still fit. */
 export const SURVEYOR_HEIGHT = 1.7;
@@ -18,15 +18,15 @@ export const SURVEYOR_HEIGHT = 1.7;
  * group
  *     THREE.Group facing +z, grounded at y = 0, with userData { builder,
  *     costume, parts: { leftLeg, rightLeg, leftArm, rightArm, head },
- *     sync(), dispose() }.
+ *     sync() }. Scene clean-up disposes the mesh; the shared shadow material
+ *     stays for the next mount.
  */
 export function buildSurveyor() {
   const group = new THREE.Group();
   group.name = "character-planner";
-  const geometry = buildFigureGeometry({ hardHat: true, clipboard: true, vest: true });
+  const geometry = figureGeometry({ hardHat: true, clipboard: true, vest: true });
   const material = patchFigureMaterial(new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 }));
   const mesh = createFigureMesh(geometry, 1, material);
-  geometry.dispose();
   mesh.name = "planner-figure";
   mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(SURVEYOR_HEIGHT, SURVEYOR_HEIGHT, SURVEYOR_HEIGHT));
   const { attrs } = mesh.userData;
@@ -36,8 +36,7 @@ export function buildSurveyor() {
     attrs[key].setXYZ(0, c.r, c.g, c.b);
   }
   mesh.castShadow = true;
-  const depth = patchFigureMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
-  mesh.customDepthMaterial = depth;
+  mesh.customDepthMaterial = figureDepthMaterial();
   group.add(mesh);
 
   const parts = {};
@@ -53,9 +52,6 @@ export function buildSurveyor() {
     sync() {
       attrs.limbs.setXYZW(0, parts.leftLeg.rotation.x, parts.rightLeg.rotation.x, parts.leftArm.rotation.x, parts.rightArm.rotation.x);
       attrs.limbs.needsUpdate = true;
-    },
-    dispose() {
-      depth.dispose();
     },
   };
   return group;
