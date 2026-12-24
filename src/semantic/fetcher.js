@@ -471,6 +471,7 @@ export async function fetchProfileData(username, options = {}) {
       createdAt: item.created_at,
       pushedAt: item.pushed_at,
       htmlUrl: item.html_url,
+      homepage: item.homepage || null,
       readme,
       files: tree.files,
       manifests,

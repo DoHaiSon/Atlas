@@ -81,6 +81,7 @@ export function validateExportJson(data) {
     openIssuesCount: Number(r.open_issues_count || 0),
     license: typeof r.license === "string" ? r.license : null,
     htmlUrl: typeof r.html_url === "string" ? r.html_url : `https://github.com/${data.username.trim()}/${r.name.trim()}`,
+    homepage: typeof r.homepage === "string" && r.homepage ? r.homepage : null,
     readme: typeof r.readme === "string" ? r.readme : "",
     files: Array.isArray(r.files) ? r.files.filter((f) => typeof f === "string") : [],
     manifests: r.manifests && typeof r.manifests === "object" && !Array.isArray(r.manifests) ? r.manifests : {},

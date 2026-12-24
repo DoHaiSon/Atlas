@@ -706,6 +706,7 @@ export function buildClusterNodes(
       dependencies: doc.dependencies,
       agentContributors: doc.agentContributors,
       htmlUrl: doc.htmlUrl,
+      homepage: doc.homepage ?? null,
       pushedAt: doc.pushedAt,
       createdAt: doc.createdAt || "",
     };
