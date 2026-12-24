@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-24T14:36:08.866Z",
+  "measuredAt": "2026-12-24T15:00:40.921Z",
   "metrics": [
     {
       "world": "observatory",
@@ -25,11 +25,11 @@
     },
     {
       "world": "zoning",
-      "loadMs": 262,
-      "drawCalls": 78,
-      "triangles": 24482,
-      "geometries": 47,
-      "textures": 16,
+      "loadMs": 265,
+      "drawCalls": 82,
+      "triangles": 26230,
+      "geometries": 50,
+      "textures": 17,
       "tier": "medium",
       "repoCount": 26,
       "clusterCount": 3
