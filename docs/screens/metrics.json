@@ -1,9 +1,9 @@
 {
-  "measuredAt": "2026-12-24T16:42:10.402Z",
+  "measuredAt": "2026-12-24T16:45:31.875Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 287,
+      "loadMs": 272,
       "drawCalls": 88,
       "triangles": 58267,
       "geometries": 55,
@@ -22,8 +22,8 @@
         "trains": 1,
         "trainPasses": 0,
         "buses": 2,
-        "boats": 10,
-        "flocks": 4,
+        "boats": 9,
+        "flocks": 3,
         "chimneys": 9,
         "villageWindows": 41,
         "lamps": 31,
