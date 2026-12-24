@@ -1768,6 +1768,24 @@ a { color: var(--accent); }
 .item-card-title { margin: 0; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
 .item-card-close { flex: none; width: 32px; height: 32px; margin: -4px -6px -4px 0; }
 .item-card-desc { margin: 0; font-size: 0.88rem; line-height: 1.4; color: var(--muted); }
+.item-card-sub { margin: 0; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.item-card-related { margin: -4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.item-card-rel {
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-card-rel:hover, .item-card-rel:focus-visible { text-decoration: underline; }
 .item-card-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.88rem; }
 .item-card-link { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .item-card-more {

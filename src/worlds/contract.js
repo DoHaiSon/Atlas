@@ -16,10 +16,13 @@ const REQUIRED_MODULE_METHODS = Object.freeze(["init", "dispose"]);
  * - pickables(): list of { id, object3D, kind } the kit can pick, kind
  *   "repo" (id = repo name) or "area" (id = Area.id). Optional fields:
  *   instanceId (one instance of an InstancedMesh), position ({ x, y, z } to fly
- *   to), distance (camera distance). Order = keyboard order. With it the kit
+ *   to), distance (camera distance), element (a CSS2D label's DOM node, made
+ *   clickable by the kit since rays miss DOM labels). Order = keyboard order. With it the kit
  *   handles hover tooltip, click, fly-to, arrows, Enter and Esc
  *   (kit/interaction.js); the world should then drop its own picking.
- * - onSelect(id): the kit opened an item (highlight it, show relations).
+ * - onSelect(id): the kit opened an item (highlight it, show relations). To
+ *   list related repos on the card, call kit.selectRepo(name, { related }).
+ * - kit.regroupRepo(name, clusterId): drag to regroup, saved per profile.
  * - onHover(id | null): pointer or keyboard focus moved to an item, or off.
  * - focusRepo(name), highlightFollowPath(names), setSearchFilter(query),
  *   updateQuality(tier), getStats(): older optional methods, unchanged.

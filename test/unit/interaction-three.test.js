@@ -40,6 +40,27 @@ function setup({ reducedMotion = false } = {}) {
 }
 
 describe("kit interaction with three.js", () => {
+  it("makes DOM labels clickable and clears their listeners on refresh", () => {
+    const { ix, world, onSelect } = setup();
+    const label = document.createElement("div");
+    const anchor = new THREE.Object3D();
+    anchor.position.set(3, 0, 0);
+    anchor.updateMatrixWorld();
+    world.pickables = () => [{ id: "area1", kind: "area", object3D: anchor, element: label }];
+    ix.refresh();
+    expect(label.style.pointerEvents).toBe("auto");
+    label.dispatchEvent(new MouseEvent("pointerenter", { bubbles: true }));
+    expect(world.onHover).toHaveBeenCalledWith("area1");
+    label.click();
+    expect(onSelect.mock.calls.at(-1)[0].id).toBe("area1");
+    world.pickables = () => [];
+    ix.refresh();
+    const count = onSelect.mock.calls.length;
+    label.click();
+    expect(onSelect.mock.calls.length).toBe(count);
+    ix.dispose();
+  });
+
   it("hovers and clicks an object under the pointer and flies the camera to it", () => {
     const { ix, world, onHover, onSelect, fire, hooks, renderer } = setup();
     renderer.controls.target.set(10, 0, 0);

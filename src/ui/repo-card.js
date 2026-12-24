@@ -8,6 +8,7 @@ import { bind, onLangChange } from "../i18n/index.js";
 import { buildRepoHints } from "../worlds/kit/answer-hints.js";
 
 const TIP_CHARS = 90;
+const MAX_RELATED = 5;
 
 /**
  * Shorten text to one line.
@@ -59,14 +60,18 @@ function safeUrl(href) {
  *     Loaded AtlasData.
  * answers
  *     buildAnswers() result, or null.
+ * meta
+ *     Optional details from the world; meta.related is
+ *     [{ repo, reasons: [plain text] }] in order of closeness.
  *
  * Returns
  * -------
  * data
- *     { kind, id, title, area, activity, startHere, description, count, links },
- *     or null when the item is unknown.
+ *     { kind, id, title, area, activity, startHere, description, count, links,
+ *     related }, or null when the item is unknown. related is up to five
+ *     { repo, reason } for repos in this profile.
  */
-export function cardData(item, atlas, answers) {
+export function cardData(item, atlas, answers, meta = null) {
   if (!item?.id) return null;
   if (item.kind === "area") {
     const area = (answers?.areas || []).find((a) => a.id === item.id);
@@ -83,6 +88,7 @@ export function cardData(item, atlas, answers) {
       description: area.summary || "",
       count: area.repoCount ?? area.repos?.length ?? 0,
       links: bestUrl ? [{ key: "card.best", href: bestUrl, label: best }] : [],
+      related: [],
     };
   }
   const node = (atlas?.nodes || []).find((n) => n.repoName === item.id);
@@ -103,7 +109,39 @@ export function cardData(item, atlas, answers) {
     description: oneLine(node.description, 160),
     count: null,
     links,
+    related: relatedOf(meta, atlas, item.id),
   };
+}
+
+/**
+ * Related repos the world passed, limited to known repos of this profile.
+ *
+ * Parameters
+ * ----------
+ * meta
+ *     World details or null.
+ * atlas
+ *     Loaded AtlasData.
+ * self
+ *     The opened repo's name, left out of the list.
+ *
+ * Returns
+ * -------
+ * related
+ *     Up to five { repo, reason }.
+ */
+function relatedOf(meta, atlas, self) {
+  if (!Array.isArray(meta?.related)) return [];
+  const names = new Set((atlas?.nodes || []).map((n) => n.repoName));
+  const out = [];
+  for (const rel of meta.related) {
+    const repo = typeof rel?.repo === "string" ? rel.repo : null;
+    if (!repo || repo === self || !names.has(repo) || out.some((r) => r.repo === repo)) continue;
+    const reason = Array.isArray(rel.reasons) && typeof rel.reasons[0] === "string" ? oneLine(rel.reasons[0], 60) : "";
+    out.push({ repo, reason });
+    if (out.length >= MAX_RELATED) break;
+  }
+  return out;
 }
 
 /**
@@ -183,14 +221,14 @@ function closeIcon() {
  * host
  *     Container element.
  * callbacks
- *     { onDetails(repoName), onClose() }.
+ *     { onDetails(repoName), onPickRelated(repoName), onClose() }.
  *
  * Returns
  * -------
  * card
  *     { show(data), hide(), isOpen(), element }.
  */
-export function RepoCard(host, { onDetails, onClose } = {}) {
+export function RepoCard(host, { onDetails, onPickRelated, onClose } = {}) {
   const card = el("section", "item-card glass");
   card.setAttribute("role", "region");
   card.setAttribute("aria-live", "polite");
@@ -230,6 +268,21 @@ export function RepoCard(host, { onDetails, onClose } = {}) {
     if (badges.childElementCount) card.appendChild(badges);
 
     if (d.description) card.appendChild(el("p", "item-card-desc", d.description));
+
+    if (d.related?.length) {
+      const head2 = el("p", "item-card-sub");
+      bind(head2, "card.related");
+      const list = el("ul", "item-card-related");
+      for (const rel of d.related) {
+        const li = el("li");
+        const btn = el("button", "item-card-rel", rel.reason ? `${rel.repo}: ${rel.reason}` : rel.repo);
+        btn.type = "button";
+        btn.addEventListener("click", () => onPickRelated?.(rel.repo));
+        li.appendChild(btn);
+        list.appendChild(li);
+      }
+      card.append(head2, list);
+    }
 
     const actions = el("div", "item-card-links");
     for (const link of d.links) {

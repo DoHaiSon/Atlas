@@ -10,6 +10,7 @@ import {
 } from "../../src/worlds/kit/interaction-model.js";
 import { REDUCED_MOTION_SCALE, SharedRenderer, motionDt } from "../../src/worlds/kit/renderer.js";
 import { OPTIONAL_MODULE_METHODS } from "../../src/worlds/contract.js";
+import { createWorldKit } from "../../src/worlds/kit/index.js";
 
 const ITEMS = [
   { id: "a", kind: "area" },
@@ -152,6 +153,19 @@ describe("reduced motion", () => {
     expect(r.frameHooks.size).toBe(2);
     remove();
     expect(r.frameHooks.size).toBe(1);
+  });
+});
+
+describe("kit hooks", () => {
+  it("passes drag-to-regroup and selection details to the page", () => {
+    const onRegroupRepo = vi.fn();
+    const onSelectRepo = vi.fn();
+    const kit = createWorldKit(null, { onRegroupRepo, onSelectRepo });
+    kit.regroupRepo("cfp", 2);
+    expect(onRegroupRepo).toHaveBeenCalledWith("cfp", 2);
+    kit.selectRepo("cfp", { related: [{ repo: "filedrop", reasons: ["Shared topics"] }] });
+    expect(onSelectRepo.mock.calls[0][1].related[0].repo).toBe("filedrop");
+    kit.dispose();
   });
 });
 

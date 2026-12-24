@@ -52,6 +52,7 @@ export default {
   "card.homepage": "Homepage",
   "card.best": "Best known: {name}",
   "card.details": "Details",
+  "card.related": "Related",
   "action.list_view": "List view",
   "action.reset": "Reset",
   "action.close": "Close",
