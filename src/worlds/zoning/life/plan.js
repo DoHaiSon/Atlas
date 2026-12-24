@@ -3,6 +3,7 @@
  * rail lines between related districts and their train timetable, buses,
  * and which repos get fireworks in a year.
  */
+import { tierForCount } from "../scale/tier.js";
 
 /** Seconds for one full day and night. */
 export const DAY_SECONDS = 240;
@@ -331,7 +332,8 @@ export function lifeBudget(repoCount) {
   const n = Math.max(0, Number(repoCount) || 0);
   const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
   return {
-    trains: n < 6 ? 0 : clampInt(n / 12, 1, 3),
+    // No railway for a hamlet or village (scale/tier.js); their roads and buses do.
+    trains: ["hamlet", "village"].includes(tierForCount(n).id) ? 0 : clampInt(n / 12, 1, 3),
     buses: n < 4 ? 0 : clampInt(n / 10, 1, 4),
     boats: clampInt(n / 3, 2, 10),
     flocks: clampInt(n / 8, 1, 4),
