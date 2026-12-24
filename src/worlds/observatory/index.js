@@ -2040,6 +2040,14 @@ export function init(atlas, seed, kit) {
     OBSERVATORY_STYLE.keyLightIntensity,
   );
   keyLight.position.set(16, 28, 18);
+  // Fit the shadow box to the deck (radius ~19) instead of the 10 m default with no bias.
+  keyLight.shadow.camera.near = 6;
+  keyLight.shadow.camera.far = 70;
+  keyLight.shadow.camera.left = -21;
+  keyLight.shadow.camera.right = 21;
+  keyLight.shadow.camera.top = 21;
+  keyLight.shadow.camera.bottom = -21;
+  keyLight.shadow.bias = -0.0005;
   renderer.registerShadowLight(keyLight);
   renderer.scene.add(keyLight);
 

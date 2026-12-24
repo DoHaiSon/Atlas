@@ -2498,6 +2498,8 @@ function buildAmbientVehicles(network, rng) {
   const cabins = new THREE.InstancedMesh(cabinGeo, cabinMat, agents.length);
   const chassis = new THREE.InstancedMesh(wheelGeo, wheelMat, agents.length);
   bodies.castShadow = true;
+  // Cars move every frame; a bounds check from the first frame would hide them at the screen edge.
+  for (const mesh of [bodies, cabins, chassis]) mesh.frustumCulled = false;
 
   agents.forEach((a, i) => {
     REUSABLE_COLOR.set(a.color);
@@ -2632,6 +2634,8 @@ function buildAmbientPedestrians(districts, rng) {
 
   const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, walkers.length);
   const heads = new THREE.InstancedMesh(headGeo, headMat, walkers.length);
+  torsos.frustumCulled = false;
+  heads.frustumCulled = false;
   walkers.forEach((w, i) => {
     REUSABLE_COLOR.set(w.color);
     torsos.setColorAt(i, REUSABLE_COLOR);
@@ -3427,6 +3431,10 @@ function mount(sourceAtlas, seed, kit, answers) {
         vertexColors: true,
         roughness: 0.34,
         metalness: 0.12,
+        // Lane marks and crosswalks lie a few millimetres over curbs and pads: pull them forward.
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
       }),
     );
     mesh.receiveShadow = true;

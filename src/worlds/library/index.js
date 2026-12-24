@@ -13,6 +13,10 @@ let lastAnswers = null;
 
 const UNIT_DOWN = new THREE.Vector3(0, -1, 0);
 const BOOK_DEPTH = 0.72;
+/** Spine label offset from the spine centre plane; its face stays in front of every binding band. */
+export const SPINE_LABEL_Z = 0.04;
+/** Lift of every other shelf so overlapping tops at the joints never share a plane. */
+export const SHELF_JOINT_LIFT = 0.006;
 const WALL_HEIGHT = 7.2;
 const ARCH_RISE = 5.4;
 const DESK_HEIGHT = 0.82;
@@ -1276,7 +1280,7 @@ function buildDustMotes(rng, beamAnchors) {
  * bands
  *     Array of local transform descriptors relative to the book base center.
  */
-function buildBindingBands(shape, thickness, height) {
+export function buildBindingBands(shape, thickness, height) {
   const zFront = BOOK_DEPTH / 2 + 0.01;
   const fullW = thickness + 0.018;
   switch (shape) {
@@ -1500,7 +1504,7 @@ function rebuildBookInstances() {
       partObj.position.set(
         torn ? rec.thickness * 0.1 : 0,
         rec.height * (torn ? 0.67 : 0.6),
-        BOOK_DEPTH / 2 + 0.03,
+        BOOK_DEPTH / 2 + SPINE_LABEL_Z,
       );
       partObj.rotation.set(0, 0, torn ? 0.38 : 0);
       partObj.scale.set(rec.thickness * (torn ? 0.5 : 0.72), rec.height * (torn ? 0.07 : 0.16), 0.012);
@@ -2217,7 +2221,8 @@ export function init(atlas, seed, kit) {
     );
     shelf.position.set(
       Math.sin(angle) * layout.arcRadius,
-      0,
+      // Neighbouring shelves overlap at the joints; a few millimetres keep their tops apart.
+      (idx % 2) * SHELF_JOINT_LIFT,
       layout.centerZ - Math.cos(angle) * layout.arcRadius,
     );
     shelf.rotation.y = -angle;

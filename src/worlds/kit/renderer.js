@@ -30,6 +30,37 @@ export function motionDt(dt, reducedMotion) {
 }
 
 /**
+ * Normal bias for a directional light's shadow, from its shadow-map texel size.
+ *
+ * Without it, surfaces at a slant to the light shadow themselves in fine
+ * stripes (shadow acne) that crawl as the camera moves.
+ *
+ * Parameters
+ * ----------
+ * shadowCamera
+ *     Orthographic shadow camera with left, right, top, and bottom.
+ * mapSize
+ *     Shadow map size in texels.
+ * floor
+ *     Smallest normal bias to keep (a world's own value).
+ *
+ * Returns
+ * -------
+ * normalBias
+ *     World-space offset along the surface normal.
+ */
+export function shadowNormalBias(shadowCamera, mapSize, floor = 0) {
+  if (!shadowCamera || !(mapSize > 0)) {
+    return floor;
+  }
+  const span = Math.max(
+    Math.abs((shadowCamera.right ?? 0) - (shadowCamera.left ?? 0)),
+    Math.abs((shadowCamera.top ?? 0) - (shadowCamera.bottom ?? 0)),
+  );
+  return Math.max(floor, span / mapSize);
+}
+
+/**
  * Pick MSAA samples for the post-processing targets.
  *
  * The canvas antialias flag does not reach the post chain, so without samples
@@ -248,7 +279,8 @@ export class SharedRenderer {
     this.camera = new THREE.PerspectiveCamera(
       options.fov ?? 48,
       this.width / Math.max(1, this.height),
-      options.near ?? 0.1,
+      // 0.3 rather than 0.1: three times the depth precision, and the camera never gets that close.
+      options.near ?? 0.3,
       options.far ?? 450,
     );
     this.camera.position.set(0, 12, 22);
@@ -642,10 +674,30 @@ export class SharedRenderer {
   registerShadowLight(light) {
     if (light && light.shadow && !this.shadowLights.includes(light)) {
       this.shadowLights.push(light);
+      light.userData.baseNormalBias ??= light.shadow.normalBias ?? 0;
       const preset = getTierPreset(this.tier);
       light.castShadow = preset.shadows;
-      light.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+      this.applyShadowMapSize(light, preset.shadowMapSize);
     }
+  }
+
+  /**
+   * Set a light's shadow map size and the normal bias that size needs.
+   *
+   * Parameters
+   * ----------
+   * light
+   *     Registered shadow-casting light.
+   * size
+   *     Shadow map size in texels.
+   */
+  applyShadowMapSize(light, size) {
+    light.shadow.mapSize.set(size, size);
+    light.shadow.normalBias = shadowNormalBias(
+      light.shadow.camera,
+      size,
+      light.userData.baseNormalBias ?? 0,
+    );
   }
 
   /**
@@ -691,7 +743,7 @@ export class SharedRenderer {
       for (const light of this.shadowLights) {
         light.castShadow = preset.shadows;
         if (light.shadow) {
-          light.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+          this.applyShadowMapSize(light, preset.shadowMapSize);
           if (light.shadow.map) {
             light.shadow.map.dispose();
             light.shadow.map = null;
