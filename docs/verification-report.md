@@ -56,3 +56,11 @@ Measured against built `dist/` (`DoHaiSon`, `#seed=1a2b3c`, 1280x800 dark, headl
 Notes:
 - Software rendering (SwiftShader) makes raw frame-rate timings slower than hardware GPUs, while geometry/texture counts and 10-switch memory stability (`test/e2e/atlas.spec.js`) are exact WebGL2 numbers.
 - Headless scene verification budgets for each world: Observatory 96–238 draw calls (40k–99k tris), Library 101–153 draw calls (8k–12k tris), Zoning 49–54 draw calls (11k–32k tris).
+
+## E2E after PRs #2-#11 (2026-12-24)
+
+Chrome for Testing 161, headless, SwiftShader, built `dist/`, `DoHaiSon`, `#seed=1a2b3c`.
+
+- `atlas.spec.js`: 7/7 pass. `gallery.spec.js`: 3/3 pass (no overflow, no page errors). `private.spec.js`: pass (Token tab only, no request to other hosts).
+- 1280 dark load to world frame: observatory 277 ms (49 geometries, 20 textures), library 263 ms (92, 26), zoning 267 ms (49, 18).
+- Draw calls and triangles now read 1 and 1: the counter only sees the last post pass.
