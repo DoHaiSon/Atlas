@@ -207,3 +207,42 @@ describe("land growing with the city", () => {
     expect(edge.trees).toBe(plain.trees);
   });
 });
+
+describe("outskirts growing with the city", () => {
+  it("ploughs fields and builds houses nearer the city first, opens the ring road with two districts", async () => {
+    const { tierForCount, planOutskirts } = await import("../../src/worlds/zoning/scale/index.js");
+    const { outskirtsTimes, outskirtsShown, buildOutskirts } = await import("../../src/worlds/zoning/scale/outskirts.js");
+    const plan = planOutskirts(tierForCount(300), { half: 60 }, 70, 7);
+    const times = outskirtsTimes(plan, 70, 7);
+    expect(times.suburbs).toHaveLength(plan.suburbs.length);
+    const near = plan.suburbs.reduce((b, h, i) => (Math.hypot(h.x, h.z) < Math.hypot(plan.suburbs[b].x, plan.suburbs[b].z) ? i : b), 0);
+    const far = plan.suburbs.reduce((b, h, i) => (Math.hypot(h.x, h.z) > Math.hypot(plan.suburbs[b].x, plan.suburbs[b].z) ? i : b), 0);
+    expect(times.suburbs[near]).toBeLessThan(times.suburbs[far]);
+
+    const one = { growth: 0.1, districts: new Map([[0, { exists: true }], [1, { exists: false }]]) };
+    const early = outskirtsShown(times, one);
+    expect(early.ring).toBe(false);
+    expect(early.spokes.some(Boolean)).toBe(false);
+    expect(early.suburbs.filter(Boolean).length).toBeLessThan(plan.suburbs.length);
+    const today = outskirtsShown(times, { growth: 1, districts: new Map([[0, { exists: true }], [1, { exists: true }]]) });
+    expect(today.ring).toBe(true);
+    expect([...today.fields, ...today.spokes, ...today.suburbs].every(Boolean)).toBe(true);
+    expect(outskirtsShown(times, null).ring).toBe(true);
+
+    const group = buildOutskirts(plan, () => 0.5, 70, 7);
+    const mesh = group.getObjectByName("zoning-outskirts-mesh");
+    expect(mesh.geometry.getAttribute("aGrow").count).toBe(mesh.geometry.getAttribute("position").count);
+    group.userData.timeline.applyInfra(one, { snap: true });
+    expect(group.userData.timeline.shown().ring).toBe(false);
+    group.userData.timeline.dispose();
+
+    // Wild trees make way for the ring road, spokes and houses when they are built.
+    const clearAt = group.userData.timeline.clearAt;
+    expect(clearAt(plan.ring.half, 0)).toBe(times.ring);
+    expect(clearAt(0, 0)).toBeNull();
+    const h = plan.suburbs[near];
+    const clearings = cityClearings([{ id: 0, x: 0, z: 0, padWidth: 10, padDepth: 10 }]);
+    clearings.extra = clearAt;
+    expect(wildTreeAt(h.x, h.z, 70, clearings, 7)).toEqual({ ref: 0, t: clearAt(h.x, h.z) });
+  });
+});
