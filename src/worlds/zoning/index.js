@@ -12,9 +12,10 @@ import {
 } from "./answer-look.js";
 import { createDistrictSign, signHalfTan } from "./signs.js";
 import { signFitDistance } from "../kit/framing.js";
-import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
+import { pageIsDark, watchPageTheme } from "../kit/scene-theme.js";
 import { buildRelations, buildTimeline, profileSeed } from "../../semantic/index.js";
 import { createEndlessLand } from "./land/index.js";
+import { createCityLife } from "./life/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 import { MAX_CARS } from "./growth.js";
@@ -2946,6 +2947,7 @@ export function getStats() {
     repoCount: state.nodes.size,
     clusterCount: state.clusterCount,
     land: state.land?.stats() ?? null,
+    life: state.life?.stats() ?? null,
   };
 }
 
@@ -2977,6 +2979,7 @@ export function dispose() {
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
   state.history?.dispose();
+  state.life?.dispose();
   state.land?.dispose();
   state.growth?.dispose();
   state.controller.dispose();
@@ -3500,8 +3503,24 @@ function mount(sourceAtlas, seed, kit, answers) {
     rimColor: ZONING_STYLE.rimColor,
     rimIntensity: ZONING_STYLE.rimIntensity,
   };
+  // Life: day and night, lights, trains, boats, birds, fireworks (life/).
+  const life = createCityLife({
+    scene: renderer.scene,
+    field: land.field,
+    layout,
+    network,
+    relations,
+    timeline,
+    lights: { hemi, sun, rim },
+    dayLook,
+    nightLook: ZONING_STYLE.nightLook,
+    buildingGroup,
+    seed: profileSeed(sourceAtlas),
+    reducedMotion: () => Boolean(renderer.reducedMotion),
+  });
+  state.life = life;
   const applyTheme = (dark) => {
-    applySceneLook(renderer.scene, { hemi, sun, rim }, sceneLook(dayLook, ZONING_STYLE.nightLook, dark));
+    life.setTheme(dark);
     renderer.needsRender = true;
   };
   applyTheme(pageIsDark());
@@ -3576,6 +3595,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
+    life.update(dt, renderer.controls?.target ?? character.position);
     land.update(
       renderer.controls?.target ?? character.position,
       renderer.camera,
@@ -3609,7 +3629,9 @@ export function setYear(year) {
   requestedYear = Number.isFinite(Number(year)) && year !== null ? Math.round(Number(year)) : null;
   if (!state?.history) return;
   const years = state.history.years();
+  const shownBefore = state.history.year();
   state.history.setYear(requestedYear ?? years[years.length - 1]);
+  state.life?.onYear(shownBefore, state.history.year());
   if (state.selected) state.history.select(state.selected);
 }
 
