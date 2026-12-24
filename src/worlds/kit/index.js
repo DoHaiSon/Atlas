@@ -2,6 +2,7 @@ import * as builders from "./builders.js";
 import * as verbs from "./verbs.js";
 import { SharedRenderer } from "./renderer.js";
 import { CharacterController } from "./character-controller.js";
+import { createInteraction } from "./interaction.js";
 
 /**
  * Assemble the shared WorldKit passed to each world module init function.
@@ -90,8 +91,24 @@ export function createWorldKit(container, callbacks = {}) {
     renderer.dispose();
   };
 
+  /**
+   * Shared hover, click, keyboard and fly-to over the world's pickables().
+   *
+   * Parameters
+   * ----------
+   * options
+   *     { getWorld, onHover, onSelect, onClose } (see interaction.js).
+   *
+   * Returns
+   * -------
+   * interaction
+   *     Interaction handle with refresh, select, flyTo, close and dispose.
+   */
+  const interact = (options = {}) => createInteraction(renderer, options);
+
   return {
     renderer,
+    createInteraction: interact,
     createCharacterController,
     builders,
     verbs,

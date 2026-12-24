@@ -16,8 +16,10 @@ import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
 import { OverlayController } from "./ui/overlay.js";
 import { ReadingPanel } from "./ui/reading-panel.js";
+import { HoverTip, RepoCard, cardData, tipData } from "./ui/repo-card.js";
 import { TourCaption, buildTourSteps, createTour } from "./ui/tour.js";
 import { WORLD_IDS, sendAnswersToWorld, validateWorldModule } from "./worlds/contract.js";
+import { ignoreKey } from "./worlds/kit/interaction-model.js";
 import {
   addJournalEntry,
   applyOverrides,
@@ -37,11 +39,11 @@ import {
   undoLastRegroup,
 } from "./worlds/kit/verbs.js";
 import {
+  LAYOUT_SEED,
   WORLD_META,
   formatAtlasHash,
   parseAtlasHash,
   pickInitialSelection,
-  rerollWorld,
 } from "./worlds/registry.js";
 
 export const SAMPLE_PROFILES = ["DoHaiSon", "karpathy", "simonw", "BurntSushi"];
@@ -72,36 +74,38 @@ function baseUrl() {
  *     Input source label (``sample``, ``public``, ``token``, or ``file``).
  * world
  *     Active world identifier.
- * seed
- *     Active hexadecimal seed string.
  */
-function rememberLastProfile(profile, source, world, seed) {
+function rememberLastProfile(profile, source, world) {
   if (!profile || source === "file") return;
   setLastProfile({
     username: profile,
     source: source === "token" ? "public" : source,
     world,
-    seed,
     updatedAt: new Date().toISOString(),
   });
 }
 
 /**
- * Parse a hexadecimal seed string into an unsigned 32-bit integer.
+ * Download a blob as a file.
  *
  * Parameters
  * ----------
- * seedHex
- *     Hexadecimal seed string or numeric value.
- *
- * Returns
- * -------
- * Unsigned 32-bit seed integer.
+ * doc
+ *     Document.
+ * blob
+ *     File contents.
+ * name
+ *     File name.
  */
-function parseSeed(seedHex) {
-  if (typeof seedHex === "number" && Number.isFinite(seedHex)) return seedHex >>> 0;
-  const parsed = parseInt(String(seedHex || "2a"), 16);
-  return Number.isFinite(parsed) ? parsed >>> 0 : 42;
+function downloadBlob(doc, blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = doc.createElement("a");
+  a.href = url;
+  a.download = name;
+  doc.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 /**
@@ -185,32 +189,36 @@ export async function startAtlasApp(doc) {
   let runSeq = 0;
   let lastRequest = null;
   let lastWrittenHash = "";
+  let interaction = null;
+  let lastPointer = null;
 
   const appState = {
     profile: DEFAULT_PROFILE,
     world: WORLD_IDS[0],
-    seed: "0000002a",
-    seedInt: 42,
     source: "sample",
     quality: "medium",
     rateLimit: null,
     rawAtlas: null,
     atlas: null,
     selectedRepo: null,
+    selectedArea: null,
+    year: null,
     loading: true,
     compareA: null,
     compareB: null,
   };
 
   /**
-   * Synchronize the browser URL hash with the active profile, world, seed,
-   * and optional comparison pair without triggering recursive hashchange runs.
+   * Synchronize the browser URL hash with the current view (profile, world,
+   * year, open repo or area, comparison pair) without recursive hashchange runs.
    */
   function syncHash(extra = {}) {
     const nextHash = formatAtlasHash({
       profile: appState.source === "file" ? null : appState.profile,
       world: appState.world,
-      seed: appState.seed,
+      year: appState.year,
+      repo: appState.selectedRepo,
+      area: appState.selectedRepo ? null : appState.selectedArea,
       compareA: extra.compareA !== undefined ? extra.compareA : appState.compareA,
       compareB: extra.compareB !== undefined ? extra.compareB : appState.compareB,
     });
@@ -253,7 +261,6 @@ export async function startAtlasApp(doc) {
       atlas: appState.atlas,
       profile: appState.profile,
       world: appState.world,
-      seed: appState.seed,
       quality: appState.quality,
       theme,
       source: appState.source,
@@ -332,17 +339,24 @@ export async function startAtlasApp(doc) {
     if (wrappedKit) return wrappedKit;
     const { createWorldKit } = await import("./worlds/kit/index.js");
     kit = createWorldKit(stageEl, {
+      // Worlds that still pick on their own report clicks and hovers here.
       onSelectRepo: (repoName) => {
         if (!repoName) return;
-        reading.close();
-        appState.selectedRepo = repoName;
-        overlay.openRepo(repoName, "read");
-        pushOverlayState();
+        showItem({ id: repoName, kind: "repo" });
       },
-      onHoverRepo: () => {},
+      onHoverRepo: (repoName) => {
+        hoverItem(repoName ? { id: repoName, kind: "repo" } : null, lastPointer);
+      },
       onHintUsed: () => {
         overlay.hideHint();
       },
+    });
+    interaction = kit.createInteraction({
+      getWorld: () => activeWorldMod,
+      onHover: (item, point) => hoverItem(item, point),
+      onSelect: (item) => showItem(item),
+      onClose: () => closeItem(),
+      doc,
     });
     const stats = kit.renderer?.getStats?.();
     if (stats?.tier) appState.quality = stats.tier;
@@ -374,7 +388,7 @@ export async function startAtlasApp(doc) {
   }
 
   /**
-   * Mount a named world module for the active atlas and seed.
+   * Mount a named world module for the active atlas.
    *
    * Parameters
    * ----------
@@ -382,8 +396,6 @@ export async function startAtlasApp(doc) {
    *     World identifier in ``WORLD_IDS``.
    * atlas
    *     Effective atlas data with overrides applied.
-   * seedInt
-   *     Unsigned 32-bit deterministic seed integer.
    * seq
    *     Monotonic request sequence number to abort stale mounts.
    *
@@ -391,7 +403,7 @@ export async function startAtlasApp(doc) {
    * -------
    * True when the world mounted cleanly, false if superseded.
    */
-  async function mountWorld(worldId, atlas, seedInt, seq) {
+  async function mountWorld(worldId, atlas, seq) {
     const safeId = WORLD_IDS.includes(worldId) ? worldId : WORLD_IDS[0];
     const meta = WORLD_META[safeId];
     const activeKit = await ensureKit();
@@ -408,10 +420,11 @@ export async function startAtlasApp(doc) {
     }
 
     activeWorldMod = worldMod;
-    activeWorldMod.init(atlas, seedInt, activeKit);
+    activeWorldMod.init(atlas, LAYOUT_SEED, activeKit);
     activeWorldMod.updateQuality?.(appState.quality);
     if (atlas === appState.atlas) sendAnswersToWorld(activeWorldMod, currentAnswers());
     appState.world = safeId;
+    interaction?.refresh();
     return true;
   }
 
@@ -424,7 +437,7 @@ export async function startAtlasApp(doc) {
     pushOverlayState();
     const seq = ++runSeq;
     try {
-      await mountWorld(appState.world, appState.atlas, appState.seedInt, seq);
+      await mountWorld(appState.world, appState.atlas, seq);
       if (appState.selectedRepo) activeWorldMod?.focusRepo?.(appState.selectedRepo);
     } catch {
       // Keep UI state intact if remount encounters a transient error
@@ -438,7 +451,8 @@ export async function startAtlasApp(doc) {
    * ----------
    * request
    *     Request object with ``mode``, ``username``, ``token``, ``fileData``,
-   *     ``includeForks``, ``world``, ``seed``, and ``seedInt``.
+   *     ``includeForks``, ``world``, and an optional ``view`` ({ year, repo, area })
+   *     to open once the world is up.
    */
   async function runLoad(request) {
     if (activeAbort) activeAbort.abort();
@@ -448,8 +462,6 @@ export async function startAtlasApp(doc) {
     lastRequest = { ...request };
 
     const targetWorld = WORLD_IDS.includes(request.world) ? request.world : appState.world;
-    const targetSeed = request.seed || appState.seed;
-    const targetSeedInt = request.seedInt !== undefined ? request.seedInt : parseSeed(targetSeed);
     const displayName = request.mode === "file"
       ? (request.fileData?.username || "file")
       : (request.username || appState.profile);
@@ -471,7 +483,7 @@ export async function startAtlasApp(doc) {
           token: request.token,
           fileData: request.fileData,
           includeForks: Boolean(request.includeForks),
-          seed: targetSeedInt,
+          seed: LAYOUT_SEED,
           baseUrl: baseUrl(),
           disableEmbeddings: true,
         },
@@ -492,21 +504,23 @@ export async function startAtlasApp(doc) {
       appState.source = result.source;
       appState.rateLimit = result.rateLimit ?? result.atlas.rateLimit ?? null;
       appState.world = targetWorld;
-      appState.seed = targetSeed;
-      appState.seedInt = targetSeedInt;
       appState.selectedRepo = null;
+      appState.selectedArea = null;
+      appState.year = Number.isInteger(request.view?.year) ? request.view.year : null;
+      card.hide();
       if (appState.rateLimit) loader.setRateLimit(appState.rateLimit);
 
       loader.setStage("world", "running");
-      const mounted = await mountWorld(targetWorld, appState.atlas, targetSeedInt, seq);
+      const mounted = await mountWorld(targetWorld, appState.atlas, seq);
       if (!mounted || seq !== runSeq) return;
 
       loader.setStage("world", "done");
       appState.loading = false;
-      rememberLastProfile(appState.profile, appState.source, appState.world, appState.seed);
+      rememberLastProfile(appState.profile, appState.source, appState.world);
       syncHash();
       pushOverlayState();
       loader.hide();
+      openView(request.view);
     } catch (err) {
       if (seq !== runSeq) return;
       appState.loading = false;
@@ -524,13 +538,7 @@ export async function startAtlasApp(doc) {
           overlay.openLoadDrawer("file");
         },
         onOpenSample: () => {
-          void runLoad({
-            mode: "sample",
-            username: DEFAULT_PROFILE,
-            world: appState.world,
-            seed: appState.seed,
-            seedInt: appState.seedInt,
-          });
+          void runLoad({ mode: "sample", username: DEFAULT_PROFILE, world: appState.world });
         },
       });
     } finally {
@@ -545,14 +553,14 @@ export async function startAtlasApp(doc) {
    * ----------
    * worldId
    *     Target world id from ``WORLD_IDS``.
-   * seedOverride
-   *     Optional hexadecimal seed string or integer.
+   * view
+   *     Optional { year, repo, area } to open after the switch; by default the
+   *     open repo or area stays open in the new world.
    */
-  async function switchWorld(worldId, seedOverride = null) {
+  async function switchWorld(worldId, view = null) {
     if (!WORLD_IDS.includes(worldId)) return;
     if (!appState.atlas) return;
-    const nextSeed = seedOverride !== null ? String(seedOverride) : appState.seed;
-    const nextSeedInt = parseSeed(nextSeed);
+    const nextView = view || { year: appState.year, repo: appState.selectedRepo, area: appState.selectedArea };
     const seq = ++runSeq;
     appState.loading = true;
     loader.show({ username: appState.profile, world: worldId });
@@ -561,23 +569,26 @@ export async function startAtlasApp(doc) {
     loader.setStage("grouping", "done");
     loader.setStage("world", "running");
     try {
-      const mounted = await mountWorld(worldId, appState.atlas, nextSeedInt, seq);
+      card.hide();
+      tip.hide();
+      const mounted = await mountWorld(worldId, appState.atlas, seq);
       if (!mounted || seq !== runSeq) return;
       appState.world = worldId;
-      appState.seed = nextSeed;
-      appState.seedInt = nextSeedInt;
       appState.loading = false;
       loader.setStage("world", "done");
-      rememberLastProfile(appState.profile, appState.source, appState.world, appState.seed);
+      rememberLastProfile(appState.profile, appState.source, appState.world);
+      appState.selectedRepo = null;
+      appState.selectedArea = null;
       syncHash();
       pushOverlayState();
       loader.hide();
+      openView(nextView);
     } catch (err) {
       if (seq !== runSeq) return;
       appState.loading = false;
       loader.showError(err, {
-        onRetry: () => { void switchWorld(worldId, nextSeed); },
-        onOpenSample: () => { void switchWorld(WORLD_IDS[0], nextSeed); },
+        onRetry: () => { void switchWorld(worldId, nextView); },
+        onOpenSample: () => { void switchWorld(WORLD_IDS[0]); },
       });
     }
   }
@@ -639,16 +650,7 @@ export async function startAtlasApp(doc) {
 
   const overlay = OverlayController(overlayEl, {
     onLoadProfile: (req) => {
-      void runLoad({
-        ...req,
-        world: appState.world,
-        seed: appState.seed,
-        seedInt: appState.seedInt,
-      });
-    },
-    onNewWorld: () => {
-      const next = rerollWorld({ currentWorld: appState.world });
-      void switchWorld(next.world, next.seed);
+      void runLoad({ ...req, world: appState.world });
     },
     onSwitchWorld: (worldId) => {
       void switchWorld(worldId);
@@ -671,26 +673,32 @@ export async function startAtlasApp(doc) {
       syncHash();
       return globalThis.location?.href || "";
     },
+    onSaveImage: async () => {
+      tip.hide();
+      const blob = await kit?.renderer?.captureImage?.();
+      if (!blob) return false;
+      const parts = ["atlas", appState.profile, appState.world, appState.selectedRepo || appState.selectedArea];
+      const name = parts.filter(Boolean).join("-").replace(/[^\w.-]+/g, "_");
+      downloadBlob(doc, blob, `${name}.png`);
+      return true;
+    },
     onResetProfile: () => {
       clearLastProfile();
       appState.compareA = null;
       appState.compareB = null;
-      const fresh = rerollWorld({ currentWorld: null });
-      void runLoad({
-        mode: "sample",
-        username: DEFAULT_PROFILE,
-        world: fresh.world,
-        seed: fresh.seed,
-        seedInt: fresh.seedInt,
-      });
+      const fresh = pickInitialSelection({ samples: [DEFAULT_PROFILE] });
+      void runLoad({ mode: "sample", username: DEFAULT_PROFILE, world: fresh.world });
     },
     onSearch: (query) => {
       activeWorldMod?.setSearchFilter?.(query);
     },
     onSelectFromList: (repoName) => {
+      card.hide();
       appState.selectedRepo = repoName;
+      appState.selectedArea = null;
       activeWorldMod?.focusRepo?.(repoName);
       overlay.openRepo(repoName, "read");
+      syncHash();
       pushOverlayState();
     },
     onFollowRepo: (fromRepo, targetRepo, relatedList) => {
@@ -761,6 +769,105 @@ export async function startAtlasApp(doc) {
   overlayEl.appendChild(readingHost);
   const reading = ReadingPanel(readingHost, { doc, onStartTour: () => startTour() });
   const tourCaption = TourCaption(readingHost, () => tour?.stop("stop"));
+  const tip = HoverTip(readingHost);
+  const card = RepoCard(readingHost, {
+    onDetails: (repoName) => {
+      card.hide();
+      overlay.openRepo(repoName, "read");
+    },
+    onClose: () => {
+      interaction?.close();
+      closeItem();
+    },
+  });
+
+  stageEl.addEventListener("pointermove", (e) => {
+    lastPointer = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+  stageEl.addEventListener("pointerleave", () => tip.hide());
+
+  /**
+   * Show or hide the tooltip for an item under the pointer or keyboard focus.
+   *
+   * Parameters
+   * ----------
+   * item
+   *     { id, kind } or null.
+   * point
+   *     Screen point { x, y }, or null to keep the tooltip where it is.
+   */
+  function hoverItem(item, point) {
+    const data = item ? tipData(item, appState.atlas, currentAnswers()) : null;
+    if (!data) {
+      tip.hide();
+      return;
+    }
+    tip.show(data, point);
+  }
+
+  /**
+   * Open the card for a repo or area picked in the world.
+   *
+   * Parameters
+   * ----------
+   * item
+   *     { id, kind }.
+   *
+   * Returns
+   * -------
+   * shown
+   *     True when the item is known.
+   */
+  function showItem(item) {
+    const data = cardData(item, appState.atlas, currentAnswers());
+    if (!data) return false;
+    reading.close();
+    overlay.closePanel();
+    tip.hide();
+    appState.selectedRepo = data.kind === "repo" ? data.id : null;
+    appState.selectedArea = data.kind === "area" ? data.id : null;
+    card.show(data);
+    overlay.hideHint();
+    syncHash();
+    pushOverlayState();
+    return true;
+  }
+
+  /** Close the card and clear the open repo or area from the link. */
+  function closeItem() {
+    if (!card.isOpen() && !appState.selectedRepo && !appState.selectedArea) return;
+    card.hide();
+    appState.selectedRepo = null;
+    appState.selectedArea = null;
+    syncHash();
+    pushOverlayState();
+  }
+
+  /**
+   * Open a shared view inside the mounted world: the repo or area it names.
+   *
+   * Parameters
+   * ----------
+   * view
+   *     { year, repo, area } or null.
+   */
+  function openView(view) {
+    if (!view) return;
+    if (Number.isInteger(view.year)) appState.year = view.year;
+    const item = view.repo ? { id: view.repo, kind: "repo" } : view.area ? { id: view.area, kind: "area" } : null;
+    if (!item) return;
+    // The kit flies the camera when the world lists the item; else the world moves.
+    if (interaction?.select(item.id)) return;
+    if (!showItem(item)) return;
+    if (item.kind === "repo") activeWorldMod?.focusRepo?.(item.id);
+    else activeWorldMod?.focusArea?.(item.id);
+  }
+
+  doc.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !card.isOpen() || ignoreKey(e)) return;
+    interaction?.close();
+    closeItem();
+  });
 
   // React to language switches in place without interrupting active runs
   onLangChange(() => {
@@ -781,17 +888,20 @@ export async function startAtlasApp(doc) {
       void runProfileComparison(parsed.compareA, parsed.compareB);
       return;
     }
+    const view = { year: parsed.year, repo: parsed.repo, area: parsed.area };
     const sameProfile = !parsed.profile || parsed.profile.toLowerCase() === appState.profile.toLowerCase();
-    if (sameProfile && parsed.world && WORLD_IDS.includes(parsed.world)) {
-      void switchWorld(parsed.world, parsed.seed || appState.seed);
+    if (sameProfile && parsed.world && WORLD_IDS.includes(parsed.world) && parsed.world !== appState.world) {
+      void switchWorld(parsed.world, view);
+    } else if (sameProfile) {
+      if (!view.repo && !view.area) closeItem();
+      openView(view);
     } else if (parsed.profile) {
       const sampleName = matchSample(parsed.profile);
       void runLoad({
         mode: sampleName ? "sample" : "public",
         username: sampleName || parsed.profile,
         world: parsed.world || appState.world,
-        seed: parsed.seed || appState.seed,
-        seedInt: parsed.seed ? parseSeed(parsed.seed) : appState.seedInt,
+        view,
       });
     }
   });
@@ -802,8 +912,8 @@ export async function startAtlasApp(doc) {
       getState: () => ({
         profile: appState.profile,
         world: appState.world,
-        seed: appState.seed,
-        seedInt: appState.seedInt,
+        year: appState.year,
+        selectedArea: appState.selectedArea,
         source: appState.source,
         quality: appState.quality,
         theme,
@@ -822,11 +932,13 @@ export async function startAtlasApp(doc) {
           ...worldStats,
         };
       },
-      switchWorld: (worldId, seedHex = null) => switchWorld(worldId, seedHex),
+      switchWorld: (worldId) => switchWorld(worldId),
+      openView: (view) => openView(view),
+      cardOpen: () => card.isOpen(),
     };
   }
 
-  // Pick initial profile/world/seed immediately and paint themed loader before heavy imports
+  // Pick initial profile/world/view immediately and paint themed loader before heavy imports
   const selection = pickInitialSelection({
     samples: SAMPLE_PROFILES,
     lastProfile: getLastProfile(),
@@ -834,8 +946,6 @@ export async function startAtlasApp(doc) {
   });
   appState.profile = selection.profile || DEFAULT_PROFILE;
   appState.world = selection.world;
-  appState.seed = selection.seed;
-  appState.seedInt = selection.seedInt;
   appState.compareA = selection.compareA;
   appState.compareB = selection.compareB;
   loader.setWorldTheme(selection.world);
@@ -850,8 +960,7 @@ export async function startAtlasApp(doc) {
     mode: initialSample ? "sample" : "public",
     username: initialSample || appState.profile,
     world: appState.world,
-    seed: appState.seed,
-    seedInt: appState.seedInt,
+    view: { year: selection.year, repo: selection.repo, area: selection.area },
   });
   // Ask for the token right away; the sample world keeps loading behind the drawer.
   if (onTokenPage) overlay.openLoadDrawer("token");

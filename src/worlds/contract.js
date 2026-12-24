@@ -13,11 +13,26 @@ const REQUIRED_MODULE_METHODS = Object.freeze(["init", "dispose"]);
  * - focusArea(areaId): move the camera to show one area (Area.id from answers).
  * - highlightRepo(name, { moveCamera }): highlight one repo; with moveCamera
  *   false only highlight (reduced motion, guided tour).
+ * - pickables(): list of { id, object3D, kind } the kit can pick, kind
+ *   "repo" (id = repo name) or "area" (id = Area.id). Optional fields:
+ *   instanceId (one instance of an InstancedMesh), position ({ x, y, z } to fly
+ *   to), distance (camera distance). Order = keyboard order. With it the kit
+ *   handles hover tooltip, click, fly-to, arrows, Enter and Esc
+ *   (kit/interaction.js); the world should then drop its own picking.
+ * - onSelect(id): the kit opened an item (highlight it, show relations).
+ * - onHover(id | null): pointer or keyboard focus moved to an item, or off.
  * - focusRepo(name), highlightFollowPath(names), setSearchFilter(query),
  *   updateQuality(tier), getStats(): older optional methods, unchanged.
+ *
+ * Reduced motion: update(dt) receives a slowed dt (kit REDUCED_MOTION_SCALE),
+ * never 0, so ambient motion keeps going; skip camera flights and big moves
+ * when kit.renderer.reducedMotion is true.
  */
 export const OPTIONAL_MODULE_METHODS = Object.freeze([
   "setAnswers",
+  "pickables",
+  "onSelect",
+  "onHover",
   "focusArea",
   "highlightRepo",
   "focusRepo",

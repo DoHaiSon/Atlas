@@ -7,6 +7,28 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { QUALITY_TIERS } from "../contract.js";
 
+/** Speed of world motion while the system asks for reduced motion. */
+export const REDUCED_MOTION_SCALE = 0.2;
+
+/**
+ * Time step handed to worlds: slowed, never stopped, under reduced motion.
+ *
+ * Parameters
+ * ----------
+ * dt
+ *     Real frame time in seconds.
+ * reducedMotion
+ *     Whether the system asks for reduced motion.
+ *
+ * Returns
+ * -------
+ * step
+ *     dt, or dt times REDUCED_MOTION_SCALE under reduced motion.
+ */
+export function motionDt(dt, reducedMotion) {
+  return reducedMotion ? dt * REDUCED_MOTION_SCALE : dt;
+}
+
 /**
  * Pick MSAA samples for the post-processing targets.
  *
@@ -248,6 +270,7 @@ export class SharedRenderer {
     this.lastTimestamp = 0;
     this.elapsed = 0;
     this.renderCallback = null;
+    this.frameHooks = new Set();
     this.tier = "medium";
     this.bloomEnabled = true;
     this.bloomStrengthOverride = null;
@@ -809,20 +832,57 @@ export class SharedRenderer {
     this.lastTimestamp = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-    if (!this.reducedMotion) {
-      this.elapsed += dt;
-    }
+    // Reduced motion slows the worlds down instead of freezing them.
+    const step = motionDt(dt, this.reducedMotion);
+    this.elapsed += step;
 
+    for (const hook of this.frameHooks) hook(dt);
     if (this.controls) {
       this.controls.update();
     }
     if (this.renderCallback) {
-      this.renderCallback(this.reducedMotion ? 0 : dt, this.elapsed);
+      this.renderCallback(step, this.elapsed);
     }
 
-    if (!this.reducedMotion || this.needsRender) {
-      this.renderOnce();
+    this.renderOnce();
+  }
+
+  /**
+   * Run a function every frame before the world update (camera flights).
+   *
+   * Parameters
+   * ----------
+   * fn
+   *     Callback receiving the real frame time in seconds.
+   *
+   * Returns
+   * -------
+   * remove
+   *     Function that unregisters the hook.
+   */
+  addFrameHook(fn) {
+    if (typeof fn !== "function") return () => {};
+    this.frameHooks.add(fn);
+    return () => this.frameHooks.delete(fn);
+  }
+
+  /**
+   * Render one frame and read the canvas as a PNG blob.
+   *
+   * Reading right after the render works without preserveDrawingBuffer.
+   *
+   * Returns
+   * -------
+   * blob
+   *     Promise of a PNG Blob, or null when there is no canvas.
+   */
+  captureImage() {
+    const canvas = this.renderer?.domElement;
+    if (!canvas || typeof canvas.toBlob !== "function" || this.contextLost) {
+      return Promise.resolve(null);
     }
+    this.renderOnce();
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
   }
 
   /**
@@ -889,6 +949,7 @@ export class SharedRenderer {
   dispose() {
     this.stop();
     this.renderCallback = null;
+    this.frameHooks.clear();
 
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this.handleVisibilityChange);
