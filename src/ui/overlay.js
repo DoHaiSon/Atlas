@@ -382,6 +382,7 @@ export function OverlayController(root, callbacks = {}) {
 
   const loadBtn = makeActionBtn("upload", "action.load", (e) => openLoadDrawer(defaultLoadTab, e.currentTarget), "hud-btn primary");
   const newWorldBtn = makeActionBtn("dices", "action.new_world", () => callbacks.onNewWorld?.());
+  const readingBtn = makeActionBtn("book", "action.reading", (e) => callbacks.onToggleReading?.(e.currentTarget));
 
   const worldWrap = el("label", "hud-select-wrap");
   worldWrap.appendChild(spriteIcon("compass", 16));
@@ -521,6 +522,7 @@ export function OverlayController(root, callbacks = {}) {
 
   topRight.append(
     loadBtn,
+    readingBtn,
     newWorldBtn,
     worldWrap,
     listBtn,

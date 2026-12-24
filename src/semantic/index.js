@@ -30,6 +30,7 @@ import {
   generateFindings,
 } from "./findings.js";
 import { compareProfiles } from "./compare.js";
+import { buildAnswers } from "./answers.js";
 import { buildProfileStats, calculateRank, computeStreaks } from "./stats.js";
 
 const DEFAULT_DISCLAIMER =
@@ -259,6 +260,7 @@ export {
   MULTILINGUAL_EMBEDDING_MODEL,
   assertAllowedUrl,
   blendSimilarityMatrices,
+  buildAnswers,
   buildClusterNodes,
   buildProfileStats,
   buildStopwordSet,
