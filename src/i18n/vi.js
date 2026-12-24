@@ -63,7 +63,7 @@ export default {
   "quality.low": "Thấp",
   "quality.medium": "Vừa",
   "quality.high": "Cao",
-  "hint.explore": "Kéo để xoay góc nhìn, bấm vào điểm mốc để xem chi tiết, hoặc dùng phím WASD / mũi tên để đi.",
+  "hint.explore": "Kéo để xoay góc nhìn, bấm vào vật để mở, WASD để đi, phím mũi tên để chuyển giữa các mục.",
   "hint.touch": "Dùng nút điều hướng để đi, kéo để xoay, chạm điểm mốc để xem chi tiết.",
   "joystick.label": "Điều khiển di chuyển",
   "noscript.message": "Atlas cần bật JavaScript để dựng và dạo quanh các thế giới GitHub tương tác.",

@@ -88,6 +88,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       createdAt: repo.createdAt ?? repo.created_at ?? "",
       pushedAt: repo.pushedAt ?? repo.pushed_at ?? "",
       htmlUrl: repo.htmlUrl ?? repo.html_url ?? `https://github.com/${username}/${repo.name}`,
+      homepage: repo.homepage || repo.homepageUrl || null,
     };
 
     const dependencies = parseManifests(normalizedRepo.manifests);
@@ -136,6 +137,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       createdAt: normalizedRepo.createdAt,
       pushedAt: normalizedRepo.pushedAt,
       htmlUrl: normalizedRepo.htmlUrl,
+      homepage: normalizedRepo.homepage,
       agentContributors: normalizedRepo.agentContributors ?? 0,
       commitCount: normalizedRepo.commitCount,
       viewerCommits: normalizedRepo.viewerCommits,

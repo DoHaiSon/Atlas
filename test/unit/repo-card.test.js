@@ -95,3 +95,19 @@ describe("item card and tooltip", () => {
     expect(tip.element.hidden).toBe(true);
   });
 });
+
+describe("homepage through the pipeline", () => {
+  it("keeps a repo's homepage on its node for the card", async () => {
+    const { buildAtlasFromRaw } = await import("../../src/semantic/index.js");
+    const repos = [
+      { name: "site", description: "My site", homepage: "https://example.org", topics: ["blog"], pushedAt: "2026-01-01T00:00:00Z", readme: "A blog site built with jekyll." },
+      { name: "tool", description: "A tool", topics: ["cli"], pushedAt: "2026-01-01T00:00:00Z", readme: "Command line tool in rust." },
+    ];
+    const built = await buildAtlasFromRaw("someone", repos, { disableEmbeddings: true });
+    const node = built.nodes.find((n) => n.repoName === "site");
+    expect(node.homepage).toBe("https://example.org");
+    expect(built.nodes.find((n) => n.repoName === "tool").homepage).toBeNull();
+    const data = cardData({ id: "site", kind: "repo" }, built, null);
+    expect(data.links.map((l) => l.key)).toEqual(["card.repo", "card.homepage"]);
+  });
+});
