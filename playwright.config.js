@@ -1,4 +1,8 @@
+import fs from "node:fs";
 import { defineConfig } from "@playwright/test";
+
+// ATLAS_CHROME overrides; else system Chrome if present; else Playwright's own Chromium.
+const chromePath = [process.env.ATLAS_CHROME, "/usr/bin/google-chrome"].find((p) => p && fs.existsSync(p));
 
 export default defineConfig({
   testDir: "./test/e2e",
@@ -11,7 +15,7 @@ export default defineConfig({
     baseURL: "http://localhost:4173/Atlas/",
     headless: true,
     launchOptions: {
-      executablePath: "/usr/bin/google-chrome",
+      ...(chromePath ? { executablePath: chromePath } : {}),
       args: [
         "--no-sandbox",
         "--disable-dev-shm-usage",
