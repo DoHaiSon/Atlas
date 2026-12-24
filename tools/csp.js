@@ -5,7 +5,7 @@ export const CSP = [
   "script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com",
   "style-src 'self'",
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com",
-  "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://data.jsdelivr.com https://huggingface.co https://*.hf.co https://*.google-analytics.com https://*.googletagmanager.com",
+  "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gist.githubusercontent.com https://cdn.jsdelivr.net https://data.jsdelivr.com https://huggingface.co https://*.hf.co https://*.google-analytics.com https://*.googletagmanager.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",

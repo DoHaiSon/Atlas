@@ -3,6 +3,59 @@ import { fetchViewerGraphql } from "./fetcher.js";
 import { normalizeGraphqlResult } from "./graphql-input.js";
 import { buildAtlas, buildAtlasFromRaw } from "./index.js";
 import { heldTokenValue } from "./token-memory.js";
+import { expandSnapshot, isSnapshotData } from "../share/snapshot.js";
+
+/**
+ * Mark the atlas nodes of private repos, so Share can leave their names out.
+ *
+ * Parameters
+ * ----------
+ * atlas
+ *     AtlasData built from ``repos``.
+ * repos
+ *     Raw repos with an optional ``private`` flag.
+ *
+ * Returns
+ * -------
+ * The same atlas.
+ */
+export function markPrivateRepos(atlas, repos) {
+  const secret = new Set((repos ?? []).filter((r) => r?.private).map((r) => r.name));
+  if (secret.size === 0) return atlas;
+  for (const node of atlas?.nodes ?? []) {
+    if (secret.has(node.repoName)) node.private = true;
+  }
+  return atlas;
+}
+
+/**
+ * Open a share snapshot: check it and expand it into AtlasData.
+ *
+ * Parameters
+ * ----------
+ * data
+ *     Parsed snapshot object.
+ *
+ * Returns
+ * -------
+ * Object with ``atlas``, ``source`` ("snapshot"), ``rateLimit`` and ``snapshot``
+ * ({ username, sharedAt, view, play }).
+ */
+function loadSnapshot(data, onStage) {
+  onStage?.("repos", "running", { snapshot: true });
+  const result = expandSnapshot(data);
+  if (!result.ok) {
+    const err = new Error(result.errors.join(" "));
+    err.kind = "invalid_file";
+    onStage?.("repos", "failed", { errors: result.errors });
+    throw err;
+  }
+  onStage?.("repos", "done", { count: result.atlas.nodes.length });
+  onStage?.("readmes", "done", { snapshot: true });
+  onStage?.("grouping", "done", { clusters: result.atlas.clusters.length });
+  const { username, sharedAt, view, play } = result;
+  return { atlas: result.atlas, source: "snapshot", rateLimit: null, snapshot: { username, sharedAt, view, play } };
+}
 
 /** Settings page that makes a fine-grained token. */
 export const TOKEN_SETTINGS_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -73,6 +126,7 @@ export function validateExportJson(data) {
     topics: Array.isArray(r.topics) ? r.topics.filter((t) => typeof t === "string") : [],
     fork: Boolean(r.fork),
     archived: Boolean(r.archived),
+    private: Boolean(r.private),
     createdAt: typeof r.created_at === "string" ? r.created_at : "",
     pushedAt: typeof r.pushed_at === "string" ? r.pushed_at : "",
     sizeKB: Number(r.size || 0),
@@ -102,7 +156,8 @@ export function validateExportJson(data) {
 
 /**
  * Check a dropped profile file: swarm.json (one GraphQL page or a
- * ``--slurp`` array of pages) or the older atlas-input.json export.
+ * ``--slurp`` array of pages), the older atlas-input.json export, or a
+ * share snapshot (atlas-snapshot.json).
  *
  * Parameters
  * ----------
@@ -111,10 +166,14 @@ export function validateExportJson(data) {
  *
  * Returns
  * -------
- * Object with ``ok``, ``errors``, ``warnings``, ``format`` ("swarm" or
- * "export") and ``normalized`` payload.
+ * Object with ``ok``, ``errors``, ``warnings``, ``format`` ("swarm",
+ * "export" or "snapshot") and ``normalized`` payload.
  */
 export function parseProfileFile(data) {
+  if (isSnapshotData(data)) {
+    const snap = expandSnapshot(data);
+    return { ok: snap.ok, errors: snap.errors, warnings: [], format: "snapshot", normalized: null };
+  }
   const isExport = data && typeof data === "object" && !Array.isArray(data)
     && ("username" in data || "repos" in data);
   if (isExport) return { ...validateExportJson(data), warnings: [], format: "export" };
@@ -222,12 +281,15 @@ async function loadWithToken(token, { includeForks, seed, disableEmbeddings, fet
     rateLimit,
     statsSource: "token",
   });
+  markPrivateRepos(atlas, repos);
   onStage?.("grouping", "done", { clusters: atlas.clusters.length });
   return { atlas, source: "token", rateLimit };
 }
 
 /**
- * Unified loader for all four Atlas profile sources: sample, public, token, and file.
+ * Unified loader for the Atlas profile sources: sample, public, token, file
+ * and a share snapshot (``mode: "snapshot"`` with ``snapshotData``, or a
+ * snapshot file dropped in file mode).
  *
  * Drives the four loading stages (``repos``, ``readmes``, ``grouping``, ``world``)
  * and keeps tokens strictly in memory.
@@ -251,6 +313,7 @@ export async function loadProfileInput(request, callbacks = {}) {
     username = "DoHaiSon",
     token = "",
     fileData = null,
+    snapshotData = null,
     includeForks = false,
     seed = 42,
     baseUrl = "./",
@@ -274,7 +337,10 @@ export async function loadProfileInput(request, callbacks = {}) {
     return { atlas, source: "sample", rateLimit: null };
   }
 
+  if (mode === "snapshot") return loadSnapshot(snapshotData, onStage);
+
   if (mode === "file") {
+    if (isSnapshotData(fileData)) return loadSnapshot(fileData, onStage);
     onStage?.("repos", "running", { file: true });
     const validation = parseProfileFile(fileData);
     if (!validation.ok) {
@@ -298,6 +364,7 @@ export async function loadProfileInput(request, callbacks = {}) {
       languageBytes: normalized.languageBytes ?? null,
       statsSource: "export",
     });
+    markPrivateRepos(atlas, repos);
     onStage?.("grouping", "done", { clusters: atlas.clusters.length });
     return { atlas, source: "file", rateLimit: null };
   }

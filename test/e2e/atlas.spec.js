@@ -162,6 +162,54 @@ test.describe("Atlas core product e2e", () => {
     );
   });
 
+  test("shares a token-free snapshot that opens with GitHub blocked, at the same year, private names hidden", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("./");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+    await menuAction(page, "Drop file");
+    const drawer = page.locator('section.drawer[role="complementary"]');
+    await drawer.locator('input[type="file"]').setInputFiles(
+      fileURLToPath(new URL("../fixtures/swarm-single.json", import.meta.url)),
+    );
+    await drawer.locator('form.drawer-form button[type="submit"]').click();
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.profile === "tester" && !window.__atlasDebug.getState().loading);
+    const names = await page.evaluate(() => window.__atlasDebug.repoNames());
+    expect(names).toContain("private-notes");
+    const year = await page.evaluate(() => {
+      const years = window.__atlasDebug.timelineYears();
+      window.__atlasDebug.openView({ year: years[0] });
+      return window.__atlasDebug.getState().year;
+    });
+    expect(Number.isInteger(year)).toBe(true);
+
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(page.locator("#hud-menu .check-row", { hasText: "Include private repo names" })).toBeVisible();
+    await page.locator("#hud-menu .menu-item", { hasText: "Copy link" }).click();
+    await expect(page.locator(".share-note")).toHaveText("The link holds a copy of the data.");
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/#s=[A-Za-z0-9_-]+$/);
+    expect(link.length).toBeLessThan(8000);
+
+    // Someone else opens it: no token, and GitHub is not reachable at all.
+    const viewer = await context.newPage();
+    const calls = [];
+    await viewer.route(/https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//, (route) => {
+      calls.push(route.request().url());
+      return route.abort();
+    });
+    await viewer.goto(link);
+    await viewer.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded && !window.__atlasDebug.getState().loading);
+    const state = await viewer.evaluate(() => window.__atlasDebug.getState());
+    expect(state).toMatchObject({ profile: "tester", source: "snapshot", repoCount: names.length, year });
+    const shared = await viewer.evaluate(() => window.__atlasDebug.repoNames());
+    expect(shared).not.toContain("private-notes");
+    expect(shared).toContain("Private repo 1");
+    await expect(viewer.locator(".foot-where")).toHaveText(/^Snapshot of @tester, /);
+    await expect(viewer.locator(".foot-live")).toHaveAttribute("href", /#profile=tester$/);
+    expect(viewer.url()).toBe(link);
+    expect(calls).toEqual([]);
+  });
+
   test("rebuilds the city 10 times without unbounded WebGL memory growth", async ({ page }) => {
     await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
