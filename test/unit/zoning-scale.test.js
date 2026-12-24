@@ -6,7 +6,11 @@ import { describe, expect, it } from "vitest";
 import {
   TIERS,
   cloudBand,
-  labelFits,
+  convexHull,
+  labelRect,
+  rectHitsPolygon,
+  pickLabelSpot,
+  rectsOverlap,
   createDistrictLod,
   detailShown,
   districtLabelShown,
@@ -89,11 +93,25 @@ describe("settlement tiers", () => {
     expect(districtLabelShown(tierForCount(30), 1, 20)).toBe(true);
   });
 
-  it("knows when a label is cut at the screen edge", () => {
-    expect(labelFits({ x: 0, y: 0, z: 0.5 }, 60, 390)).toBe(true);
-    expect(labelFits({ x: 0.9, y: 0, z: 0.5 }, 60, 390)).toBe(false);
-    expect(labelFits({ x: -0.95, y: 0, z: 0.5 }, 30, 390)).toBe(false);
-    expect(labelFits({ x: 0, y: 0, z: 1.2 }, 10, 390)).toBe(false);
+  it("places an area name on screen and clear of buildings, or hides it", () => {
+    expect(rectsOverlap({ x0: 0, y0: 0, x1: 10, y1: 10 }, { x0: 5, y0: 5, x1: 20, y1: 20 })).toBe(true);
+    expect(rectsOverlap({ x0: 0, y0: 0, x1: 10, y1: 10 }, { x0: 10, y0: 0, x1: 20, y1: 10 })).toBe(false);
+    const size = { w: 100, h: 40 };
+    expect(labelRect({ x: 200, y: 100 }, size)).toEqual({ x0: 150, y0: 106, x1: 250, y1: 146 });
+    expect(labelRect({ x: 200, y: 100 }, size, true).y1).toBe(94);
+    const view = { width: 390, height: 844, bottom: 96 };
+    const building = convexHull([{ x: 120, y: 120 }, { x: 300, y: 120 }, { x: 300, y: 300 }, { x: 120, y: 300 }, { x: 200, y: 200 }]);
+    expect(building).toHaveLength(4);
+    // A diamond leaves its corners free.
+    const diamond = [{ x: 100, y: 0 }, { x: 200, y: 100 }, { x: 100, y: 200 }, { x: 0, y: 100 }];
+    expect(rectHitsPolygon({ x0: 0, y0: 0, x1: 30, y1: 30 }, diamond)).toBe(false);
+    expect(rectHitsPolygon({ x0: 80, y0: 80, x1: 120, y1: 120 }, diamond)).toBe(true);
+    // Front corner lands on a building, the right corner is clear.
+    const spots = [{ x: 200, y: 100 }, { x: 200, y: 400 }];
+    expect(pickLabelSpot(spots, size, [building], view)).toBe(1);
+    // Off the screen edge or under the bottom bar: no spot.
+    expect(pickLabelSpot([{ x: 20, y: 400 }, { x: 200, y: 780 }], size, [], view)).toBe(-1);
+    expect(pickLabelSpot([{ x: 200, y: 400, visible: false }], size, [], view)).toBe(-1);
   });
 });
 

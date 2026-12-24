@@ -29,7 +29,6 @@ export const TIERS = Object.freeze([
     houseFontPx: 13,
     districtLabels: false,
     cloudsAboveCamera: true,
-    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 0.25,
@@ -57,7 +56,6 @@ export const TIERS = Object.freeze([
     houseFontPx: 12,
     districtLabels: false,
     cloudsAboveCamera: true,
-    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 0.5,
@@ -85,7 +83,6 @@ export const TIERS = Object.freeze([
     houseFontPx: 13,
     districtLabels: true,
     cloudsAboveCamera: false,
-    hideEdgeLabels: false,
     labelFontPx: 15,
     minDistrictRepos: 1,
     traffic: 1,
@@ -113,7 +110,6 @@ export const TIERS = Object.freeze([
     houseFontPx: 13,
     districtLabels: true,
     cloudsAboveCamera: false,
-    hideEdgeLabels: true,
     labelFontPx: 17,
     minDistrictRepos: 2,
     traffic: 1.4,
@@ -141,7 +137,6 @@ export const TIERS = Object.freeze([
     houseFontPx: 13,
     districtLabels: true,
     cloudsAboveCamera: false,
-    hideEdgeLabels: true,
     labelFontPx: 19,
     minDistrictRepos: 4,
     traffic: 1.8,
@@ -255,27 +250,4 @@ export function cloudBand(cameraY, tier = null) {
   const hi = 23;
   if (!tier?.cloudsAboveCamera && !(cameraY < hi + 2)) return [lo, hi];
   return [cameraY + 5, cameraY + 11.5];
-}
-
-/**
- * Whether a floating label fits inside the screen.
- *
- * Parameters
- * ----------
- * ndc
- *     { x, y, z } of the label's anchor in normalised device coordinates.
- * halfWidthPx
- *     Half the label's width in CSS pixels.
- * width
- *     Viewport width in CSS pixels.
- *
- * Returns
- * -------
- * fits
- *     True when the whole label is on screen and in front of the camera.
- */
-export function labelFits(ndc, halfWidthPx, width) {
-  if (!ndc || !(width > 0) || ndc.z > 1 || ndc.z < -1 || Math.abs(ndc.y) > 1) return false;
-  const x = ((ndc.x + 1) / 2) * width;
-  return x - halfWidthPx >= 4 && x + halfWidthPx <= width - 4;
 }

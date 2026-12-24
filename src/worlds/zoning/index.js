@@ -22,6 +22,10 @@ import { createCityHistory } from "./history.js";
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
 const MAX_OPEN_DISTANCE = 170;
 const LABEL_NDC = new THREE.Vector3();
+/** Labels stay faded this long after the shown year changes. */
+const LABEL_FADE_MS = 1400;
+/** Room kept free under area names for the timeline bar at the bottom of the scene. */
+const LABEL_BOTTOM_PX = 96;
 import {
   DEFAULT_TIER,
   addRepoDetail,
@@ -30,7 +34,8 @@ import {
   cloudBand,
   districtLabelShown,
   getTier,
-  labelFits,
+  convexHull,
+  pickLabelSpot,
   outskirtsClearance,
   planOutskirts,
   viewDirection,
@@ -56,6 +61,8 @@ let state = null;
 let pending = null;
 // Year picked on the timeline; null shows the latest year.
 let requestedYear = null;
+// When the shown year last changed: labels fade while the timeline plays (scale hook).
+let yearMovedAt = -Infinity;
 
 const TYPE_TO_ARCHETYPE = Object.freeze({
   "web-app": "plaza",
@@ -3319,15 +3326,32 @@ function mount(sourceAtlas, seed, kit, answers) {
       title: d.isDormant ? ZONING_STYLE.labelDormantTitle : ZONING_STYLE.labelTitle,
       subtitle: d.isDormant ? ZONING_STYLE.labelDormantSubtitle : ZONING_STYLE.labelSubtitle,
     }, tier.labelFontPx);
-    sign.position.set(d.x, d.elevation + d.maxBuildingHeight + (tier.houseLabels ? 4.4 : 2.4), d.z);
+    // Scale hook: the sign hangs below a pad corner, the front one (nearest the
+    // camera) when it fits on screen, else the right or left one, so it never
+    // covers the district's buildings.
+    const hx = d.padWidth * 0.5;
+    const hz = d.padDepth * 0.5;
+    const top = d.elevation + d.maxBuildingHeight + 1.2;
+    const anchors = [
+      new THREE.Vector3(d.x + hx, d.elevation + 0.1, d.z + hz),
+      new THREE.Vector3(d.x + hx, d.elevation + 0.1, d.z - hz),
+      new THREE.Vector3(d.x - hx, d.elevation + 0.1, d.z + hz),
+      // Last tries: above a back corner, higher than every building of the district.
+      Object.assign(new THREE.Vector3(d.x - hx, top, d.z - hz), { above: true }),
+      Object.assign(new THREE.Vector3(d.x + hx, top, d.z - hz), { above: true }),
+      Object.assign(new THREE.Vector3(d.x - hx, top, d.z + hz), { above: true }),
+    ];
+    sign.position.copy(anchors[0]);
+    if (sign.center) sign.center.set(0.5, -0.15);
     renderer.scene.add(sign);
     signFit.push({
       x: d.x,
-      y: sign.position.y - 1.0,
+      y: sign.position.y,
       z: d.z,
       halfTan: 0,
       widthPx: sign.userData.widthPx,
       sprite: sign,
+      anchors,
       districtId: d.id,
       shownCount: d.repoCount,
       // The second line counts the repos standing in the year shown.
@@ -3620,6 +3644,43 @@ function mount(sourceAtlas, seed, kit, answers) {
   applyTheme(pageIsDark());
   state.stopThemeWatch = watchPageTheme(applyTheme);
 
+  // Screen boxes of every district's buildings, refreshed when the camera moves.
+  const districtBoxes = layout.districts.map((d) => {
+    const hx = d.padWidth * 0.5;
+    const hz = d.padDepth * 0.5;
+    const pts = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [d.elevation, d.elevation + d.maxBuildingHeight]) pts.push(new THREE.Vector3(d.x + sx * hx * 0.9, y, d.z + sz * hz * 0.9));
+    return pts;
+  });
+  let labelCamKey = "";
+  const placeLabels = () => {
+    const cam = renderer.camera;
+    const key = `${cam.position.x.toFixed(2)},${cam.position.y.toFixed(2)},${cam.position.z.toFixed(2)},${cam.quaternion.x.toFixed(4)},${cam.quaternion.y.toFixed(4)},${renderer.width},${renderer.height}`;
+    if (key === labelCamKey) return;
+    labelCamKey = key;
+    const W = renderer.width;
+    const H = renderer.height;
+    const toPx = (v) => {
+      LABEL_NDC.copy(v).project(cam);
+      return { x: ((LABEL_NDC.x + 1) / 2) * W, y: ((1 - LABEL_NDC.y) / 2) * H, visible: LABEL_NDC.z < 1 && LABEL_NDC.z > -1 };
+    };
+    const boxes = districtBoxes.map((pts) => convexHull(pts.map(toPx)));
+    for (const e of signFit) {
+      const el = e.sprite.element;
+      if (!el || !e.anchors) continue;
+      const fontPx = e.sprite.userData.fontPx ?? 15;
+      const size = { w: e.widthPx, h: fontPx * 2.9 };
+      const spots = e.anchors.map((a) => ({ ...toPx(a), above: Boolean(a.above) }));
+      const i = pickLabelSpot(spots, size, boxes, { width: W, height: H, bottom: LABEL_BOTTOM_PX });
+      if (i >= 0) {
+        e.sprite.position.copy(e.anchors[i]);
+        e.sprite.center?.set(0.5, e.anchors[i].above ? 1.15 : -0.15);
+      }
+      const shown = i >= 0 ? "" : "hidden";
+      if (el.style.visibility !== shown) el.style.visibility = shown;
+    }
+  };
+
   renderer.setRenderCallback((dt) => {
     if (!state) return;
     if (state.focusGoal) cameraTouched = true;
@@ -3690,16 +3751,13 @@ function mount(sourceAtlas, seed, kit, answers) {
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;
-    // A metropolis on a phone: hide area names that would be cut at the screen edge.
-    if (tier.hideEdgeLabels) {
-      for (const e of signFit) {
-        const el = e.sprite.element;
-        if (!el) continue;
-        LABEL_NDC.copy(e.sprite.position).project(renderer.camera);
-        const shown = labelFits(LABEL_NDC, e.widthPx / 2, renderer.width) ? "" : "hidden";
-        if (el.style.visibility !== shown) el.style.visibility = shown;
-      }
-    }
+    // While the timeline plays, labels fade so the buildings rising under them show.
+    const fade = performance.now() - yearMovedAt < LABEL_FADE_MS ? "0.18" : "";
+    for (const e of signFit) if (e.sprite.element && e.sprite.element.style.opacity !== fade) e.sprite.element.style.opacity = fade;
+    for (const h of houseFit) if (h.sprite.element && h.sprite.element.style.opacity !== fade) h.sprite.element.style.opacity = fade;
+    // Each area name takes the first spot that is on screen and covers no
+    // district's buildings; with none, it hides rather than cover them.
+    placeLabels();
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
@@ -3739,6 +3797,7 @@ export function setYear(year) {
   const years = state.history.years();
   const shownBefore = state.history.year();
   state.history.setYear(requestedYear ?? years[years.length - 1]);
+  if (shownBefore !== null && state.history.year() !== shownBefore) yearMovedAt = performance.now();
   state.life?.onYear(shownBefore, state.history.year());
   state.infra?.apply(state.history.year(), { snap: shownBefore !== null && state.history.year() < shownBefore - 1 });
   if (state.selected) state.history.select(state.selected);
