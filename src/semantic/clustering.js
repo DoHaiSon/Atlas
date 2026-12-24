@@ -391,6 +391,9 @@ export function stableSeed(parts) {
  */
 export function profileSeed(atlasOrLogin, repoNames = []) {
   if (atlasOrLogin && typeof atlasOrLogin === "object") {
+    // A shared snapshot carries the owner's seed, so hidden names keep the same world.
+    const kept = atlasOrLogin.profileSeed;
+    if (Number.isInteger(kept) && kept >= 0 && kept <= 0xffffffff) return kept;
     const login = atlasOrLogin.username ?? "";
     const names = (atlasOrLogin.nodes ?? []).map((n) => n.repoName);
     return stableSeed(names.map((name) => `${login}/${name}`));
