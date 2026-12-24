@@ -1,4 +1,8 @@
 import { ALLOWED_HOSTS, assertAllowedUrl, fetchProfileData } from "./fetcher.js";
+import { readmeHeadings } from "./readme-headings.js";
+
+/** Profiles with this many repos or fewer keep README headings (small cities draw them). */
+const HEADINGS_MAX_REPOS = 20;
 import {
   cleanReadme,
   splitIdentifier,
@@ -123,6 +127,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       archived: normalizedRepo.archived,
       hasReadme: normalizedRepo.readme.trim().length > 0,
       cleanedReadme,
+      headings: rawRepos.length <= HEADINGS_MAX_REPOS ? readmeHeadings(normalizedRepo.readme) : [],
       embeddingText,
       tokens,
       tokenSet: new Set(tokens),
@@ -184,6 +189,7 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     license: docs[i].license,
     archived: docs[i].archived,
     readmeExcerpt: docs[i].cleanedReadme.slice(0, 420),
+    ...(docs[i].headings.length ? { readmeHeadings: docs[i].headings } : {}),
     ...(Number.isFinite(docs[i].commitCount) ? { commitCount: docs[i].commitCount } : {}),
     ...(Number.isFinite(docs[i].viewerCommits) ? { viewerCommits: docs[i].viewerCommits } : {}),
   }));

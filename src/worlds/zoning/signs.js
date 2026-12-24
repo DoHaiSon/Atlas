@@ -20,13 +20,13 @@ export const SIGN_FONT_PX = 15;
  * width
  *     Text width plus the sign's padding and border.
  */
-export function signWidthPx(title, subtitle = "", measure = null) {
-  const titleFont = `600 ${SIGN_FONT_PX}px Inter, system-ui, sans-serif`;
-  const subFont = `500 ${Math.round(SIGN_FONT_PX * 0.76)}px Inter, system-ui, sans-serif`;
+export function signWidthPx(title, subtitle = "", measure = null, fontPx = SIGN_FONT_PX) {
+  const titleFont = `600 ${fontPx}px Inter, system-ui, sans-serif`;
+  const subFont = `500 ${Math.round(fontPx * 0.76)}px Inter, system-ui, sans-serif`;
   const width = (text, font, px) =>
     measure ? measure(text, font) : String(text).length * px * 0.56;
-  const tw = width(title, titleFont, SIGN_FONT_PX);
-  const sw = subtitle ? width(subtitle, subFont, SIGN_FONT_PX * 0.76) : 0;
+  const tw = width(title, titleFont, fontPx);
+  const sw = subtitle ? width(subtitle, subFont, fontPx * 0.76) : 0;
   return Math.ceil(Math.max(tw, sw) + 22);
 }
 
@@ -97,10 +97,10 @@ function canvasMeasure() {
  *     THREE.Object3D anchored at its bottom centre. ``userData.widthPx`` holds
  *     its estimated width for camera fitting.
  */
-export function createDistrictSign(title, subtitle, colors) {
+export function createDistrictSign(title, subtitle, colors, fontPx = SIGN_FONT_PX) {
   const safeTitle = String(title ?? "");
   const safeSub = String(subtitle ?? "");
-  const widthPx = signWidthPx(safeTitle, safeSub, canvasMeasure());
+  const widthPx = signWidthPx(safeTitle, safeSub, canvasMeasure(), fontPx);
   const userData = { builder: "district-sign", title: safeTitle, subtitle: safeSub, widthPx };
 
   if (typeof document === "undefined" || typeof document.createElement !== "function") {
@@ -114,12 +114,12 @@ export function createDistrictSign(title, subtitle, colors) {
     border: colors.border,
     titleColor: colors.title,
     subtitleColor: colors.subtitle,
-    fontPx: SIGN_FONT_PX,
+    fontPx,
   });
   element.style.maxWidth = "none";
   element.style.whiteSpace = "nowrap";
   const sign = new CSS2DObject(element);
   sign.center.set(0.5, 1);
-  sign.userData = { ...userData, fontPx: SIGN_FONT_PX };
+  sign.userData = { ...userData, fontPx };
   return sign;
 }

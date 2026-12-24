@@ -12,3 +12,5 @@ Rendered from `dist/` in headless Chrome (SwiftShader WebGL2), profile `DoHaiSon
 | `zoning-390-dark.png` | 390x844 dark | Same city at dusk; signs keep full contrast |
 | `zoning-320-light.png` | 320x568 light | Daylight city; area signs crisp and uncut |
 | `zoning-320-dark.png` | 320x568 dark | Same city at dusk; signs keep full contrast |
+| `zoning-hamlet-*.png` | 1280 and 390, light and dark | 3 repos: a close hamlet, every house named |
+| `zoning-metropolis-*.png` | 1280 and 390, light and dark | 300 repos: ring road and suburbs |

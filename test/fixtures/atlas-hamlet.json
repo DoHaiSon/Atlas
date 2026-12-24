@@ -1,0 +1,378 @@
+{
+ "schemaVersion": "1.1.0",
+ "username": "DoHaiSon",
+ "generatedAt": "2026-12-21T18:11:58.841Z",
+ "embeddingModel": "Xenova/all-MiniLM-L6-v2",
+ "usedEmbeddings": true,
+ "method": "embeddings+tfidf",
+ "seed": 42,
+ "rateLimit": null,
+ "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+ "summary": "Test profile with 3 repos.",
+ "repoCount": 3,
+ "stats": {
+  "followers": {
+   "value": 23,
+   "source": "export",
+   "complete": true
+  },
+  "publicRepos": 3,
+  "accountCreatedAt": {
+   "value": "2019-04-27T11:22:57Z",
+   "source": "export",
+   "complete": true
+  },
+  "totalStars": 25,
+  "totalForks": 7,
+  "repoCount": 3,
+  "totalPRs": {
+   "value": 144,
+   "source": "export",
+   "complete": true
+  },
+  "mergedPRs": {
+   "value": 139,
+   "source": "export",
+   "complete": true
+  },
+  "totalIssues": {
+   "value": 68,
+   "source": "export",
+   "complete": true
+  },
+  "openIssues": {
+   "value": 15,
+   "source": "export",
+   "complete": true
+  },
+  "totalCommits": {
+   "value": 455,
+   "source": "export",
+   "complete": true
+  },
+  "totalReviews": {
+   "value": 1,
+   "source": "export",
+   "complete": true
+  },
+  "currentStreak": {
+   "value": 5,
+   "source": "export",
+   "complete": true
+  },
+  "longestStreak": {
+   "value": 35,
+   "source": "export",
+   "complete": true
+  },
+  "contributionsByYear": {
+   "value": {
+    "2025": 8,
+    "2026": 2157
+   },
+   "source": "export",
+   "complete": true
+  },
+  "languages": {
+   "value": {
+    "Python": 52270,
+    "JavaScript": 14901,
+    "HTML": 197894,
+    "C++": 27261,
+    "C": 90278,
+    "Jupyter Notebook": 19496,
+    "MATLAB": 50705,
+    "TeX": 81749,
+    "Go": 190283,
+    "AMPL": 735784,
+    "CMake": 46459
+   },
+   "source": "export",
+   "complete": false
+  },
+  "topLanguages": [
+   {
+    "name": "AMPL",
+    "bytes": 735784,
+    "share": 0.4882
+   },
+   {
+    "name": "HTML",
+    "bytes": 197894,
+    "share": 0.1313
+   },
+   {
+    "name": "Go",
+    "bytes": 190283,
+    "share": 0.1263
+   },
+   {
+    "name": "C",
+    "bytes": 90278,
+    "share": 0.0599
+   },
+   {
+    "name": "TeX",
+    "bytes": 81749,
+    "share": 0.0542
+   },
+   {
+    "name": "Python",
+    "bytes": 52270,
+    "share": 0.0347
+   },
+   {
+    "name": "MATLAB",
+    "bytes": 50705,
+    "share": 0.0336
+   },
+   {
+    "name": "CMake",
+    "bytes": 46459,
+    "share": 0.0308
+   }
+  ],
+  "rank": {
+   "available": true,
+   "level": "A+",
+   "percentile": 25.21,
+   "reason": null
+  }
+ },
+ "nodes": [
+  {
+   "repoName": "cfp",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": 0.4302,
+   "y": -0.3972,
+   "size": 10.222,
+   "brightness": 0.999,
+   "shape": "triangle",
+   "language": "Python",
+   "typeId": "course-materials",
+   "typeLabel": "Course materials",
+   "typeConfidence": 0.52,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "calendar",
+    "calls",
+    "cfp",
+    "rankings",
+    "conference"
+   ],
+   "dependencies": [
+    "ajv",
+    "ajv-formats",
+    "fullcalendar/core",
+    "fullcalendar/daygrid",
+    "fullcalendar/list",
+    "ical.js",
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/cfp",
+   "pushedAt": "2026-12-21T05:38:57Z",
+   "createdAt": "2026-12-15T12:39:30Z",
+   "description": "Calendar of calls for papers for conferences and workshops.",
+   "stars": 1,
+   "forks": 0,
+   "openIssues": 1,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "Calls For Papers Tracker Calls for papers of conferences and workshops on one calendar. Open Calls For Papers Tracker · About · Research purpose · Data model · Disclaimer Features 📅 One calendar: abstract, submission, notification and camera ready deadlines and the conference dates, in a month and a year view. ⏳ Deadline history: every change to a date is kept, so you see when and how often a deadline was extended. ",
+   "readmeHeadings": [
+    "Use it",
+    "Data",
+    "Develop",
+    "Project layout",
+    "Licence and disclaimer"
+   ]
+  },
+  {
+   "repoName": "RACNN",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": 0.1894,
+   "y": 0.5771,
+   "size": 10.113,
+   "brightness": 0.817,
+   "shape": "circle",
+   "language": "Python",
+   "typeId": "cli-tool",
+   "typeLabel": "CLI tool",
+   "typeConfidence": 0.5,
+   "typeEvidence": [
+    "Matches README"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "racnn",
+    "residual",
+    "attention",
+    "near",
+    "field"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/RACNN",
+   "pushedAt": "2026-09-03T10:15:31Z",
+   "createdAt": "2025-01-15T15:15:49Z",
+   "description": "RACNN: Near-field Channel Estimation for 6G using Residual Attention CNN",
+   "stars": 20,
+   "forks": 4,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "RACNN: Near field Channel Estimation for 6G using Residual Attention CNN RACNN (Residual Attention CNN) is a deep learning model designed for near field channel estimation in 6G wireless communications. The model implements a novel architecture combining residual networks with attention mechanisms to improve channel estimation accuracy. Environment Setup Requirements Python 3.8+ TensorFlow 2.10.0 MATLAB (for data gen",
+   "readmeHeadings": [
+    "Environment Setup",
+    "Requirements",
+    "Installation",
+    "Project Structure",
+    "Usage",
+    "Dataset Generation"
+   ]
+  },
+  {
+   "repoName": "gr-ofdm_testbed",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": 0.1095,
+   "y": 0.8958,
+   "size": 9.654,
+   "brightness": 0.698,
+   "shape": "circle",
+   "language": "C++",
+   "typeId": "library",
+   "typeLabel": "Library",
+   "typeConfidence": 0.57,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "testbed",
+    "ofdm",
+    "module",
+    "transceiver",
+    "frequency"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/gr-ofdm_testbed",
+   "pushedAt": "2026-06-10T14:51:50Z",
+   "createdAt": "2025-11-18T12:15:12Z",
+   "description": "gr-ofdm_testbed: OFDM Transceiver Testbed OOT Module",
+   "stars": 4,
+   "forks": 3,
+   "openIssues": 3,
+   "license": null,
+   "archived": false,
+   "readmeExcerpt": "gr ofdm testbed: OFDM Transceiver Testbed OOT Module is an out of tree (OOT) digital signal processing module for GNU Radio 3.10 designed to prototype, simulate, and deploy Orthogonal Frequency Division Multiplexing (OFDM) physical layers. The module facilitates testing channel estimation methods, frame synchronization, and closed loop Frequency Division Duplexing (FDD) flow control both in simulation and over the ai",
+   "readmeHeadings": [
+    "System Architecture",
+    "Pilot Configurations",
+    "Pilot Pattern Evolution",
+    "Features",
+    "Verification Environments",
+    "Physical Layer Payload Sc…"
+   ]
+  }
+ ],
+ "clusters": [
+  {
+   "id": 0,
+   "isUncertain": false,
+   "keywords": [
+    "estimation",
+    "channel",
+    "matlab",
+    "mimo",
+    "systems",
+    "signal"
+   ],
+   "label": "estimation, channel, matlab",
+   "confidence": 0.33,
+   "keywordCoverage": 0.78,
+   "keywordDocCounts": {
+    "estimation": 6,
+    "channel": 5,
+    "matlab": 5,
+    "mimo": 4,
+    "systems": 5,
+    "signal": 5
+   },
+   "repoNames": [
+    "RACNN",
+    "gr-ofdm_testbed"
+   ],
+   "centroid": {
+    "x": -0.0962,
+    "y": 0.4694
+   },
+   "lastPushedAt": "2026-09-03T10:15:31.000Z",
+   "isDormant": false
+  },
+  {
+   "id": 1,
+   "isUncertain": false,
+   "keywords": [
+    "blockchain",
+    "detection",
+    "smart",
+    "network",
+    "viet",
+    "minh"
+   ],
+   "label": "blockchain, detection, smart",
+   "confidence": 0.26,
+   "keywordCoverage": 0.8,
+   "keywordDocCounts": {
+    "blockchain": 5,
+    "detection": 4,
+    "smart": 4,
+    "network": 5,
+    "viet": 4,
+    "minh": 4
+   },
+   "repoNames": [
+    "cfp"
+   ],
+   "centroid": {
+    "x": 0.0008,
+    "y": -0.016
+   },
+   "lastPushedAt": "2026-12-21T05:38:57.000Z",
+   "isDormant": false
+  }
+ ],
+ "dependencyEdges": [],
+ "bridgeRepos": [],
+ "duplicatePairs": [],
+ "topicFlow": [],
+ "findings": [],
+ "similarityMatrix": [
+  [
+   1,
+   0.0953,
+   0.055
+  ],
+  [
+   0.0953,
+   1,
+   0.1849
+  ],
+  [
+   0.055,
+   0.1849,
+   1
+  ]
+ ]
+}
