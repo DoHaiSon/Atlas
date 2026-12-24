@@ -128,6 +128,9 @@ describe("life budget", () => {
     expect(hamlet.trains).toBe(0);
     expect(hamlet.buses).toBe(0);
     expect(hamlet.boats).toBe(2);
+    const village = lifeBudget(12);
+    expect(village.trains).toBe(0);
+    expect(village.buses).toBeGreaterThan(0);
     const city = lifeBudget(26);
     expect(city.trains).toBe(2);
     expect(city.buses).toBe(3);
