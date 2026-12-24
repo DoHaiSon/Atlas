@@ -33,6 +33,8 @@ export const OBSERVATORY_STYLE = Object.freeze({
   satelliteColor: "#fbbf24",
   satelliteCore: "#fef08a",
   uncertainColor: "#94a3b8",
+  highlightRing: "#fde68a",
+  tidyMark: "#9fb0cf",
   cloudColor: "#1c2d4a",
   cloudHighlight: "#3a5580",
   shootingStarHead: "#fff7d6",
@@ -55,7 +57,7 @@ export const OBSERVATORY_STYLE = Object.freeze({
   bloom: Object.freeze({
     strength: 0.56,
     radius: 0.46,
-    threshold: 0.68,
+    threshold: 0.95,
   }),
   cameraPosition: Object.freeze([0, 13.5, 25.5]),
   cameraTarget: Object.freeze([0, 2.8, 0]),

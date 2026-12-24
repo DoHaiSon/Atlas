@@ -71,7 +71,7 @@ export default {
   "how.diag.cluster": "Nhóm",
   "how.diag.keywords": "Từ khóa",
   "how.diag.kinds": "Loại",
-  "how.diag.confidence": "Độ tin cậy",
+  "how.diag.confidence": "Bằng chứng",
 
   "about.diag.title": "Chạy hoàn toàn trên trình duyệt, không qua máy chủ trung gian",
   "about.diag.caption": "Toàn bộ quá trình phân tích diễn ra ngay trên trình duyệt của bạn, không có thế giới nào được gửi tới máy chủ của Atlas.",

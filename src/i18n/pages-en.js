@@ -71,7 +71,7 @@ export default {
   "how.diag.cluster": "Groups",
   "how.diag.keywords": "Keywords",
   "how.diag.kinds": "Kinds",
-  "how.diag.confidence": "Confidence",
+  "how.diag.confidence": "Evidence",
 
   "about.diag.title": "Local browser sandbox with no backend server",
   "about.diag.caption": "All analysis runs inside your own browser with zero generated worlds uploaded to any Atlas server.",

@@ -1,6 +1,13 @@
 import * as THREE from "three";
 import { OBSERVATORY_STYLE } from "./style.js";
 import { disposeObject3D } from "../kit/renderer.js";
+import {
+  DEFAULT_TWINKLE,
+  areaView,
+  constellationsFor,
+  starLooks,
+  tidyMarkOffset,
+} from "./answer-look.js";
 
 let state = null;
 
@@ -1145,25 +1152,26 @@ function shareStarGeometries(starGroup, shape, sharedGeos) {
 }
 
 /**
- * Build shimmering curved constellation arcs connecting members of each cluster
+ * Build shimmering curved constellation arcs connecting the stars of each group
  * using a clean Minimum Spanning Tree layout.
  *
  * Parameters
  * ----------
- * clusters
- *     Array of cluster descriptors from the active atlas.
- * clusterMembers
- *     Map from cluster id to arrays of member node records.
+ * groups
+ *     Array of arrays of THREE.Vector3 star positions, one array per
+ *     constellation. The array index is the constellation index used by
+ *     setConstellationFocus.
  *
  * Returns
  * -------
  * arcs
  *     Three.js LineSegments object with a custom shimmer shader, or null if empty.
  */
-function buildConstellationArcs(clusters, clusterMembers) {
+function buildConstellationArcs(groups) {
   const positions = [];
   const progresses = [];
   const seeds = [];
+  const groupIndexes = [];
   const arcSegments = 12;
   const curve = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(),
@@ -1172,6 +1180,7 @@ function buildConstellationArcs(clusters, clusterMembers) {
   );
   const mid = new THREE.Vector3();
   let arcIndex = 0;
+  let groupIndex = 0;
 
   const pushArc = (a, b) => {
     const dist = a.distanceTo(b);
@@ -1191,15 +1200,14 @@ function buildConstellationArcs(clusters, clusterMembers) {
       positions.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z);
       progresses.push(t0, t1);
       seeds.push(seedVal, seedVal);
+      groupIndexes.push(groupIndex, groupIndex);
     }
   };
 
-  for (const cluster of clusters ?? []) {
-    if (cluster.isUncertain || cluster.id === -1) continue;
-    const members = clusterMembers.get(cluster.id) ?? [];
-    if (members.length < 2) continue;
-
-    const pts = members.map((rec) => rec.basePos);
+  for (let g = 0; g < (groups ?? []).length; g += 1) {
+    groupIndex = g;
+    const pts = groups[g] ?? [];
+    if (pts.length < 2) continue;
     const visited = new Array(pts.length).fill(false);
     visited[0] = true;
     const edgeDistances = [];
@@ -1262,6 +1270,7 @@ function buildConstellationArcs(clusters, clusterMembers) {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("aProgress", new THREE.Float32BufferAttribute(progresses, 1));
   geometry.setAttribute("aSeed", new THREE.Float32BufferAttribute(seeds, 1));
+  geometry.setAttribute("aGroup", new THREE.Float32BufferAttribute(groupIndexes, 1));
 
   const material = new THREE.ShaderMaterial({
     transparent: true,
@@ -1272,15 +1281,19 @@ function buildConstellationArcs(clusters, clusterMembers) {
       uBaseColor: { value: new THREE.Color(OBSERVATORY_STYLE.constellationLine) },
       uGlowColor: { value: new THREE.Color(OBSERVATORY_STYLE.constellationGlow) },
       uOpacity: { value: 0.44 },
+      uFocus: { value: -1 },
     },
     vertexShader: `
       attribute float aProgress;
       attribute float aSeed;
+      attribute float aGroup;
       varying float vProgress;
       varying float vSeed;
+      varying float vGroup;
       void main() {
         vProgress = aProgress;
         vSeed = aSeed;
+        vGroup = aGroup;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -1289,14 +1302,19 @@ function buildConstellationArcs(clusters, clusterMembers) {
       uniform vec3 uBaseColor;
       uniform vec3 uGlowColor;
       uniform float uOpacity;
+      uniform float uFocus;
       varying float vProgress;
       varying float vSeed;
+      varying float vGroup;
       void main() {
         float wave = max(0.0, 0.5 + 0.5 * sin((vProgress * 6.28318) - uTime * 1.15 + vSeed));
         float shimmer = pow(wave, 5.0);
         vec3 col = mix(uBaseColor, uGlowColor, shimmer * 0.72);
         float endFade = smoothstep(0.0, 0.14, vProgress) * (1.0 - smoothstep(0.86, 1.0, vProgress));
         float alpha = uOpacity * (0.48 + shimmer * 0.78) * (0.35 + endFade * 0.65);
+        if (uFocus >= 0.0) {
+          alpha *= abs(vGroup - uFocus) < 0.5 ? 2.0 : 0.22;
+        }
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -1508,6 +1526,7 @@ function buildAgentSatellites(agentRecords) {
 export function setSearchFilter(query) {
   if (!state) return;
   const q = typeof query === "string" ? query.trim().toLowerCase() : "";
+  state.searchQuery = q;
   for (const record of state.nodes.values()) {
     const { node, group } = record;
     const haystack = [
@@ -1525,8 +1544,8 @@ export function setSearchFilter(query) {
     const halo = group.getObjectByName("star-halo");
     const question = group.getObjectByName("star-uncertain-question");
     if (core?.material) {
-      core.material.transparent = !matched || Boolean(node.isUncertain);
-      core.material.opacity = matched ? (node.isUncertain ? 0.46 : 1.0) : 0.16;
+      core.material.transparent = !matched || record.uncertainShown;
+      core.material.opacity = matched ? (record.uncertainShown ? 0.46 : 1.0) : 0.16;
       core.material.emissiveIntensity = matched
         ? (core.userData.baseIntensity ?? 1.0) * (q.length > 0 ? 1.38 : 1.0)
         : 0.06;
@@ -1657,16 +1676,245 @@ export function focusRepo(repoName) {
   }
   state.controller.walkTo(walkX, walkZ);
   state.selectedRepo = repoName;
+  setCameraGoal(target, cameraGoal);
+}
 
-  if (state.kit.renderer.reducedMotion && state.kit.renderer.controls) {
-    state.kit.renderer.controls.target.copy(target);
-    state.kit.renderer.camera.position.copy(cameraGoal);
-    state.kit.renderer.controls.update();
+/**
+ * Move the camera to a goal: snap with reduced motion, glide otherwise.
+ *
+ * Parameters
+ * ----------
+ * target
+ *     THREE.Vector3 the camera looks at.
+ * cameraGoal
+ *     THREE.Vector3 camera position.
+ */
+function setCameraGoal(target, cameraGoal) {
+  const { renderer } = state.kit;
+  if (renderer.reducedMotion && renderer.controls) {
+    renderer.controls.target.copy(target);
+    renderer.camera.position.copy(cameraGoal);
+    renderer.controls.update();
     state.focusGoal = null;
   } else {
     state.focusGoal = { target, camera: cameraGoal };
   }
+  renderer.needsRender = true;
+}
+
+const WHITE = new THREE.Color("#ffffff");
+
+/**
+ * Restyle one star from its answer look: glow, twinkle, size, no uncertainty marks.
+ *
+ * Parameters
+ * ----------
+ * record
+ *     Star record from state.nodes.
+ * look
+ *     starLook() result.
+ */
+function applyStarLook(record, look) {
+  const { group, langHex, node } = record;
+  const recency = clamp(Number(node.brightness ?? 0.5), 0, 1);
+  const tint = new THREE.Color(langHex);
+  const intensity = (0.75 + recency * 0.35) * look.intensity;
+  const core = group.getObjectByName("star-core");
+  const halo = group.getObjectByName("star-halo");
+
+  if (core?.material) {
+    core.material.color.copy(tint).lerp(WHITE, look.startHere ? 0.4 : 0.12);
+    if (look.activity === "dormant" && !look.startHere) core.material.color.multiplyScalar(0.45);
+    core.material.emissive.copy(tint);
+    core.material.emissiveIntensity = intensity;
+    core.material.wireframe = false;
+    core.material.transparent = false;
+    core.material.opacity = 1.0;
+    core.material.needsUpdate = true;
+    core.userData.baseIntensity = intensity;
+  }
+  if (halo?.material) {
+    halo.material.color.copy(tint);
+    halo.material.opacity = (0.1 + recency * 0.12) * look.halo;
+    halo.userData.baseOpacity = halo.material.opacity;
+  }
+  for (const markName of ["star-uncertain-ring", "star-uncertain-question"]) {
+    const mark = group.getObjectByName(markName);
+    if (mark) mark.visible = false;
+  }
+  record.uncertainShown = false;
+  record.twinkleAmp = look.twinkle;
+  record.twinkleMul = look.twinkleSpeed;
+  record.look = look;
+  group.scale.setScalar(record.scale * look.scale);
+}
+
+/**
+ * Dim every constellation and label but one, or clear the dimming.
+ *
+ * Parameters
+ * ----------
+ * areaId
+ *     Area id to keep bright, or null to show all equally.
+ */
+function setAreaEmphasis(areaId) {
+  const entry = areaId === null ? null : state.areaIndex.get(areaId) ?? null;
+  const uFocus = state.constellations?.material?.uniforms?.uFocus;
+  if (uFocus) uFocus.value = entry ? entry.index : -1;
+  for (const label of state.areaLabels) {
+    label.sprite.material.opacity = !entry || label.areaId === areaId ? 1 : 0.35;
+  }
+  state.focusedArea = entry ? areaId : null;
   state.kit.renderer.needsRender = true;
+  return entry;
+}
+
+/**
+ * Replace constellation lines, area names and tidy marks from the answers.
+ *
+ * Parameters
+ * ----------
+ * constellations
+ *     constellationsFor() result.
+ */
+function rebuildAnswerMarks(constellations) {
+  const { kit, answerGroup } = state;
+  const scene = kit.renderer.scene;
+
+  while (answerGroup.children.length > 0) {
+    const child = answerGroup.children[0];
+    answerGroup.remove(child);
+    disposeObject3D(child);
+  }
+  if (state.constellations) {
+    scene.remove(state.constellations);
+    disposeObject3D(state.constellations);
+  }
+
+  const groups = constellations.map((c) => c.repos.map((name) => state.nodes.get(name).basePos));
+  state.constellations = buildConstellationArcs(groups);
+  if (state.constellations) {
+    if (state.searchActive) state.constellations.material.uniforms.uOpacity.value = 0.16;
+    scene.add(state.constellations);
+  }
+
+  state.areaLabels = [];
+  state.areaIndex = new Map();
+  constellations.forEach((c, index) => {
+    state.areaIndex.set(c.areaId, { index, repos: c.repos });
+    if (!c.name) return;
+    const points = c.repos.map((name) => state.nodes.get(name).basePos);
+    const avg = points.reduce((acc, p) => acc.add(p), new THREE.Vector3()).divideScalar(points.length);
+    const maxY = Math.max(...points.map((p) => p.y));
+    const sprite = kit.builders.createLabelSprite(c.name, "", {
+      bg: OBSERVATORY_STYLE.labelBg,
+      border: OBSERVATORY_STYLE.labelBorder,
+      titleColor: OBSERVATORY_STYLE.labelTitle,
+      subtitleColor: OBSERVATORY_STYLE.labelSubtitle,
+      scale: 0.88,
+    });
+    sprite.position.set(avg.x, avg.y * 0.6 + maxY * 0.4 + 1.85, avg.z);
+    answerGroup.add(sprite);
+    state.areaLabels.push({ areaId: c.areaId, sprite });
+  });
+
+  const tidyRecords = [...state.nodes.values()].filter((rec) => rec.look?.tidy);
+  if (tidyRecords.length > 0) {
+    const marks = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.15, 8, 6),
+      new THREE.MeshBasicMaterial({
+        color: OBSERVATORY_STYLE.tidyMark,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+      }),
+      tidyRecords.length,
+    );
+    const dummy = new THREE.Object3D();
+    tidyRecords.forEach((rec, i) => {
+      const off = tidyMarkOffset(rec.group.scale.x);
+      dummy.position.set(rec.basePos.x + off.x, rec.basePos.y + off.y, rec.basePos.z + off.z);
+      dummy.updateMatrix();
+      marks.setMatrixAt(i, dummy.matrix);
+    });
+    marks.instanceMatrix.needsUpdate = true;
+    marks.name = "observatory-tidy-marks";
+    answerGroup.add(marks);
+  }
+
+  state.focusedArea = null;
+  kit.renderer.needsRender = true;
+}
+
+/**
+ * Show the five answers in the sky: constellations named by area, brightest
+ * stars for start-here picks, twinkling / steady / dim for activity and a faint
+ * companion star for repos that need tidying.
+ *
+ * Parameters
+ * ----------
+ * answers
+ *     buildAnswers() result.
+ */
+export function setAnswers(answers) {
+  if (!state || !answers) return;
+  const names = [...state.nodes.keys()];
+  const looks = starLooks(answers, names);
+  for (const [name, record] of state.nodes) applyStarLook(record, looks.get(name));
+  rebuildAnswerMarks(constellationsFor(answers, new Set(names)));
+  if (state.highlightedRepo) highlightRepo(state.highlightedRepo, { moveCamera: false });
+  if (state.searchQuery) setSearchFilter(state.searchQuery);
+}
+
+/**
+ * Turn the view to one constellation and dim the others.
+ *
+ * Parameters
+ * ----------
+ * areaId
+ *     Area id from the answers, or null to clear.
+ */
+export function focusArea(areaId) {
+  if (!state) return;
+  const entry = setAreaEmphasis(areaId ?? null);
+  if (!entry) return;
+  const view = areaView(entry.repos.map((name) => state.nodes.get(name).basePos));
+  if (!view) return;
+  setCameraGoal(
+    new THREE.Vector3(view.target.x, view.target.y, view.target.z),
+    new THREE.Vector3(view.camera.x, view.camera.y, view.camera.z),
+  );
+}
+
+/**
+ * Put a ring around one star.
+ *
+ * Parameters
+ * ----------
+ * repoName
+ *     Repository name, or null to remove the ring.
+ * options
+ *     moveCamera: false to only ring the star (reduced motion, guided tour).
+ */
+export function highlightRepo(repoName, { moveCamera = true } = {}) {
+  if (!state) return;
+  const record = repoName ? state.nodes.get(repoName) : null;
+  const ring = state.highlightRing;
+  if (!record) {
+    ring.visible = false;
+    state.highlightedRepo = null;
+    state.kit.renderer.needsRender = true;
+    return;
+  }
+  ring.position.copy(record.basePos);
+  ring.scale.setScalar(record.group.scale.x);
+  ring.visible = true;
+  state.highlightedRepo = repoName;
+  if (moveCamera) {
+    focusRepo(repoName);
+  } else {
+    state.kit.renderer.needsRender = true;
+  }
 }
 
 /**
@@ -1913,8 +2161,12 @@ export function init(atlas, seed, kit) {
       group: starGroup,
       basePos: pos.clone(),
       scale,
+      langHex,
       phase: rng() * Math.PI * 2,
       twinkleSpeed: 0.9 + rng() * 0.9,
+      twinkleAmp: DEFAULT_TWINKLE,
+      twinkleMul: 1,
+      uncertainShown: isUncertain,
       filteredOut: false,
       hovered: false,
     };
@@ -1954,7 +2206,10 @@ export function init(atlas, seed, kit) {
     renderer.scene.add(pinLines);
   }
 
-  const constellations = buildConstellationArcs(atlas?.clusters ?? [], clusterMembers);
+  const clusterGroups = (atlas?.clusters ?? [])
+    .filter((cluster) => !cluster.isUncertain && cluster.id !== -1)
+    .map((cluster) => (clusterMembers.get(cluster.id) ?? []).map((rec) => rec.basePos));
+  const constellations = buildConstellationArcs(clusterGroups);
   if (constellations) {
     renderer.scene.add(constellations);
   }
@@ -1973,36 +2228,23 @@ export function init(atlas, seed, kit) {
     renderer.scene.add(satellites.dotsMesh);
   }
 
-  for (const cluster of atlas?.clusters ?? []) {
-    const members = clusterMembers.get(cluster.id) ?? [];
-    if (members.length === 0) continue;
+  const answerGroup = new THREE.Group();
+  answerGroup.name = "observatory-answers";
+  renderer.scene.add(answerGroup);
 
-    const avg = members
-      .reduce((acc, rec) => acc.add(rec.basePos), new THREE.Vector3())
-      .divideScalar(members.length);
-    const maxY = Math.max(...members.map((rec) => rec.basePos.y));
-    const keywordTitle =
-      Array.isArray(cluster.keywords) && cluster.keywords.length > 0
-        ? cluster.keywords.slice(0, 2).join(" · ")
-        : "";
-    const rawTitle = cluster.isUncertain
-      ? "Uncertain"
-      : cluster.label || keywordTitle || "Cluster";
-    const title = rawTitle.length > 20 ? `${rawTitle.slice(0, 19).trimEnd()}…` : rawTitle;
-    const confPct = Math.round(clamp(Number(cluster.confidence ?? 0), 0, 1) * 100);
-    const repoCount = Array.isArray(cluster.repoNames) ? cluster.repoNames.length : members.length;
-    const subtitle = `${confPct}% confidence · ${repoCount} repos`;
-
-    const label = kit.builders.createLabelSprite(title, subtitle, {
-      bg: OBSERVATORY_STYLE.labelBg,
-      border: OBSERVATORY_STYLE.labelBorder,
-      titleColor: OBSERVATORY_STYLE.labelTitle,
-      subtitleColor: OBSERVATORY_STYLE.labelSubtitle,
-      scale: 0.88,
-    });
-    label.position.set(avg.x, avg.y * 0.6 + maxY * 0.4 + 1.85, avg.z);
-    renderer.scene.add(label);
-  }
+  const highlightRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.98, 1.12, 40),
+    new THREE.MeshBasicMaterial({
+      color: OBSERVATORY_STYLE.highlightRing,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  highlightRing.name = "observatory-highlight-ring";
+  highlightRing.visible = false;
+  renderer.scene.add(highlightRing);
 
   const shootingStar = hasRecentRepos ? buildShootingStar(rng) : null;
   if (shootingStar) {
@@ -2068,7 +2310,10 @@ export function init(atlas, seed, kit) {
    */
   const onPointerDown = (event) => {
     pointerDownPos = { x: event.clientX, y: event.clientY };
-    if (state) state.focusGoal = null;
+    if (state) {
+      state.focusGoal = null;
+      if (state.focusedArea !== null) setAreaEmphasis(null);
+    }
   };
 
   /**
@@ -2155,6 +2400,14 @@ export function init(atlas, seed, kit) {
     clusterCount: (atlas?.clusters ?? []).length,
     followGroup,
     constellations,
+    clusterGroups,
+    answerGroup,
+    areaLabels: [],
+    areaIndex: new Map(),
+    highlightRing,
+    highlightedRepo: null,
+    tidyMarks: null,
+    focusedArea: null,
     pinLines,
     dependencyLines,
     dependencyEdgesMeta,
@@ -2163,6 +2416,7 @@ export function init(atlas, seed, kit) {
     focusGoal: null,
     selectedRepo: null,
     searchActive: false,
+    searchQuery: "",
     followActive: false,
     lastElapsed: 0,
     onPointerDown,
@@ -2183,8 +2437,9 @@ export function init(atlas, seed, kit) {
     if (starfield.material.uniforms?.uTime) {
       starfield.material.uniforms.uTime.value = animTime;
     }
-    if (constellations?.material?.uniforms?.uTime) {
-      constellations.material.uniforms.uTime.value = animTime;
+    const arcs = state?.constellations;
+    if (arcs?.material?.uniforms?.uTime) {
+      arcs.material.uniforms.uTime.value = animTime;
     }
 
     if (!reduced) {
@@ -2270,19 +2525,26 @@ export function init(atlas, seed, kit) {
       }
       if (core?.material && !record.filteredOut) {
         const baseInt = core.userData.baseIntensity ?? 1.0;
-        const twinkle = reduced ? 1.0 : 0.88 + 0.12 * Math.sin(animTime * record.twinkleSpeed + record.phase);
+        const wave = 0.5 + 0.5 * Math.sin(animTime * record.twinkleSpeed * record.twinkleMul + record.phase);
+        const twinkle = reduced ? 1.0 : 1 - record.twinkleAmp + record.twinkleAmp * wave;
         const hoverBoost = record.hovered ? 0.35 : 0;
         core.material.emissiveIntensity = baseInt * searchBoost * twinkle + hoverBoost;
       }
       if (halo?.material && !record.filteredOut) {
         const baseOp = halo.userData.baseOpacity ?? 0.2;
-        const pulse = reduced ? 1.0 : 0.84 + 0.16 * Math.sin(animTime * record.twinkleSpeed + record.phase + 0.6);
+        const haloWave = 0.5 + 0.5 * Math.sin(animTime * record.twinkleSpeed * record.twinkleMul + record.phase + 0.6);
+        const pulse = reduced ? 1.0 : 1 - record.twinkleAmp * 0.7 + record.twinkleAmp * 0.7 * haloWave;
         halo.material.opacity = baseOp * searchBoost * pulse + (record.hovered ? 0.1 : 0);
       }
     }
 
     for (const qMarker of questionMarkers) {
       qMarker.lookAt(renderer.camera.position);
+    }
+
+    if (highlightRing.visible) {
+      highlightRing.lookAt(renderer.camera.position);
+      highlightRing.material.opacity = reduced ? 0.9 : 0.7 + 0.25 * Math.sin(animTime * 3.2);
     }
 
     if (satellites) {
@@ -2313,6 +2575,9 @@ export function init(atlas, seed, kit) {
 export default {
   init,
   dispose,
+  setAnswers,
+  focusArea,
+  highlightRepo,
   focusRepo,
   setSearchFilter,
   highlightFollowPath,
