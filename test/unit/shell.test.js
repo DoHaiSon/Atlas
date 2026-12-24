@@ -42,4 +42,12 @@ describe("Static page shell", () => {
       expect(foot.querySelector(".foot-top")).toBeNull();
     }
   });
+
+  it("keeps the disclaimer on the site, in About", () => {
+    expect(DISCLAIMER_URL).toBe("about.html#disclaimer");
+    const doc = new JSDOM(renderShell(ABOUT_HTML)).window.document;
+    expect(doc.querySelector("section#disclaimer h2")).toBeTruthy();
+    expect(doc.querySelector(`#site-footer a[href="${DISCLAIMER_URL}"]`).getAttribute("target")).toBeNull();
+    expect(doc.body.innerHTML).not.toContain("DISCLAIMER.md");
+  });
 });

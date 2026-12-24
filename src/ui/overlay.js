@@ -528,7 +528,7 @@ export function OverlayController(root, callbacks = {}) {
     footWhere,
     footLink("how.html", "footer.how", "foot-page"),
     footLink("about.html", "footer.about", "foot-page"),
-    footLink(DISCLAIMER_URL, "footer.disclaimer", "foot-page", true),
+    footLink(DISCLAIMER_URL, "footer.disclaimer", "foot-page"),
     footAuthor,
   );
 

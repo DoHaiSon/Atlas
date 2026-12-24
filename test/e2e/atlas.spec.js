@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
+// Every world action lives in the menu sheet behind one round button.
+async function menuAction(page, label) {
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("#hud-menu .menu-item", { hasText: label }).first().click();
+}
+
 test.describe("Atlas core product e2e", () => {
   test("loads a rendered 3D world on / quickly with no hero, no bullets, and no ML jargon", async ({ page }) => {
     const errors = [];
@@ -38,7 +44,7 @@ test.describe("Atlas core product e2e", () => {
     expect(state1.world).toBe("library");
     expect(state1.seed).toBe("1a2b3c");
 
-    await page.getByRole("button", { name: "New world" }).click();
+    await menuAction(page, "New world");
     await page.waitForFunction(
       (prevSeed) => {
         const s = window.__atlasDebug?.getState();
@@ -55,7 +61,7 @@ test.describe("Atlas core product e2e", () => {
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 
     // Open List view and select a repo
-    await page.getByRole("button", { name: "List view" }).click();
+    await menuAction(page, "List view");
     const listPanel = page.locator('section.drawer[role="complementary"]');
     await expect(listPanel).toBeVisible();
     await listPanel.locator(".list-repo-btn, .list-card button, .panel-body button").first().click();
@@ -90,7 +96,7 @@ test.describe("Atlas core product e2e", () => {
 
     await page.reload();
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
-    await page.getByRole("button", { name: "Journal" }).click();
+    await menuAction(page, "Journal");
     await expect(page.locator('section.drawer[role="complementary"]')).toContainText("Checked radio estimation cluster");
   });
 
@@ -144,13 +150,32 @@ test.describe("Atlas core product e2e", () => {
     expect(after.textures).toBeLessThanOrEqual((baseline.textures || 40) + 40);
   });
 
-  test("keeps header, footer pills, and back-to-top working on how.html and about.html", async ({ page }) => {
+  test("shows no header and one lean footer on how.html and about.html", async ({ page }) => {
     for (const p of ["how.html", "about.html"]) {
       await page.goto(`./${p}`);
-      await expect(page.locator("#site-header")).toBeVisible();
-      await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
-      await expect(page.locator("#site-footer .foot-top")).toBeVisible();
+      await expect(page.locator("#site-header")).toHaveCount(0);
+      await expect(page.locator("#site-footer .foot-link")).toHaveCount(4);
+      await expect(page.locator("#site-footer .foot-top")).toHaveCount(0);
     }
+    await page.locator("#site-footer .foot-link", { hasText: "Disclaimer" }).click();
+    await expect(page.locator("#disclaimer")).toBeInViewport();
+  });
+
+  test("opens and closes the menu with the button, M and Esc", async ({ page }) => {
+    await page.goto("./#profile=DoHaiSon&world=zoning&seed=1a2b3c");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+    const btn = page.getByRole("button", { name: "Menu" });
+    const menu = page.locator("#hud-menu");
+    await expect(menu).toBeHidden();
+    await btn.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await page.keyboard.press("m");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("m");
+    await expect(menu).toBeHidden();
+    await expect(page.locator("footer.world-foot")).toContainText("@DoHaiSon");
   });
 
   test("opens two-profile compare mode via #a= and #b=", async ({ page }) => {

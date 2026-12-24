@@ -327,7 +327,7 @@ export function footerHtml(page) {
     + '<nav class="foot-links">'
     + link("how.html", "how", text("span", "footer.how"), here("how"))
     + link("about.html", "info", text("span", "footer.about"), here("about"))
-    + link(DISCLAIMER_URL, "scale", text("span", "footer.disclaimer"), external(""))
+    + link(DISCLAIMER_URL, "scale", text("span", "footer.disclaimer"))
     + link(AUTHOR_URL, "copyright", `<span>2026 ${escapeHtml(AUTHOR_NAME)}</span>`, external("author"))
     + "</nav>"
     + '<div class="foot-tools">'
