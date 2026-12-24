@@ -1,9 +1,16 @@
-import { buildAtlas, buildAtlasFromRaw } from "./index.js";
+import SWARM_QUERY from "../../public/swarm.graphql?raw";
+import { fetchViewerGraphql } from "./fetcher.js";
 import { normalizeGraphqlResult } from "./graphql-input.js";
+import { buildAtlas, buildAtlasFromRaw } from "./index.js";
+import { heldTokenValue } from "./token-memory.js";
+
+/** Settings page that makes a fine-grained token. */
+export const TOKEN_SETTINGS_URL = "https://github.com/settings/personal-access-tokens/new";
 
 /**
- * Build GitHub fine-grained personal access token creation URL with prefilled
- * read-only metadata and contents permissions.
+ * Build the GitHub link that opens the fine-grained token form prefilled:
+ * name, description, 1-day expiry, read-only Contents and Metadata.
+ * Repository access ("All repositories") cannot be prefilled.
  *
  * Returns
  * -------
@@ -11,13 +18,13 @@ import { normalizeGraphqlResult } from "./graphql-input.js";
  */
 export function buildTokenCreationUrl() {
   const params = new URLSearchParams({
-    name: "Atlas Read-Only",
-    description: "Read-only metadata and repository contents for Atlas in your browser",
-    expires_in: "7",
+    name: "Atlas read-only",
+    description: "Read-only access for Atlas, used only in your browser",
+    expires_in: "1",
     contents: "read",
     metadata: "read",
   });
-  return `https://github.com/settings/personal-access-tokens/new?${params.toString()}`;
+  return `${TOKEN_SETTINGS_URL}?${params.toString()}`;
 }
 
 /**
@@ -182,6 +189,43 @@ export function classifyLoadError(err) {
 }
 
 /**
+ * Mode B: run public/swarm.graphql as the token's owner, page by page, then
+ * the same pipeline as a dropped file. The token is used only for the fetch.
+ */
+async function loadWithToken(token, { includeForks, seed, disableEmbeddings, fetchImpl, signal, onStage }) {
+  if (!token) throw Object.assign(new Error("No token."), { status: 401 });
+  onStage?.("repos", "running", { token: true });
+  const { pages, rateLimit } = await fetchViewerGraphql(token, {
+    query: SWARM_QUERY,
+    fetchImpl,
+    signal,
+    onPage: (page, count) => onStage?.("repos", "running", { page, count }),
+  });
+  const result = normalizeGraphqlResult(pages);
+  if (!result.ok) {
+    const err = new Error(result.errors.join(" "));
+    err.status = /bad credentials/i.test(err.message) ? 401 : undefined;
+    throw err;
+  }
+  const { normalized } = result;
+  const repos = includeForks ? normalized.repos : normalized.repos.filter((r) => !r.fork);
+  onStage?.("repos", "done", { count: repos.length, rateLimit });
+  onStage?.("readmes", "done", { count: repos.length });
+  onStage?.("grouping", "running", { count: repos.length });
+  const atlas = await buildAtlasFromRaw(normalized.username, repos, {
+    seed,
+    disableEmbeddings,
+    user: normalized.user,
+    graphqlStats: normalized.stats,
+    languageBytes: normalized.languageBytes,
+    rateLimit,
+    statsSource: "token",
+  });
+  onStage?.("grouping", "done", { clusters: atlas.clusters.length });
+  return { atlas, source: "token", rateLimit };
+}
+
+/**
  * Unified loader for all four Atlas profile sources: sample, public, token, and file.
  *
  * Drives the four loading stages (``repos``, ``readmes``, ``grouping``, ``world``)
@@ -258,9 +302,17 @@ export async function loadProfileInput(request, callbacks = {}) {
   }
 
   try {
-    const cleanToken = mode === "token" ? String(token || "").trim() : "";
+    if (mode === "token") {
+      return await loadWithToken(String(token || heldTokenValue()).trim(), {
+        includeForks,
+        seed,
+        disableEmbeddings,
+        fetchImpl,
+        signal,
+        onStage,
+      });
+    }
     const atlas = await buildAtlas(username, {
-      token: cleanToken || undefined,
       includeForks,
       seed,
       disableEmbeddings,
@@ -270,7 +322,7 @@ export async function loadProfileInput(request, callbacks = {}) {
     });
     return {
       atlas,
-      source: cleanToken ? "token" : "public",
+      source: "public",
       rateLimit: atlas.rateLimit ?? null,
     };
   } catch (err) {

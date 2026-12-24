@@ -7,7 +7,8 @@
  * Only page views are counted. No GitHub username, repository name, cluster
  * label, or profile data is ever sent to the tag.
  *
- * An empty ``GTAG_ID`` turns it off.
+ * An empty ``GTAG_ID`` turns it off. It never starts on the token page
+ * (``private.html``), which loads no third-party script.
  */
 
 /** Google Analytics measurement ID, shared with the author's other sites. Empty disables the tag. */
@@ -15,6 +16,17 @@ export const GTAG_ID = "G-F4TYWWTYBS";
 
 /** Host of the live site. Previews, local runs and tests send nothing. */
 export const LIVE_HOST = "dohaison.github.io";
+
+/** Path end of the token page, where the tag never starts. */
+export const PRIVATE_PAGE = "private.html";
+
+/**
+ * True on the token page, found by its path or its ``data-access`` marker.
+ */
+export function isPrivatePage(win, doc) {
+  const path = String(win?.location?.pathname || "");
+  return path.endsWith(`/${PRIVATE_PAGE}`) || doc?.documentElement?.dataset?.access === "private";
+}
 
 /** Settings sent with ``config`` for no Google signals and no ad personalization. */
 export const TAG_CONFIG = Object.freeze({
@@ -41,6 +53,7 @@ export const TAG_CONFIG = Object.freeze({
 export function startTag(win, doc, id = GTAG_ID) {
   try {
     if (!id || !/^G-[A-Z0-9]+$/.test(id) || win.location.hostname !== LIVE_HOST) return false;
+    if (isPrivatePage(win, doc)) return false;
     win.dataLayer = win.dataLayer || [];
     win.gtag = function gtag() {
       win.dataLayer.push(arguments);
