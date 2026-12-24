@@ -1,0 +1,444 @@
+{
+  "data": {
+    "viewer": {
+      "login": "tester",
+      "name": "Test User",
+      "bio": "Wireless and tracking research",
+      "company": null,
+      "location": "Perth",
+      "websiteUrl": "https://example.org",
+      "createdAt": "2019-03-01T00:00:00Z",
+      "followers": {
+        "totalCount": 12
+      },
+      "following": {
+        "totalCount": 3
+      },
+      "organizations": {
+        "nodes": [
+          {
+            "login": "lab-org"
+          }
+        ]
+      },
+      "contributionsCollection": {
+        "totalCommitContributions": 320,
+        "totalPullRequestContributions": 41,
+        "totalIssueContributions": 17,
+        "totalPullRequestReviewContributions": 9,
+        "restrictedContributionsCount": 55,
+        "contributionCalendar": {
+          "totalContributions": 61,
+          "weeks": [
+            {
+              "contributionDays": [
+                {
+                  "date": "2026-12-01",
+                  "contributionCount": 0
+                },
+                {
+                  "date": "2026-12-02",
+                  "contributionCount": 1
+                },
+                {
+                  "date": "2026-12-03",
+                  "contributionCount": 2
+                },
+                {
+                  "date": "2026-12-04",
+                  "contributionCount": 0
+                },
+                {
+                  "date": "2026-12-05",
+                  "contributionCount": 4
+                },
+                {
+                  "date": "2026-12-06",
+                  "contributionCount": 5
+                },
+                {
+                  "date": "2026-12-07",
+                  "contributionCount": 0
+                }
+              ]
+            },
+            {
+              "contributionDays": [
+                {
+                  "date": "2026-12-08",
+                  "contributionCount": 7
+                },
+                {
+                  "date": "2026-12-09",
+                  "contributionCount": 8
+                },
+                {
+                  "date": "2026-12-10",
+                  "contributionCount": 0
+                },
+                {
+                  "date": "2026-12-11",
+                  "contributionCount": 10
+                },
+                {
+                  "date": "2026-12-12",
+                  "contributionCount": 11
+                },
+                {
+                  "date": "2026-12-13",
+                  "contributionCount": 0
+                },
+                {
+                  "date": "2026-12-14",
+                  "contributionCount": 13
+                }
+              ]
+            }
+          ]
+        },
+        "commitContributionsByRepository": [
+          {
+            "repository": {
+              "nameWithOwner": "tester/mot-tracker"
+            },
+            "contributions": {
+              "totalCount": 120
+            }
+          },
+          {
+            "repository": {
+              "nameWithOwner": "tester/private-notes"
+            },
+            "contributions": {
+              "totalCount": 40
+            }
+          }
+        ]
+      },
+      "repositories": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "c1"
+        },
+        "nodes": [
+          {
+            "nameWithOwner": "tester/mot-tracker",
+            "name": "mot-tracker",
+            "description": "Multi-object tracking with Kalman filter and radar",
+            "url": "https://github.com/tester/mot-tracker",
+            "homepageUrl": null,
+            "isPrivate": false,
+            "isFork": false,
+            "isArchived": false,
+            "isTemplate": false,
+            "createdAt": "2024-01-10T00:00:00Z",
+            "pushedAt": "2026-11-01T00:00:00Z",
+            "stargazerCount": 14,
+            "forkCount": 3,
+            "diskUsage": 100,
+            "licenseInfo": {
+              "spdxId": "GPL-3.0"
+            },
+            "primaryLanguage": {
+              "name": "Python"
+            },
+            "languages": {
+              "edges": [
+                {
+                  "size": 52000,
+                  "node": {
+                    "name": "Python"
+                  }
+                },
+                {
+                  "size": 9000,
+                  "node": {
+                    "name": "Jupyter Notebook"
+                  }
+                }
+              ]
+            },
+            "repositoryTopics": {
+              "nodes": [
+                {
+                  "topic": {
+                    "name": "tracking"
+                  }
+                },
+                {
+                  "topic": {
+                    "name": "kalman-filter"
+                  }
+                },
+                {
+                  "topic": {
+                    "name": "radar"
+                  }
+                }
+              ]
+            },
+            "readme": {
+              "text": "# MOT tracker\nMulti object tracking using Kalman filter, data association and radar measurements.",
+              "byteSize": 97
+            },
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 210
+                }
+              }
+            },
+            "issues": {
+              "totalCount": 2
+            },
+            "pullRequests": {
+              "totalCount": 1
+            }
+          },
+          {
+            "nameWithOwner": "tester/gm-phd-filter",
+            "name": "gm-phd-filter",
+            "description": "Gaussian mixture PHD filter for multi target tracking",
+            "url": "https://github.com/tester/gm-phd-filter",
+            "homepageUrl": null,
+            "isPrivate": false,
+            "isFork": false,
+            "isArchived": false,
+            "isTemplate": false,
+            "createdAt": "2024-01-10T00:00:00Z",
+            "pushedAt": "2026-11-01T00:00:00Z",
+            "stargazerCount": 6,
+            "forkCount": 0,
+            "diskUsage": 100,
+            "licenseInfo": null,
+            "primaryLanguage": {
+              "name": "MATLAB"
+            },
+            "languages": {
+              "edges": [
+                {
+                  "size": 1000,
+                  "node": {
+                    "name": "MATLAB"
+                  }
+                }
+              ]
+            },
+            "repositoryTopics": {
+              "nodes": [
+                {
+                  "topic": {
+                    "name": "tracking"
+                  }
+                },
+                {
+                  "topic": {
+                    "name": "phd-filter"
+                  }
+                }
+              ]
+            },
+            "readme": {
+              "text": "# GM-PHD\nGaussian mixture probability hypothesis density filter for multi target tracking in clutter.",
+              "byteSize": 101
+            },
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 80
+                }
+              }
+            },
+            "issues": {
+              "totalCount": 0
+            },
+            "pullRequests": {
+              "totalCount": 0
+            }
+          },
+          {
+            "nameWithOwner": "tester/private-notes",
+            "name": "private-notes",
+            "description": "Lab notes on SDR experiments",
+            "url": "https://github.com/tester/private-notes",
+            "homepageUrl": null,
+            "isPrivate": true,
+            "isFork": false,
+            "isArchived": false,
+            "isTemplate": false,
+            "createdAt": "2024-01-10T00:00:00Z",
+            "pushedAt": "2026-11-01T00:00:00Z",
+            "stargazerCount": 0,
+            "forkCount": 0,
+            "diskUsage": 100,
+            "licenseInfo": null,
+            "primaryLanguage": {
+              "name": "Python"
+            },
+            "languages": {
+              "edges": [
+                {
+                  "size": 1000,
+                  "node": {
+                    "name": "Python"
+                  }
+                }
+              ]
+            },
+            "repositoryTopics": {
+              "nodes": [
+                {
+                  "topic": {
+                    "name": "sdr"
+                  }
+                }
+              ]
+            },
+            "readme": null,
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 45
+                }
+              }
+            },
+            "issues": {
+              "totalCount": 0
+            },
+            "pullRequests": {
+              "totalCount": 0
+            }
+          },
+          {
+            "nameWithOwner": "tester/sdr-capture",
+            "name": "sdr-capture",
+            "description": "Software defined radio capture scripts for USRP",
+            "url": "https://github.com/tester/sdr-capture",
+            "homepageUrl": null,
+            "isPrivate": false,
+            "isFork": false,
+            "isArchived": false,
+            "isTemplate": false,
+            "createdAt": "2024-01-10T00:00:00Z",
+            "pushedAt": "2026-11-01T00:00:00Z",
+            "stargazerCount": 2,
+            "forkCount": 0,
+            "diskUsage": 100,
+            "licenseInfo": null,
+            "primaryLanguage": {
+              "name": "Python"
+            },
+            "languages": {
+              "edges": [
+                {
+                  "size": 1000,
+                  "node": {
+                    "name": "Python"
+                  }
+                }
+              ]
+            },
+            "repositoryTopics": {
+              "nodes": [
+                {
+                  "topic": {
+                    "name": "sdr"
+                  }
+                },
+                {
+                  "topic": {
+                    "name": "wireless"
+                  }
+                },
+                {
+                  "topic": {
+                    "name": "usrp"
+                  }
+                }
+              ]
+            },
+            "readme": {
+              "text": "# SDR capture\nScripts to capture IQ samples from USRP software defined radio for wireless experiments.",
+              "byteSize": 102
+            },
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 33
+                }
+              }
+            },
+            "issues": {
+              "totalCount": 0
+            },
+            "pullRequests": {
+              "totalCount": 0
+            }
+          },
+          {
+            "nameWithOwner": "tester/tester.github.io",
+            "name": "tester.github.io",
+            "description": "Personal homepage",
+            "url": "https://github.com/tester/tester.github.io",
+            "homepageUrl": "https://tester.github.io",
+            "isPrivate": false,
+            "isFork": false,
+            "isArchived": false,
+            "isTemplate": false,
+            "createdAt": "2024-01-10T00:00:00Z",
+            "pushedAt": "2026-11-01T00:00:00Z",
+            "stargazerCount": 0,
+            "forkCount": 0,
+            "diskUsage": 100,
+            "licenseInfo": null,
+            "primaryLanguage": {
+              "name": "HTML"
+            },
+            "languages": {
+              "edges": [
+                {
+                  "size": 8000,
+                  "node": {
+                    "name": "HTML"
+                  }
+                },
+                {
+                  "size": 3000,
+                  "node": {
+                    "name": "SCSS"
+                  }
+                },
+                {
+                  "size": 2000,
+                  "node": {
+                    "name": "JavaScript"
+                  }
+                }
+              ]
+            },
+            "repositoryTopics": {
+              "nodes": []
+            },
+            "readme": {
+              "text": "# Homepage\nPersonal academic website built with Jekyll.",
+              "byteSize": 55
+            },
+            "defaultBranchRef": {
+              "target": {
+                "history": {
+                  "totalCount": 150
+                }
+              }
+            },
+            "issues": {
+              "totalCount": 0
+            },
+            "pullRequests": {
+              "totalCount": 0
+            }
+          }
+        ]
+      }
+    }
+  }
+}
