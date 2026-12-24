@@ -63,7 +63,7 @@ export default {
   "quality.low": "Low",
   "quality.medium": "Medium",
   "quality.high": "High",
-  "hint.explore": "Drag to orbit, click a landmark to inspect, or use WASD / arrow keys to walk.",
+  "hint.explore": "Drag to orbit, click anything to open it, WASD to walk, arrow keys to step between items.",
   "hint.touch": "Use the pad to walk, drag to look, and tap a landmark to inspect.",
   "joystick.label": "Walk control",
   "noscript.message": "Atlas needs JavaScript enabled to build and walk around interactive GitHub worlds.",
