@@ -18,6 +18,20 @@ import { createEndlessLand } from "./land/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 import { MAX_CARS } from "./growth.js";
+import {
+  addDataSigns,
+  addStyledBuilding,
+  beaconRepos,
+  buildingSigns,
+  createSignBoard,
+  familyFor,
+  FORK_DISTRICT_ID,
+  FORK_SUBURB_LABEL,
+  isForkNode,
+  placeForkSuburb,
+  buildingSize,
+  variantFor,
+} from "./buildings/index.js";
 
 let state = null;
 let pending = null;
@@ -533,14 +547,15 @@ function resolveDistrictArchetype(cluster, clusterNodes) {
 }
 
 /**
- * Compute building dimensions from repo size, stars prominence, and bridge status.
+ * Compute building dimensions: height from stars, footprint from repo size and
+ * the language's style family (buildings/styles.js).
  *
  * Parameters
  * ----------
  * node
  *     Repository node object from atlas.nodes.
  * archetype
- *     District archetype string for subtle architectural proportion tuning.
+ *     District archetype (unused; kept for the call site).
  * isBridge
  *     True when the repo bridges two semantic clusters.
  * isDormant
@@ -554,31 +569,12 @@ function resolveDistrictArchetype(cluster, clusterNodes) {
  *     Object with width, height, depth, and prominence score.
  */
 function computeBuildingDimensions(node, archetype, isBridge, isDormant, rng) {
-  const sizeVal = clamp(Number(node.size ?? 7), 1, 18);
-  const starsVal = Math.max(0, Number(node.stars ?? 0));
-  const starBoost = Math.log1p(starsVal) * 0.42;
-  const sizeHeight = 1.2 + Math.pow(sizeVal / 12, 1.15) * 4.4;
-  const bridgeBoost = isBridge ? 0.55 : 0;
-  const dormantScale = isDormant ? 0.72 : 1.0;
-  const height = clamp((sizeHeight + starBoost + bridgeBoost) * dormantScale, 1.35, 11.2);
-
-  const baseFoot = clamp(1.18 + (sizeVal - 3) * 0.085 + (isBridge ? 0.32 : 0), 1.18, 2.55);
-  let widthFactor = 0.94 + rng() * 0.22;
-  let depthFactor = 0.94 + rng() * 0.22;
-  if (archetype === "archive" || archetype === "museum") {
-    widthFactor *= 1.1;
-    depthFactor *= 0.98;
-  } else if (archetype === "workshop") {
-    widthFactor *= 1.08;
-    depthFactor *= 1.06;
-  }
-
-  return {
-    width: +(baseFoot * widthFactor).toFixed(3),
-    depth: +(baseFoot * depthFactor).toFixed(3),
-    height: +height.toFixed(3),
-    prominence: sizeVal + starBoost * 2.5 + (isBridge ? 4 : 0),
-  };
+  return buildingSize(node, familyFor(node.language), {
+    isBridge,
+    isDormant,
+    jitterX: rng(),
+    jitterZ: rng(),
+  });
 }
 
 /**
@@ -611,7 +607,12 @@ function computeCityLayout(atlas, bridgeMap, rng) {
     grouped.set(cluster.id, []);
   }
   for (const node of nodes) {
-    const cid = clusterById.has(node.clusterId) ? node.clusterId : -1;
+    // Forks of others' repos move to their own suburb at the city edge.
+    const cid = isForkNode(node)
+      ? FORK_DISTRICT_ID
+      : clusterById.has(node.clusterId)
+        ? node.clusterId
+        : -1;
     if (!grouped.has(cid)) {
       grouped.set(cid, []);
     }
@@ -627,7 +628,8 @@ function computeCityLayout(atlas, bridgeMap, rng) {
     }
     const cluster = clusterById.get(cid) ?? {
       id: cid,
-      label: cid === -1 ? "Outskirts" : `District ${cid + 1}`,
+      ...(cid === FORK_DISTRICT_ID ? { areaId: "forks" } : {}),
+      label: cid === FORK_DISTRICT_ID ? FORK_SUBURB_LABEL : cid === -1 ? "Outskirts" : `District ${cid + 1}`,
       repoNames: clusterNodes.map((n) => n.repoName),
       centroid: { x: 0, y: 0 },
       isDormant: false,
@@ -764,6 +766,9 @@ function computeCityLayout(atlas, bridgeMap, rng) {
   for (const d of districts) {
     d.x = +(d.x - offsetX).toFixed(3);
     d.z = +(d.z - offsetZ).toFixed(3);
+  }
+  if (districts.some((d) => d.id === FORK_DISTRICT_ID)) {
+    placeForkSuburb(districts, rng() * Math.PI * 2);
   }
 
   const districtById = new Map();
@@ -1589,168 +1594,6 @@ function populateBridgesGeometry(bridgeSpans, batch) {
 }
 
 /**
- * Append architectural roof details onto a building collector matching its district role.
- *
- * Parameters
- * ----------
- * collector
- *     Geometry collector holding this building's meshes.
- * placement
- *     Placed building metadata including width, height, depth, x, y, z, and flags.
- * rng
- *     Deterministic random generator for roof fixture placement.
- */
-function addRoofDetails(collector, placement, rng) {
-  const { x, y, z, width, height, depth, archetype, isBridge, isDormant, node } = placement;
-  const roofTopY = y + height + 0.06;
-  const rw = width * 0.84;
-  const rd = depth * 0.84;
-
-  if (isBridge) {
-    collector.addCylinder(collector.solid, 0.12, 0.22, 0.42, 6, x, roofTopY + 0.21, z, "#475569");
-    collector.addCone(collector.accent, 0.22, 0.48, 6, x, roofTopY + 0.65, z, ZONING_STYLE.bridgeColor);
-    collector.addBox(collector.accent, 0.16, 0.16, 0.16, x, roofTopY + 0.95, z, "#fef08a");
-  }
-
-  if (archetype === "museum" || isDormant) {
-    collector.addBox(
-      collector.solid,
-      rw * 0.72,
-      0.16,
-      rd * 0.72,
-      x,
-      roofTopY + 0.08,
-      z,
-      "#cfc8bb",
-      0,
-      0,
-      0,
-      true,
-    );
-    if (width >= 1.5) {
-      collector.addCone(
-        collector.solid,
-        Math.min(rw, rd) * 0.34,
-        0.42,
-        4,
-        x,
-        roofTopY + 0.36,
-        z,
-        "#a8a29e",
-        Math.PI * 0.25,
-      );
-    }
-    return;
-  }
-
-  if (height >= 4.4) {
-    collector.addBox(
-      collector.solid,
-      rw * 0.62,
-      0.42,
-      rd * 0.62,
-      x,
-      roofTopY + 0.21,
-      z,
-      ZONING_STYLE.roofTrimColor,
-      0,
-      0,
-      0,
-      true,
-    );
-  }
-
-  if (height >= 6.4 || (node.stars ?? 0) >= 500) {
-    const spireBase = height >= 4.4 ? roofTopY + 0.42 : roofTopY;
-    collector.addCylinder(collector.solid, 0.03, 0.09, 1.35, 6, x, spireBase + 0.68, z, "#334155");
-    collector.addBox(collector.accent, 0.16, 0.16, 0.16, x, spireBase + 1.4, z, ZONING_STYLE.beaconAmber);
-    return;
-  }
-
-  if (archetype === "workshop") {
-    const offset = rng() > 0.5 ? 1 : -1;
-    collector.addBox(
-      collector.solid,
-      rw * 0.34,
-      0.26,
-      rd * 0.34,
-      x + offset * rw * 0.18,
-      roofTopY + 0.13,
-      z - rd * 0.15,
-      ZONING_STYLE.roofUnitColor,
-      0,
-      0,
-      0,
-      true,
-    );
-    collector.addCylinder(
-      collector.solid,
-      0.08,
-      0.1,
-      0.45,
-      6,
-      x - offset * rw * 0.22,
-      roofTopY + 0.22,
-      z + rd * 0.18,
-      ZONING_STYLE.roofDarkColor,
-    );
-  } else if (archetype === "campus") {
-    collector.addCone(
-      collector.solid,
-      Math.min(rw, rd) * 0.48,
-      0.52,
-      4,
-      x,
-      roofTopY + 0.26,
-      z,
-      "#d97757",
-      Math.PI * 0.25,
-    );
-  } else if (archetype === "plaza") {
-    collector.addBox(
-      collector.solid,
-      rw * 0.52,
-      0.08,
-      rd * 0.38,
-      x,
-      roofTopY + 0.14,
-      z,
-      "#334155",
-      -0.28,
-      0,
-      0,
-    );
-    collector.addBox(
-      collector.windowsActive,
-      rw * 0.46,
-      0.04,
-      rd * 0.32,
-      x,
-      roofTopY + 0.18,
-      z,
-      "#38bdf8",
-      -0.28,
-      0,
-      0,
-    );
-  } else if (archetype === "archive") {
-    for (const side of [-1, 1]) {
-      collector.addCylinder(
-        collector.solid,
-        Math.min(rw, rd) * 0.2,
-        Math.min(rw, rd) * 0.2,
-        0.34,
-        7,
-        x + side * rw * 0.22,
-        roofTopY + 0.17,
-        z,
-        ZONING_STYLE.roofUnitColor,
-      );
-    }
-  }
-}
-
-/**
  * Add the answer marks to one building: a beacon flag on start-here
  * landmarks, a rooftop crane on active repos, shutters on dormant ones and
  * scaffolding on repos that need tidying. Looks come from answer-look.js.
@@ -1837,7 +1680,7 @@ function addAnswerMarks(col, p, glow) {
  * result
  *     Object containing global building meshes, per-repo geometry slices, and pickables.
  */
-function buildCityBuildings(placements, kit, rng) {
+function buildCityBuildings(placements, kit, rng, seedInt = 0) {
   const globalSolid = [];
   const globalAccent = [];
   const globalWinActive = [];
@@ -1849,45 +1692,34 @@ function buildCityBuildings(placements, kit, rng) {
   const pickables = [];
   const perRepoSlices = [];
 
+  const beacons = beaconRepos(placements.map((p) => p.node));
+  const signBoard = createSignBoard();
+
   for (const p of placements) {
     const langColor = kit.builders.getLanguageColor(p.node.language);
-    const rawGroup = kit.builders.buildBuilding(p.width, p.height, p.depth, langColor, p.isDormant);
-    rawGroup.position.set(p.x, p.y, p.z);
-    rawGroup.updateMatrixWorld(true);
-
+    const family = familyFor(p.node.language);
     const col = createBatchCollector();
+    col.style = ZONING_STYLE;
     col.setSlot(p.growSlot ?? 0, p.y);
-    let meshIdx = 0;
-    rawGroup.traverse((child) => {
-      if (!child.isMesh || !child.geometry || !child.material) return;
-      const matColor = child.material.color ?? new THREE.Color(langColor);
-      const params = child.geometry.parameters ?? {};
-      const isThinBand =
-        typeof params.height === "number" &&
-        Math.abs(params.height - 0.22) < 0.015 &&
-        params.width > p.width &&
-        params.width - p.width < 0.1 &&
-        child.position.y > 0.2;
-
-      if (isThinBand) {
-        col.addGeo(
-          p.isDormant ? col.windowsDormant : col.windowsActive,
-          child.geometry,
-          p.node.look?.lit && !p.isDormant ? ZONING_STYLE.landmarkWindow : matColor,
-          child.matrixWorld,
-        );
-      } else {
-        col.addGeo(col.solid, child.geometry, matColor, child.matrixWorld);
-        if (child.name === "building-body" || meshIdx === 0 || params.width < p.width) {
-          col.addEdges(child.geometry, child.matrixWorld, 28);
-        }
-      }
-      meshIdx += 1;
+    const signs = buildingSigns(p.node, beacons);
+    const shape = addStyledBuilding(col, p, {
+      family,
+      variant: variantFor(p.node.repoName, family, seedInt),
+      accent: langColor,
+      lit: Boolean(p.node.look?.lit),
+      archived: signs.archived,
     });
-    disposeObject3D(rawGroup);
+    p.peakY = shape.peakY;
 
-    addRoofDetails(col, p, rng);
     addAnswerMarks(col, p, globalGlow);
+    col.setSlot(p.growSlot ?? 0, p.y);
+    addDataSigns(col, p, shape, signs, {
+      glow: globalGlow,
+      board: signBoard,
+      accent: langColor,
+      shutterTop: p.node.look?.shutters ? p.y + Math.min(0.75, p.height * 0.3) + 0.02 : 0,
+      isBridge: p.isBridge,
+    });
 
     if (p.node.isUncertain && !p.isDormant) {
       col.addBox(
@@ -1918,10 +1750,11 @@ function buildCityBuildings(placements, kit, rng) {
     if (winDormantGeo) globalWinDormant.push(winDormantGeo);
     if (edgeGeo) globalEdges.push(edgeGeo);
 
-    const proxyGeo = new THREE.BoxGeometry(p.width + 0.22, p.height + 0.4, p.depth + 0.22);
+    const proxyH = Math.max(p.height, (p.peakY ?? p.y + p.height) - p.y) + 0.3;
+    const proxyGeo = new THREE.BoxGeometry(p.width + 0.22, proxyH, p.depth + 0.22);
     const proxyMat = new THREE.MeshBasicMaterial();
     const proxy = new THREE.Mesh(proxyGeo, proxyMat);
-    proxy.position.set(p.x, p.y + (p.height + 0.4) * 0.5, p.z);
+    proxy.position.set(p.x, p.y + proxyH * 0.5, p.z);
     proxy.userData.repoName = p.node.repoName;
     proxy.userData.growSlot = p.growSlot ?? 0;
     proxy.updateMatrixWorld(true);
@@ -2014,10 +1847,13 @@ function buildCityBuildings(placements, kit, rng) {
     buildingGroup.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
   }
 
-  const mergedGlow = mergeWithoutDispose(globalGlow);
+  // Shop signs and billboards share one texture with the lights: one draw call.
+  const signMesh = signBoard.build(globalGlow);
+  const mergedGlow = signMesh ? null : mergeWithoutDispose(globalGlow);
   for (const geo of globalGlow) geo.dispose();
   const glowGroup = new THREE.Group();
   glowGroup.name = "zoning-landmark-beacons";
+  if (signMesh) glowGroup.add(signMesh);
   if (mergedGlow) {
     glowGroup.add(
       new THREE.Mesh(mergedGlow, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
@@ -3382,6 +3218,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     layout.nodePlacements,
     kit,
     rng,
+    parseSeedInt(seed),
   );
   renderer.scene.add(buildingGroup);
   renderer.scene.add(glowGroup);
