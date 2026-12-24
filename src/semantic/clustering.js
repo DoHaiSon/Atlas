@@ -707,6 +707,8 @@ export function buildClusterNodes(
       agentContributors: doc.agentContributors,
       htmlUrl: doc.htmlUrl,
       homepage: doc.homepage ?? null,
+      topics: Array.isArray(doc.topics) ? doc.topics.slice(0, 3) : [],
+      fork: Boolean(doc.fork),
       pushedAt: doc.pushedAt,
       createdAt: doc.createdAt || "",
     };
