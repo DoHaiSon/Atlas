@@ -416,7 +416,7 @@ describe("semantic text, manifests, and repo classification", () => {
 });
 
 describe("buildAtlasFromRaw, compareProfiles, and language hygiene", () => {
-  it("produces deterministic clusters with >= 60% keyword coverage and invariant cluster facts across seeds", async () => {
+  it("produces deterministic clusters with >= 60% keyword coverage and the same layout whatever the old seed", async () => {
     const rawRepos = sampleRawRepos();
 
     const atlas42 = await buildAtlasFromRaw("alice", rawRepos, {
@@ -447,7 +447,7 @@ describe("buildAtlasFromRaw, compareProfiles, and language hygiene", () => {
     expect(atlas42.nodes).toEqual(atlas42Again.nodes);
     expect(atlas42.clusters).toEqual(atlas42Again.clusters);
 
-    // Different seeds preserve cluster assignments and relation facts while changing layout coordinates.
+    // The old seed is ignored: the layout comes from the profile itself.
     expect(atlas42.nodes.map((n) => ({ repoName: n.repoName, clusterId: n.clusterId, isUncertain: n.isUncertain })))
       .toEqual(atlas99.nodes.map((n) => ({ repoName: n.repoName, clusterId: n.clusterId, isUncertain: n.isUncertain })));
     expect(atlas42.clusters.map((c) => ({ id: c.id, repoNames: c.repoNames, keywords: c.keywords, confidence: c.confidence })))
@@ -460,7 +460,7 @@ describe("buildAtlasFromRaw, compareProfiles, and language hygiene", () => {
 
     const coords42 = atlas42.nodes.map((n) => `${n.x},${n.y}`).join("|");
     const coords99 = atlas99.nodes.map((n) => `${n.x},${n.y}`).join("|");
-    expect(coords42).not.toBe(coords99);
+    expect(coords42).toBe(coords99);
   });
 
   it("summarizes overlapping and disjoint profiles in English via compareProfiles", async () => {

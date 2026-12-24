@@ -352,6 +352,53 @@ function mulberry32(seed) {
 }
 
 /**
+ * Stable 32-bit FNV-1a hash of a list of strings, order independent.
+ *
+ * Parameters
+ * ----------
+ * parts
+ *     Strings to hash (for example a login and repo names).
+ *
+ * Returns
+ * -------
+ * seed
+ *     Unsigned 32-bit integer, the same for the same set of strings.
+ */
+export function stableSeed(parts) {
+  const text = [...(parts ?? [])].map((p) => String(p ?? "").toLowerCase()).sort().join("\n");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Layout seed derived from a profile: same login and repos, same map.
+ *
+ * Parameters
+ * ----------
+ * atlasOrLogin
+ *     An AtlasData object, or a login string.
+ * repoNames
+ *     Repo names, used when a login string is given.
+ *
+ * Returns
+ * -------
+ * seed
+ *     Unsigned 32-bit integer.
+ */
+export function profileSeed(atlasOrLogin, repoNames = []) {
+  if (atlasOrLogin && typeof atlasOrLogin === "object") {
+    const login = atlasOrLogin.username ?? "";
+    const names = (atlasOrLogin.nodes ?? []).map((n) => n.repoName);
+    return stableSeed(names.map((name) => `${login}/${name}`));
+  }
+  return stableSeed(repoNames.map((name) => `${atlasOrLogin ?? ""}/${name}`));
+}
+
+/**
  * Compute deterministic 2D node coordinates using a seeded force layout.
  *
  * Different seeds alter only the returned coordinates while leaving cluster
@@ -441,7 +488,8 @@ export function computeSeededLayout(sim, seed = 42) {
  * globalMeanTfidf
  *     Mean TF-IDF weight per term across the entire profile.
  * seed
- *     Optional layout seed forwarded to computeSeededLayout.
+ *     Accepted for old callers and ignored: the layout seed comes from the
+ *     repo names, so the same profile always gets the same layout.
  *
  * Returns
  * -------
@@ -453,7 +501,7 @@ export function clusterDocuments(
   sim,
   tfidfVectors,
   globalMeanTfidf,
-  seed = 42,
+  _seed = 42,
 ) {
   const n = docs.length;
   if (n === 0) {
@@ -516,7 +564,10 @@ export function clusterDocuments(
     label >= 0 ? remap.get(label) : -1,
   );
 
-  const positions = computeSeededLayout(sim, seed);
+  const positions = computeSeededLayout(
+    sim,
+    stableSeed(docs.map((doc) => doc.fullName || doc.name)),
+  );
   const clusterGroups = new Map();
   for (let i = 0; i < n; i += 1) {
     const cid = assignments[i];
@@ -656,6 +707,7 @@ export function buildClusterNodes(
       agentContributors: doc.agentContributors,
       htmlUrl: doc.htmlUrl,
       pushedAt: doc.pushedAt,
+      createdAt: doc.createdAt || "",
     };
   });
 }

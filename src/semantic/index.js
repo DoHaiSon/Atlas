@@ -21,7 +21,11 @@ import {
   clusterDocuments,
   computeSeededLayout,
   buildClusterNodes,
+  profileSeed,
+  stableSeed,
 } from "./clustering.js";
+import { buildTimeline } from "./timeline.js";
+import { buildRelations } from "./relations.js";
 import {
   detectBridgeRepos,
   detectDuplicates,
@@ -133,6 +137,8 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
       pushedAt: normalizedRepo.pushedAt,
       htmlUrl: normalizedRepo.htmlUrl,
       agentContributors: normalizedRepo.agentContributors ?? 0,
+      commitCount: normalizedRepo.commitCount,
+      viewerCommits: normalizedRepo.viewerCommits,
     };
   });
 
@@ -176,6 +182,8 @@ export async function buildAtlasFromRaw(username, rawRepos, options = {}) {
     license: docs[i].license,
     archived: docs[i].archived,
     readmeExcerpt: docs[i].cleanedReadme.slice(0, 420),
+    ...(Number.isFinite(docs[i].commitCount) ? { commitCount: docs[i].commitCount } : {}),
+    ...(Number.isFinite(docs[i].viewerCommits) ? { viewerCommits: docs[i].viewerCommits } : {}),
   }));
 
   const bridgeRepos = detectBridgeRepos(docs, assignments, clusters, sim);
@@ -263,8 +271,10 @@ export {
   buildAnswers,
   buildClusterNodes,
   buildProfileStats,
+  buildRelations,
   buildStopwordSet,
   buildTemplateSummary,
+  buildTimeline,
   calculateRank,
   classifyRepoType,
   cleanReadme,
@@ -285,5 +295,7 @@ export {
   fetchProfileData,
   generateFindings,
   parseManifests,
+  profileSeed,
   splitIdentifier,
+  stableSeed,
 };
