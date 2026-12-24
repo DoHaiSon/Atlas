@@ -55,8 +55,10 @@ export default {
   "about.link.author.desc": "Tác giả và người duy trì dự án. Truy cập trang chủ của tác giả.",
   "about.link.source.title": "GitHub & GPL-3.0",
   "about.link.source.desc": "Xem mã nguồn, báo lỗi hoặc đọc giấy phép GPL-3.0.",
-  "about.link.disclaimer.title": "Miễn trừ trách nhiệm",
-  "about.link.disclaimer.desc": "Xem thông báo miễn trừ bảo hành, điều khoản sử dụng có trách nhiệm và thông tin thương hiệu.",
+  "about.disclaimer.title": "Miễn trừ trách nhiệm",
+  "about.disclaimer.p1": "Atlas là phần mềm tự do, cung cấp nguyên trạng, không có bảo hành (GPL-3.0, mục 15 và 16).",
+  "about.disclaimer.p2": "Các nhóm và nhãn chỉ là phỏng đoán từ văn bản công khai trên GitHub, không phải sự thật về công việc của ai.",
+  "about.disclaimer.p3": "Atlas không liên kết với GitHub hay chủ của repo nào. Muốn gỡ một mẫu, hãy liên hệ tác giả.",
 
   "how.diag.title": "Cách Atlas biến hồ sơ GitHub thành thế giới tương tác",
   "how.diag.caption": "Văn bản kho mã công khai đi qua ba bước xử lý ngay trên trình duyệt để dựng thành thế giới 3D có thể kiểm tra bằng chứng.",

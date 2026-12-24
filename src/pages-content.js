@@ -383,7 +383,7 @@ export function howContentHtml({ text, icon }) {
  * Parameters
  * ----------
  * helpers
- *     Shell helpers and constants ``{ text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL }``.
+ *     Shell helpers and constants ``{ text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL }``.
  *
  * Returns
  * -------
@@ -396,7 +396,6 @@ export function aboutContentHtml({
   AUTHOR_NAME = "Do Hai Son",
   AUTHOR_URL = "https://dohaison.github.io/",
   REPO_URL = "https://github.com/DoHaiSon/Atlas",
-  DISCLAIMER_URL = "https://github.com/DoHaiSon/Atlas/blob/master/DISCLAIMER.md",
 }) {
   const principles = ABOUT_PRINCIPLES.map(
     ([ic, titleKey, bodyKey]) =>
@@ -416,8 +415,7 @@ export function aboutContentHtml({
 
   const links =
     linkCard(AUTHOR_URL, "globe", `<h3 class="info-card-title">${escapeHtml(AUTHOR_NAME)}</h3>`, "about.link.author.desc", "author noopener")
-    + linkCard(REPO_URL, "github", text("h3", "about.link.source.title", 'class="info-card-title"'), "about.link.source.desc")
-    + linkCard(DISCLAIMER_URL, "scale", text("h3", "about.link.disclaimer.title", 'class="info-card-title"'), "about.link.disclaimer.desc");
+    + linkCard(REPO_URL, "github", text("h3", "about.link.source.title", 'class="info-card-title"'), "about.link.source.desc");
 
   return (
     `<section class="wrap visual-section">`
@@ -431,6 +429,12 @@ export function aboutContentHtml({
     + `<section class="wrap info-section">`
     + `${text("h2", "about.links.title", 'class="info-title"')}`
     + `<div class="links-grid">${links}</div>`
+    + `</section>`
+    + `<section class="wrap info-section" id="disclaimer">`
+    + `${text("h2", "about.disclaimer.title", 'class="info-title"')}`
+    + `<div class="card info-card">`
+    + ["about.disclaimer.p1", "about.disclaimer.p2", "about.disclaimer.p3"].map((k) => text("p", k, 'class="info-card-body"')).join("")
+    + `</div>`
     + `</section>`
   );
 }

@@ -55,8 +55,10 @@ export default {
   "about.link.author.desc": "Creator & maintainer. Visit author homepage.",
   "about.link.source.title": "GitHub & GPL-3.0",
   "about.link.source.desc": "Inspect the source code, open an issue, or read the GPL-3.0 license.",
-  "about.link.disclaimer.title": "Disclaimer",
-  "about.link.disclaimer.desc": "Read the no-warranty notice, responsible use terms, and trademark details.",
+  "about.disclaimer.title": "Disclaimer",
+  "about.disclaimer.p1": "Atlas is free software, provided as is, with no warranty (GPL-3.0, sections 15 and 16).",
+  "about.disclaimer.p2": "Groups and labels are guesses from public GitHub text, not facts about anyone's work.",
+  "about.disclaimer.p3": "Atlas is not affiliated with GitHub or any repository owner. To remove a sample, contact the author.",
 
   "how.diag.title": "How Atlas turns a GitHub profile into an interactive world",
   "how.diag.caption": "Public repository text flows through three in-browser stages to build a walkable 3D world with inspectable evidence.",
