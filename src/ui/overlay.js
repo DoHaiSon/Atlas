@@ -613,7 +613,9 @@ export function OverlayController(root, callbacks = {}) {
   backdrop.addEventListener("click", () => closePanel());
 
   const drawerHost = el("div", "panel-host");
-  root.replaceChildren(menuBtn, menu, footer, hintEl, joystick, backdrop, drawerHost);
+  // Shared timeline control mounts here (src/ui/timeline.js).
+  const timelineHost = el("div", "timeline-host");
+  root.replaceChildren(menuBtn, menu, footer, hintEl, joystick, timelineHost, backdrop, drawerHost);
 
   // The hint shows on the first visit only, then fades on its own.
   const storage = (() => {
@@ -1968,5 +1970,6 @@ export function OverlayController(root, callbacks = {}) {
     hideHint,
     setComparison,
     destroy,
+    timelineHost,
   };
 }
