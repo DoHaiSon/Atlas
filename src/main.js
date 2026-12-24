@@ -12,6 +12,16 @@ import { currentLang, detectLang, onLangChange, setLang, t } from "./i18n/index.
 import { buildAnswers } from "./semantic/answers.js";
 import { compareProfiles } from "./semantic/compare.js";
 import { loadProfileInput } from "./semantic/input-loader.js";
+import {
+  SNAPSHOT_FILE,
+  buildSnapshot,
+  decodeSnapshot,
+  fetchSnapshotFile,
+  hasPrivateRepos,
+  shareSnapshot,
+  snapshotFromHash,
+  snapshotUrlFromSearch,
+} from "./share/snapshot.js";
 import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
 import { areaBlocks, areaLookup, createMapDock, reposFromPickables } from "./ui/minimap.js";
@@ -80,7 +90,7 @@ function baseUrl() {
  *     Active world identifier.
  */
 function rememberLastProfile(profile, source, world) {
-  if (!profile || source === "file") return;
+  if (!profile || source === "file" || source === "snapshot") return;
   setLastProfile({
     username: profile,
     source: source === "token" ? "public" : source,
@@ -210,6 +220,7 @@ export async function startAtlasApp(doc) {
     loading: true,
     compareA: null,
     compareB: null,
+    snapshot: null,
   };
 
   /**
@@ -217,6 +228,8 @@ export async function startAtlasApp(doc) {
    * year, open repo or area, comparison pair) without recursive hashchange runs.
    */
   function syncHash(extra = {}) {
+    // A shared snapshot keeps its own link (#s=...) as it is.
+    if (appState.source === "snapshot") return;
     const nextHash = formatAtlasHash({
       profile: appState.source === "file" ? null : appState.profile,
       year: appState.year,
@@ -268,6 +281,9 @@ export async function startAtlasApp(doc) {
       rateLimit: appState.rateLimit,
       selectedRepo: appState.selectedRepo,
       answers: currentAnswers(),
+      hasPrivate: hasPrivateRepos(appState.atlas),
+      snapshot: appState.source === "snapshot" ? appState.snapshot : null,
+      liveUrl: appState.source === "snapshot" ? liveProfileUrl(appState.profile) : null,
       ...activity,
     });
     if (reading.isOpen()) reading.setAnswers(currentAnswers());
@@ -509,8 +525,10 @@ export async function startAtlasApp(doc) {
 
     const targetWorld = appState.world;
     const displayName = request.mode === "file"
-      ? (request.fileData?.username || "file")
-      : (request.username || appState.profile);
+      ? (request.fileData?.username || request.fileData?.u || "file")
+      : request.mode === "snapshot"
+        ? (request.snapshotData?.u || "snapshot")
+        : (request.username || appState.profile);
 
     appState.loading = true;
     loader.show({
@@ -522,12 +540,26 @@ export async function startAtlasApp(doc) {
     });
 
     try {
+      // A snapshot link or file address is read here, so its errors show in the loader.
+      if (request.mode === "snapshot" && !request.snapshotData) {
+        try {
+          request.snapshotData = request.snapshotUrl
+            ? await fetchSnapshotFile(request.snapshotUrl, { signal: abortController.signal })
+            : await decodeSnapshot(request.snapshotText);
+        } catch (err) {
+          if (err?.name === "AbortError") throw err;
+          throw Object.assign(new Error(err?.message || "Bad snapshot."), { kind: "invalid_file", errors: [err?.message] });
+        }
+        lastRequest = { ...request };
+        loader.show({ username: request.snapshotData?.u || displayName, world: targetWorld, onCancel: () => abortController.abort() });
+      }
       const result = await loadProfileInput(
         {
           mode: request.mode,
           username: request.username,
           token: request.token,
           fileData: request.fileData,
+          snapshotData: request.snapshotData,
           includeForks: Boolean(request.includeForks),
           seed: LAYOUT_SEED,
           baseUrl: baseUrl(),
@@ -549,9 +581,11 @@ export async function startAtlasApp(doc) {
       appState.profile = result.atlas.username || displayName;
       appState.source = result.source;
       appState.rateLimit = result.rateLimit ?? result.atlas.rateLimit ?? null;
+      appState.snapshot = result.snapshot ?? null;
       appState.selectedRepo = null;
       appState.selectedArea = null;
-      appState.year = Number.isInteger(request.view?.year) ? request.view.year : null;
+      const view = request.view ?? result.snapshot?.view ?? null;
+      appState.year = Number.isInteger(view?.year) ? view.year : null;
       card.hide();
       if (appState.rateLimit) loader.setRateLimit(appState.rateLimit);
 
@@ -565,7 +599,8 @@ export async function startAtlasApp(doc) {
       syncHash();
       pushOverlayState();
       loader.hide();
-      openView(request.view);
+      if (result.snapshot?.play && !request.view) playFromStart();
+      else openView(view);
     } catch (err) {
       if (seq !== runSeq) return;
       appState.loading = false;
@@ -658,9 +693,28 @@ export async function startAtlasApp(doc) {
     onLangChange: (code) => {
       void setLang(code, { save: true });
     },
-    onShare: () => {
-      syncHash();
-      return globalThis.location?.href || "";
+    onShare: async ({ play = false, includePrivate = false } = {}) => {
+      if (appState.source === "sample" || !appState.atlas) {
+        syncHash();
+        return { url: globalThis.location?.href || "", snapshot: false, tooLong: false };
+      }
+      const shared = await shareSnapshot(publicPageUrl(), appState.atlas, {
+        view: currentView(),
+        play,
+        includePrivate,
+      });
+      // Public profiles still open from their name when the copy is too big.
+      if (shared.tooLong && appState.source === "public") {
+        const live = liveProfileUrl(appState.profile);
+        return { url: live, snapshot: false, tooLong: false };
+      }
+      return { url: shared.url, snapshot: true, tooLong: shared.tooLong };
+    },
+    onDownloadSnapshot: ({ play = false, includePrivate = false } = {}) => {
+      if (!appState.atlas) return false;
+      const snap = buildSnapshot(appState.atlas, { view: currentView(), play, includePrivate });
+      downloadBlob(doc, new Blob([JSON.stringify(snap)], { type: "application/json" }), SNAPSHOT_FILE);
+      return true;
     },
     onSaveImage: async () => {
       tip.hide();
@@ -909,6 +963,42 @@ export async function startAtlasApp(doc) {
     pushOverlayState();
   }
 
+  /** The year, repo and area on screen, for a share snapshot. */
+  function currentView() {
+    return { year: appState.year, repo: appState.selectedRepo, area: appState.selectedRepo ? null : appState.selectedArea };
+  }
+
+  /** Address of the public Atlas page; the token page shares links to it too. */
+  function publicPageUrl() {
+    const href = globalThis.location?.href || "http://localhost/";
+    return new URL(baseUrl(), href).href;
+  }
+
+  /**
+   * Link to the live public profile of a user.
+   *
+   * Parameters
+   * ----------
+   * username
+   *     GitHub login.
+   *
+   * Returns
+   * -------
+   * URL string.
+   */
+  function liveProfileUrl(username) {
+    return `${publicPageUrl()}${formatAtlasHash({ profile: username })}`;
+  }
+
+  /** Show the timeline and play the city from its first year. */
+  function playFromStart() {
+    const years = timelineCache.timeline?.years ?? [];
+    if (years.length < 2) return;
+    openView({ year: years[0] });
+    timelineControl.show();
+    timelineControl.play();
+  }
+
   /**
    * Open a shared view inside the mounted world: the repo or area it names.
    *
@@ -947,6 +1037,11 @@ export async function startAtlasApp(doc) {
     const rawHash = globalThis.location?.hash || "";
     if (!rawHash || rawHash === lastWrittenHash) return;
     lastWrittenHash = rawHash;
+    const snapText = snapshotFromHash(rawHash);
+    if (snapText) {
+      void runLoad({ mode: "snapshot", snapshotText: snapText });
+      return;
+    }
     const parsed = parseAtlasHash(rawHash);
     if (parsed.compareA && parsed.compareB) {
       appState.compareA = parsed.compareA;
@@ -956,7 +1051,9 @@ export async function startAtlasApp(doc) {
       return;
     }
     const view = { year: parsed.year, repo: parsed.repo, area: parsed.area };
-    const sameProfile = !parsed.profile || parsed.profile.toLowerCase() === appState.profile.toLowerCase();
+    // Leaving a shared snapshot for the live profile loads it fresh.
+    const sameProfile = appState.source !== "snapshot"
+      && (!parsed.profile || parsed.profile.toLowerCase() === appState.profile.toLowerCase());
     if (sameProfile) {
       if (!view.repo && !view.area) closeItem();
       openView(view);
@@ -997,6 +1094,8 @@ export async function startAtlasApp(doc) {
       },
       openView: (view) => openView(view),
       cardOpen: () => card.isOpen(),
+      repoNames: () => (appState.atlas?.nodes ?? []).map((n) => n.repoName),
+      timelineYears: () => timelineCache.timeline?.years ?? [],
     };
   }
 
@@ -1017,11 +1116,17 @@ export async function startAtlasApp(doc) {
   // The token page blocks public-mode hosts, so it starts on a sample and asks for a token.
   const onTokenPage = doc.documentElement?.dataset?.access === "private";
   const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
-  const firstLoad = runLoad({
-    mode: initialSample ? "sample" : "public",
-    username: initialSample || appState.profile,
-    view: { year: selection.year, repo: selection.repo, area: selection.area },
-  });
+  // A shared snapshot (#s=... or ?snapshot=<file>) opens on the public page only.
+  const snapText = onTokenPage ? null : snapshotFromHash(globalThis.location?.hash || "");
+  const snapUrl = onTokenPage || snapText ? null : snapshotUrlFromSearch(globalThis.location?.search || "");
+  if (snapText) lastWrittenHash = globalThis.location.hash;
+  const firstLoad = snapText || snapUrl
+    ? runLoad({ mode: "snapshot", snapshotText: snapText, snapshotUrl: snapUrl })
+    : runLoad({
+      mode: initialSample ? "sample" : "public",
+      username: initialSample || appState.profile,
+      view: { year: selection.year, repo: selection.repo, area: selection.area },
+    });
   // Ask for the token right away; the sample world keeps loading behind the drawer.
   if (onTokenPage) overlay.openLoadDrawer("token");
   await firstLoad;

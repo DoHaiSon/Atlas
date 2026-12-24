@@ -59,6 +59,28 @@ function el(tag, className = "", text = "") {
 }
 
 /**
+ * Short date for the snapshot line, in the page language.
+ *
+ * Parameters
+ * ----------
+ * iso
+ *     ISO date string.
+ *
+ * Returns
+ * -------
+ * Date text, or "" when it is not a date.
+ */
+function shareDate(iso) {
+  const ms = Date.parse(String(iso || ""));
+  if (!Number.isFinite(ms)) return "";
+  try {
+    return new Date(ms).toLocaleDateString(currentLang(), { day: "numeric", month: "short", year: "numeric" });
+  } catch {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+}
+
+/**
  * Reference a symbol from the hidden inline SVG sprite created by ``src/shell.js``.
  *
  * Parameters
@@ -407,15 +429,59 @@ export function OverlayController(root, callbacks = {}) {
   const shareLabel = el("span", "menu-item-label");
   bind(shareLabel, "action.copy_link");
   shareItem.append(spriteIcon("share", 17), shareLabel);
+  // Share options: one line each. Private names are off by default and not remembered.
+  const shareCheck = (key) => {
+    const row = el("label", "menu-item check-row");
+    const box = el("input");
+    box.type = "checkbox";
+    const text = el("span");
+    bind(text, key);
+    row.append(box, text);
+    return { row, box };
+  };
+  const playOpt = shareCheck("share.play");
+  const privateOpt = shareCheck("share.private");
+  const shareNote = el("p", "muted-note share-note");
+  shareNote.setAttribute("role", "status");
+  shareNote.hidden = true;
+  const shareOptions = () => ({ play: playOpt.box.checked, includePrivate: privateOpt.box.checked });
+  const showShareNote = (key) => {
+    shareNote.hidden = !key;
+    if (key) bind(shareNote, key);
+  };
   shareItem.addEventListener("click", async () => {
-    const shareUrl = callbacks.onShare?.() || globalThis.location?.href || "";
+    let res = null;
+    try {
+      res = await callbacks.onShare?.(shareOptions());
+    } catch {
+      res = null;
+    }
+    if (typeof res === "string") res = { url: res };
+    if (res?.tooLong) {
+      showShareNote("share.too_long");
+      downloadItem.hidden = false;
+      return;
+    }
+    const shareUrl = res?.url || globalThis.location?.href || "";
     try {
       await globalThis.navigator?.clipboard?.writeText(shareUrl);
     } catch {
       // Clipboard may be unavailable in headless or restricted contexts
     }
+    showShareNote(res?.snapshot ? "share.copy_note" : "");
     bind(shareLabel, "action.copied");
     setTimeout(() => bind(shareLabel, "action.copy_link"), 1800);
+  });
+
+  // Download snapshot: the whole city as a file, for profiles too big for a link.
+  const downloadItem = el("button", "menu-item");
+  downloadItem.type = "button";
+  const downloadLabel = el("span", "menu-item-label");
+  bind(downloadLabel, "share.download");
+  downloadItem.append(spriteIcon("file", 17), downloadLabel);
+  downloadItem.addEventListener("click", () => {
+    const ok = Boolean(callbacks.onDownloadSnapshot?.(shareOptions()));
+    showShareNote(ok ? "share.file_note" : "action.save_failed");
   });
 
   // Save image: a PNG of the current view, made in the browser.
@@ -464,7 +530,7 @@ export function OverlayController(root, callbacks = {}) {
     readingItem,
     menuGroup("action.load", loadItems),
     menuGroup("menu.view", [listItem, journalItem, legendItem]),
-    menuGroup("action.share", [shareItem, imageItem]),
+    menuGroup("action.share", [shareItem, playOpt.row, privateOpt.row, downloadItem, shareNote, imageItem]),
     menuGroup("menu.settings", [themeBtn, selectRow("globe", langSelect)]),
   );
 
@@ -513,6 +579,9 @@ export function OverlayController(root, callbacks = {}) {
     if (key) bind(a, key);
     return a;
   };
+  // On a shared snapshot: a link to the live public profile instead.
+  const footLive = footLink("#", "share.live", "foot-live");
+  let lastShareAtlas = null;
   const footAuthor = footLink(AUTHOR_URL, "", "foot-author", true);
   footAuthor.rel = "author noopener";
   footAuthor.textContent = `© 2026 ${AUTHOR_NAME}`;
@@ -640,7 +709,28 @@ export function OverlayController(root, callbacks = {}) {
    * Update the footer line, sheet select values, and theme label.
    */
   function updateHud() {
-    bind(footWhere, "footer.where", { profile: state.profile || "DoHaiSon" });
+    const snap = state.snapshot;
+    if (snap) {
+      bind(footWhere, "share.banner", { profile: state.profile || "", date: () => shareDate(snap.sharedAt) });
+    } else {
+      bind(footWhere, "footer.where", { profile: state.profile || "DoHaiSon" });
+    }
+    if (snap && state.liveUrl) {
+      footLive.href = state.liveUrl;
+      if (!footLive.isConnected) footWhere.after(footLive);
+    } else {
+      footLive.remove();
+    }
+    // Share options follow the loaded profile.
+    const sharesCopy = state.source && state.source !== "sample";
+    playOpt.row.hidden = !sharesCopy;
+    downloadItem.hidden = !sharesCopy;
+    privateOpt.row.hidden = !state.hasPrivate;
+    if (state.atlas !== lastShareAtlas) {
+      lastShareAtlas = state.atlas;
+      privateOpt.box.checked = false;
+      showShareNote("");
+    }
     langSelect.value = currentLang();
     themeBtn.dataset.mode = state.theme;
     bind(themeLabel, "theme.button", { mode: () => t(`theme.${state.theme}`) });

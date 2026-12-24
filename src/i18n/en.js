@@ -311,4 +311,12 @@ export default {
   "search.placeholder": "Find a repo",
   "search.none": "No match",
   "search.area": "Area, {n} repos",
+  "share.play": "Play on open",
+  "share.private": "Include private repo names",
+  "share.download": "Download snapshot",
+  "share.copy_note": "The link holds a copy of the data.",
+  "share.too_long": "Too long for a link. Download the snapshot.",
+  "share.file_note": "Open it with Drop file.",
+  "share.banner": "Snapshot of @{profile}, {date}",
+  "share.live": "Live profile",
 };

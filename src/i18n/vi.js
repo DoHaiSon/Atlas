@@ -311,4 +311,12 @@ export default {
   "search.placeholder": "Tìm repo",
   "search.none": "Không thấy",
   "search.area": "Khu, {n} repo",
+  "share.play": "Tự chạy khi mở",
+  "share.private": "Hiện tên repo riêng tư",
+  "share.download": "Lưu bản chụp",
+  "share.copy_note": "Link chứa một bản sao dữ liệu.",
+  "share.too_long": "Quá dài để làm link. Hãy lưu bản chụp.",
+  "share.file_note": "Mở bằng Thả tệp.",
+  "share.banner": "Bản chụp của @{profile}, {date}",
+  "share.live": "Hồ sơ hiện tại",
 };
