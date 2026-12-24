@@ -1,4 +1,5 @@
 import { buildAtlas, buildAtlasFromRaw } from "./index.js";
+import { normalizeGraphqlResult } from "./graphql-input.js";
 
 /**
  * Build GitHub fine-grained personal access token creation URL with prefilled
@@ -89,6 +90,49 @@ export function validateExportJson(data) {
       repos: normalizedRepos,
     },
   };
+}
+
+/**
+ * Check a dropped profile file: swarm.json (one GraphQL page or a
+ * ``--slurp`` array of pages) or the older atlas-input.json export.
+ *
+ * Parameters
+ * ----------
+ * data
+ *     Parsed JSON value.
+ *
+ * Returns
+ * -------
+ * Object with ``ok``, ``errors``, ``warnings``, ``format`` ("swarm" or
+ * "export") and ``normalized`` payload.
+ */
+export function parseProfileFile(data) {
+  const isExport = data && typeof data === "object" && !Array.isArray(data)
+    && ("username" in data || "repos" in data);
+  if (isExport) return { ...validateExportJson(data), warnings: [], format: "export" };
+  return { ...normalizeGraphqlResult(data), format: "swarm" };
+}
+
+/**
+ * Read the text of a dropped file and check it with ``parseProfileFile``.
+ *
+ * Parameters
+ * ----------
+ * text
+ *     File contents.
+ *
+ * Returns
+ * -------
+ * Same object as ``parseProfileFile`` plus ``data`` (the parsed JSON).
+ */
+export function readProfileFile(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, errors: ["File is not valid JSON."], warnings: [], format: null, normalized: null, data: null };
+  }
+  return { ...parseProfileFile(data), data };
 }
 
 /**
@@ -187,7 +231,7 @@ export async function loadProfileInput(request, callbacks = {}) {
 
   if (mode === "file") {
     onStage?.("repos", "running", { file: true });
-    const validation = validateExportJson(fileData);
+    const validation = parseProfileFile(fileData);
     if (!validation.ok) {
       const err = new Error(validation.errors.join(" "));
       err.kind = "invalid_file";
@@ -206,6 +250,7 @@ export async function loadProfileInput(request, callbacks = {}) {
       disableEmbeddings,
       user: normalized.user,
       graphqlStats: normalized.stats,
+      languageBytes: normalized.languageBytes ?? null,
       statsSource: "export",
     });
     onStage?.("grouping", "done", { clusters: atlas.clusters.length });
