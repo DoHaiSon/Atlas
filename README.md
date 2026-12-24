@@ -40,7 +40,7 @@ Every page load picks a world and layout seed at random over the same browser-co
   <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and Louvain to 3D Worlds" width="720">
 </p>
 
-Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in a 3D world. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`tools/export-profile.sh` offline JSON). Results are inferred from public text and metadata, not definitive ground truth.
+Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in a 3D world. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`swarm.json` made with `gh`, see [docs/export.md](docs/export.md)). Results are inferred from public text and metadata, not definitive ground truth.
 
 ## Privacy
 
@@ -55,7 +55,7 @@ Static site on GitHub Pages with zero backend servers, no account, and no tracki
 - **Three 3D worlds** — Observatory, Library, and Zoning built with `three` over one shared `AtlasData` + `ProfileStats` model
 - **Five shared verbs** — Read evidence and stats, Follow links, Compare two repos, Regroup clusters locally with Undo/Reset, and Journal findings
 - **Missions and journal** — auto-generated missions from bridge repos, quiet clusters, and similar pairs saved per profile in `localStorage`
-- **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or offline `atlas-input.json` drop
+- **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or `swarm.json` drop
 - **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share `#profile=...&world=...&seed=...` links
 - **Accessible List view** — keyboard-operable repository list with `prefers-reduced-motion` support
 - **English and Vietnamese** — switch languages anytime without reloading
@@ -86,7 +86,7 @@ src/
   i18n/                            English and Vietnamese dictionaries
   rules/                           repo-types.json and stopwords.json
 public/                            favicon.svg, llms.txt, theme.js, data/ (*.atlas.json)
-tools/                             export-profile.sh and OG/SEO Vite plugin
+tools/                             OG/SEO Vite plugin
 test/                              unit/ (Vitest) and e2e/ (Playwright)
 .github/workflows/                 PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
 ```

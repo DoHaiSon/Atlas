@@ -10,12 +10,15 @@
  */
 import { APP_NAME, DISCLAIMER_URL, REPO_URL } from "../config.js";
 import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i18n/index.js";
-import { buildTokenCreationUrl, validateExportJson } from "../semantic/input-loader.js";
+import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
 import { WORLD_IDS, QUALITY_TIERS } from "../worlds/contract.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SAMPLE_PROFILES = ["DoHaiSon", "karpathy", "simonw", "BurntSushi"];
-const EXPORT_CMD = "curl -fsSL https://raw.githubusercontent.com/DoHaiSon/Atlas/master/tools/export-profile.sh | bash -s -- <username> atlas-input.json";
+export const EXPORT_CMD = [
+  "curl -fsSL https://dohaison.github.io/Atlas/swarm.graphql -o swarm.graphql",
+  "gh api graphql --paginate --slurp -F query=@swarm.graphql > swarm.json",
+].join("\n");
 const VERBS = ["read", "follow", "compare", "regroup", "journal"];
 const LANG_COLORS = [
   "var(--lang-1)",
@@ -1081,19 +1084,7 @@ export function OverlayController(root, callbacks = {}) {
         parsedFileData = null;
         submit.disabled = true;
 
-        let raw;
-        try {
-          raw = JSON.parse(await file.text());
-        } catch {
-          const msg = el("p", "validation-title", t("load.file_invalid"));
-          const ul = el("ul", "validation-list");
-          ul.appendChild(el("li", "", "File is not valid JSON."));
-          validationBox.append(msg, ul);
-          validationBox.hidden = false;
-          return;
-        }
-
-        const check = validateExportJson(raw);
+        const check = readProfileFile(await file.text());
         if (!check.ok) {
           const msg = el("p", "validation-title", t("load.file_invalid"));
           const ul = el("ul", "validation-list");
@@ -1102,8 +1093,12 @@ export function OverlayController(root, callbacks = {}) {
           validationBox.hidden = false;
           return;
         }
+        if (check.warnings.length) {
+          validationBox.append(el("p", "muted-note", check.warnings.join(" ")));
+          validationBox.hidden = false;
+        }
 
-        parsedFileData = raw;
+        parsedFileData = check.data;
         bind(dropText, "load.file_selected", { name: file.name });
         submit.disabled = false;
       };
@@ -1126,8 +1121,10 @@ export function OverlayController(root, callbacks = {}) {
       bind(exportTitle, "load.export_title");
       const copyBtn = makeCopyButton(EXPORT_CMD, "load.export_copy", "load.export_copied");
       exportHead.append(exportTitle, copyBtn);
-      const codeEl = el("code", "export-cmd", EXPORT_CMD);
-      exportBox.append(exportHead, codeEl);
+      const cmdLines = EXPORT_CMD.split("\n").map((line) => el("code", "export-cmd", line));
+      const ghNote = el("p", "muted-note");
+      bind(ghNote, "load.export_note");
+      exportBox.append(exportHead, ...cmdLines, ghNote);
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();

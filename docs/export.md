@@ -1,27 +1,20 @@
-# Exporting a GitHub profile for offline Atlas mode
+# Drop a file (swarm.json)
 
-Atlas Mode C lets you inspect any GitHub profile (including private repositories and full contribution statistics) completely offline without pasting a token into the browser.
+Use this to load your own profile, private repositories included, without giving a token to the site.
 
-## One-line command
+## Make swarm.json
 
-Run this command in a terminal where the [GitHub CLI (`gh`)](https://cli.github.com/) is signed in:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/DoHaiSon/Atlas/master/tools/export-profile.sh | bash -s -- <username> atlas-input.json
-```
-
-Or from a local clone of this repository:
+You need [GitHub CLI](https://cli.github.com/) 2.48 or newer, signed in (`gh auth login`).
 
 ```sh
-bash tools/export-profile.sh <username> atlas-input.json
+curl -fsSL https://dohaison.github.io/Atlas/swarm.graphql -o swarm.graphql
+gh api graphql --paginate --slurp -F query=@swarm.graphql > swarm.json
 ```
 
-Omit `<username>` to export your own signed-in GitHub account.
+The query reads the signed-in account only. `--paginate --slurp` saves every page of repositories as one JSON array.
 
-## Loading the exported file
+## Load it
 
-1. Open Atlas and click **Load a profile**.
-2. Switch to the **Drop file** tab.
-3. Drop `atlas-input.json` onto the dropzone or choose it with the file picker.
+Open Atlas, choose **Load a profile**, then **Drop file**, and drop `swarm.json`. The file is read in your browser and nothing is sent anywhere.
 
-Atlas validates the file against [atlas-input.schema.json](atlas-input.schema.json) locally in your browser and builds the world without making any network requests.
+Older `atlas-input.json` files still load ([schema](atlas-input.schema.json)).
