@@ -219,4 +219,20 @@ test.describe("Atlas core product e2e", () => {
     await expect(modal).toContainText("DoHaiSon");
     await expect(modal).toContainText("karpathy");
   });
+
+  test("finds a repo with the search box and opens its card", async ({ page }) => {
+    await page.goto("./#profile=DoHaiSon");
+    await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
+    await expect(page.locator(".minimap-canvas")).toBeVisible();
+    await page.keyboard.press("/");
+    const box = page.locator("#map-search-input");
+    await expect(box).toBeFocused();
+    await box.fill("cfp");
+    await expect(page.locator(".map-search-opt").first()).toContainText("cfp");
+    await page.keyboard.press("Enter");
+    const card = page.locator(".item-card");
+    await expect(card).toBeVisible();
+    await expect(card.locator(".item-card-title")).toHaveText("cfp");
+    expect(page.url()).toContain("repo=cfp");
+  });
 });

@@ -13,6 +13,7 @@ import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i
 import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
 import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
 import { areaNameOf } from "../worlds/kit/answer-hints.js";
+import { renderLegend } from "./legend.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HINT_SEEN_KEY = "atlas.hint.seen";
@@ -400,6 +401,7 @@ export function OverlayController(root, callbacks = {}) {
 
   const listItem = menuItem("list", "action.list_view", (trigger) => togglePanel("list", trigger));
   const journalItem = menuItem("journal", "action.journal", (trigger) => togglePanel("journal", trigger));
+  const legendItem = menuItem("layers", "action.legend", (trigger) => togglePanel("legend", trigger));
   const shareItem = el("button", "menu-item");
   shareItem.type = "button";
   const shareLabel = el("span", "menu-item-label");
@@ -461,7 +463,7 @@ export function OverlayController(root, callbacks = {}) {
   menu.append(
     readingItem,
     menuGroup("action.load", loadItems),
-    menuGroup("menu.view", [listItem, journalItem]),
+    menuGroup("menu.view", [listItem, journalItem, legendItem]),
     menuGroup("action.share", [shareItem, imageItem]),
     menuGroup("menu.settings", [themeBtn, selectRow("globe", langSelect)]),
   );
@@ -1852,6 +1854,9 @@ export function OverlayController(root, callbacks = {}) {
     } else if (state.activePanel === "compare") {
       shell = createPanelShell("modal", "pcompare.title");
       renderCompareModalBody(shell.body);
+    } else if (state.activePanel === "legend") {
+      shell = createPanelShell("drawer", "action.legend");
+      renderLegend(shell.body);
     }
 
     if (shell) {
