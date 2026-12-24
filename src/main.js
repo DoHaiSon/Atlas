@@ -846,14 +846,16 @@ export async function startAtlasApp(doc) {
   // The token page blocks public-mode hosts, so it starts on a sample and asks for a token.
   const onTokenPage = doc.documentElement?.dataset?.access === "private";
   const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
-  await runLoad({
+  const firstLoad = runLoad({
     mode: initialSample ? "sample" : "public",
     username: initialSample || appState.profile,
     world: appState.world,
     seed: appState.seed,
     seedInt: appState.seedInt,
   });
+  // Ask for the token right away; the sample world keeps loading behind the drawer.
   if (onTokenPage) overlay.openLoadDrawer("token");
+  await firstLoad;
 
   if (selection.compareA && selection.compareB) {
     overlay.openCompareModal();
