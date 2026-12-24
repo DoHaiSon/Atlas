@@ -13,7 +13,9 @@ import {
 import { createDistrictSign, signHalfTan } from "./signs.js";
 import { signFitDistance } from "../kit/framing.js";
 import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
-import { buildRelations, buildTimeline } from "../../semantic/index.js";
+import { buildRelations, buildTimeline, profileSeed } from "../../semantic/index.js";
+import { createEndlessLand } from "./land/index.js";
+import { LAND_STYLE } from "./land/palette.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 import { MAX_CARS } from "./growth.js";
@@ -1197,21 +1199,19 @@ function createRoadSegment(da, db) {
 }
 
 /**
- * Build the sunlit diorama terrain slab, cutaway earth skirt, and rolling outer hills.
+ * Build the sunlit city slab; the land around it streams in from land/index.js.
  *
  * Parameters
  * ----------
  * terrainHalf
  *     Half-width and half-depth of the playable sunlit terrain.
- * rng
- *     Deterministic pseudo-random generator.
  *
  * Returns
  * -------
  * terrainGroup
- *     Three.js Group containing terrain mesh named "walk-floor" and scenic skirt.
+ *     Three.js Group containing the terrain mesh named "walk-floor".
  */
-function buildTerrainDiorama(terrainHalf, rng) {
+function buildTerrainDiorama(terrainHalf) {
   const group = new THREE.Group();
   group.name = "zoning-terrain";
 
@@ -1219,7 +1219,8 @@ function buildTerrainDiorama(terrainHalf, rng) {
   const walkFloor = new THREE.Mesh(
     new THREE.BoxGeometry(span, 0.9, span),
     new THREE.MeshStandardMaterial({
-      color: ZONING_STYLE.meadowColor,
+      // Soft green, so the city sits in its country rather than on a plinth.
+      color: LAND_STYLE.cityMeadow,
       roughness: 0.92,
       metalness: 0.0,
     }),
@@ -1229,77 +1230,7 @@ function buildTerrainDiorama(terrainHalf, rng) {
   walkFloor.name = "walk-floor";
   group.add(walkFloor);
 
-  const skirtBatch = createBatchCollector();
-  skirtBatch.addBox(
-    skirtBatch.solid,
-    span + 0.35,
-    0.34,
-    span + 0.35,
-    0,
-    -0.55,
-    0,
-    ZONING_STYLE.meadowEdgeColor,
-  );
-  skirtBatch.addBox(
-    skirtBatch.solid,
-    span - 0.15,
-    1.1,
-    span - 0.15,
-    0,
-    -1.26,
-    0,
-    ZONING_STYLE.earthSlabColor,
-  );
-
-  const hillCount = 12;
-  for (let i = 0; i < hillCount; i += 1) {
-    const side = i % 4;
-    const t = -0.82 + (Math.floor(i / 4) + rng() * 0.65) * 0.56;
-    const radius = 3.2 + rng() * 3.4;
-    const height = 0.8 + rng() * 1.45;
-    let hx = 0;
-    let hz = 0;
-    const rim = terrainHalf - 2.4 - rng() * 1.8;
-    if (side === 0) {
-      hx = t * terrainHalf;
-      hz = -rim;
-    } else if (side === 1) {
-      hx = t * terrainHalf;
-      hz = rim;
-    } else if (side === 2) {
-      hx = -rim;
-      hz = t * terrainHalf;
-    } else {
-      hx = rim;
-      hz = t * terrainHalf;
-    }
-    const hillGeo = new THREE.CylinderGeometry(radius * 0.45, radius, height, 6);
-    REUSABLE_EULER.set(0, rng() * Math.PI, 0);
-    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
-    REUSABLE_POS.set(hx, height * 0.35 - 0.15, hz);
-    REUSABLE_SCALE.set(1.15, 1, 0.92);
-    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-    const hillColor = ZONING_STYLE.hillColors[i % ZONING_STYLE.hillColors.length];
-    skirtBatch.addGeo(skirtBatch.solid, hillGeo, hillColor, REUSABLE_MAT4);
-    hillGeo.dispose();
-  }
-
-  const skirtGeo = safeMergeGeometries(skirtBatch.solid);
-  if (skirtGeo) {
-    const skirtMesh = new THREE.Mesh(
-      skirtGeo,
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.94,
-        metalness: 0.0,
-        flatShading: true,
-      }),
-    );
-    skirtMesh.receiveShadow = true;
-    skirtMesh.castShadow = false;
-    group.add(skirtMesh);
-  }
-
+  // The country around the slab is the endless land (land/index.js).
   return group;
 }
 
@@ -2421,6 +2352,7 @@ function sampleGroundHeight(x, z, layout, bridgeSpans) {
       return d.elevation;
     }
   }
+  if (layout.land && Math.max(Math.abs(x), Math.abs(z)) > layout.terrainHalf) return layout.land.groundAt(x, z);
   return 0.04;
 }
 
@@ -3182,6 +3114,7 @@ export function getStats() {
     world: ZONING_STYLE.id,
     repoCount: state.nodes.size,
     clusterCount: state.clusterCount,
+    land: state.land?.stats() ?? null,
   };
 }
 
@@ -3213,6 +3146,7 @@ export function dispose() {
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
   state.history?.dispose();
+  state.land?.dispose();
   state.growth?.dispose();
   state.controller.dispose();
   state.stopThemeWatch?.();
@@ -3343,7 +3277,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     renderer.scene.fog.near = Math.max(ZONING_STYLE.fogNear, dist + 8);
     renderer.scene.fog.far = Math.max(ZONING_STYLE.fogFar, dist + 95);
     if (renderer.controls) {
-      renderer.controls.maxDistance = Math.max(prevMaxDistance ?? 85, dist * 1.25);
+      // The land goes on: let people pull far back.
+      renderer.controls.maxDistance = Math.max(prevMaxDistance ?? 85, 140, dist * 1.35);
       renderer.controls.target.set(0, 1.0, 0);
       renderer.controls.update();
     }
@@ -3379,9 +3314,15 @@ function mount(sourceAtlas, seed, kit, answers) {
   rim.position.set(-terrainHalf, terrainHalf * 0.65, -terrainHalf * 0.85);
   renderer.scene.add(rim);
 
-  const terrain = buildTerrainDiorama(terrainHalf, rng);
+  const terrain = buildTerrainDiorama(terrainHalf);
+  // The old slab hills drew 60 numbers here; keep drawing them so trees, cars
+  // and clouds stay where they were.
+  for (let i = 0; i < 60; i += 1) rng();
   const floorMesh = terrain.getObjectByName("walk-floor");
   renderer.scene.add(terrain);
+  const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf });
+  renderer.scene.add(land.group);
+  layout.land = land;
 
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
@@ -3509,6 +3450,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     renderer.needsRender = true;
   };
   frameCity();
+  land.fill(0, 0, 150);
 
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
@@ -3583,7 +3525,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   scooter.rotation.y = Math.PI * 0.25;
   renderer.scene.add(scooter);
 
-  const walkBound = terrainHalf - 2.2;
+  // Walk out into the country as far as you like.
+  const walkBound = 2400;
   const controller = kit.createCharacterController(character, {
     mode: "isometric",
     cameraMode: "isometric",
@@ -3666,7 +3609,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     raycaster.setFromCamera(pointer, renderer.camera);
     const repoHits = raycaster.intersectObjects(pickables.filter((o) => o.visible), false);
     if (repoHits.length > 0) return;
-    const groundTargets = floorMesh ? [floorMesh, infraGroup] : [infraGroup];
+    const groundTargets = floorMesh ? [floorMesh, infraGroup, land.mesh] : [infraGroup, land.mesh];
     const groundHits = raycaster.intersectObjects(groundTargets, true);
     if (groundHits.length > 0) {
       const pt = groundHits[0].point;
@@ -3689,6 +3632,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     source: { atlas: sourceAtlas, seed, kit },
     answers,
     prevMaxDistance,
+    land,
     highlightGroup,
     kit,
     controller,
@@ -3800,6 +3744,13 @@ function mount(sourceAtlas, seed, kit, answers) {
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
+    land.update(
+      renderer.controls?.target ?? character.position,
+      renderer.camera,
+      renderer.scene.fog,
+      dt,
+      renderer.scene.background,
+    );
 
     if (state.focusGoal && renderer.controls && dt > 0) {
       const k = Math.min(1, dt * 4.5);
