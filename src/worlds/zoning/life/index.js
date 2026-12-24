@@ -267,12 +267,12 @@ export function createCityLife(options) {
   }
   const staticGeo = staticParts.length ? mergeGeometries(staticParts) : null;
   for (const g of staticParts) g.dispose();
-  const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1, flatShading: true });
+  // Same settings as the crane material, so no new shader is compiled.
+  const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, flatShading: true });
   let staticMesh = null;
   if (staticGeo) {
     staticMesh = new THREE.Mesh(staticGeo, staticMat);
     staticMesh.name = "zoning-rails-lamps";
-    staticMesh.receiveShadow = true;
     group.add(staticMesh);
   }
 
@@ -282,13 +282,14 @@ export function createCityLife(options) {
   const boxCount =
     trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_BOATS * 2 + MAX_VILLAGE_WALKERS;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const boxMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12, flatShading: true });
+  // Every instanced mesh here uses the same shader as the cars (instanced, per-instance colour).
+  const boxMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12 });
   const boxes = instanced(boxGeo, boxMat, boxCount, "zoning-life-movers");
   group.add(boxes);
 
   // Lights: lamp heads, station lamps, train and bus window bands, village windows, boat lamps.
   const lightCount = lampSpots.length + trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_WINDOWS + MAX_BOATS;
-  const lightMat = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
+  const lightMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffd48a", emissiveIntensity: 0, roughness: 0.5 });
   const lightMesh = instanced(boxGeo, lightMat, lightCount, "zoning-life-lights");
   group.add(lightMesh);
 
@@ -340,22 +341,33 @@ export function createCityLife(options) {
   const birdGeo = new THREE.BufferGeometry();
   birdGeo.setAttribute(
     "position",
-    new THREE.BufferAttribute(new Float32Array([0, 0, 0.18, -0.5, 0.2, -0.12, 0, 0, -0.1, 0, 0, 0.18, 0, 0, -0.1, 0.5, 0.2, -0.12]), 3),
+    // Both faces of each wing, so the shared one-sided shader shows them from below too.
+    new THREE.BufferAttribute(
+      new Float32Array([
+        0, 0, 0.18, -0.5, 0.2, -0.12, 0, 0, -0.1,
+        0, 0, 0.18, 0, 0, -0.1, 0.5, 0.2, -0.12,
+        0, 0, 0.18, 0, 0, -0.1, -0.5, 0.2, -0.12,
+        0, 0, 0.18, 0.5, 0.2, -0.12, 0, 0, -0.1,
+      ]),
+      3,
+    ),
   );
   birdGeo.computeVertexNormals();
-  const birdMat = new THREE.MeshLambertMaterial({ color: "#334155", side: THREE.DoubleSide });
+  const birdMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
   const birds = instanced(birdGeo, birdMat, MAX_FLOCKS * BIRDS_PER_FLOCK, "zoning-life-birds");
+  for (let i = 0; i < birds.count; i += 1) birds.setColorAt(i, C.set("#334155"));
   group.add(birds);
 
   // ---------- Smoke ----------
   const puffGeo = new THREE.IcosahedronGeometry(1, 0);
-  const smokeMat = new THREE.MeshLambertMaterial({ color: "#e5e7eb", transparent: true, opacity: 0.5, depthWrite: false, flatShading: true });
+  const smokeMat = new THREE.MeshStandardMaterial({ roughness: 1 });
   const smoke = instanced(puffGeo, smokeMat, MAX_CHIMNEYS * PUFFS, "zoning-life-smoke");
+  for (let i = 0; i < smoke.count; i += 1) smoke.setColorAt(i, C.set(i % 3 ? "#e5e7eb" : "#f3f4f6"));
   group.add(smoke);
 
   // ---------- Fireworks ----------
-  const sparkMat = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
-  const sparks = instanced(new THREE.OctahedronGeometry(1, 0), sparkMat, MAX_SPARKS, "zoning-life-fireworks");
+  const sparkMat = new THREE.MeshStandardMaterial({ emissive: "#ffffff", emissiveIntensity: 0.55, roughness: 0.4 });
+  const sparks = instanced(boxGeo, sparkMat, MAX_SPARKS, "zoning-life-fireworks");
   sparks.visible = false;
   group.add(sparks);
   const SPARK_COLORS = ["#f43f5e", "#f59e0b", "#22d3ee", "#a3e635", "#e879f9", "#fde047"];
@@ -694,7 +706,7 @@ export function createCityLife(options) {
     placeSparks(dt > 0 ? dt : 0);
     // Lamps glow at night, look like plain fittings by day.
     const g = Math.min(1, Math.max(0, (night - 0.18) / 0.5));
-    lightMat.color.setRGB(0.42 + 0.58 * g, 0.42 + 0.58 * g, 0.44 + 0.56 * g);
+    lightMat.emissiveIntensity = 1.35 * g;
     boxes.instanceMatrix.needsUpdate = true;
     lightMesh.instanceMatrix.needsUpdate = true;
     birds.instanceMatrix.needsUpdate = true;
@@ -771,7 +783,6 @@ export function createCityLife(options) {
       birdMat.dispose();
       puffGeo.dispose();
       smokeMat.dispose();
-      sparks.geometry.dispose();
       sparkMat.dispose();
       for (const m of [boxes, lightMesh, birds, smoke, sparks]) m.dispose();
       for (const w of windowMats) {
