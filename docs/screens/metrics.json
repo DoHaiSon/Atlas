@@ -1,15 +1,16 @@
 {
-  "measuredAt": "2026-12-24T17:06:29.859Z",
+  "measuredAt": "2026-12-24T17:14:20.745Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 263,
+      "loadMs": 267,
       "drawCalls": 72,
       "triangles": 56303,
       "geometries": 54,
       "textures": 6,
       "repoCount": 26,
       "clusterCount": 3,
+      "tier": "town",
       "land": {
         "chunks": 88,
         "near": 16,
@@ -30,6 +31,30 @@
         "fireworks": 0,
         "night": 1
       }
+    },
+    {
+      "world": "zoning",
+      "profile": "metropolis-300",
+      "width": 390,
+      "frameMs": 318,
+      "drawCalls": 68,
+      "triangles": 214146,
+      "geometries": 48,
+      "repoCount": 300,
+      "clusterCount": 6,
+      "tier": "metropolis"
+    },
+    {
+      "world": "zoning",
+      "profile": "metropolis-300",
+      "width": 1280,
+      "frameMs": 576,
+      "drawCalls": 86,
+      "triangles": 266346,
+      "geometries": 62,
+      "repoCount": 300,
+      "clusterCount": 6,
+      "tier": "metropolis"
     }
   ]
 }

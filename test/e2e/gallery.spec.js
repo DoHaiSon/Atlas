@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { makeBigAtlas } from "../fixtures/big-atlas.js";
 
 const WORLDS = ["zoning"];
 const VIEWPORTS = [
@@ -87,4 +88,65 @@ test.describe("Gallery screenshots and responsive checks", () => {
       fs.writeFileSync(metricsPath, JSON.stringify(existing, null, 2), "utf8");
     });
   }
+
+  // The city follows the size of the profile: a 3-repo hamlet and a 300-repo metropolis.
+  test("captures zoning as a hamlet and as a metropolis", async ({ page }) => {
+    test.setTimeout(240_000);
+    const scales = [
+      { name: "hamlet", body: fs.readFileSync("test/fixtures/atlas-hamlet.json", "utf8") },
+      { name: "metropolis", body: JSON.stringify(makeBigAtlas(300)) },
+    ];
+    const metricsPath = path.join(SCREENS_DIR, "metrics.json");
+    const extra = [];
+    for (const scale of scales) {
+      await page.unroute("**/data/DoHaiSon.atlas.json").catch(() => {});
+      await page.route("**/data/DoHaiSon.atlas.json", (r) =>
+        r.fulfill({ status: 200, contentType: "application/json", body: scale.body }),
+      );
+      for (const theme of THEMES) {
+        await page.emulateMedia({ colorScheme: theme });
+        for (const vp of [VIEWPORTS[1], VIEWPORTS[3]]) {
+          await page.setViewportSize(vp);
+          const errors = [];
+          const onErr = (err) => errors.push(err.message);
+          page.on("pageerror", onErr);
+          await page.goto("about:blank");
+          await page.goto("./#profile=DoHaiSon");
+          await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded, null, { timeout: 30_000 });
+          await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+          await page.waitForTimeout(1200);
+          const stats = await page.evaluate(() => window.__atlasDebug.getMemoryStats());
+          expect(stats.tier).toBe(scale.name);
+          expect(errors).toEqual([]);
+          if (scale.name === "metropolis" && theme === "dark") {
+            // Median frame time over 40 frames (software GL here, so only for comparing runs).
+            const frameMs = await page.evaluate(
+              () =>
+                new Promise((resolve) => {
+                  const times = [];
+                  let last = performance.now();
+                  const tick = () => {
+                    const now = performance.now();
+                    times.push(now - last);
+                    last = now;
+                    if (times.length < 40) requestAnimationFrame(tick);
+                    else resolve(times.sort((a, b) => a - b)[20]);
+                  };
+                  requestAnimationFrame(tick);
+                }),
+            );
+            const { drawCalls, triangles, geometries, repoCount, clusterCount, tier } = stats;
+            extra.push({ world: "zoning", profile: "metropolis-300", width: vp.width, frameMs: Math.round(frameMs), drawCalls, triangles, geometries, repoCount, clusterCount, tier });
+          }
+          await page.screenshot({ path: path.join(SCREENS_DIR, `zoning-${scale.name}-${vp.width}-${theme}.png`) });
+          page.off("pageerror", onErr);
+        }
+      }
+    }
+    if (fs.existsSync(metricsPath)) {
+      const data = JSON.parse(fs.readFileSync(metricsPath, "utf8"));
+      data.metrics = [...data.metrics.filter((m) => !m.profile), ...extra];
+      fs.writeFileSync(metricsPath, JSON.stringify(data, null, 2), "utf8");
+    }
+  });
 });

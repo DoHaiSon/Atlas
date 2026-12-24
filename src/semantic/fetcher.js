@@ -393,7 +393,8 @@ async function fetchPublicListing(username, apiHeaders, fetchImpl, signal) {
  * username
  *     GitHub username to inspect.
  * options
- *     Optional settings including includeForks, maxRepos, concurrency,
+ *     Optional settings including includeForks, maxRepos (300), readmeRepos
+ *     (100: repos whose README, files and manifests are read), concurrency,
  *     fetchImpl, signal, and onProgress.
  *
  * Returns
@@ -405,7 +406,8 @@ async function fetchPublicListing(username, apiHeaders, fetchImpl, signal) {
 export async function fetchProfileData(username, options = {}) {
   const {
     includeForks = false,
-    maxRepos = 100,
+    maxRepos = 300,
+    readmeRepos = 100,
     concurrency = 6,
     fetchImpl = fetch,
     signal,
@@ -422,17 +424,14 @@ export async function fetchProfileData(username, options = {}) {
   const rateLimit = listing.rateLimit;
 
   let filtered = includeForks ? listing.items : listing.items.filter((repo) => !repo.fork);
+  // Best first: recent pushes and stars. Only the best `readmeRepos` get
+  // README, file and manifest reads; the rest are sorted by name, description and topics.
+  const score = (r) => new Date(r.pushed_at || 0).getTime() / 1e9 + Math.log1p(r.stargazers_count ?? 0) * 1e3;
+  const ranked = [...filtered].sort((a, b) => score(b) - score(a));
   if (filtered.length > maxRepos) {
-    filtered = [...filtered]
-      .sort((a, b) => {
-        const recencyA = new Date(a.pushed_at || 0).getTime();
-        const recencyB = new Date(b.pushed_at || 0).getTime();
-        const scoreA = recencyA / 1e9 + Math.log1p(a.stargazers_count ?? 0) * 1e3;
-        const scoreB = recencyB / 1e9 + Math.log1p(b.stargazers_count ?? 0) * 1e3;
-        return scoreB - scoreA;
-      })
-      .slice(0, maxRepos);
+    filtered = ranked.slice(0, maxRepos);
   }
+  const detailed = new Set(ranked.slice(0, Math.max(0, readmeRepos)).map((r) => r.name));
 
   onProgress?.("repos", "done", { count: filtered.length, rateLimit });
   onProgress?.("readmes", "running", { count: filtered.length });
@@ -440,11 +439,14 @@ export async function fetchProfileData(username, options = {}) {
   // No per-repo /languages calls; stats fall back to the primary language.
   const repos = await mapWithConcurrency(filtered, concurrency, async (item) => {
     const branch = item.default_branch || "main";
-    const [readme, tree] = await Promise.all([
-      fetchReadme(username, item.name, branch, fetchImpl, signal),
-      fetchFileTree(username, item.name, branch, fetchImpl, signal),
-    ]);
-    const manifests = await fetchManifests(
+    const deep = detailed.has(item.name);
+    const [readme, tree] = deep
+      ? await Promise.all([
+          fetchReadme(username, item.name, branch, fetchImpl, signal),
+          fetchFileTree(username, item.name, branch, fetchImpl, signal),
+        ])
+      : [null, { files: [], treeAvailable: false }];
+    const manifests = !deep ? {} : await fetchManifests(
       username,
       item.name,
       branch,

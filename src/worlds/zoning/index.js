@@ -18,6 +18,21 @@ import { createEndlessLand } from "./land/index.js";
 import { createCityLife } from "./life/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
+
+/** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
+const MAX_OPEN_DISTANCE = 170;
+import {
+  DEFAULT_TIER,
+  addRepoDetail,
+  buildOutskirts,
+  createDistrictLod,
+  cloudBand,
+  districtLabelShown,
+  getTier,
+  outskirtsClearance,
+  planOutskirts,
+  viewDirection,
+} from "./scale/index.js";
 import { MAX_CARS } from "./growth.js";
 import {
   addDataSigns,
@@ -595,7 +610,7 @@ function computeBuildingDimensions(node, archetype, isBridge, isDormant, rng) {
  * layout
  *     Object with districts array, nodePlacements array, and cityBounds object.
  */
-function computeCityLayout(atlas, bridgeMap, rng) {
+function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
   const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
   const rawClusters = Array.isArray(atlas?.clusters) ? atlas.clusters : [];
   const clusterById = new Map();
@@ -648,6 +663,12 @@ function computeCityLayout(atlas, bridgeMap, rng) {
       const isBridge = bridgeMap.has(node.repoName);
       const repoDormant = isDormant || isNodeDormant(node);
       const dims = computeBuildingDimensions(node, archetype, isBridge, repoDormant, rng);
+      // Scale hook (scale/tier.js): bigger houses in small places.
+      if (tier.buildingScale !== 1 || tier.heightScale !== 1) {
+        dims.width = +(dims.width * tier.buildingScale).toFixed(3);
+        dims.depth = +(dims.depth * tier.buildingScale).toFixed(3);
+        dims.height = +(dims.height * tier.heightScale).toFixed(3);
+      }
       return {
         node,
         isBridge,
@@ -679,9 +700,12 @@ function computeCityLayout(atlas, bridgeMap, rng) {
 
     const maxFootX = Math.max(...sized.map((s) => s.width), 1.4);
     const maxFootZ = Math.max(...sized.map((s) => s.depth), 1.4);
-    const cellX = clamp(maxFootX + 0.85, 2.55, 3.35);
-    const cellZ = clamp(maxFootZ + 0.85, 2.55, 3.35);
-    const margin = 2.0 + (n >= 12 ? 0.5 : 0.25);
+    // Scale hook: small places give each house a yard.
+    const bs = tier.buildingScale;
+    const cellX = clamp(maxFootX + 0.85, 2.55 * bs, 3.35 * bs) + tier.yard;
+    const cellZ = clamp(maxFootZ + 0.85, 2.55 * bs, 3.35 * bs) + tier.yard;
+    // Scale hook: yards already give room, so their pads need less margin.
+    const margin = 2.0 + (n >= 12 ? 0.5 : 0.25) - Math.min(1.2, tier.yard * 0.5);
     const padWidth = cols * cellX + margin * 2;
     const padDepth = rows * cellZ + margin * 2;
 
@@ -716,7 +740,7 @@ function computeCityLayout(atlas, bridgeMap, rng) {
     });
   });
 
-  const minGap = 6.0;
+  const minGap = tier.districtGap;
   for (let iter = 0; iter < 150; iter += 1) {
     for (let i = 0; i < districts.length; i += 1) {
       for (let j = i + 1; j < districts.length; j += 1) {
@@ -846,6 +870,8 @@ function computeCityLayout(atlas, bridgeMap, rng) {
         x: +chosen.x.toFixed(3),
         z: +chosen.z.toFixed(3),
         y: d.elevation,
+        cellX: d.cellX,
+        cellZ: d.cellZ,
       };
       nodePlacements.push(placed);
       b.x = placed.x;
@@ -860,13 +886,16 @@ function computeCityLayout(atlas, bridgeMap, rng) {
     halfSpanX = Math.max(...districts.map((d) => Math.abs(d.x) + d.padWidth * 0.5)) + 9.5;
     halfSpanZ = Math.max(...districts.map((d) => Math.abs(d.z) + d.padDepth * 0.5)) + 9.5;
   }
-  const terrainHalf = clamp(Math.max(halfSpanX, halfSpanZ), 24, 42);
+  // Scale hook: the slab's size range comes from the tier.
+  const terrainHalf = clamp(Math.max(halfSpanX, halfSpanZ), tier.cityHalf[0], tier.cityHalf[1]);
 
   return {
     districts,
     districtById,
     nodePlacements,
     terrainHalf,
+    boundsHalf: Math.max(4, Math.max(halfSpanX, halfSpanZ) - 9.5),
+    tier,
   };
 }
 
@@ -1681,13 +1710,16 @@ function addAnswerMarks(col, p, glow) {
  * result
  *     Object containing global building meshes, per-repo geometry slices, and pickables.
  */
-function buildCityBuildings(placements, kit, rng, seedInt = 0) {
+function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TIER, districts = []) {
   const globalSolid = [];
-  const globalAccent = [];
-  const globalWinActive = [];
-  const globalWinDormant = [];
-  const globalEdges = [];
   const globalGlow = [];
+  // Scale hook: cities keep each district's detail apart for distance LOD.
+  const detailBuckets = new Map();
+  const bucketOf = (p) => {
+    const key = tier.lod ? p.districtId : 0;
+    if (!detailBuckets.has(key)) detailBuckets.set(key, { key, accent: [], winActive: [], winDormant: [], edges: [] });
+    return detailBuckets.get(key);
+  };
 
   const nodeRecords = new Map();
   const pickables = [];
@@ -1721,6 +1753,9 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0) {
       shutterTop: p.node.look?.shutters ? p.y + Math.min(0.75, p.height * 0.3) + 0.02 : 0,
       isBridge: p.isBridge,
     });
+    // Scale hook: yards, gardens, fork copies and README shop fronts (hamlet, village).
+    col.setSlot(p.growSlot ?? 0, p.y);
+    addRepoDetail(col, p, tier, { board: signBoard, accent: langColor });
 
     if (p.node.isUncertain && !p.isDormant) {
       col.addBox(
@@ -1745,11 +1780,12 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0) {
     const winDormantGeo = safeMergeGeometries(col.windowsDormant);
     const edgeGeo = safeMergeGeometries(col.edges);
 
+    const bucket = bucketOf(p);
     if (solidGeo) globalSolid.push(solidGeo);
-    if (accentGeo) globalAccent.push(accentGeo);
-    if (winActiveGeo) globalWinActive.push(winActiveGeo);
-    if (winDormantGeo) globalWinDormant.push(winDormantGeo);
-    if (edgeGeo) globalEdges.push(edgeGeo);
+    if (accentGeo) bucket.accent.push(accentGeo);
+    if (winActiveGeo) bucket.winActive.push(winActiveGeo);
+    if (winDormantGeo) bucket.winDormant.push(winDormantGeo);
+    if (edgeGeo) bucket.edges.push(edgeGeo);
 
     const proxyH = Math.max(p.height, (p.peakY ?? p.y + p.height) - p.y) + 0.3;
     const proxyGeo = new THREE.BoxGeometry(p.width + 0.22, proxyH, p.depth + 0.22);
@@ -1822,30 +1858,41 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0) {
     mesh.receiveShadow = true;
     buildingGroup.add(mesh);
   }
-  const mergedWinActive = mergeWithoutDispose(globalWinActive);
-  if (mergedWinActive) {
-    const mesh = new THREE.Mesh(mergedWinActive, defaultWinActiveMat);
-    mesh.userData.growLit = true;
-    buildingGroup.add(mesh);
-  }
-  const mergedWinDormant = mergeWithoutDispose(globalWinDormant);
-  if (mergedWinDormant) {
-    // Dark today, but lit in the years the repo was still worked on.
-    defaultWinDormantMat.emissive.set(ZONING_STYLE.windowActiveEmissive);
-    defaultWinDormantMat.emissiveIntensity = 0.22;
-    const mesh = new THREE.Mesh(mergedWinDormant, defaultWinDormantMat);
-    mesh.userData.growLit = true;
-    buildingGroup.add(mesh);
-  }
-  const mergedAccent = mergeWithoutDispose(globalAccent);
-  if (mergedAccent) {
-    const mesh = new THREE.Mesh(mergedAccent, defaultAccentMat);
-    mesh.castShadow = true;
-    buildingGroup.add(mesh);
-  }
-  const mergedEdges = mergeWithoutDispose(globalEdges);
-  if (mergedEdges) {
-    buildingGroup.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
+  // Dark today, but lit in the years the repo was still worked on.
+  defaultWinDormantMat.emissive.set(ZONING_STYLE.windowActiveEmissive);
+  defaultWinDormantMat.emissiveIntensity = 0.22;
+  const lod = createDistrictLod(tier);
+  const districtOf = new Map(districts.map((d) => [d.id, d]));
+  for (const bucket of detailBuckets.values()) {
+    const target = tier.lod ? new THREE.Group() : buildingGroup;
+    const mergedWinActive = mergeWithoutDispose(bucket.winActive);
+    if (mergedWinActive) {
+      const mesh = new THREE.Mesh(mergedWinActive, defaultWinActiveMat);
+      mesh.userData.growLit = true;
+      target.add(mesh);
+    }
+    const mergedWinDormant = mergeWithoutDispose(bucket.winDormant);
+    if (mergedWinDormant) {
+      const mesh = new THREE.Mesh(mergedWinDormant, defaultWinDormantMat);
+      mesh.userData.growLit = true;
+      target.add(mesh);
+    }
+    const mergedAccent = mergeWithoutDispose(bucket.accent);
+    if (mergedAccent) {
+      const mesh = new THREE.Mesh(mergedAccent, defaultAccentMat);
+      mesh.castShadow = true;
+      target.add(mesh);
+    }
+    const mergedEdges = mergeWithoutDispose(bucket.edges);
+    if (mergedEdges) {
+      target.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
+    }
+    if (target !== buildingGroup) {
+      target.name = `zoning-detail-${bucket.key}`;
+      buildingGroup.add(target);
+      const d = districtOf.get(bucket.key);
+      if (d) lod.add(target, new THREE.Vector3(d.x, d.elevation, d.z), Math.hypot(d.padWidth, d.padDepth) * 0.5);
+    }
   }
 
   // Shop signs and billboards share one texture with the lights: one draw call.
@@ -1867,6 +1914,7 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0) {
     nodeRecords,
     pickables,
     perRepoSlices,
+    lod,
   };
 }
 
@@ -1922,7 +1970,7 @@ function buildCityTrees(layout, network, buildTree, rng) {
         return true;
       }
     }
-    return false;
+    return Boolean(layout.keepClear?.(tx, tz));
   };
 
   const treeSpots = [];
@@ -2500,7 +2548,7 @@ function buildAmbientPedestrians(districts, rng) {
  * clouds
  *     Object containing group and update(dt) function respecting dt === 0.
  */
-function buildDriftingClouds(terrainHalf, rng) {
+function buildDriftingClouds(terrainHalf, rng, band = [16.5, 23]) {
   const group = new THREE.Group();
   group.name = "zoning-clouds";
   const cloudItems = [];
@@ -2536,7 +2584,7 @@ function buildDriftingClouds(terrainHalf, rng) {
     const mesh = new THREE.Mesh(merged, mat);
     mesh.position.set(
       (rng() * 2 - 1) * wrapHalf,
-      16.5 + rng() * 6.5,
+      band[0] + rng() * (band[1] - band[0]),
       (rng() * 2 - 1) * (terrainHalf + 8),
     );
     group.add(mesh);
@@ -2928,6 +2976,9 @@ export function highlightRepo(repoName, { moveCamera = true } = {}) {
  * stats
  *     Object with drawCalls, triangles, geometries, textures, world, repoCount, and clusterCount.
  */
+/** Settlement tier of an atlas (hamlet ... metropolis); see scale/tier.js. */
+export { getTier };
+
 export function getStats() {
   flushPending();
   if (!state) {
@@ -2946,6 +2997,7 @@ export function getStats() {
     world: ZONING_STYLE.id,
     repoCount: state.nodes.size,
     clusterCount: state.clusterCount,
+    tier: state.tier?.id ?? null,
     land: state.land?.stats() ?? null,
     life: state.life?.stats() ?? null,
   };
@@ -3074,7 +3126,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     }
   }
 
-  const layout = computeCityLayout(atlas, bridgeMap, rng);
+  // Scale hook: the whole profile's repo count picks hamlet ... metropolis.
+  const tier = getTier(sourceAtlas);
+  const layout = computeCityLayout(atlas, bridgeMap, rng, tier);
   const network = buildTransportNetwork(atlas, layout);
   const terrainHalf = layout.terrainHalf;
 
@@ -3097,17 +3151,14 @@ function mount(sourceAtlas, seed, kit, answers) {
     });
   };
 
-  const camDist = clamp(terrainHalf * 1.15, 24, 42);
+  const camDist = clamp(terrainHalf * 1.15, tier.walkCam[0], tier.walkCam[1]);
+  const viewDir = viewDirection(tier);
   const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
   // Fit every district on screen, also on narrow phones.
   renderer.scene.fog = new THREE.Fog(ZONING_STYLE.fogColor, ZONING_STYLE.fogNear, ZONING_STYLE.fogFar);
   const prevMaxDistance = renderer.controls ? renderer.controls.maxDistance : null;
   const placeCamera = (dist) => {
-    renderer.camera.position.set(
-      ISO_DIRECTION.x * dist,
-      1.0 + ISO_DIRECTION.y * dist,
-      ISO_DIRECTION.z * dist,
-    );
+    renderer.camera.position.set(viewDir.x * dist, 1.0 + viewDir.y * dist, viewDir.z * dist);
     renderer.scene.fog.near = Math.max(ZONING_STYLE.fogNear, dist + 8);
     renderer.scene.fog.far = Math.max(ZONING_STYLE.fogFar, dist + 95);
     if (renderer.controls) {
@@ -3157,6 +3208,10 @@ function mount(sourceAtlas, seed, kit, answers) {
   const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf });
   renderer.scene.add(land.group);
   layout.land = land;
+  // Scale hook: fields and a stream round small places, ring road and suburbs round big ones.
+  const outskirtsPlan = planOutskirts(tier, { half: layout.boundsHalf }, terrainHalf, profileSeed(sourceAtlas));
+  layout.keepClear = outskirtsClearance(outskirtsPlan);
+  renderer.scene.add(buildOutskirts(outskirtsPlan, (x, z) => land.groundAt(x, z), terrainHalf));
 
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
@@ -3217,11 +3272,13 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(infraGroup);
   followGrowth(infraGroup);
 
-  const { buildingGroup, glowGroup, nodeRecords, pickables, perRepoSlices } = buildCityBuildings(
+  const { buildingGroup, glowGroup, nodeRecords, pickables, perRepoSlices, lod } = buildCityBuildings(
     layout.nodePlacements,
     kit,
     rng,
     parseSeedInt(seed),
+    tier,
+    layout.districts,
   );
   renderer.scene.add(buildingGroup);
   renderer.scene.add(glowGroup);
@@ -3243,15 +3300,20 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(trees);
 
   const signFit = [];
+  // Scale hook: a metropolis names only its bigger districts, in bigger type.
+  const labelRank = new Map(
+    [...layout.districts].sort((a, b) => b.repoCount - a.repoCount).map((d, i) => [d.id, i]),
+  );
   for (const d of layout.districts) {
+    if (!districtLabelShown(tier, d.repoCount, labelRank.get(d.id))) continue;
     const { title, subtitle } = signText(d.cluster, d.repoCount);
     const sign = createDistrictSign(title, subtitle, {
       bg: d.isDormant ? ZONING_STYLE.labelDormantBg : ZONING_STYLE.labelBg,
       border: d.isDormant ? ZONING_STYLE.labelDormantBorder : ZONING_STYLE.labelBorder,
       title: d.isDormant ? ZONING_STYLE.labelDormantTitle : ZONING_STYLE.labelTitle,
       subtitle: d.isDormant ? ZONING_STYLE.labelDormantSubtitle : ZONING_STYLE.labelSubtitle,
-    });
-    sign.position.set(d.x, d.elevation + d.maxBuildingHeight + 2.4, d.z);
+    }, tier.labelFontPx);
+    sign.position.set(d.x, d.elevation + d.maxBuildingHeight + (tier.houseLabels ? 4.4 : 2.4), d.z);
     renderer.scene.add(sign);
     signFit.push({
       x: d.x,
@@ -3271,6 +3333,24 @@ function mount(sourceAtlas, seed, kit, answers) {
       },
     });
   }
+  // Scale hook: a hamlet names every house.
+  const houseFit = [];
+  if (tier.houseLabels) {
+    const proxyOf = new Map(pickables.map((o) => [o.userData.repoName, o]));
+    for (const p of layout.nodePlacements) {
+      const n = p.node;
+      const sub = [n.language, n.stars ? `★ ${n.stars}` : ""].filter(Boolean).join(" · ");
+      const sign = createDistrictSign(n.repoName, sub, {
+        bg: ZONING_STYLE.labelBg,
+        border: ZONING_STYLE.labelBorder,
+        title: ZONING_STYLE.labelTitle,
+        subtitle: ZONING_STYLE.labelSubtitle,
+      }, 13);
+      sign.position.set(p.x, (p.peakY ?? p.y + p.height) + 0.7, p.z);
+      renderer.scene.add(sign);
+      houseFit.push({ x: p.x, y: sign.position.y - 0.6, z: p.z, halfTan: 0, widthPx: sign.userData.widthPx, sprite: sign, proxy: proxyOf.get(n.repoName) });
+    }
+  }
   // Signs keep their size on screen; on phones step back until none is cut at the edge.
   // Until the visitor moves the camera, a resize or rotation re-frames the city.
   const cityR = cityRadius(layout.districts);
@@ -3280,8 +3360,11 @@ function mount(sourceAtlas, seed, kit, answers) {
     framedAspect = renderer.camera.aspect;
     const { aspect, fov } = renderer.camera;
     // Signs are fixed-size HTML; their width as a view angle depends on the screen height.
-    for (const entry of signFit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
-    placeCamera(Math.max(fitIsoDistance(cityR, aspect, fov), signFitDistance(signFit, ISO_DIRECTION, aspect, fov)));
+    const fit = [...signFit, ...houseFit];
+    for (const entry of fit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
+    // Scale hook: a metropolis on a phone would frame from beyond the haze; open closer instead.
+    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale, signFitDistance(fit, viewDir, aspect, fov));
+    placeCamera(Math.min(want, MAX_OPEN_DISTANCE));
     renderer.needsRender = true;
   };
   frameCity();
@@ -3293,7 +3376,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   const pedestrians = buildAmbientPedestrians(layout.districts, rng);
   renderer.scene.add(pedestrians.group);
 
-  const clouds = buildDriftingClouds(terrainHalf, rng);
+  // Scale hook: small places open with a low camera; keep clouds out of its way.
+  const clouds = buildDriftingClouds(terrainHalf, rng, cloudBand(renderer.camera.position.y));
   renderer.scene.add(clouds.group);
 
   // The city by year: timeline from creation and push dates, traffic from relations.
@@ -3367,7 +3451,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     cameraMode: "isometric",
     isoOffset,
     bounds: { minX: -walkBound, maxX: walkBound, minZ: -walkBound, maxZ: walkBound },
-    speed: 9.2,
+    speed: tier.walkSpeed,
   });
   if (typeof controller.setCameraMode === "function") {
     controller.setCameraMode("isometric");
@@ -3474,6 +3558,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     character,
     scooter,
     layout,
+    tier,
     bridgeSpans: network.bridgeSpans,
     nodes: nodeRecords,
     clusterCount: layout.districts.length,
@@ -3592,6 +3677,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     }
 
     history.update(dt);
+    // Scale hook: house names follow their house on the timeline; far districts drop detail.
+    for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
+    if (lod.update(renderer.camera)) renderer.needsRender = true;
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);

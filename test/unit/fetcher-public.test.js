@@ -118,6 +118,23 @@ describe("public mode REST use", () => {
     expect(out.repos).toHaveLength(150);
   });
 
+  it("lists up to 300 repos but reads READMEs only for the best 100", async () => {
+    const gh = fakeGitHub(320);
+    const out = await fetchProfileData("alice", { fetchImpl: gh.fetchImpl });
+    expect(restCalls(gh.calls)).toHaveLength(5);
+    expect(out.repos).toHaveLength(300);
+    const readmeHosts = new Set(gh.calls.filter((c) => c.url.endsWith("/README.md")).map((c) => c.url.split("/")[4]));
+    expect(readmeHosts.size).toBe(100);
+    // Highest stars rank first with equal push dates.
+    expect(readmeHosts.has("repo-319")).toBe(true);
+    expect(readmeHosts.has("repo-0")).toBe(false);
+    const shallow = out.repos.find((r) => r.name === "repo-0");
+    expect(shallow).toBeUndefined();
+    const plain = out.repos.find((r) => r.name === "repo-100");
+    expect(plain.readme).toBeNull();
+    expect(plain.files).toEqual([]);
+  });
+
   it("marks search and language stats as unavailable, not zero", async () => {
     const gh = fakeGitHub(5);
     const out = await fetchProfileData("alice", { fetchImpl: gh.fetchImpl });

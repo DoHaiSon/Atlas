@@ -1,0 +1,1009 @@
+{
+ "schemaVersion": "1.1.0",
+ "username": "DoHaiSon",
+ "generatedAt": "2026-12-21T18:11:58.841Z",
+ "embeddingModel": "Xenova/all-MiniLM-L6-v2",
+ "usedEmbeddings": true,
+ "method": "embeddings+tfidf",
+ "seed": 42,
+ "rateLimit": null,
+ "disclaimer": "Inferred from public GitHub text. Accuracy is not absolute.",
+ "summary": "Test profile with 12 repos.",
+ "repoCount": 12,
+ "stats": {
+  "followers": {
+   "value": 23,
+   "source": "export",
+   "complete": true
+  },
+  "publicRepos": 12,
+  "accountCreatedAt": {
+   "value": "2019-04-27T11:22:57Z",
+   "source": "export",
+   "complete": true
+  },
+  "totalStars": 76,
+  "totalForks": 15,
+  "repoCount": 12,
+  "totalPRs": {
+   "value": 144,
+   "source": "export",
+   "complete": true
+  },
+  "mergedPRs": {
+   "value": 139,
+   "source": "export",
+   "complete": true
+  },
+  "totalIssues": {
+   "value": 68,
+   "source": "export",
+   "complete": true
+  },
+  "openIssues": {
+   "value": 15,
+   "source": "export",
+   "complete": true
+  },
+  "totalCommits": {
+   "value": 455,
+   "source": "export",
+   "complete": true
+  },
+  "totalReviews": {
+   "value": 1,
+   "source": "export",
+   "complete": true
+  },
+  "currentStreak": {
+   "value": 5,
+   "source": "export",
+   "complete": true
+  },
+  "longestStreak": {
+   "value": 35,
+   "source": "export",
+   "complete": true
+  },
+  "contributionsByYear": {
+   "value": {
+    "2025": 8,
+    "2026": 2157
+   },
+   "source": "export",
+   "complete": true
+  },
+  "languages": {
+   "value": {
+    "Python": 52270,
+    "JavaScript": 14901,
+    "HTML": 197894,
+    "C++": 27261,
+    "C": 90278,
+    "Jupyter Notebook": 19496,
+    "MATLAB": 50705,
+    "TeX": 81749,
+    "Go": 190283,
+    "AMPL": 735784,
+    "CMake": 46459
+   },
+   "source": "export",
+   "complete": false
+  },
+  "topLanguages": [
+   {
+    "name": "AMPL",
+    "bytes": 735784,
+    "share": 0.4882
+   },
+   {
+    "name": "HTML",
+    "bytes": 197894,
+    "share": 0.1313
+   },
+   {
+    "name": "Go",
+    "bytes": 190283,
+    "share": 0.1263
+   },
+   {
+    "name": "C",
+    "bytes": 90278,
+    "share": 0.0599
+   },
+   {
+    "name": "TeX",
+    "bytes": 81749,
+    "share": 0.0542
+   },
+   {
+    "name": "Python",
+    "bytes": 52270,
+    "share": 0.0347
+   },
+   {
+    "name": "MATLAB",
+    "bytes": 50705,
+    "share": 0.0336
+   },
+   {
+    "name": "CMake",
+    "bytes": 46459,
+    "share": 0.0308
+   }
+  ],
+  "rank": {
+   "available": true,
+   "level": "A+",
+   "percentile": 25.21,
+   "reason": null
+  }
+ },
+ "nodes": [
+  {
+   "repoName": "cfp",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": 0.4302,
+   "y": -0.3972,
+   "size": 10.222,
+   "brightness": 0.999,
+   "shape": "triangle",
+   "language": "Python",
+   "typeId": "course-materials",
+   "typeLabel": "Course materials",
+   "typeConfidence": 0.52,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "calendar",
+    "calls",
+    "cfp",
+    "rankings",
+    "conference"
+   ],
+   "dependencies": [
+    "ajv",
+    "ajv-formats",
+    "fullcalendar/core",
+    "fullcalendar/daygrid",
+    "fullcalendar/list",
+    "ical.js",
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/cfp",
+   "pushedAt": "2026-12-21T05:38:57Z",
+   "createdAt": "2026-12-15T12:39:30Z",
+   "description": "Calendar of calls for papers for conferences and workshops.",
+   "stars": 1,
+   "forks": 0,
+   "openIssues": 1,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "Calls For Papers Tracker Calls for papers of conferences and workshops on one calendar. Open Calls For Papers Tracker · About · Research purpose · Data model · Disclaimer Features 📅 One calendar: abstract, submission, notification and camera ready deadlines and the conference dates, in a month and a year view. ⏳ Deadline history: every change to a date is kept, so you see when and how often a deadline was extended. ",
+   "readmeHeadings": [
+    "Use it",
+    "Data",
+    "Develop",
+    "Project layout",
+    "Licence and disclaimer"
+   ]
+  },
+  {
+   "repoName": "reachable",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": 0.6789,
+   "y": 0.2201,
+   "size": 7.702,
+   "brightness": 0.998,
+   "shape": "circle",
+   "language": "JavaScript",
+   "typeId": "web-app",
+   "typeLabel": "Web app",
+   "typeConfidence": 0.85,
+   "typeEvidence": [
+    "Has file index.html",
+    "Uses package vite"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "reachable",
+    "services",
+    "browser",
+    "lets",
+    "right"
+   ],
+   "dependencies": [
+    "jsdom",
+    "lucide",
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/reachable",
+   "pushedAt": "2026-12-20T16:25:37Z",
+   "createdAt": "2026-12-17T13:20:33Z",
+   "description": "Check which services your network lets through, right in your browser.",
+   "stars": 0,
+   "forks": 0,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "Reachable Check which services your network lets through, right in your browser. Open Reachable · How it works · About · Disclaimer How it works Open Reachable and it starts checking automatically. Results are a guide based on what your browser can reach, not final proof. Privacy Static site on GitHub Pages with no backend, no account, and no logs, and results stay on your device. Probed services and your network adm",
+   "readmeHeadings": [
+    "Privacy",
+    "Features",
+    "Develop",
+    "Project layout",
+    "Licence and disclaimer"
+   ]
+  },
+  {
+   "repoName": "dohaison.github.io",
+   "clusterId": 2,
+   "isUncertain": false,
+   "x": 0.6406,
+   "y": -0.2108,
+   "size": 12.195,
+   "brightness": 0.998,
+   "shape": "triangle",
+   "language": "HTML",
+   "typeId": "notebook-experiments",
+   "typeLabel": "Experiment notebook",
+   "typeConfidence": 0.5,
+   "typeEvidence": [
+    "Matches README"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "site",
+    "homepage",
+    "built",
+    "deploy",
+    "jekyll"
+   ],
+   "dependencies": [
+    "nbconvert",
+    "prettier",
+    "shopify/prettier-plugin-liquid"
+   ],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/dohaison.github.io",
+   "pushedAt": "2026-12-20T15:44:34Z",
+   "createdAt": "2022-01-30T02:39:55Z",
+   "description": "My Homepage",
+   "stars": 5,
+   "forks": 0,
+   "openIssues": 0,
+   "license": "MIT",
+   "archived": false,
+   "readmeExcerpt": "Do Hai Son – personal academic homepage Source code of dohaison.github.io: research, publications, projects, blog posts, teaching and CV. The site is a Jekyll site built on the al folio theme, with a few additions of its own: Liquid Glass look : translucent glass panels with bright edges on top of al folio, in light and dark mode. Tracking background : on wide screens, the empty side margins show a live multi object ",
+   "readmeHeadings": [
+    "Branches",
+    "Repository layout",
+    "Run the site locally",
+    "Deploy",
+    "Feature switches",
+    "Page translation"
+   ]
+  },
+  {
+   "repoName": "filedrop",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": 0.5085,
+   "y": 0.5159,
+   "size": 9.426,
+   "brightness": 0.992,
+   "shape": "circle",
+   "language": "JavaScript",
+   "typeId": "web-app",
+   "typeLabel": "Web app",
+   "typeConfidence": 0.85,
+   "typeEvidence": [
+    "Has file .github/workflows/pages.yml",
+    "Uses package vite"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "qr",
+    "send",
+    "drop",
+    "device",
+    "one"
+   ],
+   "dependencies": [
+    "jsdom",
+    "lucide",
+    "noble/hashes",
+    "node-datachannel",
+    "peer",
+    "peerjs",
+    "playwright/test",
+    "qrcode",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/filedrop",
+   "pushedAt": "2026-12-17T04:04:32Z",
+   "createdAt": "2026-12-15T08:51:08Z",
+   "description": "Send files directly between two browsers by scanning a QR code.",
+   "stars": 1,
+   "forks": 0,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "File Drop Scan a QR code, send files straight from one browser to another. Open File Drop · How it works · Security · About Features ⚡ Direct: device to device over WebRTC, same network first, then direct, then a relay. 🔒 End to end encrypted: fresh keys every session and a 6 digit code to compare. ♾️ No account, no upload, no size limit. 👥 Many senders at once to one QR code, and more files can join the queue whil",
+   "readmeHeadings": [
+    "Use it",
+    "Develop",
+    "Licence and disclaimer"
+   ]
+  },
+  {
+   "repoName": "RACNN",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": 0.1894,
+   "y": 0.5771,
+   "size": 10.113,
+   "brightness": 0.817,
+   "shape": "circle",
+   "language": "Python",
+   "typeId": "cli-tool",
+   "typeLabel": "CLI tool",
+   "typeConfidence": 0.5,
+   "typeEvidence": [
+    "Matches README"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "racnn",
+    "residual",
+    "attention",
+    "near",
+    "field"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/RACNN",
+   "pushedAt": "2026-09-03T10:15:31Z",
+   "createdAt": "2025-01-15T15:15:49Z",
+   "description": "RACNN: Near-field Channel Estimation for 6G using Residual Attention CNN",
+   "stars": 20,
+   "forks": 4,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "RACNN: Near field Channel Estimation for 6G using Residual Attention CNN RACNN (Residual Attention CNN) is a deep learning model designed for near field channel estimation in 6G wireless communications. The model implements a novel architecture combining residual networks with attention mechanisms to improve channel estimation accuracy. Environment Setup Requirements Python 3.8+ TensorFlow 2.10.0 MATLAB (for data gen",
+   "readmeHeadings": [
+    "Environment Setup",
+    "Requirements",
+    "Installation",
+    "Project Structure",
+    "Usage",
+    "Dataset Generation"
+   ]
+  },
+  {
+   "repoName": "gr-ofdm_testbed",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": 0.1095,
+   "y": 0.8958,
+   "size": 9.654,
+   "brightness": 0.698,
+   "shape": "circle",
+   "language": "C++",
+   "typeId": "library",
+   "typeLabel": "Library",
+   "typeConfidence": 0.57,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "testbed",
+    "ofdm",
+    "module",
+    "transceiver",
+    "frequency"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/gr-ofdm_testbed",
+   "pushedAt": "2026-06-10T14:51:50Z",
+   "createdAt": "2025-11-18T12:15:12Z",
+   "description": "gr-ofdm_testbed: OFDM Transceiver Testbed OOT Module",
+   "stars": 4,
+   "forks": 3,
+   "openIssues": 3,
+   "license": null,
+   "archived": false,
+   "readmeExcerpt": "gr ofdm testbed: OFDM Transceiver Testbed OOT Module is an out of tree (OOT) digital signal processing module for GNU Radio 3.10 designed to prototype, simulate, and deploy Orthogonal Frequency Division Multiplexing (OFDM) physical layers. The module facilitates testing channel estimation methods, frame synchronization, and closed loop Frequency Division Duplexing (FDD) flow control both in simulation and over the ai",
+   "readmeHeadings": [
+    "System Architecture",
+    "Pilot Configurations",
+    "Pilot Pattern Evolution",
+    "Features",
+    "Verification Environments",
+    "Physical Layer Payload Sc…"
+   ]
+  },
+  {
+   "repoName": "DoHaiSon",
+   "clusterId": 2,
+   "isUncertain": false,
+   "x": 0.4161,
+   "y": 0.0668,
+   "size": 6.479,
+   "brightness": 0.628,
+   "shape": "diamond",
+   "language": null,
+   "typeId": "profile-readme",
+   "typeLabel": "Profile README",
+   "typeConfidence": 0.75,
+   "typeEvidence": [
+    "Profile repository"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "profile",
+    "currently",
+    "looking",
+    "hub",
+    "hi"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/DoHaiSon",
+   "pushedAt": "2026-04-14T16:03:30Z",
+   "createdAt": "2022-02-28T11:24:31Z",
+   "description": "GitHub Profile README 😀",
+   "stars": 4,
+   "forks": 0,
+   "openIssues": 0,
+   "license": null,
+   "archived": false,
+   "readmeExcerpt": "Hi 👋, I am Do Hai Son. 🔭 I’m currently working on Cyber Security, Wireless Communication, and recently Multi Object Tracking areas 🌱 I’m currently learning Random Finite Set theory 👯 I’m looking to collaborate on Education & Research partners 🤔 I’m looking for help with Mathematics (Optimization & Deep Learning) 📫 How to reach me: dohaison1998@gmail.com ⚡ Fun fact: Luck is probability",
+   "readmeHeadings": [
+    "Hi , I am Do Hai Son."
+   ]
+  },
+  {
+   "repoName": "ViT_NLP",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": -0.1495,
+   "y": 0.0058,
+   "size": 4.625,
+   "brightness": 0.518,
+   "shape": "square",
+   "language": "Python",
+   "typeId": "paper-code",
+   "typeLabel": "Paper code",
+   "typeConfidence": 0.75,
+   "typeEvidence": [
+    "Matches description",
+    "Matches README"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "vision",
+    "cyberattack",
+    "blockchain",
+    "contracts",
+    "transactions"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/ViT_NLP",
+   "pushedAt": "2025-12-31T07:03:26Z",
+   "createdAt": "2025-03-17T08:54:16Z",
+   "description": "Code for: \"Vision-Based Learning for Cyberattack Detection in Blockchain Smart Contracts and Transactions,\" ISCIT, 2025.",
+   "stars": 3,
+   "forks": 0,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "Vision Based Learning for Cyberattack Detection in Blockchain This repository contains the implementation of vision based learning models for detecting cyberattacks in blockchain smart contracts and transactions. Installation To install the required dependencies, use the provided file to create a conda environment: Usage Basic Training Custom Configuration Create your own YAML config file or modify existing ones in t",
+   "readmeHeadings": [
+    "Installation",
+    "Usage",
+    "Basic Training",
+    "Custom Configuration",
+    "Citation",
+    "Contribution"
+   ]
+  },
+  {
+   "repoName": "SDR_NC",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": -0.0256,
+   "y": 0.3226,
+   "size": 11.313,
+   "brightness": 0.39,
+   "shape": "square",
+   "language": "C",
+   "typeId": "paper-code",
+   "typeLabel": "Paper code",
+   "typeConfidence": 0.5,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "coding",
+    "implementation",
+    "sdr",
+    "multimedia",
+    "radio"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/SDR_NC",
+   "pushedAt": "2025-07-31T03:03:30Z",
+   "createdAt": "2020-12-25T07:20:08Z",
+   "description": "Code for \"Network Coding with Multimedia Transmission and Cognitive Networking: An Implementation based on Software-Defined Radio\", REV Journal, 2020.",
+   "stars": 6,
+   "forks": 5,
+   "openIssues": 0,
+   "license": "Apache-2.0",
+   "archived": false,
+   "readmeExcerpt": "Implementation of Network Coding, SDR, GNU Radio and BladeRF x115. Installation & Usage: please check documents folder. We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Tran Thi Thuy Quynh, Ngo Khac Hoang, Nguyen Van Ly, Nguyen Linh Trung, Nguyen Quoc Tuan, Ejder Bastug, Sylvain Azarian, Le Vu Ha, Vo Nguyen Quoc Bao, Tran Xuan Nam, Merouane Debbah"
+  },
+  {
+   "repoName": "ISDNN",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": -0.3186,
+   "y": 0.3872,
+   "size": 5.645,
+   "brightness": 0.271,
+   "shape": "square",
+   "language": "Jupyter Notebook",
+   "typeId": "paper-code",
+   "typeLabel": "Paper code",
+   "typeConfidence": 0.5,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "isdnn",
+    "massive",
+    "neural",
+    "industry",
+    "deep"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/ISDNN",
+   "pushedAt": "2025-01-16T16:11:15Z",
+   "createdAt": "2024-04-08T18:05:40Z",
+   "description": "Code for \"ISDNN: A Deep Neural Network for Channel Estimation in Massive MIMO systems,\" Hanoi University of Industry Journal of Science and Technology, vol. 60, no. 11, pp. 48-54, Nov. 2024.",
+   "stars": 16,
+   "forks": 0,
+   "openIssues": 0,
+   "license": "GPL-3.0",
+   "archived": false,
+   "readmeExcerpt": "Simulation MATLAB and Python programs of Iterative Sequential DNN for Channel Estimation in Massive MIMO Systems We encourage you to also perform reproducible research!. If you use these code, please acknowledge the following paper: Do Hai Son, Vu Tung Lam, and Tran Thi Thuy Quynh, \"ISDNN: A Deep Neural Network for Channel Estimation in Massive MIMO systems,\" Hanoi University of Industry Journal of Science and Techno",
+   "readmeHeadings": [
+    "Simulation MATLAB and Pyt…"
+   ]
+  },
+  {
+   "repoName": "InSI",
+   "clusterId": 0,
+   "isUncertain": false,
+   "x": -0.3713,
+   "y": 0.8543,
+   "size": 10.19,
+   "brightness": 0.258,
+   "shape": "circle",
+   "language": "MATLAB",
+   "typeId": "uncertain",
+   "typeLabel": "Uncertain",
+   "typeConfidence": 0,
+   "typeEvidence": [],
+   "hasReadme": true,
+   "topTerms": [
+    "si",
+    "identification",
+    "toolbox",
+    "performance",
+    "mat"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/InSI",
+   "pushedAt": "2024-12-19T06:53:23Z",
+   "createdAt": "2020-12-04T11:09:06Z",
+   "description": "InSI: A MatLab Toolbox for Informed System Identification in Wireless Communications.",
+   "stars": 9,
+   "forks": 1,
+   "openIssues": 9,
+   "license": "Apache-2.0",
+   "archived": false,
+   "readmeExcerpt": "InSI A MatLab Toolbox for Informed System Identification in Wireless Communications [ ][matlab] What is it? InSI provides a set of tools to analyse, evaluate and design complicated systems, specially in wireless communication. In particular, the toolbox presents some informed system identification techniques, aiming to obtain higher performance levels not allowed by the blind processing. To this end, those techniques",
+   "readmeHeadings": [
+    "What is it?",
+    "Features",
+    "Support",
+    "Community",
+    "Acknowledgements",
+    "InSI 2023."
+   ]
+  },
+  {
+   "repoName": "BNaT",
+   "clusterId": 1,
+   "isUncertain": false,
+   "x": -0.671,
+   "y": 0.2094,
+   "size": 9.772,
+   "brightness": 0.255,
+   "shape": "ring",
+   "language": null,
+   "typeId": "dataset",
+   "typeLabel": "Dataset",
+   "typeConfidence": 0.52,
+   "typeEvidence": [
+    "Matches description"
+   ],
+   "hasReadme": true,
+   "topTerms": [
+    "bna",
+    "dataset",
+    "traffic",
+    "blockchain",
+    "attack"
+   ],
+   "dependencies": [],
+   "agentContributors": 0,
+   "htmlUrl": "https://github.com/DoHaiSon/BNaT",
+   "pushedAt": "2024-12-13T05:12:35Z",
+   "createdAt": "2022-02-09T06:01:11Z",
+   "description": "BNaT: Blockchain Network Attack Traffic Dataset",
+   "stars": 7,
+   "forks": 2,
+   "openIssues": 0,
+   "license": "GPL-2.0",
+   "archived": false,
+   "readmeExcerpt": "BNaT: Blockchain Network Attack Traffic dataset The Synthesis Blockchain Intrusion Detection System dataset We encourage you to also perform reproducible research! . If you use this dataset, please acknowledge the following paper. Tran Viet Khoa, Do Hai Son, Dinh Thai Hoang, Nguyen Linh Trung, Tran Thi Thuy Quynh, Diep N. Nguyen, Nguyen Viet Ha, Eryk Dutkiewicz, \"Collaborative Learning for Cyberattack Detection in Bl",
+   "readmeHeadings": [
+    "License and Referencing"
+   ]
+  }
+ ],
+ "clusters": [
+  {
+   "id": 0,
+   "isUncertain": false,
+   "keywords": [
+    "estimation",
+    "channel",
+    "matlab",
+    "mimo",
+    "systems",
+    "signal"
+   ],
+   "label": "estimation, channel, matlab",
+   "confidence": 0.33,
+   "keywordCoverage": 0.78,
+   "keywordDocCounts": {
+    "estimation": 6,
+    "channel": 5,
+    "matlab": 5,
+    "mimo": 4,
+    "systems": 5,
+    "signal": 5
+   },
+   "repoNames": [
+    "RACNN",
+    "gr-ofdm_testbed",
+    "SDR_NC",
+    "ISDNN",
+    "InSI"
+   ],
+   "centroid": {
+    "x": -0.0962,
+    "y": 0.4694
+   },
+   "lastPushedAt": "2026-09-03T10:15:31.000Z",
+   "isDormant": false
+  },
+  {
+   "id": 1,
+   "isUncertain": false,
+   "keywords": [
+    "blockchain",
+    "detection",
+    "smart",
+    "network",
+    "viet",
+    "minh"
+   ],
+   "label": "blockchain, detection, smart",
+   "confidence": 0.26,
+   "keywordCoverage": 0.8,
+   "keywordDocCounts": {
+    "blockchain": 5,
+    "detection": 4,
+    "smart": 4,
+    "network": 5,
+    "viet": 4,
+    "minh": 4
+   },
+   "repoNames": [
+    "cfp",
+    "reachable",
+    "filedrop",
+    "ViT_NLP",
+    "BNaT"
+   ],
+   "centroid": {
+    "x": 0.0008,
+    "y": -0.016
+   },
+   "lastPushedAt": "2026-12-21T05:38:57.000Z",
+   "isDormant": false
+  },
+  {
+   "id": 2,
+   "isUncertain": false,
+   "keywords": [
+    "student",
+    "template",
+    "uet",
+    "latex",
+    "vnu",
+    "te"
+   ],
+   "label": "student, template, uet",
+   "confidence": 0.37,
+   "keywordCoverage": 0.71,
+   "keywordDocCounts": {
+    "student": 3,
+    "template": 4,
+    "uet": 4,
+    "latex": 4,
+    "vnu": 4,
+    "te": 4
+   },
+   "repoNames": [
+    "dohaison.github.io",
+    "DoHaiSon"
+   ],
+   "centroid": {
+    "x": 0.1613,
+    "y": -0.5582
+   },
+   "lastPushedAt": "2026-12-20T15:44:34.000Z",
+   "isDormant": false
+  }
+ ],
+ "dependencyEdges": [
+  {
+   "source": "cfp",
+   "target": "reachable",
+   "sharedDeps": [
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "jaccard": 0.3333
+  },
+  {
+   "source": "cfp",
+   "target": "filedrop",
+   "sharedDeps": [
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "jaccard": 0.2353
+  },
+  {
+   "source": "reachable",
+   "target": "filedrop",
+   "sharedDeps": [
+    "jsdom",
+    "lucide",
+    "playwright/test",
+    "resvg/resvg-js",
+    "vite",
+    "vitest"
+   ],
+   "jaccard": 0.5455
+  }
+ ],
+ "bridgeRepos": [],
+ "duplicatePairs": [],
+ "topicFlow": [],
+ "findings": [],
+ "similarityMatrix": [
+  [
+   1,
+   0.219,
+   0.1799,
+   0.1232,
+   0.0953,
+   0.055,
+   0.114,
+   0.1579,
+   0.1224,
+   0.09,
+   0.0457,
+   0.1215
+  ],
+  [
+   0.219,
+   1,
+   0.2657,
+   0.2616,
+   0.1264,
+   0.0508,
+   0.1165,
+   0.189,
+   0.1093,
+   0.0864,
+   0.1238,
+   0.1516
+  ],
+  [
+   0.1799,
+   0.2657,
+   1,
+   0.1107,
+   0.1234,
+   0.0166,
+   0.1972,
+   0.1615,
+   0.0197,
+   0.1129,
+   0.0631,
+   0.0336
+  ],
+  [
+   0.1232,
+   0.2616,
+   0.1107,
+   1,
+   0.1235,
+   0.1235,
+   0.0698,
+   0.1468,
+   0.2499,
+   0.0911,
+   0.0833,
+   0.1087
+  ],
+  [
+   0.0953,
+   0.1264,
+   0.1234,
+   0.1235,
+   1,
+   0.1849,
+   0.1427,
+   0.1921,
+   0.1966,
+   0.3875,
+   0.206,
+   0.1208
+  ],
+  [
+   0.055,
+   0.0508,
+   0.0166,
+   0.1235,
+   0.1849,
+   1,
+   0.0169,
+   0.0126,
+   0.3499,
+   0.176,
+   0.2138,
+   0.003
+  ],
+  [
+   0.114,
+   0.1165,
+   0.1972,
+   0.0698,
+   0.1427,
+   0.0169,
+   1,
+   0.1511,
+   0.0645,
+   0.1696,
+   0.0851,
+   0.1638
+  ],
+  [
+   0.1579,
+   0.189,
+   0.1615,
+   0.1468,
+   0.1921,
+   0.0126,
+   0.1511,
+   1,
+   0.1792,
+   0.1321,
+   0.1114,
+   0.4687
+  ],
+  [
+   0.1224,
+   0.1093,
+   0.0197,
+   0.2499,
+   0.1966,
+   0.3499,
+   0.0645,
+   0.1792,
+   1,
+   0.2608,
+   0.1758,
+   0.1281
+  ],
+  [
+   0.09,
+   0.0864,
+   0.1129,
+   0.0911,
+   0.3875,
+   0.176,
+   0.1696,
+   0.1321,
+   0.2608,
+   1,
+   0.3271,
+   0.1937
+  ],
+  [
+   0.0457,
+   0.1238,
+   0.0631,
+   0.0833,
+   0.206,
+   0.2138,
+   0.0851,
+   0.1114,
+   0.1758,
+   0.3271,
+   1,
+   0.1017
+  ],
+  [
+   0.1215,
+   0.1516,
+   0.0336,
+   0.1087,
+   0.1208,
+   0.003,
+   0.1638,
+   0.4687,
+   0.1281,
+   0.1937,
+   0.1017,
+   1
+  ]
+ ]
+}
