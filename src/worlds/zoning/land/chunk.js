@@ -122,7 +122,6 @@ function groundColor(field, s, x, z, slope) {
     const pick = Math.floor(hash2(pu, pv, field.seed) * COLORS.fields.length);
     c = COLORS.fields[pick];
   } else c = hash2(Math.floor(x / 9), Math.floor(z / 9), field.seed ^ 0x2f) < 0.5 ? COLORS.meadow : COLORS.meadowAlt;
-  if (biome !== "water" && biome !== "beach") c = mix(COLORS.cityMeadow, c, smoothstep(0, 0.05, s.city));
   return c;
 }
 
@@ -199,7 +198,6 @@ export function buildChunk(field, cx, cz, lod = 0) {
   const z0 = cz * size;
   const w = new Writer(CHUNK_VERTEX_BUDGET[lod]);
   const seed = field.seed;
-  const cityHalf = field.cityHalf;
 
   // Ground: heights at the grid corners.
   const hs = new Float32Array((n + 1) * (n + 1));
@@ -227,8 +225,6 @@ export function buildChunk(field, cx, cz, lod = 0) {
       const az = z0 + j * cell;
       const bx = ax + cell;
       const bz = az + cell;
-      // Under the city slab nothing shows.
-      if (Math.max(Math.abs(ax), Math.abs(bx)) < cityHalf - 1 && Math.max(Math.abs(az), Math.abs(bz)) < cityHalf - 1) continue;
       const h00 = H(i, j);
       const h10 = H(i + 1, j);
       const h01 = H(i, j + 1);

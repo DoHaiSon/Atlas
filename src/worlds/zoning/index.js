@@ -15,7 +15,6 @@ import { signFitDistance } from "../kit/framing.js";
 import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
 import { buildRelations, buildTimeline, profileSeed } from "../../semantic/index.js";
 import { createEndlessLand } from "./land/index.js";
-import { LAND_STYLE } from "./land/palette.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 import { MAX_CARS } from "./growth.js";
@@ -1216,14 +1215,10 @@ function buildTerrainDiorama(terrainHalf) {
   group.name = "zoning-terrain";
 
   const span = terrainHalf * 2;
+  // Invisible floor that only catches the city's shadows; the land shows through.
   const walkFloor = new THREE.Mesh(
     new THREE.BoxGeometry(span, 0.9, span),
-    new THREE.MeshStandardMaterial({
-      // Soft green, so the city sits in its country rather than on a plinth.
-      color: LAND_STYLE.cityMeadow,
-      roughness: 0.92,
-      metalness: 0.0,
-    }),
+    new THREE.ShadowMaterial({ opacity: 0.22 }),
   );
   walkFloor.position.y = -0.45;
   walkFloor.receiveShadow = true;
