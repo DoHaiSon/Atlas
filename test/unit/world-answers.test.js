@@ -38,7 +38,7 @@ describe("world contract", () => {
   it("still accepts worlds without the optional answer methods", () => {
     expect(validateWorldModule({ init() {}, dispose() {} })).toEqual({ ok: true, missing: [] });
     expect(validateWorldModule({ init() {} })).toEqual({ ok: false, missing: ["dispose"] });
-    expect(OPTIONAL_MODULE_METHODS).toEqual(expect.arrayContaining(["setAnswers", "focusArea", "highlightRepo"]));
+    expect(OPTIONAL_MODULE_METHODS).toEqual(expect.arrayContaining(["setAnswers", "focusArea", "highlightRepo", "setYear"]));
   });
 
   it("hands answers to worlds that take them and skips the rest", () => {

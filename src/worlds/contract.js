@@ -24,6 +24,8 @@ const REQUIRED_MODULE_METHODS = Object.freeze(["init", "dispose"]);
  *   list related repos on the card, call kit.selectRepo(name, { related }).
  * - kit.regroupRepo(name, clusterId): drag to regroup, saved per profile.
  * - onHover(id | null): pointer or keyboard focus moved to an item, or off.
+ * - setYear(year): show the world as it stood in that year (the shared timeline
+ *   in ui/timeline.js calls it; worlds without it get no timeline).
  * - focusRepo(name), highlightFollowPath(names), setSearchFilter(query),
  *   updateQuality(tier), getStats(): older optional methods, unchanged.
  *
@@ -36,6 +38,7 @@ export const OPTIONAL_MODULE_METHODS = Object.freeze([
   "pickables",
   "onSelect",
   "onHover",
+  "setYear",
   "focusArea",
   "highlightRepo",
   "focusRepo",
