@@ -1288,6 +1288,26 @@ function buildTerrainDiorama(terrainHalf, rng) {
 }
 
 /**
+ * Top heights of the stacked district slabs: curb ring, pad, and inlay.
+ *
+ * Each sits a few millimetres above the one below, so no two faces share a
+ * plane and they cannot flicker against each other while the camera moves.
+ *
+ * Parameters
+ * ----------
+ * elevation
+ *     District pad elevation.
+ *
+ * Returns
+ * -------
+ * tops
+ *     Object with curb, pad, and inlay top heights.
+ */
+export function districtSlabTops(elevation) {
+  return { curb: elevation - 0.008, pad: elevation, inlay: elevation + 0.017 };
+}
+
+/**
  * Append architectural pad slabs, curbs, terrace steps, plazas, and furniture for districts.
  *
  * Parameters
@@ -1303,13 +1323,14 @@ function populateDistrictGeometry(districts, batch, rng) {
   for (const d of districts) {
     const { x, z, padWidth, padDepth, elevation, theme, archetype } = d;
 
+    const tops = districtSlabTops(elevation);
     batch.addBox(
       batch.solid,
       padWidth + 0.55,
-      elevation + 0.04,
+      tops.curb + 0.04,
       padDepth + 0.55,
       x,
-      (elevation - 0.04) * 0.5,
+      (tops.curb - 0.04) * 0.5,
       z,
       theme.curb,
       0,
@@ -1324,7 +1345,7 @@ function populateDistrictGeometry(districts, batch, rng) {
       0.06,
       padDepth,
       x,
-      elevation - 0.03,
+      tops.pad - 0.03,
       z,
       theme.pad,
     );
@@ -1335,7 +1356,7 @@ function populateDistrictGeometry(districts, batch, rng) {
       0.018,
       padDepth - 0.9,
       x,
-      elevation + 0.008,
+      tops.inlay - 0.009,
       z,
       theme.inlay,
     );
@@ -1983,6 +2004,9 @@ function buildCityBuildings(placements, kit, rng) {
     roughness: 0.72,
     metalness: 0.08,
     flatShading: true,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
   const defaultWinActiveMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -3310,6 +3334,10 @@ function mount(sourceAtlas, seed, kit, answers) {
         roughness: 0.84,
         metalness: 0.04,
         flatShading: true,
+        // Push faces back a little so their outline edges never fight them for depth.
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
       }),
     );
     mesh.castShadow = true;
