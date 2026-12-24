@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { profileSeed } from "../../src/semantic/clustering.js";
 import {
   MAX_LINK_CHARS,
   buildSnapshot,
@@ -58,6 +59,25 @@ describe("share snapshot", () => {
     expect(out.similarityMatrix[0][1]).toBeCloseTo(atlas.similarityMatrix[0][1], 2);
     expect(out.dependencyEdges.length).toBe(atlas.dependencyEdges.length);
     expect(out.stats.followers.value).toBe(atlas.stats.followers.value);
+  });
+
+  it("keeps the owner's world seed, even with private names hidden", () => {
+    const atlas = withPrivate();
+    const owner = profileSeed(atlas);
+    const out = expandSnapshot(buildSnapshot(atlas));
+    expect(out.ok).toBe(true);
+    expect(out.atlas.nodes[0].repoName).toBe("Private repo 1");
+    expect(profileSeed(out.atlas)).toBe(owner);
+    // Sharing the shared city again keeps the same seed.
+    expect(expandSnapshot(buildSnapshot(out.atlas)).atlas.profileSeed).toBe(owner);
+    // An odd seed is refused; an old snapshot without one still opens.
+    const snap = buildSnapshot(atlas);
+    for (const bad of [-1, 1.5, 2 ** 32, "7"]) expect(expandSnapshot({ ...snap, sd: bad }).ok).toBe(false);
+    const { sd, ...old } = snap;
+    expect(sd).toBe(owner);
+    const plain = expandSnapshot(old);
+    expect(plain.ok).toBe(true);
+    expect(plain.atlas.profileSeed).toBeUndefined();
   });
 
   it("keeps repos left outside every area (area -1)", () => {

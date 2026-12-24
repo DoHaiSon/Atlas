@@ -10,6 +10,7 @@
  */
 
 import REPO_TYPES from "../rules/repo-types.json" with { type: "json" };
+import { profileSeed } from "../semantic/clustering.js";
 
 export const SNAPSHOT_VERSION = 1;
 /** Longest link we hand out; longer ones break in chat apps. */
@@ -236,6 +237,8 @@ export function buildSnapshot(atlas, { view = {}, play = false, includePrivate =
     g: cleanText(atlas?.generatedAt, LIMITS.date),
     n: packed,
     c: clusters,
+    // The owner's world seed, taken before names are hidden.
+    sd: profileSeed(atlas),
   };
   const st = packStats(atlas?.stats);
   if (st) snap.st = st;
@@ -350,6 +353,7 @@ export function expandSnapshot(data) {
   const username = str(data.u, 39, "u", { optional: false });
   if (username !== undefined && !LOGIN_RE.test(username)) fail("u is not a GitHub name.");
   const sharedAt = date(data.at, "at");
+  const seed = data.sd === undefined ? null : num(data.sd, 0, 0xffffffff, "sd", { int: true });
   const generatedAt = date(data.g, "g");
 
   if (!Array.isArray(data.n) || data.n.length === 0) return bad(["The snapshot has no repos."]);
@@ -512,6 +516,7 @@ export function expandSnapshot(data) {
     similarityMatrix,
     snapshot: { sharedAt },
   };
+  if (Number.isInteger(seed)) atlas.profileSeed = seed;
   return {
     ok: true,
     errors: [],

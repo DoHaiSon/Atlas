@@ -987,6 +987,7 @@ a { color: var(--accent); }
 .details-box[open] .details-summary { margin-bottom: 6px; }
 .mono-note { font-family: var(--mono); font-size: 0.76rem; }
 .muted-note { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.share-note { padding: 2px 12px 4px; }
 
 /* ProfileStats card */
 .stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
