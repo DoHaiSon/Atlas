@@ -117,6 +117,7 @@ export function createDistrictSign(title, subtitle, colors, fontPx = SIGN_FONT_P
     fontPx,
   });
   element.style.maxWidth = "none";
+  element.style.transition = "opacity 0.3s";
   element.style.whiteSpace = "nowrap";
   const sign = new CSS2DObject(element);
   sign.center.set(0.5, 1);
