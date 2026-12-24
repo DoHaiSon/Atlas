@@ -27,6 +27,11 @@ export default {
   "about.lead": "Công cụ miễn phí, mã nguồn mở của Do Hai Son. Không cần tài khoản, không có máy chủ.",
   "loading": "Đang tải…",
   "load.error": "Không tải được phần này. Vui lòng tải lại trang để thử lại.",
+  "timeline.label": "Dòng thời gian",
+  "timeline.year": "Năm",
+  "timeline.play": "Phát",
+  "timeline.pause": "Tạm dừng",
+  "timeline.estimated": "Ước tính từ ngày tạo và lần push cuối",
 
   // World chrome and actions
   "world.label": "Thế giới",

@@ -27,6 +27,11 @@ export default {
   "about.lead": "A free, open source tool by Do Hai Son. No account and no server.",
   "loading": "Loading…",
   "load.error": "This part did not load. Reload the page to try again.",
+  "timeline.label": "Timeline",
+  "timeline.year": "Year",
+  "timeline.play": "Play",
+  "timeline.pause": "Pause",
+  "timeline.estimated": "Estimated from creation and last push dates",
 
   // World chrome and actions
   "world.label": "World",

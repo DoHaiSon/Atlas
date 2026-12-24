@@ -16,6 +16,8 @@ import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
 import { OverlayController } from "./ui/overlay.js";
 import { ReadingPanel } from "./ui/reading-panel.js";
+import { clampYear, createTimelineControl } from "./ui/timeline.js";
+import { buildTimeline } from "./semantic/timeline.js";
 import { HoverTip, RepoCard, cardData, tipData } from "./ui/repo-card.js";
 import { TourCaption, buildTourSteps, createTour } from "./ui/tour.js";
 import { WORLD_IDS, sendAnswersToWorld, validateWorldModule } from "./worlds/contract.js";
@@ -435,7 +437,42 @@ export async function startAtlasApp(doc) {
     if (atlas === appState.atlas) sendAnswersToWorld(activeWorldMod, currentAnswers());
     appState.world = safeId;
     interaction?.refresh();
+    syncTimeline();
     return true;
+  }
+
+  let timelineCache = { atlas: null, timeline: null };
+
+  /**
+   * Show the timeline for worlds that can show a year, and hand them the year.
+   */
+  function syncTimeline() {
+    const atlas = appState.atlas;
+    if (!atlas || typeof activeWorldMod?.setYear !== "function") {
+      timelineControl.enable(false);
+      return;
+    }
+    if (timelineCache.atlas !== atlas) {
+      let tl = null;
+      try {
+        tl = buildTimeline(atlas, [], null, { answers: currentAnswers() ?? undefined });
+      } catch {
+        tl = null;
+      }
+      timelineCache = { atlas, timeline: tl };
+    }
+    const tl = timelineCache.timeline;
+    if (!tl?.years?.length) {
+      timelineControl.enable(false);
+      return;
+    }
+    const year = clampYear(tl.years, appState.year);
+    appState.year = year === tl.years[tl.years.length - 1] ? null : year;
+    timelineControl.setYears(tl.years, { estimated: tl.estimated });
+    timelineControl.setYear(year);
+    timelineControl.enable(true);
+    activeWorldMod.setYear(year);
+    interaction?.refresh();
   }
 
   /**
@@ -774,6 +811,16 @@ export async function startAtlasApp(doc) {
     compareTwoRepos,
   });
 
+  const timelineControl = createTimelineControl(overlay.timelineHost ?? overlayEl, {
+    onChange: (year) => {
+      const years = timelineCache.timeline?.years ?? [];
+      appState.year = year === years[years.length - 1] ? null : year;
+      activeWorldMod?.setYear?.(year);
+      interaction?.refresh();
+      syncHash();
+    },
+  });
+
   const readingHost = doc.createElement("div");
   readingHost.className = "reading-host";
   overlayEl.appendChild(readingHost);
@@ -867,6 +914,7 @@ export async function startAtlasApp(doc) {
   function openView(view) {
     if (!view) return;
     if (Number.isInteger(view.year)) appState.year = view.year;
+    syncTimeline();
     const item = view.repo ? { id: view.repo, kind: "repo" } : view.area ? { id: view.area, kind: "area" } : null;
     if (!item) return;
     // The kit flies the camera when the world lists the item; else the world moves.

@@ -13,9 +13,15 @@ import {
 import { createDistrictSign, signHalfTan } from "./signs.js";
 import { signFitDistance } from "../kit/framing.js";
 import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
+import { buildRelations, buildTimeline } from "../../semantic/index.js";
+import { createGrowthField, tagGrowth } from "./growth-field.js";
+import { createCityHistory } from "./history.js";
+import { MAX_CARS } from "./growth.js";
 
 let state = null;
 let pending = null;
+// Year picked on the timeline; null shows the latest year.
+let requestedYear = null;
 
 const TYPE_TO_ARCHETYPE = Object.freeze({
   "web-app": "plaza",
@@ -185,7 +191,7 @@ function bakeColoredGeometry(sourceGeo, colorInput, matrix = null) {
     colors[i * 3 + 2] = col.b;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return geo;
+  return tagGrowth(geo);
 }
 
 /**
@@ -249,6 +255,14 @@ function createBatchCollector() {
   const windowsActive = [];
   const windowsDormant = [];
   const edges = [];
+  // Growth slot that every part added next follows (see growth-field.js).
+  let growSlot = 0;
+  let growBase = 0;
+  const setSlot = (slot = 0, baseY = 0) => {
+    growSlot = slot;
+    growBase = baseY;
+  };
+  const tag = (geo) => tagGrowth(geo, growSlot, growBase);
 
   /**
    * Append a transformed box geometry to a chosen batch array.
@@ -300,11 +314,11 @@ function createBatchCollector() {
     REUSABLE_POS.set(x, y, z);
     REUSABLE_SCALE.set(1, 1, 1);
     REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    target.push(tag(bakeColoredGeometry(raw, color, REUSABLE_MAT4)));
     if (withEdges) {
       const edgeGeo = new THREE.EdgesGeometry(raw, 28);
       edgeGeo.applyMatrix4(REUSABLE_MAT4);
-      edges.push(edgeGeo);
+      edges.push(tag(edgeGeo));
     }
     raw.dispose();
   };
@@ -359,7 +373,7 @@ function createBatchCollector() {
     REUSABLE_POS.set(x, y, z);
     REUSABLE_SCALE.set(1, 1, 1);
     REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    target.push(tag(bakeColoredGeometry(raw, color, REUSABLE_MAT4)));
     raw.dispose();
   };
 
@@ -394,7 +408,7 @@ function createBatchCollector() {
     REUSABLE_POS.set(x, y, z);
     REUSABLE_SCALE.set(1, 1, 1);
     REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    target.push(tag(bakeColoredGeometry(raw, color, REUSABLE_MAT4)));
     raw.dispose();
   };
 
@@ -413,7 +427,7 @@ function createBatchCollector() {
    *     Transform matrix baked into vertices.
    */
   const addGeo = (target, raw, color, matrix) => {
-    target.push(bakeColoredGeometry(raw, color, matrix));
+    target.push(tag(bakeColoredGeometry(raw, color, matrix)));
   };
 
   /**
@@ -433,7 +447,7 @@ function createBatchCollector() {
     if (matrix) {
       edgeGeo.applyMatrix4(matrix);
     }
-    edges.push(edgeGeo);
+    edges.push(tag(edgeGeo));
   };
 
   return {
@@ -447,6 +461,8 @@ function createBatchCollector() {
     addCone,
     addGeo,
     addEdges,
+    setSlot,
+    tag,
   };
 }
 
@@ -1321,6 +1337,7 @@ export function districtSlabTops(elevation) {
  */
 function populateDistrictGeometry(districts, batch, rng) {
   for (const d of districts) {
+    batch.setSlot?.(d.growSlot ?? 0, 0);
     const { x, z, padWidth, padDepth, elevation, theme, archetype } = d;
 
     const tops = districtSlabTops(elevation);
@@ -1471,6 +1488,7 @@ function populateDistrictGeometry(districts, batch, rng) {
  */
 function populateRoadsGeometry(roadSegments, batch) {
   for (const seg of roadSegments) {
+    batch.setSlot?.(seg.growSlot ?? 0, 0);
     const mx = (seg.startX + seg.endX) * 0.5;
     const mz = (seg.startZ + seg.endZ) * 0.5;
     const yaw = Math.atan2(seg.dirX, seg.dirZ);
@@ -1537,6 +1555,7 @@ function populateRoadsGeometry(roadSegments, batch) {
  */
 function populateBridgesGeometry(bridgeSpans, batch) {
   for (const br of bridgeSpans) {
+    batch.setSlot?.(br.growSlot ?? 0, 0);
     const yaw = Math.atan2(br.dirX, br.dirZ);
     const mx = (br.startX + br.endX) * 0.5;
     const mz = (br.startZ + br.endZ) * 0.5;
@@ -1833,11 +1852,12 @@ function addAnswerMarks(col, p, glow) {
     col.addBox(col.accent, 0.03, 0.34, 0.56, fx, top + 1.3, fz + 0.28, S.landmarkFlag);
     const beacon = new THREE.OctahedronGeometry(0.16, 0);
     REUSABLE_MAT4.makeTranslation(fx, top + 1.62, fz);
-    glow.push(bakeColoredGeometry(beacon, S.landmarkBeacon, REUSABLE_MAT4));
+    glow.push(col.tag(bakeColoredGeometry(beacon, S.landmarkBeacon, REUSABLE_MAT4)));
     beacon.dispose();
   }
 
-  if (look.crane) {
+  // Cranes come from the timeline layer (history.js) unless the caller wants them baked.
+  if (look.crane && p.bakeCrane) {
     const cx = x + w * 0.28;
     const cz = z + d * 0.28;
     const mast = 1.35;
@@ -1849,6 +1869,7 @@ function addAnswerMarks(col, p, glow) {
   }
 
   if (look.shutters) {
+    if (p.shutterSlot) col.setSlot(p.shutterSlot, y);
     const sh = Math.min(0.75, h * 0.3);
     const sy = y + sh * 0.5 + 0.02;
     col.addBox(col.solid, w * 0.7, sh, 0.05, x, sy, z + d * 0.5 + 0.03, S.shutterColor);
@@ -1858,6 +1879,7 @@ function addAnswerMarks(col, p, glow) {
       col.addBox(col.solid, w * 0.7, 0.02, 0.06, x, ly, z + d * 0.5 + 0.035, S.shutterLine);
       col.addBox(col.solid, 0.06, 0.02, d * 0.7, x + w * 0.5 + 0.035, ly, z, S.shutterLine);
     }
+    col.setSlot(p.growSlot ?? 0, y);
   }
 
   if (look.scaffold) {
@@ -1908,6 +1930,7 @@ function buildCityBuildings(placements, kit, rng) {
     rawGroup.updateMatrixWorld(true);
 
     const col = createBatchCollector();
+    col.setSlot(p.growSlot ?? 0, p.y);
     let meshIdx = 0;
     rawGroup.traverse((child) => {
       if (!child.isMesh || !child.geometry || !child.material) return;
@@ -1974,6 +1997,7 @@ function buildCityBuildings(placements, kit, rng) {
     const proxy = new THREE.Mesh(proxyGeo, proxyMat);
     proxy.position.set(p.x, p.y + (p.height + 0.4) * 0.5, p.z);
     proxy.userData.repoName = p.node.repoName;
+    proxy.userData.growSlot = p.growSlot ?? 0;
     proxy.updateMatrixWorld(true);
     pickables.push(proxy);
 
@@ -2040,11 +2064,18 @@ function buildCityBuildings(placements, kit, rng) {
   }
   const mergedWinActive = mergeWithoutDispose(globalWinActive);
   if (mergedWinActive) {
-    buildingGroup.add(new THREE.Mesh(mergedWinActive, defaultWinActiveMat));
+    const mesh = new THREE.Mesh(mergedWinActive, defaultWinActiveMat);
+    mesh.userData.growLit = true;
+    buildingGroup.add(mesh);
   }
   const mergedWinDormant = mergeWithoutDispose(globalWinDormant);
   if (mergedWinDormant) {
-    buildingGroup.add(new THREE.Mesh(mergedWinDormant, defaultWinDormantMat));
+    // Dark today, but lit in the years the repo was still worked on.
+    defaultWinDormantMat.emissive.set(ZONING_STYLE.windowActiveEmissive);
+    defaultWinDormantMat.emissiveIntensity = 0.22;
+    const mesh = new THREE.Mesh(mergedWinDormant, defaultWinDormantMat);
+    mesh.userData.growLit = true;
+    buildingGroup.add(mesh);
   }
   const mergedAccent = mergeWithoutDispose(globalAccent);
   if (mergedAccent) {
@@ -2417,21 +2448,25 @@ function buildAmbientVehicles(network, rng) {
     routes.push({ kind: "bridge", ...br });
   }
 
+  // Today's traffic, used until the timeline sets counts from relations.
+  let counts = routes.map((route) =>
+    route.kind === "bridge"
+      ? 1 + (route.activity > 0.55 ? 1 : 0)
+      : route.isDormantRoute
+        ? 0
+        : route.activity > 0.65
+          ? 2
+          : 1,
+  );
+  const perRoute = Math.max(1, Math.min(MAX_CARS, Math.floor(40 / Math.max(1, routes.length))));
   const agents = [];
-  for (const route of routes) {
-    const count =
-      route.kind === "bridge"
-        ? 1 + (route.activity > 0.55 ? 1 : 0)
-        : route.isDormantRoute
-          ? 0
-          : route.activity > 0.65
-            ? 2
-            : 1;
-    for (let i = 0; i < count; i += 1) {
-      if (agents.length >= 28) break;
+  for (const [routeIndex, route] of routes.entries()) {
+    for (let i = 0; i < perRoute; i += 1) {
       const dir = i % 2 === 0 ? 1 : -1;
       const speed = (1.6 + route.activity * 2.1 + rng() * 0.7) / Math.max(1.5, route.length);
       agents.push({
+        routeIndex,
+        rank: i,
         route,
         t: rng(),
         dir,
@@ -2445,7 +2480,7 @@ function buildAmbientVehicles(network, rng) {
   const group = new THREE.Group();
   group.name = "zoning-vehicles";
   if (agents.length === 0) {
-    return { group, update: () => {} };
+    return { group, update: () => {}, setCounts: () => {} };
   }
 
   const bodyGeo = new THREE.BoxGeometry(0.56, 0.28, 1.05);
@@ -2495,7 +2530,7 @@ function buildAmbientVehicles(network, rng) {
 
       REUSABLE_EULER.set(pitch, yaw, 0);
       REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
-      REUSABLE_SCALE.set(1, 1, 1);
+      REUSABLE_SCALE.setScalar(a.rank < (counts[a.routeIndex] ?? 0) ? 1 : 0);
 
       REUSABLE_POS.set(px, baseY + 0.24, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
@@ -2533,7 +2568,12 @@ function buildAmbientVehicles(network, rng) {
     syncInstances();
   };
 
-  return { group, update };
+  const setCounts = (next) => {
+    counts = Array.isArray(next) ? next : counts;
+    syncInstances();
+  };
+
+  return { group, update, setCounts };
 }
 
 /**
@@ -2561,6 +2601,8 @@ function buildAmbientPedestrians(districts, rng) {
       const halfW = Math.max(1.2, d.padWidth * 0.5 - 0.52);
       const halfD = Math.max(1.2, d.padDepth * 0.5 - 0.52);
       walkers.push({
+        districtId: d.id,
+        rank: i,
         cx: d.x,
         cz: d.z,
         y: d.elevation,
@@ -2580,7 +2622,7 @@ function buildAmbientPedestrians(districts, rng) {
   const group = new THREE.Group();
   group.name = "zoning-pedestrians";
   if (walkers.length === 0) {
-    return { group, update: () => {} };
+    return { group, update: () => {}, setDistricts: () => {} };
   }
 
   const torsoGeo = new THREE.BoxGeometry(0.18, 0.34, 0.14);
@@ -2599,6 +2641,13 @@ function buildAmbientPedestrians(districts, rng) {
   group.add(torsos, heads);
 
   let clock = 0;
+  // District states from the timeline: walkers only where the district exists.
+  let districtStates = null;
+  const walkerShown = (w) => {
+    const info = districtStates?.get(w.districtId);
+    if (!info) return true;
+    return info.exists && (w.rank === 0 || w.rank < 1 + info.activeRepos * 2);
+  };
 
   /**
    * Position all pedestrians along their rectangular district promenade paths.
@@ -2635,7 +2684,7 @@ function buildAmbientPedestrians(districts, rng) {
       const bob = Math.abs(Math.sin(clock * 6 + w.bobOffset)) * 0.04;
       REUSABLE_EULER.set(0, yaw, 0);
       REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
-      REUSABLE_SCALE.set(1, 1, 1);
+      REUSABLE_SCALE.setScalar(walkerShown(w) ? 1 : 0);
 
       REUSABLE_POS.set(px, w.y + 0.17 + bob, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
@@ -2660,7 +2709,12 @@ function buildAmbientPedestrians(districts, rng) {
     syncInstances();
   };
 
-  return { group, update };
+  const setDistricts = (states) => {
+    districtStates = states ?? null;
+    syncInstances();
+  };
+
+  return { group, update, setDistricts };
 }
 
 /**
@@ -2897,6 +2951,7 @@ function applySearchBatches(query) {
     );
   }
 
+  state.followGrowth?.(searchGroup);
   buildingGroup.visible = false;
   searchGroup.visible = true;
 }
@@ -3072,7 +3127,7 @@ export function highlightRepo(repoName, { moveCamera = true } = {}) {
   const rec = repoName ? state.nodes.get(repoName) : null;
   if (rec) {
     const w = rec.width + 0.24;
-    const h = rec.height + 0.24;
+    const h = (state.history ? state.history.heightOf(repoName) : rec.height) + 0.24;
     const d = rec.depth + 0.24;
     const shell = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, d),
@@ -3152,7 +3207,6 @@ export function dispose() {
   const canvas = state.kit.renderer.renderer?.domElement;
   if (canvas) {
     canvas.removeEventListener("pointerdown", state.onPointerDown);
-    canvas.removeEventListener("pointermove", state.onPointerMove);
     canvas.removeEventListener("pointerup", state.onPointerUp);
   }
   if (state.kit.renderer.controls && state.onControlsStart) {
@@ -3168,6 +3222,8 @@ export function dispose() {
     if (rec.winDormantGeo) rec.winDormantGeo.dispose();
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
+  state.history?.dispose();
+  state.growth?.dispose();
   state.controller.dispose();
   state.stopThemeWatch?.();
   state.kit.renderer.setRenderCallback(null);
@@ -3263,6 +3319,25 @@ function mount(sourceAtlas, seed, kit, answers) {
   const layout = computeCityLayout(atlas, bridgeMap, rng);
   const network = buildTransportNetwork(atlas, layout);
   const terrainHalf = layout.terrainHalf;
+
+  // Growth slots: two per building (body, shutters), one per district, road and bridge.
+  let slotCount = 1;
+  for (const p of layout.nodePlacements) {
+    p.growSlot = slotCount++;
+    p.shutterSlot = slotCount++;
+  }
+  for (const d of layout.districts) d.growSlot = slotCount++;
+  const routes = [...network.roadSegments, ...network.bridgeSpans];
+  for (const r of routes) r.growSlot = slotCount++;
+  const growth = createGrowthField(slotCount);
+  const followGrowth = (group) => {
+    group.traverse((o) => {
+      if (!o.material || o.userData.growPatched) return;
+      growth.patch(o.material, { lit: Boolean(o.userData.growLit) });
+      if (o.castShadow) o.customDepthMaterial = growth.depthMaterial();
+      o.userData.growPatched = true;
+    });
+  };
 
   const camDist = clamp(terrainHalf * 1.15, 24, 42);
   const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
@@ -3371,6 +3446,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     );
   }
   renderer.scene.add(infraGroup);
+  followGrowth(infraGroup);
 
   const { buildingGroup, glowGroup, nodeRecords, pickables, perRepoSlices } = buildCityBuildings(
     layout.nodePlacements,
@@ -3379,6 +3455,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   );
   renderer.scene.add(buildingGroup);
   renderer.scene.add(glowGroup);
+  followGrowth(buildingGroup);
+  followGrowth(glowGroup);
   // The host's panels read the original nodes (their cluster ids), not the area copies.
   const sourceNodes = new Map((sourceAtlas?.nodes ?? []).map((n) => [n.repoName, n]));
   for (const rec of perRepoSlices) {
@@ -3405,7 +3483,23 @@ function mount(sourceAtlas, seed, kit, answers) {
     });
     sign.position.set(d.x, d.elevation + d.maxBuildingHeight + 2.4, d.z);
     renderer.scene.add(sign);
-    signFit.push({ x: d.x, y: sign.position.y - 1.0, z: d.z, halfTan: 0, widthPx: sign.userData.widthPx });
+    signFit.push({
+      x: d.x,
+      y: sign.position.y - 1.0,
+      z: d.z,
+      halfTan: 0,
+      widthPx: sign.userData.widthPx,
+      sprite: sign,
+      districtId: d.id,
+      shownCount: d.repoCount,
+      // The second line counts the repos standing in the year shown.
+      relabel: (count) => {
+        const line = sign.element?.lastElementChild;
+        const text = signText(d.cluster, count).subtitle;
+        if (line) line.textContent = text;
+        sign.userData.subtitle = text;
+      },
+    });
   }
   // Signs keep their size on screen; on phones step back until none is cut at the edge.
   // Until the visitor moves the camera, a resize or rotation re-frames the city.
@@ -3430,6 +3524,40 @@ function mount(sourceAtlas, seed, kit, answers) {
 
   const clouds = buildDriftingClouds(terrainHalf, rng);
   renderer.scene.add(clouds.group);
+
+  // The city by year: timeline from creation and push dates, traffic from relations.
+  let timeline = null;
+  try {
+    timeline = buildTimeline(sourceAtlas, [], null, answers ? { answers } : {});
+  } catch {
+    try {
+      timeline = buildTimeline(sourceAtlas, [], null, { ...(answers ? { answers } : {}), referenceDate: new Date().toISOString() });
+    } catch {
+      timeline = null;
+    }
+  }
+  let relations = null;
+  try {
+    relations = buildRelations(sourceAtlas, [], answers ? { answers } : {});
+  } catch {
+    relations = null;
+  }
+  const history = createCityHistory({
+    scene: renderer.scene,
+    renderer,
+    field: growth,
+    placements: layout.nodePlacements,
+    districts: layout.districts,
+    routes,
+    signs: signFit,
+    proxies: pickables,
+    vehicles,
+    pedestrians,
+    timeline,
+    relations,
+    style: ZONING_STYLE,
+  });
+  if (requestedYear !== null) history.setYear(requestedYear, { snap: true });
 
   const followGroup = new THREE.Group();
   followGroup.name = "zoning-follow-path";
@@ -3476,7 +3604,6 @@ function mount(sourceAtlas, seed, kit, answers) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
-  let hoveredRepo = null;
   let scooterMountBlend = 0;
   let scooterClock = 0;
 
@@ -3528,30 +3655,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   };
 
   /**
-   * Notify host callbacks when pointer hover enters or leaves a building proxy.
-   *
-   * Parameters
-   * ----------
-   * event
-   *     DOM pointermove event.
-   */
-  const onPointerMove = (event) => {
-    if (!updatePointer(event)) return;
-    raycaster.setFromCamera(pointer, renderer.camera);
-    const hits = raycaster.intersectObjects(pickables, false);
-    const nextRepo = hits.length > 0 ? hits[0].object.userData.repoName : null;
-    if (nextRepo !== hoveredRepo) {
-      hoveredRepo = nextRepo;
-      kit.hoverRepo(nextRepo, nextRepo ? nodeRecords.get(nextRepo)?.node ?? null : null);
-      const canvas = renderer.renderer?.domElement;
-      if (canvas) {
-        canvas.style.cursor = nextRepo ? "pointer" : "grab";
-      }
-    }
-  };
-
-  /**
-   * Select a clicked building or send the planner riding toward a clicked ground spot.
+   * Send the planner riding toward a clicked ground spot. Buildings are picked
+   * by the shared kit through pickables().
    *
    * Parameters
    * ----------
@@ -3565,13 +3670,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     );
     if (moved > 6 || !updatePointer(event)) return;
     raycaster.setFromCamera(pointer, renderer.camera);
-    const repoHits = raycaster.intersectObjects(pickables, false);
-    if (repoHits.length > 0) {
-      const repoName = repoHits[0].object.userData.repoName;
-      kit.selectRepo(repoName, nodeRecords.get(repoName)?.node ?? null);
-      kit.notifyHintUsed("select-node", { world: ZONING_STYLE.id });
-      return;
-    }
+    const repoHits = raycaster.intersectObjects(pickables.filter((o) => o.visible), false);
+    if (repoHits.length > 0) return;
     const groundTargets = floorMesh ? [floorMesh, infraGroup] : [infraGroup];
     const groundHits = raycaster.intersectObjects(groundTargets, true);
     if (groundHits.length > 0) {
@@ -3585,7 +3685,6 @@ function mount(sourceAtlas, seed, kit, answers) {
   const canvas = renderer.renderer?.domElement;
   if (canvas) {
     canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
   }
   if (renderer.controls) {
@@ -3610,10 +3709,12 @@ function mount(sourceAtlas, seed, kit, answers) {
     followGroup,
     pickables,
     perRepoSlices,
+    growth,
+    history,
+    followGrowth,
     focusGoal: null,
     userOrbiting: true,
     onPointerDown,
-    onPointerMove,
     onPointerUp,
     onControlsStart,
   };
@@ -3701,6 +3802,7 @@ function mount(sourceAtlas, seed, kit, answers) {
       scooter.userData.flag.rotation.y *= dt > 0 ? 1 - Math.min(1, dt * 6) : 0;
     }
 
+    history.update(dt);
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
@@ -3717,10 +3819,79 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.start();
 }
 
+/**
+ * Show the city as it stood in one year: buildings rise from their repo's
+ * start, cranes work on active repos, lights go out after the last push.
+ *
+ * Parameters
+ * ----------
+ * year
+ *     Year on the timeline; null or out of range shows the latest year.
+ */
+export function setYear(year) {
+  requestedYear = Number.isFinite(Number(year)) && year !== null ? Math.round(Number(year)) : null;
+  if (!state?.history) return;
+  const years = state.history.years();
+  state.history.setYear(requestedYear ?? years[years.length - 1]);
+  if (state.selected) state.history.select(state.selected);
+}
+
+/**
+ * Buildings standing in the year shown, for the shared picking kit.
+ *
+ * Returns
+ * -------
+ * items
+ *     [{ id, object3D, kind: "repo" }].
+ */
+export function pickables() {
+  flushPending();
+  if (!state) return [];
+  const standing = (name) => (state.history ? state.history.exists(name) : true);
+  return state.pickables
+    .filter((o) => standing(o.userData.repoName))
+    .map((o) => ({ id: o.userData.repoName, object3D: o, kind: "repo" }));
+}
+
+/**
+ * Select a repo (the shared kit flies the camera): outline it and draw moving
+ * links to related repos.
+ *
+ * Parameters
+ * ----------
+ * id
+ *     Repo name, or null to clear.
+ */
+export function onSelect(id) {
+  flushPending();
+  if (!state) return;
+  state.selected = id && state.nodes.has(id) ? id : null;
+  highlightRepo(state.selected, { moveCamera: false });
+  state.history?.select(state.selected);
+}
+
+/**
+ * Hover a repo: outline it without moving the camera.
+ *
+ * Parameters
+ * ----------
+ * id
+ *     Repo name, or null.
+ */
+export function onHover(id) {
+  flushPending();
+  if (!state || state.selected) return;
+  highlightRepo(id && state.nodes.has(id) ? id : null, { moveCamera: false });
+}
+
 export default {
   init,
   dispose,
   setAnswers,
+  setYear,
+  pickables,
+  onSelect,
+  onHover,
   focusArea,
   highlightRepo,
   focusRepo,

@@ -1,0 +1,73 @@
+/* Timeline: year slider with Play, bottom centre above the footer */
+.tl {
+  pointer-events: auto;
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--foot-h) + env(safe-area-inset-bottom) + 12px);
+  transform: translateX(-50%);
+  z-index: var(--z-hint);
+  width: min(460px, calc(100vw - 24px));
+  padding: 6px 14px 6px 6px;
+  border-radius: 22px;
+  color: var(--text);
+}
+.tl[hidden] { display: none; }
+.tl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tl-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+.tl-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tl-range {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.tl-year {
+  flex: none;
+  min-width: 3.2em;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: end;
+}
+.tl-note {
+  margin: 2px 0 2px 46px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+/* Phones: leave the joystick free on the left */
+@media (pointer: coarse), (max-width: 768px) {
+  .tl {
+    left: calc(max(16px, env(safe-area-inset-left)) + 76px + 12px);
+    right: max(12px, env(safe-area-inset-right));
+    width: auto;
+    transform: none;
+    padding-right: 10px;
+  }
+  .tl-play { width: 32px; height: 32px; }
+  .tl-note { margin-left: 42px; }
+}
+/* Desktop: the bottom hint sits above the timeline while both show */
+@media (pointer: fine) and (min-width: 769px) {
+  #world-overlay:has(.tl:not([hidden])) .hud-hint {
+    bottom: calc(var(--foot-h) + env(safe-area-inset-bottom) + 76px);
+  }
+}
