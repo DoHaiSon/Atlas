@@ -136,8 +136,9 @@ export const ZONING_STYLE = Object.freeze({
       elevation: 0.28,
     }),
   }),
+  // Bloom off: at 0.04 it was barely visible, yet the extra passes cost most of each frame.
   bloom: Object.freeze({
-    strength: 0.04,
+    strength: 0,
     radius: 0.16,
     threshold: 0.94,
   }),
