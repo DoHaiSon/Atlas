@@ -42,9 +42,12 @@ import {
 } from "./scale/index.js";
 import { MAX_CARS } from "./growth.js";
 import { createInfraHook } from "./growth/infra.js";
+import { buildSurveyor, createResidents } from "./people/index.js";
 import {
   addDataSigns,
   addStyledBuilding,
+  applySkyGlass,
+  detailLevel,
   beaconRepos,
   buildingSigns,
   createSignBoard,
@@ -1751,6 +1754,7 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
       accent: langColor,
       lit: Boolean(p.node.look?.lit),
       archived: signs.archived,
+      detail: detailLevel(tier.id),
     });
     p.peakY = shape.peakY;
 
@@ -2401,149 +2405,6 @@ function buildAmbientVehicles(network, rng) {
 }
 
 /**
- * Build instanced strolling pedestrians distributed more densely in recent districts.
- *
- * Parameters
- * ----------
- * districts
- *     District layout records with recency and pad bounds.
- * rng
- *     Deterministic random generator.
- *
- * Returns
- * -------
- * pedestrians
- *     Object with group and update(dt) function respecting dt === 0.
- */
-function buildAmbientPedestrians(districts, rng) {
-  const walkers = [];
-  for (const d of districts) {
-    const count = d.isDormant ? (rng() < 0.55 ? 1 : 0) : Math.max(1, Math.round(1 + d.recency * 3.8));
-    for (let i = 0; i < count; i += 1) {
-      if (walkers.length >= 36) break;
-      const edge = i % 4;
-      const halfW = Math.max(1.2, d.padWidth * 0.5 - 0.52);
-      const halfD = Math.max(1.2, d.padDepth * 0.5 - 0.52);
-      walkers.push({
-        districtId: d.id,
-        rank: i,
-        cx: d.x,
-        cz: d.z,
-        y: d.elevation,
-        halfW,
-        halfD,
-        phase: (edge * 0.25 + rng() * 0.22) % 1,
-        speed: (0.045 + d.recency * 0.05 + rng() * 0.025) * (rng() > 0.5 ? 1 : -1),
-        bobOffset: rng() * Math.PI * 2,
-        color:
-          ZONING_STYLE.pedestrianPalette[
-            Math.floor(rng() * ZONING_STYLE.pedestrianPalette.length)
-          ],
-      });
-    }
-  }
-
-  const group = new THREE.Group();
-  group.name = "zoning-pedestrians";
-  if (walkers.length === 0) {
-    return { group, update: () => {}, setDistricts: () => {} };
-  }
-
-  const torsoGeo = new THREE.BoxGeometry(0.18, 0.34, 0.14);
-  const torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.72 });
-  const headGeo = new THREE.SphereGeometry(0.1, 6, 5);
-  const headMat = new THREE.MeshStandardMaterial({ color: "#f1c7a4", roughness: 0.75 });
-
-  const torsos = new THREE.InstancedMesh(torsoGeo, torsoMat, walkers.length);
-  const heads = new THREE.InstancedMesh(headGeo, headMat, walkers.length);
-  torsos.frustumCulled = false;
-  heads.frustumCulled = false;
-  walkers.forEach((w, i) => {
-    REUSABLE_COLOR.set(w.color);
-    torsos.setColorAt(i, REUSABLE_COLOR);
-  });
-  if (torsos.instanceColor) torsos.instanceColor.needsUpdate = true;
-
-  group.add(torsos, heads);
-
-  let clock = 0;
-  // District states from the timeline: walkers only where the district exists.
-  let districtStates = null;
-  const walkerShown = (w) => {
-    const info = districtStates?.get(w.districtId);
-    if (!info) return true;
-    return info.exists && (w.rank === 0 || w.rank < 1 + info.activeRepos * 2);
-  };
-
-  /**
-   * Position all pedestrians along their rectangular district promenade paths.
-   */
-  const syncInstances = () => {
-    for (let i = 0; i < walkers.length; i += 1) {
-      const w = walkers[i];
-      const u = ((w.phase % 1) + 1) % 1;
-      let px = w.cx;
-      let pz = w.cz;
-      let yaw = 0;
-      if (u < 0.25) {
-        const k = u / 0.25;
-        px = w.cx - w.halfW + k * w.halfW * 2;
-        pz = w.cz + w.halfD;
-        yaw = Math.PI * 0.5;
-      } else if (u < 0.5) {
-        const k = (u - 0.25) / 0.25;
-        px = w.cx + w.halfW;
-        pz = w.cz + w.halfD - k * w.halfD * 2;
-        yaw = Math.PI;
-      } else if (u < 0.75) {
-        const k = (u - 0.5) / 0.25;
-        px = w.cx + w.halfW - k * w.halfW * 2;
-        pz = w.cz - w.halfD;
-        yaw = -Math.PI * 0.5;
-      } else {
-        const k = (u - 0.75) / 0.25;
-        px = w.cx - w.halfW;
-        pz = w.cz - w.halfD + k * w.halfD * 2;
-        yaw = 0;
-      }
-
-      const bob = Math.abs(Math.sin(clock * 6 + w.bobOffset)) * 0.04;
-      REUSABLE_EULER.set(0, yaw, 0);
-      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
-      REUSABLE_SCALE.setScalar(walkerShown(w) ? 1 : 0);
-
-      REUSABLE_POS.set(px, w.y + 0.17 + bob, pz);
-      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-      torsos.setMatrixAt(i, REUSABLE_MAT4);
-
-      REUSABLE_POS.set(px, w.y + 0.44 + bob, pz);
-      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-      heads.setMatrixAt(i, REUSABLE_MAT4);
-    }
-    torsos.instanceMatrix.needsUpdate = true;
-    heads.instanceMatrix.needsUpdate = true;
-  };
-
-  syncInstances();
-
-  const update = (dt) => {
-    if (dt <= 0) return;
-    clock += dt;
-    for (const w of walkers) {
-      w.phase += w.speed * dt;
-    }
-    syncInstances();
-  };
-
-  const setDistricts = (states) => {
-    districtStates = states ?? null;
-    syncInstances();
-  };
-
-  return { group, update, setDistricts };
-}
-
-/**
  * Build drifting low-poly sunlit cloud clusters floating overhead.
  *
  * Parameters
@@ -3040,6 +2901,7 @@ export function dispose() {
     if (rec.winDormantGeo) rec.winDormantGeo.dispose();
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
+  state.character?.userData?.dispose?.();
   state.history?.dispose();
   state.life?.dispose();
   state.land?.dispose();
@@ -3297,6 +3159,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(glowGroup);
   followGrowth(buildingGroup);
   followGrowth(glowGroup);
+  // Buildings hook: window glass catches the sky colours.
+  const skyGlass = applySkyGlass(buildingGroup);
   // The host's panels read the original nodes (their cluster ids), not the area copies.
   const sourceNodes = new Map((sourceAtlas?.nodes ?? []).map((n) => [n.repoName, n]));
   for (const rec of perRepoSlices) {
@@ -3403,7 +3267,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
 
-  const pedestrians = buildAmbientPedestrians(layout.districts, rng);
+  // People hook: residents are human figures with a walk cycle (people/).
+  const pedestrians = createResidents(layout.districts, rng);
   renderer.scene.add(pedestrians.group);
 
   // Scale hook: small places open with a low camera; keep clouds out of its way.
@@ -3464,7 +3329,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   }
   const spawnY = sampleGroundHeight(spawnX, spawnZ, layout, network.bridgeSpans);
 
-  const character = kit.builders.buildCharacter("planner");
+  const character = buildSurveyor();
   character.position.set(spawnX, spawnY, spawnZ);
   character.rotation.y = Math.PI * 0.25;
   renderer.scene.add(character);
@@ -3736,6 +3601,8 @@ function mount(sourceAtlas, seed, kit, answers) {
       parts.rightArm.rotation.x = 0.08 * scooterMountBlend;
     }
 
+    character.userData.sync?.();
+
     if (moving && dt > 0) {
       scooterClock += dt;
       for (const wheel of scooter.userData.wheels) {
@@ -3762,6 +3629,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     pedestrians.update(dt);
     clouds.update(dt);
     life.update(dt, renderer.controls?.target ?? character.position);
+    skyGlass.update(renderer.scene);
     land.update(
       renderer.controls?.target ?? character.position,
       renderer.camera,
@@ -3779,6 +3647,8 @@ function mount(sourceAtlas, seed, kit, answers) {
       }
     }
   });
+  // Compile the new glass and figure shaders while the loader still shows.
+  renderer.renderer?.compileAsync?.(renderer.scene, renderer.camera)?.catch?.(() => {});
   renderer.start();
 }
 

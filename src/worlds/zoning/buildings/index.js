@@ -14,4 +14,6 @@ export {
 } from "./data-signs.js";
 export { FORK_DISTRICT_ID, FORK_SUBURB_LABEL, placeForkSuburb } from "./suburb.js";
 export { addStyledBuilding } from "./facade.js";
+export { bakeWeather, detailLevel, groundStorey, rooftopPlan, weatherShade } from "./weather.js";
 export { addDataSigns, createSignBoard } from "./marks.js";
+export { applySkyGlass } from "./glass.js";
