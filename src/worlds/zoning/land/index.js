@@ -337,6 +337,18 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
       }
     },
 
+    /**
+     * Let the wild wood make way for more of the city (the outskirts). Call before fill().
+     *
+     * Parameters
+     * ----------
+     * fn
+     *     (x, z) => growth at which a wild tree there is cut, or null.
+     */
+    setClearAt(fn) {
+      clearings.extra = typeof fn === "function" ? fn : null;
+    },
+
     /** Eased growth of the land, 0 (wild) to 1 (today). */
     growth: () => growUniforms.uLandGrow.value,
 

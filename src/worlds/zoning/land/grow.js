@@ -112,8 +112,9 @@ export function houseThreshold(village, house, cityHalf) {
  * Returns
  * -------
  * clearings
- *     { pads: [{ x, z, hw, hd }], roads: [{ sx, sz, ex, ez, half, ref }] }; ref is the
- *     index of the road's first district, so a tree on the road is gone before the road opens.
+ *     { pads: [{ x, z, hw, hd }], roads: [{ sx, sz, ex, ez, half, ref }], extra: null }; ref is
+ *     the index of the road's first district, so a tree on the road is gone before the road
+ *     opens. extra may be set later to (x, z) => growth or null, for the outskirts.
  */
 export function cityClearings(districts = [], routes = []) {
   const index = new Map(districts.map((d, i) => [d.id, i]));
@@ -129,6 +130,7 @@ export function cityClearings(districts = [], routes = []) {
         half: (r.width ?? r.deckWidth ?? 2.3) / 2 + 0.9,
         ref: index.get(r.fromId),
       })),
+    extra: null,
   };
 }
 
@@ -178,6 +180,9 @@ export function wildTreeAt(x, z, cityHalf, clearings, seed) {
     }
   });
   if (bestGap < 0.8) return { ref: refOf(best), t: 0.01 };
+  // Outskirts (fields, ring road, houses) clear their own ground when they are built.
+  const out = clearings.extra?.(x, z);
+  if (out !== null && out !== undefined) return { ref: 0, t: Math.max(0, Math.min(0.95, out)) };
   for (const r of clearings.roads ?? []) {
     if (onRoad(r, x, z)) return { ref: refOf(r.ref), t: 0.01 };
   }

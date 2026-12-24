@@ -5,6 +5,9 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { createGrowthField, tagGrowth } from "../growth-field.js";
+import { farmThreshold } from "../land/grow.js";
+import { hash2 } from "../land/field.js";
 
 const WATER = "#5aa9d6";
 const BANK = "#b7a77d";
@@ -121,6 +124,119 @@ export function planOutskirts(tier, bounds, cityHalf, seed = 1) {
 }
 
 /**
+ * When each part of the outskirts is built, as the city grows (growth/infra.js).
+ * The stream is there from the start; everything stands in the latest year.
+ *
+ * Parameters
+ * ----------
+ * plan
+ *     planOutskirts() result.
+ * cityHalf
+ *     Half side of the city slab.
+ * seed
+ *     Profile seed.
+ *
+ * Returns
+ * -------
+ * times
+ *     { bridge, fields: [t], ring, ringDistricts, spokes: [t], suburbs: [t] }: t is the city
+ *     growth (0..1) the part waits for; the ring road also waits for ringDistricts districts.
+ */
+export function outskirtsTimes(plan, cityHalf, seed = 1) {
+  const clampT = (t) => Math.max(0.04, Math.min(0.95, t));
+  return {
+    bridge: plan.stream ? 0.15 : null,
+    // Fields near the city are ploughed first, like the farms beyond them.
+    fields: plan.fields.map((f, i) => farmThreshold(f.x, f.z, cityHalf, { pu: i, pv: f.crop }, seed) ?? 0.5),
+    ring: 0.2,
+    ringDistricts: 2,
+    spokes: plan.spokes.map((_, i) => clampT(0.4 + 0.12 * i)),
+    // Houses nearer the city first.
+    suburbs: plan.suburbs.map((h) => {
+      const r = Math.hypot(h.x, h.z);
+      const jitter = (hash2(Math.round(h.x * 7), Math.round(h.z * 7), seed ^ 0x5b) - 0.5) * 0.12;
+      return clampT(0.22 + 0.68 * Math.min(1, Math.max(0, (r - cityHalf - 3) / 26)) + jitter);
+    }),
+  };
+}
+
+/**
+ * Which outskirts parts stand in one year.
+ *
+ * Parameters
+ * ----------
+ * times
+ *     outskirtsTimes() result.
+ * infra
+ *     infraForYear() result ({ growth, districts }), or null for today.
+ *
+ * Returns
+ * -------
+ * shown
+ *     { bridge, fields: [bool], ring, spokes: [bool], suburbs: [bool] }.
+ */
+export function outskirtsShown(times, infra) {
+  const g = infra?.growth ?? 1;
+  let standing = 0;
+  for (const d of infra?.districts?.values?.() ?? []) if (d.exists) standing += 1;
+  const total = infra?.districts?.size ?? 0;
+  const built = (t) => t === null || g >= t;
+  return {
+    bridge: built(times.bridge),
+    fields: times.fields.map(built),
+    ring: !infra || g >= 1 || (g >= times.ring && standing >= Math.min(times.ringDistricts, Math.max(1, total))),
+    spokes: times.spokes.map(built),
+    suburbs: times.suburbs.map(built),
+  };
+}
+
+/**
+ * Where the wild wood must make way for the outskirts, and when.
+ *
+ * Parameters
+ * ----------
+ * plan
+ *     planOutskirts() result.
+ * times
+ *     outskirtsTimes() result.
+ *
+ * Returns
+ * -------
+ * clearAt
+ *     (x, z) => growth at which a wild tree there is cut (0: never grows there), or null.
+ */
+export function outskirtsClearAt(plan, times) {
+  return (x, z) => {
+    if (plan.stream) {
+      const across = plan.stream.side === 0 ? z : x;
+      if (Math.abs(across - plan.stream.offset) < 1.8) return 0;
+    }
+    if (plan.ring) {
+      const h = plan.ring.half;
+      if (Math.abs(Math.max(Math.abs(x), Math.abs(z)) - h) < 1.9) return times.ring;
+      for (let i = 0; i < plan.spokes.length; i += 1) {
+        const dx = Math.cos(plan.spokes[i].angle);
+        const dz = Math.sin(plan.spokes[i].angle);
+        if (x * dx + z * dz > h - 1 && Math.abs(-x * dz + z * dx) < 1.7) return times.spokes[i];
+      }
+    }
+    for (let i = 0; i < plan.fields.length; i += 1) {
+      const f = plan.fields[i];
+      const ox = x - f.x;
+      const oz = z - f.z;
+      const u = ox * Math.cos(f.rot) - oz * Math.sin(f.rot);
+      const v = ox * Math.sin(f.rot) + oz * Math.cos(f.rot);
+      if (Math.abs(u) < f.w / 2 + 0.6 && Math.abs(v) < f.d / 2 + 0.6) return times.fields[i];
+    }
+    for (let i = 0; i < plan.suburbs.length; i += 1) {
+      const h = plan.suburbs[i];
+      if (Math.hypot(x - h.x, z - h.z) < 1.3 * h.s) return times.suburbs[i];
+    }
+    return null;
+  };
+}
+
+/**
  * Box geometry, vertex-coloured, transformed, without uvs.
  */
 function part(geo, color, x, y, z, rotY = 0, rotX = 0) {
@@ -170,17 +286,35 @@ function roadParts(out, ax, az, bx, bz, groundAt, width = 1.7) {
  *     (x, z) => ground height; the city slab is near 0.
  * cityHalf
  *     Half side of the city slab (inside it the ground is flat).
+ * seed
+ *     Profile seed (when each part is built).
  *
  * Returns
  * -------
  * group
  *     THREE.Group named "zoning-outskirts" (empty when the plan is empty).
+ *     group.userData.timeline is { applyInfra(infra, { snap }), update(dt), dispose() }:
+ *     each field, house, ring road and spoke follows its own growth slot.
  */
-export function buildOutskirts(plan, groundAt, cityHalf) {
+export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
   const group = new THREE.Group();
   group.name = "zoning-outskirts";
   const ground = (x, z) => (Math.max(Math.abs(x), Math.abs(z)) <= cityHalf ? 0 : groundAt(x, z));
   const out = [];
+  const times = outskirtsTimes(plan, cityHalf, seed);
+  // Growth slots: bridge, fields, ring, spokes, houses (slot 0: the stream, always there).
+  let slotCount = 1;
+  const slots = {
+    bridge: slotCount++,
+    fields: plan.fields.map(() => slotCount++),
+    ring: slotCount++,
+    spokes: plan.spokes.map(() => slotCount++),
+    suburbs: plan.suburbs.map(() => slotCount++),
+  };
+  // Tag what is pushed from `from` on with a slot, growing up from baseY.
+  const tagFrom = (from, slot, baseY) => {
+    for (let i = from; i < out.length; i += 1) tagGrowth(out[i], slot, baseY);
+  };
 
   if (plan.stream) {
     const pts = plan.stream.points;
@@ -193,18 +327,22 @@ export function buildOutskirts(plan, groundAt, cityHalf) {
       const yaw = Math.atan2(b.x - a.x, b.z - a.z);
       const y = ground(mx, mz);
       if (y < -0.6) continue; // the land's own water takes over
+      const from = out.length;
       out.push(part(new THREE.BoxGeometry(2.0, 0.04, len), BANK, mx, y + 0.02, mz, yaw));
       out.push(part(new THREE.BoxGeometry(1.25, 0.05, len), WATER, mx, y + 0.045, mz, yaw));
+      tagFrom(from, 0, y);
     }
     // A footbridge where the stream passes the city.
     const mid = pts[Math.floor(pts.length / 2)];
     const along = plan.stream.side === 0 ? 0 : Math.PI / 2;
     out.push(part(new THREE.BoxGeometry(2.6, 0.1, 0.9), "#8b6b47", mid.x, 0.16, mid.z, along + Math.PI / 2));
+    tagFrom(out.length - 1, slots.bridge, 0.1);
   }
 
-  for (const f of plan.fields) {
+  plan.fields.forEach((f, fi) => {
     const y = ground(f.x, f.z);
-    if (y < -0.5) continue;
+    if (y < -0.5) return;
+    const from = out.length;
     const [a, b] = CROPS[f.crop % CROPS.length];
     const rows = Math.max(3, Math.round(f.d / 0.7));
     for (let r = 0; r < rows; r += 1) {
@@ -213,7 +351,8 @@ export function buildOutskirts(plan, groundAt, cityHalf) {
       const oz = Math.cos(f.rot) * off;
       out.push(part(new THREE.BoxGeometry(f.w, r % 2 ? 0.07 : 0.12, (f.d / rows) * 0.92), r % 2 ? b : a, f.x + ox, y + 0.05, f.z + oz, f.rot));
     }
-  }
+    tagFrom(from, slots.fields[fi], y);
+  });
 
   if (plan.ring) {
     const h = plan.ring.half;
@@ -223,41 +362,64 @@ export function buildOutskirts(plan, groundAt, cityHalf) {
       [h, h],
       [-h, h],
     ];
+    let from = out.length;
     for (let i = 0; i < 4; i += 1) {
       const [ax, az] = c[i];
       const [bx, bz] = c[(i + 1) % 4];
       roadParts(out, ax, az, bx, bz, ground, 1.8);
     }
-    for (const s of plan.spokes) {
+    tagFrom(from, slots.ring, 0);
+    plan.spokes.forEach((s, si) => {
+      from = out.length;
       const dx = Math.cos(s.angle);
       const dz = Math.sin(s.angle);
       // From the ring out through the suburbs.
       const k = h / Math.max(Math.abs(dx), Math.abs(dz));
       roadParts(out, dx * k, dz * k, dx * (cityHalf + 32), dz * (cityHalf + 32), ground, 1.5);
-    }
+      tagFrom(from, slots.spokes[si], ground(dx * (cityHalf + 16), dz * (cityHalf + 16)));
+    });
   }
 
-  for (const s of plan.suburbs) {
+  plan.suburbs.forEach((s, hi) => {
     const y = ground(s.x, s.z);
-    if (y < -0.4 || y > 4) continue;
+    if (y < -0.4 || y > 4) return;
+    const from = out.length;
     const w = 0.9 * s.s;
     const hgt = 0.7 * s.s;
     out.push(part(new THREE.BoxGeometry(w, hgt, w * 0.8), s.wall, s.x, y + hgt / 2, s.z, s.rot));
     out.push(part(new THREE.ConeGeometry(w * 0.72, hgt * 0.6, 4), s.roof, s.x, y + hgt + hgt * 0.3, s.z, s.rot + Math.PI / 4));
-  }
+    tagFrom(from, slots.suburbs[hi], y);
+  });
 
   if (out.length === 0) return group;
   const geo = mergeGeometries(out, false);
   for (const g of out) g.dispose();
   if (!geo) return group;
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, flatShading: true }),
-  );
+  const field = createGrowthField(slotCount);
+  // Patched like the city roads, so it shares their shader.
+  const material = field.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, flatShading: true }));
+  const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   mesh.name = "zoning-outskirts-mesh";
   group.add(mesh);
+  let lastShown = null;
+  group.userData.timeline = {
+    applyInfra(infra, { snap = false } = {}) {
+      const shown = outskirtsShown(times, infra);
+      lastShown = shown;
+      field.setTarget(slots.bridge, 1, 1, shown.bridge);
+      field.setTarget(slots.ring, 1, 1, shown.ring);
+      slots.fields.forEach((slot, i) => field.setTarget(slot, 1, 1, shown.fields[i]));
+      slots.spokes.forEach((slot, i) => field.setTarget(slot, 1, 1, shown.spokes[i]));
+      slots.suburbs.forEach((slot, i) => field.setTarget(slot, 1, 1, shown.suburbs[i]));
+      if (snap) field.snap();
+    },
+    update: (dt) => field.step(dt > 0 ? dt : 0, 3.2),
+    shown: () => lastShown,
+    clearAt: outskirtsClearAt(plan, times),
+    dispose: () => field.dispose(),
+  };
   return group;
 }
 

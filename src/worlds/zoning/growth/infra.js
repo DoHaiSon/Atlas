@@ -257,15 +257,16 @@ export function easeToward(current, target, dt, rate = 3.2) {
  * Parameters
  * ----------
  * options
- *     { timeline, relations, layout ({ districts, nodePlacements }), routes, life, land }.
- *     life and land each take applyInfra(infra, { snap }).
+ *     { timeline, relations, layout ({ districts, nodePlacements }), routes, life, land, parts }.
+ *     life, land and each of parts take applyInfra(infra, { snap }); parts may also
+ *     have update(dt) and dispose().
  *
  * Returns
  * -------
  * hook
- *     { apply(year, { snap }), current() }.
+ *     { apply(year, { snap }), current(), update(dt), dispose() }.
  */
-export function createInfraHook({ timeline, relations, layout, routes, life, land }) {
+export function createInfraHook({ timeline, relations, layout, routes, life, land, parts = [] }) {
   const districts = (layout.districts ?? []).map((d) => ({ id: d.id, repos: (d.buildings ?? []).map((b) => b.node.repoName) }));
   const shape = {
     districts,
@@ -279,8 +280,15 @@ export function createInfraHook({ timeline, relations, layout, routes, life, lan
       last = infraForYear(timeline, relations, shape, year);
       life?.applyInfra?.(last, { snap });
       land?.applyInfra?.(last, { snap });
+      for (const p of parts) p?.applyInfra?.(last, { snap });
       return last;
     },
     current: () => last,
+    update(dt) {
+      for (const p of parts) p?.update?.(dt);
+    },
+    dispose() {
+      for (const p of parts) p?.dispose?.();
+    },
   };
 }

@@ -3036,6 +3036,7 @@ export function dispose() {
   state.history?.dispose();
   state.life?.dispose();
   state.land?.dispose();
+  state.infra?.dispose();
   state.growth?.dispose();
   state.controller.dispose();
   state.stopThemeWatch?.();
@@ -3214,7 +3215,9 @@ function mount(sourceAtlas, seed, kit, answers) {
   // Scale hook: fields and a stream round small places, ring road and suburbs round big ones.
   const outskirtsPlan = planOutskirts(tier, { half: layout.boundsHalf }, terrainHalf, profileSeed(sourceAtlas));
   layout.keepClear = outskirtsClearance(outskirtsPlan);
-  renderer.scene.add(buildOutskirts(outskirtsPlan, (x, z) => land.groundAt(x, z), terrainHalf));
+  const outskirts = buildOutskirts(outskirtsPlan, (x, z) => land.groundAt(x, z), terrainHalf, profileSeed(sourceAtlas));
+  renderer.scene.add(outskirts);
+  land.setClearAt(outskirts.userData.timeline?.clearAt);
 
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
@@ -3608,7 +3611,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   });
   state.life = life;
   // Rails, lamps, buses, boats and the land around follow the year too (growth/infra.js).
-  state.infra = createInfraHook({ timeline, relations, layout, routes, life, land });
+  state.infra = createInfraHook({ timeline, relations, layout, routes, life, land, parts: [outskirts.userData.timeline] });
   state.infra.apply(history.year(), { snap: true });
   const applyTheme = (dark) => {
     life.setTheme(dark);
@@ -3683,6 +3686,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     }
 
     history.update(dt);
+    state.infra?.update(dt);
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;
