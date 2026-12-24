@@ -1,14 +1,18 @@
 import * as THREE from "three";
 import { LIBRARY_STYLE } from "./style.js";
 import { disposeObject3D } from "../kit/renderer.js";
+import { hasCobweb, openBookSlots, planShelves, spineLabel, spineLook } from "./answers.js";
 
 let state = null;
+let lastAnswers = null;
 
 const UNIT_DOWN = new THREE.Vector3(0, -1, 0);
 const BOOK_DEPTH = 0.72;
 const WALL_HEIGHT = 7.2;
 const ARCH_RISE = 5.4;
 const DESK_HEIGHT = 0.82;
+const OPEN_PAGE_W = 0.3;
+const OPEN_PAGE_H = 0.44;
 
 /**
  * Convert a numeric or hexadecimal seed value into an unsigned 32-bit integer.
@@ -414,6 +418,48 @@ function createSoftDiscTexture() {
   grad.addColorStop(1, "rgba(255, 210, 120, 0.0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Build a faint cobweb texture: spokes and sagging rings from the centre.
+ *
+ * Returns
+ * -------
+ * texture
+ *     Configured CanvasTexture or null when DOM canvas is unavailable.
+ */
+function createCobwebTexture() {
+  const canvas = makeCanvas(64, 64);
+  if (!canvas) return null;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.strokeStyle = "rgba(245, 240, 230, 0.85)";
+  ctx.lineWidth = 1;
+  const spokes = 8;
+  for (let i = 0; i < spokes; i += 1) {
+    const a = (i / spokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(32, 32);
+    ctx.lineTo(32 + Math.cos(a) * 31, 32 + Math.sin(a) * 31);
+    ctx.stroke();
+  }
+  for (let r = 7; r < 31; r += 7) {
+    ctx.beginPath();
+    for (let i = 0; i <= spokes; i += 1) {
+      const a = (i / spokes) * Math.PI * 2;
+      const x = 32 + Math.cos(a) * r;
+      const y = 32 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else {
+        const m = ((i - 0.5) / spokes) * Math.PI * 2;
+        ctx.quadraticCurveTo(32 + Math.cos(m) * r * 0.86, 32 + Math.sin(m) * r * 0.86, x, y);
+      }
+    }
+    ctx.stroke();
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -1209,48 +1255,6 @@ function buildDustMotes(rng, beamAnchors) {
 }
 
 /**
- * Format a concise engraved plaque title and subtitle for a cluster shelf.
- *
- * Parameters
- * ----------
- * cluster
- *     Cluster record containing keywords, label, confidence, repoNames, and isDormant.
- * memberCount
- *     Number of volumes shelved on this unit.
- *
- * Returns
- * -------
- * plaqueText
- *     Object with title and subtitle strings safe for createLabelSprite.
- */
-function formatClusterPlaque(cluster, memberCount) {
-  let title = "";
-  if (Array.isArray(cluster.keywords) && cluster.keywords.length > 0) {
-    const picked = [];
-    for (const kw of cluster.keywords.slice(0, 3)) {
-      const candidate = [...picked, String(kw)].join(" · ");
-      if (candidate.length <= 20 || picked.length === 0) {
-        picked.push(String(kw));
-      } else {
-        break;
-      }
-    }
-    title = picked.join(" · ");
-  } else {
-    title = String(cluster.label ?? "Collection");
-  }
-  if (title.length > 20) {
-    title = `${title.slice(0, 18)}...`;
-  }
-
-  const pct = Math.round(Math.max(0, Math.min(1, Number(cluster.confidence ?? 0))) * 100);
-  const subtitle = cluster.isDormant
-    ? `${pct}% conf. · ${memberCount} vol. · dormant`
-    : `${pct}% confidence · ${memberCount} vol.`;
-  return { title, subtitle };
-}
-
-/**
  * Build spine binding band descriptors encoded by repository shape kind.
  *
  * Parameters
@@ -1353,6 +1357,8 @@ function rebuildBookInstances() {
   let bandIdx = 0;
   let ribbonIdx = 0;
   let dustIdx = 0;
+  let labelIdx = 0;
+  let cobwebIdx = 0;
 
   const opaqueLookup = [];
   const matchedLookup = [];
@@ -1364,6 +1370,40 @@ function rebuildBookInstances() {
   const offsetVec = new THREE.Vector3();
 
   for (const rec of nodes.values()) {
+    if (rec.isOpen) {
+      const lift = rec.repoName === focusedRepo ? 0.14 : q.length > 0 && rec.matched ? 0.08 : 0;
+      rec.group.position.set(rec.baseX, rec.baseY + lift, rec.baseZ);
+      rec.group.updateMatrixWorld(true);
+      bookMat.copy(rec.group.matrixWorld);
+      const isMatchedOpen = q.length === 0 || rec.matched;
+      const isHighlightedOpen = rec.repoName === focusedRepo || (q.length > 0 && rec.matched);
+      partObj.position.set(0, 0.015, 0);
+      partObj.rotation.set(0, 0, 0);
+      partObj.scale.set(OPEN_PAGE_W * 2 + 0.05, 0.03, OPEN_PAGE_H + 0.04);
+      partObj.updateMatrix();
+      partMat.multiplyMatrices(bookMat, partObj.matrix);
+      const target = !isMatchedOpen
+        ? ["coversDimmed", dimmedLookup, dimmedIdx++]
+        : isHighlightedOpen
+          ? ["coversMatched", matchedLookup, matchedIdx++]
+          : ["coversOpaque", opaqueLookup, opaqueIdx++];
+      bookBatch[target[0]].setMatrixAt(target[2], partMat);
+      bookBatch[target[0]].setColorAt(target[2], rec.coverColor);
+      target[1].push(rec.repoName);
+      for (const side of [-1, 1]) {
+        partObj.position.set(side * (OPEN_PAGE_W / 2 + 0.006), 0.05, 0);
+        partObj.rotation.set(0, 0, side * 0.07);
+        partObj.scale.set(OPEN_PAGE_W, 0.035, OPEN_PAGE_H);
+        partObj.updateMatrix();
+        partMat.multiplyMatrices(bookMat, partObj.matrix);
+        bookBatch.pages.setMatrixAt(pageIdx, partMat);
+        bookBatch.pages.setColorAt(pageIdx, rec.pagesColor);
+        pageIdx += 1;
+      }
+      offsetVec.set(0, 0.06, 0).applyMatrix4(bookMat);
+      rec.worldCenter.copy(offsetVec);
+      continue;
+    }
     const pull =
       rec.repoName === focusedRepo
         ? rec.isDeskStack
@@ -1450,6 +1490,32 @@ function rebuildBookInstances() {
       ribbonIdx += 1;
     }
 
+    if (rec.label) {
+      const torn = rec.label === "torn";
+      partObj.position.set(
+        torn ? rec.thickness * 0.1 : 0,
+        rec.height * (torn ? 0.67 : 0.6),
+        BOOK_DEPTH / 2 + 0.03,
+      );
+      partObj.rotation.set(0, 0, torn ? 0.38 : 0);
+      partObj.scale.set(rec.thickness * (torn ? 0.5 : 0.72), rec.height * (torn ? 0.07 : 0.16), 0.012);
+      partObj.updateMatrix();
+      partMat.multiplyMatrices(bookMat, partObj.matrix);
+      bookBatch.labels.setMatrixAt(labelIdx, partMat);
+      labelIdx += 1;
+    }
+
+    if (rec.cobweb) {
+      const side = rec.repoName.length % 2 === 0 ? 1 : -1;
+      partObj.position.set(side * rec.thickness * 0.5, rec.height + 0.04, BOOK_DEPTH / 2 + 0.04);
+      partObj.rotation.set(0, 0, side * 0.5);
+      partObj.scale.set(0.26, 0.26, 1);
+      partObj.updateMatrix();
+      partMat.multiplyMatrices(bookMat, partObj.matrix);
+      bookBatch.cobwebs.setMatrixAt(cobwebIdx, partMat);
+      cobwebIdx += 1;
+    }
+
     if (rec.isDormant) {
       partObj.position.set(0, rec.height + 0.016, 0);
       partObj.rotation.set(0, 0, 0);
@@ -1474,6 +1540,8 @@ function rebuildBookInstances() {
   bookBatch.bands.count = bandIdx;
   bookBatch.ribbons.count = ribbonIdx;
   bookBatch.dustCaps.count = dustIdx;
+  bookBatch.labels.count = labelIdx;
+  bookBatch.cobwebs.count = cobwebIdx;
 
   for (const mesh of Object.values(bookBatch)) {
     mesh.instanceMatrix.needsUpdate = true;
@@ -1511,10 +1579,16 @@ function setFocusedHighlight(repoName) {
   rec.group.updateMatrixWorld(true);
   focusHalo.position.copy(rec.worldCenter);
   rec.group.getWorldQuaternion(focusHalo.quaternion);
-  focusHalo.scale.set(rec.thickness + 0.14, rec.height + 0.12, BOOK_DEPTH + 0.16);
+  if (rec.isOpen) {
+    focusHalo.scale.set(OPEN_PAGE_W * 2 + 0.2, 0.2, OPEN_PAGE_H + 0.18);
+  } else {
+    focusHalo.scale.set(rec.thickness + 0.14, rec.height + 0.12, BOOK_DEPTH + 0.16);
+  }
   focusHalo.visible = true;
 
-  const outward = new THREE.Vector3(0, 0, 1).applyQuaternion(focusHalo.quaternion);
+  const outward = rec.isOpen
+    ? new THREE.Vector3(0, 1, 0)
+    : new THREE.Vector3(0, 0, 1).applyQuaternion(focusHalo.quaternion);
   focusLight.position.copy(rec.worldCenter).addScaledVector(outward, 0.9);
   focusLight.intensity = 2.1;
   focusLight.visible = true;
@@ -1563,82 +1637,6 @@ function computeHallLayout(shelfCount) {
     northWallZ,
     southWallZ,
   };
-}
-
-/**
- * Collect valid shelf cluster definitions and uncertain repositories from Atlas data.
- *
- * Parameters
- * ----------
- * atlas
- *     AtlasData input object.
- *
- * Returns
- * -------
- * partitions
- *     Object with shelfClusters, uncertainNodes, and nodeByName map.
- */
-function partitionAtlasData(atlas) {
-  const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
-  const nodeByName = new Map(nodes.map((n) => [n.repoName, n]));
-  const rawClusters = Array.isArray(atlas?.clusters) ? atlas.clusters : [];
-
-  const uncertainNames = new Set();
-  for (const node of nodes) {
-    if (node?.isUncertain) {
-      uncertainNames.add(node.repoName);
-    }
-  }
-
-  const shelfClusters = [];
-  const assignedNames = new Set();
-
-  for (const cluster of rawClusters) {
-    if (cluster?.isUncertain) {
-      for (const name of cluster.repoNames ?? []) {
-        if (nodeByName.has(name)) {
-          uncertainNames.add(name);
-        }
-      }
-      continue;
-    }
-    const members = (cluster.repoNames ?? []).filter(
-      (name) => nodeByName.has(name) && !uncertainNames.has(name),
-    );
-    if (members.length === 0) continue;
-    members.forEach((name) => assignedNames.add(name));
-    shelfClusters.push({
-      ...cluster,
-      repoNames: members,
-    });
-  }
-
-  const leftovers = [];
-  for (const node of nodes) {
-    if (!uncertainNames.has(node.repoName) && !assignedNames.has(node.repoName)) {
-      leftovers.push(node.repoName);
-    }
-  }
-  if (leftovers.length > 0) {
-    if (shelfClusters.length > 0) {
-      shelfClusters[0].repoNames = [...shelfClusters[0].repoNames, ...leftovers];
-    } else {
-      shelfClusters.push({
-        id: 0,
-        label: "Catalog",
-        keywords: ["Catalog"],
-        confidence: 0.5,
-        repoNames: leftovers,
-        isDormant: false,
-      });
-    }
-  }
-
-  const uncertainNodes = Array.from(uncertainNames)
-    .map((name) => nodeByName.get(name))
-    .filter(Boolean);
-
-  return { shelfClusters, uncertainNodes, nodeByName };
 }
 
 /**
@@ -1784,7 +1782,7 @@ export function focusRepo(repoName) {
 
   let camPos;
   let walkPos;
-  if (record.isDeskStack) {
+  if (record.isDeskStack || record.isOpen) {
     camPos = target.clone().add(new THREE.Vector3(1.6, 1.85, 3.35));
     walkPos = new THREE.Vector3(target.x + 1.5, 0, target.z + 2.0);
   } else {
@@ -1816,6 +1814,109 @@ export function focusRepo(repoName) {
     state.focusGoal = null;
   }
   state.kit.renderer.needsRender = true;
+}
+
+/**
+ * Take the five answers: shelves become areas, start-here books lie open on the
+ * reading tables, spines show activity and tidy marks. Rebuilds the hall once
+ * when the answers change what goes where.
+ *
+ * Parameters
+ * ----------
+ * answers
+ *     buildAnswers() result, or null.
+ */
+export function setAnswers(answers) {
+  lastAnswers = answers ?? null;
+  if (!state || !answers) return;
+  if (state.answersUsed === answers) return;
+  const { atlas, seed, kit } = state;
+  if (!planShelves(atlas, answers).usesAnswers) return;
+  init(atlas, seed, kit);
+}
+
+/**
+ * Frame one area's shelf.
+ *
+ * Parameters
+ * ----------
+ * areaId
+ *     Area.id from the answers.
+ */
+export function focusArea(areaId) {
+  if (!state) return;
+  const shelf = state.shelfByArea.get(areaId);
+  if (!shelf) {
+    const onTable = [...state.nodes.values()].find(
+      (r) => r.isOpen && state.answersUsed && areaOfOpenBook(r.repoName) === areaId,
+    );
+    if (onTable) focusRepo(onTable.repoName);
+    return;
+  }
+  shelf.updateMatrixWorld(true);
+  const quat = new THREE.Quaternion();
+  shelf.getWorldQuaternion(quat);
+  const outward = new THREE.Vector3(0, 0, 1).applyQuaternion(quat);
+  const target = new THREE.Vector3();
+  shelf.getWorldPosition(target);
+  target.y = state.layout.shelfHeight * 0.5;
+  const camPos = target.clone().addScaledVector(outward, 7.2);
+  camPos.y = state.layout.shelfHeight * 0.62;
+  const { bounds } = state;
+  camPos.x = Math.max(bounds.minX - 1.2, Math.min(bounds.maxX + 1.2, camPos.x));
+  camPos.z = Math.max(bounds.minZ - 1.8, Math.min(bounds.maxZ + 6.5, camPos.z));
+
+  state.followCharacterCamera = false;
+  const renderer = state.kit.renderer;
+  if (renderer.reducedMotion && renderer.controls) {
+    renderer.controls.target.copy(target);
+    renderer.camera.position.copy(camPos);
+    renderer.controls.update();
+    state.focusGoal = null;
+  } else {
+    state.focusGoal = { target, camera: camPos };
+  }
+  renderer.needsRender = true;
+}
+
+/**
+ * Area id of an open (start-here) book, read from the answers it came from.
+ *
+ * Parameters
+ * ----------
+ * repoName
+ *     Repository name.
+ *
+ * Returns
+ * -------
+ * areaId
+ *     Area id or null.
+ */
+function areaOfOpenBook(repoName) {
+  for (const area of state?.answersUsed?.areas ?? []) {
+    if (area.repos?.includes(repoName)) return area.id;
+  }
+  return null;
+}
+
+/**
+ * Lift and glow one book; with moveCamera also walk over and look at it.
+ *
+ * Parameters
+ * ----------
+ * repoName
+ *     Repository name, or null to clear.
+ * options
+ *     { moveCamera } (default true). False only highlights.
+ */
+export function highlightRepo(repoName, { moveCamera = true } = {}) {
+  if (!state) return;
+  if (!repoName || !state.nodes.has(repoName)) {
+    setFocusedHighlight(null);
+    return;
+  }
+  if (moveCamera) focusRepo(repoName);
+  else setFocusedHighlight(repoName);
 }
 
 /**
@@ -1944,7 +2045,10 @@ export function init(atlas, seed, kit) {
       }
     : null;
 
-  const { shelfClusters, uncertainNodes } = partitionAtlasData(atlas);
+  const plan = planShelves(atlas, lastAnswers);
+  const shelfClusters = plan.shelves;
+  const nodeByNameAll = new Map((atlas?.nodes ?? []).map((n) => [n.repoName, n]));
+  const uncertainNodes = plan.unsorted.map((name) => nodeByNameAll.get(name)).filter(Boolean);
   const layout = computeHallLayout(shelfClusters.length);
 
   renderer.camera.position.set(...LIBRARY_STYLE.cameraPosition);
@@ -2010,6 +2114,7 @@ export function init(atlas, seed, kit) {
     { x: -4.2, z: 0.4, width: 3.1, depth: 1.4, yaw: 0, lampSide: 1, chairs: 2 },
     { x: 4.2, z: 0.4, width: 3.1, depth: 1.4, yaw: 0, lampSide: -1, chairs: 2 },
   ];
+  const readingTables = [deskSpecs[0], deskSpecs[1]];
   const hasUncertainDesk = uncertainNodes.length > 0;
   if (hasUncertainDesk) {
     deskSpecs.push({ x: 0, z: -2.0, width: 3.2, depth: 1.38, yaw: 0, lampSide: -1, chairs: 1 });
@@ -2031,6 +2136,8 @@ export function init(atlas, seed, kit) {
   let totalBands = 0;
   let totalRibbons = 0;
   let totalDustCaps = 0;
+  let totalLabels = 0;
+  let totalCobwebs = 0;
 
   /**
    * Sample canonical book metrics and tinted colors using kit.builders.buildBook.
@@ -2053,13 +2160,17 @@ export function init(atlas, seed, kit) {
    * spec
    *     Extracted visual attributes ready for instanced batching.
    */
-  const sampleBookSpec = (node, thickness, height, isDormant, isBridge) => {
+  const sampleBookSpec = (node, thickness, height, isDormant, isBridge, activity = null) => {
     const langColor = kit.builders.getLanguageColor(node.language);
     const built = kit.builders.buildBook(thickness, height, langColor, isBridge, isDormant);
     const coverMesh = built.getObjectByName("book-cover");
     const coverColor = coverMesh?.material?.color
       ? coverMesh.material.color.clone()
       : new THREE.Color(langColor);
+    const look = spineLook(activity);
+    if (look.saturation || look.lightness) {
+      coverColor.offsetHSL(0, look.saturation, look.lightness);
+    }
     const pagesColor = new THREE.Color(isDormant ? "#cbc1ad" : "#efe5cf");
     const bandColor = new THREE.Color(isDormant ? "#9c9282" : "#e5b869");
     const safeT = built.userData?.thickness ?? thickness;
@@ -2082,16 +2193,9 @@ export function init(atlas, seed, kit) {
   const renderClusters =
     shelfClusters.length > 0
       ? shelfClusters
-      : [
-          {
-            id: 0,
-            label: "Reading Room",
-            keywords: ["Reading Room"],
-            confidence: 0,
-            repoNames: [],
-            isDormant: false,
-          },
-        ];
+      : [{ areaId: null, title: "Reading Room", repoNames: [] }];
+  const shelfByArea = new Map();
+  const hintOf = (name) => plan.hints.get(name) ?? null;
 
   renderClusters.forEach((cluster, idx) => {
     const t = renderClusters.length === 1 ? 0 : idx / (renderClusters.length - 1) - 0.5;
@@ -2109,10 +2213,10 @@ export function init(atlas, seed, kit) {
     );
     shelf.rotation.y = -angle;
     renderer.scene.add(shelf);
+    if (cluster.areaId) shelfByArea.set(cluster.areaId, shelf);
 
     const members = (cluster.repoNames ?? []).map((name) => nodeByName.get(name)).filter(Boolean);
-    const { title, subtitle } = formatClusterPlaque(cluster, members.length);
-    const plaque = kit.builders.createLabelSprite(title, subtitle, {
+    const plaque = kit.builders.createLabelSprite(cluster.title, "", {
       bg: LIBRARY_STYLE.labelBg,
       border: LIBRARY_STYLE.labelBorder,
       titleColor: LIBRARY_STYLE.labelTitle,
@@ -2160,9 +2264,15 @@ export function init(atlas, seed, kit) {
 
       rowItems.forEach(({ node, thickness }) => {
         const height = Math.min(0.76, Math.max(0.54, 0.56 + rng() * 0.19));
-        const isDormant = Boolean(cluster.isDormant);
+        const hint = hintOf(node.repoName);
+        const activity = hint?.activity ?? null;
+        const isDormant = plan.usesAnswers ? spineLook(activity).faded : Boolean(cluster.isDormant);
         const isBridge = bridgeNames.has(node.repoName);
-        const spec = sampleBookSpec(node, thickness, height, isDormant, isBridge);
+        const spec = sampleBookSpec(node, thickness, height, isDormant, isBridge, activity);
+        const label = plan.usesAnswers ? spineLabel(hint?.tidyCount ?? 0) : null;
+        const cobweb = isDormant && hasCobweb(node.repoName);
+        if (label) totalLabels += 1;
+        if (cobweb) totalCobwebs += 1;
 
         const anchor = new THREE.Group();
         anchor.userData.repoName = node.repoName;
@@ -2184,9 +2294,12 @@ export function init(atlas, seed, kit) {
           baseY,
           baseZ,
           isDeskStack: false,
+          isOpen: false,
           matched: true,
           isDormant,
           isBridge,
+          label,
+          cobweb,
           worldCenter: new THREE.Vector3(),
           ...spec,
         });
@@ -2203,8 +2316,8 @@ export function init(atlas, seed, kit) {
     renderer.scene.add(stackRoot);
 
     const deskPlaque = kit.builders.createLabelSprite(
-      "Uncertain Desk",
-      `${uncertainNodes.length} unplaced vol.`,
+      "Unsorted",
+      "",
       {
         bg: LIBRARY_STYLE.labelBg,
         border: LIBRARY_STYLE.labelBorder,
@@ -2247,14 +2360,56 @@ export function init(atlas, seed, kit) {
         baseY,
         baseZ: sz,
         isDeskStack: true,
+        isOpen: false,
         matched: true,
         isDormant: false,
         isBridge,
+        label: null,
+        cobweb: false,
         worldCenter: new THREE.Vector3(),
         ...spec,
       });
     });
   }
+
+  const slots = openBookSlots(plan.openBooks.length);
+  plan.openBooks.forEach((name, idx) => {
+    const node = nodeByName.get(name);
+    const slot = slots[idx];
+    if (!node || !slot) return;
+    const desk = readingTables[slot.desk];
+    const activity = hintOf(name)?.activity ?? null;
+    const spec = sampleBookSpec(node, OPEN_PAGE_W, OPEN_PAGE_H, false, false, activity);
+    const anchor = new THREE.Group();
+    anchor.userData.repoName = name;
+    const baseX = desk.x + slot.offset;
+    const baseY = DESK_HEIGHT + 0.004;
+    const baseZ = desk.z + 0.12;
+    anchor.position.set(baseX, baseY, baseZ);
+    anchor.rotation.y = (rng() - 0.5) * 0.3;
+    renderer.scene.add(anchor);
+    nodeRecords.set(name, {
+      repoName: name,
+      node,
+      group: anchor,
+      shelf: null,
+      baseX,
+      baseY,
+      baseZ,
+      isDeskStack: false,
+      isOpen: true,
+      matched: true,
+      isDormant: false,
+      isBridge: false,
+      label: null,
+      cobweb: false,
+      worldCenter: new THREE.Vector3(),
+      ...spec,
+      pagesColor: new THREE.Color("#fff4d6"),
+      bands: [],
+    });
+  });
+  const openCount = [...nodeRecords.values()].filter((r) => r.isOpen).length;
 
   const maxBooks = Math.max(1, nodeRecords.size);
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -2306,7 +2461,7 @@ export function init(atlas, seed, kit) {
       color: "#ffffff",
       roughness: 0.9,
     }),
-    maxBooks,
+    maxBooks + openCount,
   );
   pagesMesh.name = "books-pages";
 
@@ -2347,6 +2502,30 @@ export function init(atlas, seed, kit) {
   );
   dustCapsMesh.name = "books-dust-caps";
 
+  const labelsMesh = new THREE.InstancedMesh(
+    unitBox,
+    new THREE.MeshStandardMaterial({
+      color: "#eadcb8",
+      roughness: 0.82,
+    }),
+    Math.max(1, totalLabels),
+  );
+  labelsMesh.name = "books-labels";
+
+  const cobwebMesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: "#efe9dd",
+      map: createCobwebTexture(),
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    Math.max(1, totalCobwebs),
+  );
+  cobwebMesh.name = "books-cobwebs";
+
   const bookBatch = {
     coversOpaque,
     coversMatched,
@@ -2355,6 +2534,8 @@ export function init(atlas, seed, kit) {
     bands: bandsMesh,
     ribbons: ribbonsMesh,
     dustCaps: dustCapsMesh,
+    labels: labelsMesh,
+    cobwebs: cobwebMesh,
   };
   const bookBatchGroup = new THREE.Group();
   bookBatchGroup.name = "library-books-batch";
@@ -2579,6 +2760,11 @@ export function init(atlas, seed, kit) {
 
   state = {
     kit,
+    atlas,
+    seed,
+    answersUsed: plan.usesAnswers ? lastAnswers : null,
+    shelfByArea,
+    layout,
     controller,
     nodes: nodeRecords,
     clusterCount: renderClusters.length + (hasUncertainDesk ? 1 : 0),
@@ -2684,6 +2870,9 @@ export function init(atlas, seed, kit) {
 export default {
   init,
   dispose,
+  setAnswers,
+  focusArea,
+  highlightRepo,
   focusRepo,
   setSearchFilter,
   highlightFollowPath,
