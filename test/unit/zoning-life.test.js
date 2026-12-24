@@ -3,6 +3,7 @@ import {
   DAY_SECONDS,
   busRoutes,
   duskAt,
+  lifeBudget,
   newReposIn,
   nightAt,
   railLines,
@@ -118,6 +119,23 @@ describe("railway", () => {
       { activity: 0.95, length: 2 },
     ];
     expect(busRoutes(roads, 4)).toEqual([1, 3]);
+  });
+});
+
+describe("life budget", () => {
+  it("keeps a hamlet quiet and fills a big city", () => {
+    const hamlet = lifeBudget(3);
+    expect(hamlet.trains).toBe(0);
+    expect(hamlet.buses).toBe(0);
+    expect(hamlet.boats).toBe(2);
+    const city = lifeBudget(26);
+    expect(city.trains).toBe(2);
+    expect(city.buses).toBe(3);
+    const metro = lifeBudget(300);
+    expect(metro).toEqual({ trains: 3, buses: 4, boats: 10, flocks: 4 });
+    for (let n = 1; n < 200; n += 1) {
+      expect(lifeBudget(n + 1).boats).toBeGreaterThanOrEqual(lifeBudget(n).boats);
+    }
   });
 });
 

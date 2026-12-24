@@ -314,6 +314,31 @@ export function busRoutes(roads, max = 4) {
 }
 
 /**
+ * How much life a city of a given size gets, so a hamlet stays quiet and a
+ * big city is busy.
+ *
+ * Parameters
+ * ----------
+ * repoCount
+ *     Repos in the city.
+ *
+ * Returns
+ * -------
+ * budget
+ *     { trains, buses, boats, flocks }: most of each kind of mover.
+ */
+export function lifeBudget(repoCount) {
+  const n = Math.max(0, Number(repoCount) || 0);
+  const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+  return {
+    trains: n < 6 ? 0 : clampInt(n / 12, 1, 3),
+    buses: n < 4 ? 0 : clampInt(n / 10, 1, 4),
+    boats: clampInt(n / 3, 2, 10),
+    flocks: clampInt(n / 8, 1, 4),
+  };
+}
+
+/**
  * Repos whose first year on the timeline is a given year.
  *
  * Parameters
