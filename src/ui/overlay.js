@@ -548,7 +548,8 @@ export function OverlayController(root, callbacks = {}) {
 
   let joyPointerId = null;
   let joyOrigin = { x: 0, y: 0 };
-  const joyRadius = 34;
+  // Knob travel follows the pad size (34 px on the 92 px pad).
+  let joyRadius = 34;
 
   const resetJoy = () => {
     joyPointerId = null;
@@ -563,6 +564,7 @@ export function OverlayController(root, callbacks = {}) {
     joystick.setPointerCapture?.(e.pointerId);
     const rect = joystick.getBoundingClientRect();
     joyOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    if (rect.width > 0) joyRadius = rect.width * 0.37;
     joystick.classList.add("is-active");
     hideHint();
     callbacks.onHintUsed?.();

@@ -7,6 +7,8 @@
  * circular imports.
  */
 
+import { LICENSE_URL as GPL_URL } from "./config.js";
+
 const HOW_STEPS = [
   ["01", "git", "how.step1.title", "how.step1.body", 0],
   ["02", "network", "how.step2.title", "how.step2.body", 1],
@@ -383,7 +385,8 @@ export function howContentHtml({ text, icon }) {
  * Parameters
  * ----------
  * helpers
- *     Shell helpers and constants ``{ text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL }``.
+ *     Shell helpers and constants ``{ text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL }``.
+ *     The licence card links to ``LICENSE_URL`` (the source repo is private).
  *
  * Returns
  * -------
@@ -395,7 +398,7 @@ export function aboutContentHtml({
   escapeHtml,
   AUTHOR_NAME = "Do Hai Son",
   AUTHOR_URL = "https://dohaison.github.io/",
-  REPO_URL = "https://github.com/DoHaiSon/Atlas",
+  LICENSE_URL = GPL_URL,
 }) {
   const principles = ABOUT_PRINCIPLES.map(
     ([ic, titleKey, bodyKey]) =>
@@ -415,7 +418,7 @@ export function aboutContentHtml({
 
   const links =
     linkCard(AUTHOR_URL, "globe", `<h3 class="info-card-title">${escapeHtml(AUTHOR_NAME)}</h3>`, "about.link.author.desc", "author noopener")
-    + linkCard(REPO_URL, "github", text("h3", "about.link.source.title", 'class="info-card-title"'), "about.link.source.desc");
+    + linkCard(LICENSE_URL, "scale", text("h3", "about.link.source.title", 'class="info-card-title"'), "about.link.source.desc");
 
   return (
     `<section class="wrap visual-section">`

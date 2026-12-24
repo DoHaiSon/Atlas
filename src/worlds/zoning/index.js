@@ -10,7 +10,9 @@ import {
   startHereHeight,
   zoneAtlasByArea,
 } from "./answer-look.js";
-import { createDistrictSign } from "./signs.js";
+import { createDistrictSign, signGrowth } from "./signs.js";
+import { signFitDistance } from "../kit/framing.js";
+import { applySceneLook, pageIsDark, sceneLook, watchPageTheme } from "../kit/scene-theme.js";
 
 let state = null;
 let pending = null;
@@ -3143,6 +3145,7 @@ export function dispose() {
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
   state.controller.dispose();
+  state.stopThemeWatch?.();
   state.kit.renderer.setRenderCallback(null);
   state.kit.renderer.clearScene();
   state = null;
@@ -3240,23 +3243,22 @@ function mount(sourceAtlas, seed, kit, answers) {
   const camDist = clamp(terrainHalf * 1.15, 24, 42);
   const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
   // Fit every district on screen, also on narrow phones.
-  const viewDist = fitIsoDistance(cityRadius(layout.districts), renderer.camera.aspect, renderer.camera.fov);
-  renderer.camera.position.set(
-    ISO_DIRECTION.x * viewDist,
-    1.0 + ISO_DIRECTION.y * viewDist,
-    ISO_DIRECTION.z * viewDist,
-  );
-  renderer.scene.fog = new THREE.Fog(
-    ZONING_STYLE.fogColor,
-    Math.max(ZONING_STYLE.fogNear, viewDist + 8),
-    Math.max(ZONING_STYLE.fogFar, viewDist + 95),
-  );
+  renderer.scene.fog = new THREE.Fog(ZONING_STYLE.fogColor, ZONING_STYLE.fogNear, ZONING_STYLE.fogFar);
   const prevMaxDistance = renderer.controls ? renderer.controls.maxDistance : null;
-  if (renderer.controls) {
-    renderer.controls.maxDistance = Math.max(prevMaxDistance ?? 85, viewDist * 1.25);
-    renderer.controls.target.set(0, 1.0, 0);
-    renderer.controls.update();
-  }
+  const placeCamera = (dist) => {
+    renderer.camera.position.set(
+      ISO_DIRECTION.x * dist,
+      1.0 + ISO_DIRECTION.y * dist,
+      ISO_DIRECTION.z * dist,
+    );
+    renderer.scene.fog.near = Math.max(ZONING_STYLE.fogNear, dist + 8);
+    renderer.scene.fog.far = Math.max(ZONING_STYLE.fogFar, dist + 95);
+    if (renderer.controls) {
+      renderer.controls.maxDistance = Math.max(prevMaxDistance ?? 85, dist * 1.25);
+      renderer.controls.target.set(0, 1.0, 0);
+      renderer.controls.update();
+    }
+  };
 
   const hemi = new THREE.HemisphereLight(
     ZONING_STYLE.hemiSky,
@@ -3364,6 +3366,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   const trees = buildCityTrees(layout, network, kit.builders.buildTree, rng);
   renderer.scene.add(trees);
 
+  const signFit = [];
   for (const d of layout.districts) {
     const { title, subtitle } = signText(d.cluster, d.repoCount);
     const sign = createDistrictSign(title, subtitle, {
@@ -3374,7 +3377,26 @@ function mount(sourceAtlas, seed, kit, answers) {
     });
     sign.position.set(d.x, d.elevation + d.maxBuildingHeight + 2.4, d.z);
     renderer.scene.add(sign);
+    signFit.push({ x: d.x, y: sign.position.y - 1.0, z: d.z, halfTan: sign.scale.x / 2, sprite: sign, base: sign.scale.clone() });
   }
+  // Signs keep their size on screen; on phones step back until none is cut at the edge.
+  // Until the visitor moves the camera, a resize or rotation re-frames the city.
+  const cityR = cityRadius(layout.districts);
+  let framedAspect = 0;
+  let cameraTouched = false;
+  const frameCity = () => {
+    framedAspect = renderer.camera.aspect;
+    const { aspect, fov } = renderer.camera;
+    // Short screens: keep signs at least SIGN_MIN_PX tall so the names stay readable.
+    const grow = signGrowth(renderer.height, fov);
+    for (const entry of signFit) {
+      entry.sprite.scale.set(entry.base.x * grow, entry.base.y * grow, 1);
+      entry.halfTan = entry.sprite.scale.x / 2;
+    }
+    placeCamera(Math.max(fitIsoDistance(cityR, aspect, fov), signFitDistance(signFit, ISO_DIRECTION, aspect, fov)));
+    renderer.needsRender = true;
+  };
+  frameCity();
 
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
@@ -3474,6 +3496,7 @@ function mount(sourceAtlas, seed, kit, answers) {
    * Release automatic follow framing once the user manually drags or zooms the camera.
    */
   const onControlsStart = () => {
+    cameraTouched = true;
     if (state) {
       state.focusGoal = null;
       state.userOrbiting = true;
@@ -3571,10 +3594,31 @@ function mount(sourceAtlas, seed, kit, answers) {
     onControlsStart,
   };
 
+  const dayLook = {
+    background: ZONING_STYLE.background,
+    fogColor: ZONING_STYLE.fogColor,
+    hemiColor: ZONING_STYLE.hemiSky,
+    hemiGround: ZONING_STYLE.hemiGround,
+    hemiIntensity: ZONING_STYLE.hemiIntensity,
+    sunColor: ZONING_STYLE.sunColor,
+    sunIntensity: ZONING_STYLE.sunIntensity,
+    rimColor: ZONING_STYLE.rimColor,
+    rimIntensity: ZONING_STYLE.rimIntensity,
+  };
+  const applyTheme = (dark) => {
+    applySceneLook(renderer.scene, { hemi, sun, rim }, sceneLook(dayLook, ZONING_STYLE.nightLook, dark));
+    renderer.needsRender = true;
+  };
+  applyTheme(pageIsDark());
+  state.stopThemeWatch = watchPageTheme(applyTheme);
+
   renderer.setRenderCallback((dt) => {
     if (!state) return;
+    if (state.focusGoal) cameraTouched = true;
+    if (!cameraTouched && renderer.camera.aspect !== framedAspect) frameCity();
     const manualControl = controller.computeManualMove(renderer.camera);
     if (manualControl.active) {
+      cameraTouched = true;
       state.userOrbiting = false;
       state.focusGoal = null;
     }

@@ -53,8 +53,8 @@ export default {
 
   "about.links.title": "Tác giả & Liên kết",
   "about.link.author.desc": "Tác giả và người duy trì dự án. Truy cập trang chủ của tác giả.",
-  "about.link.source.title": "GitHub & GPL-3.0",
-  "about.link.source.desc": "Xem mã nguồn, báo lỗi hoặc đọc giấy phép GPL-3.0.",
+  "about.link.source.title": "Giấy phép GPL-3.0",
+  "about.link.source.desc": "Phần mềm tự do: đọc giấy phép.",
   "about.disclaimer.title": "Miễn trừ trách nhiệm",
   "about.disclaimer.p1": "Atlas là phần mềm tự do, cung cấp nguyên trạng, không có bảo hành (GPL-3.0, mục 15 và 16).",
   "about.disclaimer.p2": "Các nhóm và nhãn chỉ là phỏng đoán từ văn bản công khai trên GitHub, không phải sự thật về công việc của ai.",

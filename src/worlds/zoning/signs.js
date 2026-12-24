@@ -3,6 +3,31 @@ import * as THREE from "three";
 /** Sign height as a share of the viewport's height (about 36 px on an 800 px screen). */
 export const SIGN_SCREEN_HEIGHT = 0.04;
 
+/** Smallest sign height on screen, in CSS pixels. */
+export const SIGN_MIN_PX = 34;
+
+/**
+ * Scale factor that keeps signs at least SIGN_MIN_PX tall on short screens.
+ *
+ * Parameters
+ * ----------
+ * viewportHeight
+ *     Canvas height in CSS pixels.
+ * fovDeg
+ *     Vertical field of view in degrees.
+ *
+ * Returns
+ * -------
+ * factor
+ *     1 on tall screens, larger on short ones (at most 1.6).
+ */
+export function signGrowth(viewportHeight, fovDeg) {
+  const h = Number(viewportHeight);
+  if (!Number.isFinite(h) || h <= 0) return 1;
+  const px = (SIGN_SCREEN_HEIGHT / (2 * Math.tan(((fovDeg * Math.PI) / 180) * 0.5))) * h;
+  return Math.min(1.6, Math.max(1, SIGN_MIN_PX / px));
+}
+
 /**
  * District sign that keeps the same size on screen at any zoom, sized to its text.
  *
@@ -70,6 +95,9 @@ export function createDistrictSign(title, subtitle, colors) {
     depthWrite: false,
     depthTest: false,
     sizeAttenuation: false,
+    // Keep sign colors exact: no fog haze or tone mapping washing out the text.
+    fog: false,
+    toneMapped: false,
   });
   const sprite = new THREE.Sprite(material);
   sprite.center.set(0.5, 0);
