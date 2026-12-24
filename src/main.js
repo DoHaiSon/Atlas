@@ -765,7 +765,9 @@ export async function startAtlasApp(doc) {
   // Sync language in the background without delaying the loader paint
   void setLang(detectLang());
 
-  const initialSample = matchSample(appState.profile);
+  // The token page blocks public-mode hosts, so it starts on a sample and asks for a token.
+  const onTokenPage = doc.documentElement?.dataset?.access === "private";
+  const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
   await runLoad({
     mode: initialSample ? "sample" : "public",
     username: initialSample || appState.profile,
@@ -773,6 +775,7 @@ export async function startAtlasApp(doc) {
     seed: appState.seed,
     seedInt: appState.seedInt,
   });
+  if (onTokenPage) overlay.openLoadDrawer("token");
 
   if (selection.compareA && selection.compareB) {
     overlay.openCompareModal();

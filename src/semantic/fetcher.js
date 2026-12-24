@@ -662,3 +662,62 @@ export async function fetchProfileData(username, options = {}) {
     rateLimit,
   };
 }
+
+/**
+ * Run a paginated GraphQL query as the token's owner (Mode B).
+ *
+ * The token is sent only to api.github.com/graphql in the Authorization
+ * header and is never stored.
+ *
+ * Parameters
+ * ----------
+ * token
+ *     Fine-grained read-only token.
+ * options
+ *     ``query`` (GraphQL text with an ``$endCursor`` variable), ``fetchImpl``,
+ *     ``signal``, ``maxPages`` and ``onPage(pageNumber, repoCount)``.
+ *
+ * Returns
+ * -------
+ * Object with ``pages`` (array of GraphQL responses, the same shape as
+ * ``gh api graphql --paginate --slurp``) and ``rateLimit``.
+ */
+export async function fetchViewerGraphql(token, options = {}) {
+  const { query, fetchImpl = fetch, signal, maxPages = 20, onPage } = options;
+  if (!token) throw Object.assign(new Error("A token is required."), { status: 401 });
+  if (typeof query !== "string" || !query.includes("$endCursor")) {
+    throw new Error("GraphQL query with an $endCursor variable is required.");
+  }
+  const pages = [];
+  let rateLimit = null;
+  let endCursor = null;
+  let repoCount = 0;
+  for (let page = 1; page <= maxPages; page += 1) {
+    const res = await safeFetch(
+      "https://api.github.com/graphql",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables: { endCursor } }),
+        signal,
+      },
+      fetchImpl,
+    );
+    rateLimit = parseRateLimit(res.headers) || rateLimit;
+    if (!res.ok) {
+      const err = new Error(`GitHub GraphQL returned ${res.status}`);
+      err.status = res.status;
+      err.rateLimit = rateLimit;
+      throw err;
+    }
+    const body = await res.json();
+    pages.push(body);
+    const repos = body?.data?.viewer?.repositories;
+    repoCount += Array.isArray(repos?.nodes) ? repos.nodes.length : 0;
+    onPage?.(page, repoCount);
+    const info = repos?.pageInfo;
+    if (!info?.hasNextPage || !info.endCursor || info.endCursor === endCursor) break;
+    endCursor = info.endCursor;
+  }
+  return { pages, rateLimit };
+}

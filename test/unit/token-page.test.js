@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isPrivatePage, startTag } from "../../src/gtag.js";
+import { fetchViewerGraphql } from "../../src/semantic/fetcher.js";
+import { buildTokenCreationUrl, loadProfileInput } from "../../src/semantic/input-loader.js";
+import { forgetToken, hasToken, heldTokenValue, holdToken } from "../../src/semantic/token-memory.js";
+import { OverlayController } from "../../src/ui/overlay.js";
+import { CSP, PRIVATE_CSP, injectCsp } from "../../tools/csp.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PAGES = JSON.parse(readFileSync(join(ROOT, "test/fixtures/swarm-pages.json"), "utf8"));
+const SECRET = "github_pat_TEST_SECRET_VALUE";
+
+/** Mock fetch that serves the two fixture pages by endCursor and records calls. */
+function graphqlFetch(calls) {
+  return async (input, init) => {
+    const url = String(input);
+    const body = JSON.parse(init?.body || "{}");
+    calls.push({ url, method: init?.method, auth: new Headers(init?.headers).get("Authorization"), body });
+    const page = body.variables?.endCursor === "c1" ? PAGES[1] : PAGES[0];
+    return new Response(JSON.stringify(page), {
+      status: 200,
+      headers: { "x-ratelimit-remaining": "4990", "x-ratelimit-limit": "5000" },
+    });
+  };
+}
+
+afterEach(() => {
+  forgetToken();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("token page", () => {
+  it("prefills a 1-day read-only token form", () => {
+    const url = new URL(buildTokenCreationUrl());
+    expect(url.origin + url.pathname).toBe("https://github.com/settings/personal-access-tokens/new");
+    expect(url.searchParams.get("name")).toBe("Atlas read-only");
+    expect(url.searchParams.get("name").length).toBeLessThanOrEqual(40);
+    expect(url.searchParams.get("description")).toBeTruthy();
+    expect(url.searchParams.get("expires_in")).toBe("1");
+    expect(url.searchParams.get("contents")).toBe("read");
+    expect(url.searchParams.get("metadata")).toBe("read");
+  });
+
+  it("gives private.html a CSP with no third-party host and no Google tag", () => {
+    const src = readFileSync(join(ROOT, "private.html"), "utf8");
+    const html = injectCsp(src, { filename: join(ROOT, "private.html") });
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+    expect(csp).toBe(PRIVATE_CSP);
+    const hosts = csp.match(/https:\/\/[^\s;]+/g);
+    expect(hosts).toEqual(["https://api.github.com"]);
+    expect(csp).toMatch(/script-src 'self';/);
+    expect(html).not.toMatch(/gtag|googletagmanager|google-analytics/);
+    expect(src).toMatch(/data-access="private"/);
+    // Other pages keep their own CSP.
+    const index = injectCsp(readFileSync(join(ROOT, "index.html"), "utf8"), { filename: join(ROOT, "index.html") });
+    expect(index).toContain(CSP);
+  });
+
+  it("never starts the Google tag on the token page", () => {
+    const doc = document.implementation.createHTMLDocument("x");
+    doc.documentElement.dataset.access = "private";
+    const win = { location: { hostname: "dohaison.github.io", pathname: "/Atlas/" }, addEventListener() {} };
+    expect(isPrivatePage(win, doc)).toBe(true);
+    expect(startTag(win, doc)).toBe(false);
+    expect(win.dataLayer).toBeUndefined();
+    const byPath = { location: { hostname: "dohaison.github.io", pathname: "/Atlas/private.html" }, addEventListener() {} };
+    expect(startTag(byPath, document.implementation.createHTMLDocument("y"))).toBe(false);
+  });
+
+  it("follows endCursor across pages and sends the token only to api.github.com/graphql", async () => {
+    const calls = [];
+    const { pages, rateLimit } = await fetchViewerGraphql(SECRET, {
+      query: "query($endCursor: String) { viewer { login } }",
+      fetchImpl: graphqlFetch(calls),
+    });
+    expect(pages).toHaveLength(2);
+    expect(calls.map((c) => c.body.variables.endCursor)).toEqual([null, "c1"]);
+    expect(calls.every((c) => c.url === "https://api.github.com/graphql" && c.method === "POST")).toBe(true);
+    expect(calls.every((c) => c.auth === `Bearer ${SECRET}`)).toBe(true);
+    expect(rateLimit.remaining).toBe(4990);
+  });
+
+  it("loads private repos through the shared pipeline with the held token", async () => {
+    const calls = [];
+    holdToken(SECRET);
+    const res = await loadProfileInput({ mode: "token", fetchImpl: graphqlFetch(calls) });
+    expect(res.source).toBe("token");
+    expect(res.atlas.username).toBe("tester");
+    const names = res.atlas.nodes.map((n) => n.repoName);
+    expect(names).toContain("private-notes");
+    expect(names.some((n) => n.includes("lab-org"))).toBe(false);
+    expect(calls[0].body.query).toContain("viewer");
+    expect(JSON.stringify(res.atlas)).not.toContain(SECRET);
+  });
+
+  it("rejects a bad token as an auth error", async () => {
+    const fetchImpl = async () => new Response('{"message":"Bad credentials"}', { status: 401 });
+    await expect(loadProfileInput({ mode: "token", token: "nope", fetchImpl })).rejects.toMatchObject({ kind: "auth" });
+  });
+
+  it("keeps the token out of storage, the URL and the console", () => {
+    document.documentElement.dataset.access = "private";
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const logs = ["log", "info", "warn", "error", "debug"].map((m) => vi.spyOn(console, m));
+    const requests = [];
+    const overlay = OverlayController(root, { onLoadProfile: (req) => requests.push(req) });
+    overlay.openLoadDrawer("token");
+
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    expect(tabs).toHaveLength(2);
+    const input = root.querySelector('input[type="password"]');
+    const link = [...root.querySelectorAll("a")].find((a) => a.href.includes("personal-access-tokens"));
+    expect(new URL(link.href).searchParams.get("expires_in")).toBe("1");
+
+    input.value = SECRET;
+    input.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+
+    expect(input.value).toBe("");
+    expect(requests).toEqual([{ mode: "token", includeForks: false }]);
+    expect(heldTokenValue()).toBe(SECRET);
+    for (const store of [localStorage, sessionStorage]) {
+      for (let i = 0; i < store.length; i += 1) expect(store.getItem(store.key(i))).not.toContain(SECRET);
+    }
+    expect(location.href).not.toContain(SECRET);
+    expect(document.cookie).not.toContain(SECRET);
+    for (const spy of logs) expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
+
+    overlay.openLoadDrawer("token");
+    const forget = [...root.querySelectorAll("button")].find((b) => b.textContent === "Forget token");
+    forget.click();
+    expect(hasToken()).toBe(false);
+    delete document.documentElement.dataset.access;
+  });
+
+  it("on the main page the Token tab only links to the token page", () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const overlay = OverlayController(root, {});
+    overlay.openLoadDrawer("token");
+    expect(root.querySelector('input[type="password"]')).toBeNull();
+    const link = [...root.querySelectorAll("a")].find((a) => a.getAttribute("href") === "private.html");
+    expect(link).toBeTruthy();
+  });
+});

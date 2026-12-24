@@ -11,6 +11,7 @@
 import { APP_NAME, DISCLAIMER_URL, REPO_URL } from "../config.js";
 import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i18n/index.js";
 import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
+import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
 import { WORLD_IDS, QUALITY_TIERS } from "../worlds/contract.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -305,6 +306,9 @@ function renderLanguageBar(topLanguages) {
  * Controller object with state update and drawer control methods.
  */
 export function OverlayController(root, callbacks = {}) {
+  // The token page (private.html) takes tokens; other pages link to it.
+  const onTokenPage = root?.ownerDocument?.documentElement?.dataset?.access === "private";
+  const defaultLoadTab = onTokenPage ? "token" : "public";
   const state = {
     atlas: null,
     profile: "DoHaiSon",
@@ -317,7 +321,7 @@ export function OverlayController(root, callbacks = {}) {
     searchQuery: "",
     selectedRepo: null,
     activePanel: null,
-    activeLoadTab: "public",
+    activeLoadTab: defaultLoadTab,
     activeVerb: "read",
     compareRepoB: "",
     journal: [],
@@ -351,7 +355,7 @@ export function OverlayController(root, callbacks = {}) {
   identityBtn.type = "button";
   const identityText = el("span");
   identityBtn.appendChild(identityText);
-  identityBtn.addEventListener("click", (e) => openLoadDrawer("public", e.currentTarget));
+  identityBtn.addEventListener("click", (e) => openLoadDrawer(defaultLoadTab, e.currentTarget));
 
   const questionEl = el("p", "hud-question");
   const topLeftMeta = el("div", "hud-meta");
@@ -376,7 +380,7 @@ export function OverlayController(root, callbacks = {}) {
     return btn;
   };
 
-  const loadBtn = makeActionBtn("upload", "action.load", (e) => openLoadDrawer("public", e.currentTarget), "hud-btn primary");
+  const loadBtn = makeActionBtn("upload", "action.load", (e) => openLoadDrawer(defaultLoadTab, e.currentTarget), "hud-btn primary");
   const newWorldBtn = makeActionBtn("dices", "action.new_world", () => callbacks.onNewWorld?.());
 
   const worldWrap = el("label", "hud-select-wrap");
@@ -727,9 +731,10 @@ export function OverlayController(root, callbacks = {}) {
    * trigger
    *     Optional element that triggered opening.
    */
-  function openLoadDrawer(tab = "public", trigger = null) {
+  function openLoadDrawer(tab = defaultLoadTab, trigger = null) {
     if (trigger) lastTriggerEl = trigger;
-    state.activeLoadTab = tab;
+    // Public mode needs hosts that the token page's CSP blocks.
+    state.activeLoadTab = onTokenPage && tab === "public" ? "token" : tab;
     state.activePanel = "load";
     renderActivePanel();
   }
@@ -905,7 +910,7 @@ export function OverlayController(root, callbacks = {}) {
       ["public", "load.tab.public", "globe"],
       ["token", "load.tab.token", "key"],
       ["file", "load.tab.file", "file"],
-    ];
+    ].filter(([id]) => !(onTokenPage && id === "public"));
     for (const [id, key, ic] of tabs) {
       const btn = el("button", "tab-btn");
       btn.type = "button";
@@ -980,36 +985,38 @@ export function OverlayController(root, callbacks = {}) {
 
       form.append(userLabel, forksRow, capNote, rateNote, submit);
       panel.appendChild(form);
+    } else if (state.activeLoadTab === "token" && !onTokenPage) {
+      const note = el("p", "muted-note");
+      bind(note, "load.token_moved");
+      const openLink = el("a", "btn primary btn-link");
+      openLink.href = "private.html";
+      openLink.appendChild(spriteIcon("key", 15));
+      const openLabel = el("span");
+      bind(openLabel, "load.token_open");
+      openLink.appendChild(openLabel);
+      const wrap = el("div", "drawer-form");
+      wrap.append(note, openLink);
+      panel.appendChild(wrap);
     } else if (state.activeLoadTab === "token") {
       const form = el("form", "drawer-form");
 
       const createLink = el("a", "btn btn-link");
       createLink.href = buildTokenCreationUrl();
       createLink.target = "_blank";
-      createLink.rel = "noopener";
+      createLink.rel = "noopener noreferrer";
       createLink.appendChild(spriteIcon("key", 15));
       const linkLabel = el("span");
       bind(linkLabel, "load.token_create");
       createLink.append(linkLabel, spriteIcon("external", 14));
-
-      const userLabel = el("label", "field-label");
-      const userTitle = el("span");
-      bind(userTitle, "load.username_label");
-      const userInput = el("input", "text-input");
-      userInput.type = "text";
-      userInput.required = true;
-      userInput.autocomplete = "username";
-      userInput.spellcheck = false;
-      userInput.value = state.profile || "";
-      bind(userInput, "load.username_placeholder", {}, "placeholder");
-      userLabel.append(userTitle, userInput);
+      const allReposNote = el("p", "muted-note");
+      bind(allReposNote, "load.token_all_repos");
 
       const tokLabel = el("label", "field-label");
       const tokTitle = el("span");
       bind(tokTitle, "load.token_label");
       const tokInput = el("input", "text-input");
       tokInput.type = "password";
-      tokInput.required = true;
+      tokInput.required = !hasToken();
       tokInput.autocomplete = "off";
       tokInput.spellcheck = false;
       bind(tokInput, "load.token_placeholder", {}, "placeholder");
@@ -1031,23 +1038,29 @@ export function OverlayController(root, callbacks = {}) {
       submit.type = "submit";
       bind(submit, "load.submit_token");
 
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const username = userInput.value.trim();
-        const token = tokInput.value.trim();
-        if (!username || !token) return;
-        // Clear password input immediately after handing token off in memory
+      const forgetBtn = el("button", "btn");
+      forgetBtn.type = "button";
+      forgetBtn.disabled = !hasToken();
+      bind(forgetBtn, "load.token_forget");
+      forgetBtn.addEventListener("click", () => {
+        forgetToken();
         tokInput.value = "";
-        closePanel();
-        callbacks.onLoadProfile?.({
-          mode: "token",
-          username,
-          token,
-          includeForks: forksCheck.checked,
-        });
+        tokInput.required = true;
+        forgetBtn.disabled = true;
       });
 
-      form.append(createLink, userLabel, tokLabel, forksRow, memNote, orgNote, submit);
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const typed = tokInput.value.trim();
+        tokInput.value = "";
+        if (typed) holdToken(typed);
+        if (!hasToken()) return;
+        closePanel();
+        // The token stays in token-memory.js; the request carries none.
+        callbacks.onLoadProfile?.({ mode: "token", includeForks: forksCheck.checked });
+      });
+
+      form.append(createLink, allReposNote, tokLabel, forksRow, memNote, orgNote, submit, forgetBtn);
       panel.appendChild(form);
     } else {
       let parsedFileData = null;
