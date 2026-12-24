@@ -222,6 +222,8 @@ a { color: var(--accent); }
   min-height: var(--foot-h);
   padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left));
   border-radius: 0;
+  /* Near-solid so the text keeps AA contrast over any scene */
+  background: var(--glass-tint-strong);
   font-size: 0.75rem;
   line-height: 1;
   color: var(--muted);
@@ -283,8 +285,22 @@ a { color: var(--accent); }
   pointer-events: none;
 }
 @media (pointer: coarse), (max-width: 768px) {
-  .virtual-joystick { display: grid; }
-  .hud-hint { bottom: calc(var(--foot-h) + env(safe-area-inset-bottom) + 116px); }
+  .virtual-joystick { display: grid; width: 76px; height: 76px; }
+  .virtual-joystick-knob { width: 32px; height: 32px; }
+  /* Phones: the hint sits at the top, beside the menu button, clear of the scene centre */
+  .hud-hint {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+    left: max(12px, env(safe-area-inset-left));
+    right: calc(var(--tap) + 24px);
+    max-width: 420px;
+    transform: none;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 0.78rem;
+    text-align: start;
+  }
+  .hud-hint.is-hidden { transform: translateY(-8px); }
 }
 
 /* ---------- Staged loading screen ---------- */

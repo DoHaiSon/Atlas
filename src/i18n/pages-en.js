@@ -53,8 +53,8 @@ export default {
 
   "about.links.title": "Author & Links",
   "about.link.author.desc": "Creator & maintainer. Visit author homepage.",
-  "about.link.source.title": "GitHub & GPL-3.0",
-  "about.link.source.desc": "Inspect the source code, open an issue, or read the GPL-3.0 license.",
+  "about.link.source.title": "GPL-3.0 license",
+  "about.link.source.desc": "Free software: read the license.",
   "about.disclaimer.title": "Disclaimer",
   "about.disclaimer.p1": "Atlas is free software, provided as is, with no warranty (GPL-3.0, sections 15 and 16).",
   "about.disclaimer.p2": "Groups and labels are guesses from public GitHub text, not facts about anyone's work.",

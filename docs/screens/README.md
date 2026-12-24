@@ -1,30 +1,30 @@
-# World Gallery Screenshots
+# World gallery
 
-Every screenshot below was rendered from `dist/` in Playwright Chromium (SwiftShader WebGL2) using `DoHaiSon` (`#seed=1a2b3c`) and visually inspected for zero horizontal overflow, distinct world identity, readable glass chrome, and clean light/dark theme contrast.
+Rendered from `dist/` in headless Chrome (SwiftShader WebGL2), profile `DoHaiSon`, `#seed=1a2b3c`. Checked by eye: no horizontal scroll, area names readable and uncut, hint and joystick clear of the scene centre and footer.
 
-| File | Viewport & Theme | Visual Review Note |
+| File | Viewport, theme | Note |
 |---|---|---|
-| `observatory-1280-dark.png` | 1280x800 Dark | Engraved night-blue dome, brass astrolabe rings, glowing shaped stars, constellation arcs, astronomer with telescope, crisp dark glass bar |
-| `observatory-1280-light.png` | 1280x800 Light | Light glass overlay cleanly contrasts against the dark night sky dome |
-| `observatory-768-dark.png` | 768x1024 Dark | Tablet layout wraps top toolbar cleanly with full deck visibility |
-| `observatory-768-light.png` | 768x1024 Light | Light glass chrome and constellation labels remain legible |
-| `observatory-390-dark.png` | 390x844 Dark | Mobile chrome stacks cleanly, touch joystick sits bottom-left without overlapping hint |
-| `observatory-390-light.png` | 390x844 Light | Light mobile chrome and joystick clear the central stars |
-| `observatory-320-dark.png` | 320x568 Dark | Compact 320px layout has zero horizontal scroll and readable chip |
-| `observatory-320-light.png` | 320x568 Light | All controls fit cleanly at 320px width |
-| `library-1280-dark.png` | 1280x800 Dark | Warm sunlit reading hall, Roman clock, arched skylight, bookshelves, banker lamps, librarian with ladder |
-| `library-1280-light.png` | 1280x800 Light | Sunlight shafts and golden dust motes frame the central bookshelves cleanly |
-| `library-768-dark.png` | 768x1024 Dark | Tablet view frames all three cluster shelves and reading desks |
-| `library-768-light.png` | 768x1024 Light | Engraved shelf plaques remain sharp below the top toolbar |
-| `library-390-dark.png` | 390x844 Dark | Mobile view centers the librarian and central shelf with touch joystick |
-| `library-390-light.png` | 390x844 Light | Light glass controls and clock dial read clearly at 390px |
-| `library-320-dark.png` | 320x568 Dark | Zero horizontal scroll, books and librarian remain visible |
-| `library-320-light.png` | 320x568 Light | Compact mobile layout fits cleanly without clipping |
-| `zoning-1280-dark.png` | 1280x800 Dark | Bright daylight low-poly isometric city with dark glass chrome |
-| `zoning-1280-light.png` | 1280x800 Light | District pads, colored buildings, paved roads, trees, vehicles, and clouds stand out clearly |
-| `zoning-768-dark.png` | 768x1024 Dark | Isometric city districts sit cleanly centered at 768px |
-| `zoning-768-light.png` | 768x1024 Light | Light glass toolbar pairs naturally with daylight sky |
-| `zoning-390-dark.png` | 390x844 Dark | Mobile view frames the city blocks with bottom-left touch joystick |
-| `zoning-390-light.png` | 390x844 Light | Clear district pads and road links at 390px |
-| `zoning-320-dark.png` | 320x568 Dark | Zero horizontal overflow at 320px dark |
-| `zoning-320-light.png` | 320x568 Light | Zero horizontal overflow at 320px light |
+| `observatory-1280-light.png` | 1280x800 light | Same night dome (the Observatory is always night) |
+| `observatory-1280-dark.png` | 1280x800 dark | Night dome, star labels, start-here stars glow |
+| `observatory-768-light.png` | 768x1024 light | Same night dome (the Observatory is always night) |
+| `observatory-768-dark.png` | 768x1024 dark | Night dome, star labels, start-here stars glow |
+| `observatory-390-light.png` | 390x844 light | Same night dome (the Observatory is always night) |
+| `observatory-390-dark.png` | 390x844 dark | Night dome, star labels, start-here stars glow |
+| `observatory-320-light.png` | 320x568 light | Same night dome (the Observatory is always night) |
+| `observatory-320-dark.png` | 320x568 dark | Night dome, star labels, start-here stars glow |
+| `library-1280-light.png` | 1280x800 light | Sunlit hall; shelf names and both reading tables in view |
+| `library-1280-dark.png` | 1280x800 dark | Same hall in the evening: moonlight and brighter lamps |
+| `library-768-light.png` | 768x1024 light | Sunlit hall; shelf names and both reading tables in view |
+| `library-768-dark.png` | 768x1024 dark | Same hall in the evening: moonlight and brighter lamps |
+| `library-390-light.png` | 390x844 light | Sunlit hall; shelf names and both reading tables in view |
+| `library-390-dark.png` | 390x844 dark | Same hall in the evening: moonlight and brighter lamps |
+| `library-320-light.png` | 320x568 light | Sunlit hall; shelf names and both reading tables in view |
+| `library-320-dark.png` | 320x568 dark | Same hall in the evening: moonlight and brighter lamps |
+| `zoning-1280-light.png` | 1280x800 light | Daylight city; area signs crisp and uncut |
+| `zoning-1280-dark.png` | 1280x800 dark | Same city at dusk; signs keep full contrast |
+| `zoning-768-light.png` | 768x1024 light | Daylight city; area signs crisp and uncut |
+| `zoning-768-dark.png` | 768x1024 dark | Same city at dusk; signs keep full contrast |
+| `zoning-390-light.png` | 390x844 light | Daylight city; area signs crisp and uncut |
+| `zoning-390-dark.png` | 390x844 dark | Same city at dusk; signs keep full contrast |
+| `zoning-320-light.png` | 320x568 light | Daylight city; area signs crisp and uncut |
+| `zoning-320-dark.png` | 320x568 dark | Same city at dusk; signs keep full contrast |

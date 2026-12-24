@@ -1,12 +1,23 @@
 {
-  "measuredAt": "2026-12-24T13:23:01.396Z",
+  "measuredAt": "2026-12-24T13:52:40.640Z",
   "metrics": [
     {
       "world": "observatory",
-      "loadMs": 264,
-      "drawCalls": 1,
-      "triangles": 1,
+      "loadMs": 260,
+      "drawCalls": 120,
+      "triangles": 42522,
       "geometries": 49,
+      "textures": 19,
+      "tier": "medium",
+      "repoCount": 26,
+      "clusterCount": 3
+    },
+    {
+      "world": "zoning",
+      "loadMs": 261,
+      "drawCalls": 81,
+      "triangles": 24488,
+      "geometries": 46,
       "textures": 19,
       "tier": "medium",
       "repoCount": 26,
@@ -14,22 +25,11 @@
     },
     {
       "world": "library",
-      "loadMs": 263,
-      "drawCalls": 1,
-      "triangles": 1,
+      "loadMs": 270,
+      "drawCalls": 152,
+      "triangles": 10020,
       "geometries": 92,
-      "textures": 27,
-      "tier": "medium",
-      "repoCount": 26,
-      "clusterCount": 3
-    },
-    {
-      "world": "zoning",
-      "loadMs": 265,
-      "drawCalls": 1,
-      "triangles": 1,
-      "geometries": 49,
-      "textures": 19,
+      "textures": 26,
       "tier": "medium",
       "repoCount": 26,
       "clusterCount": 3

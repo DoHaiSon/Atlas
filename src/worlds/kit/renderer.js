@@ -169,6 +169,7 @@ export class SharedRenderer {
     this.bloomStrengthOverride = null;
     this.shadowLights = [];
     this.needsRender = true;
+    this.frameStats = null;
     this.resizeObserver = null;
     this.motionQuery = null;
 
@@ -252,6 +253,8 @@ export class SharedRenderer {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // Count every pass of a frame; renderOnce resets the totals per frame.
+      this.renderer.info.autoReset = false;
       this.renderer.setSize(this.width, this.height, false);
 
       const canvas = this.renderer.domElement;
@@ -613,10 +616,15 @@ export class SharedRenderer {
     if (this.fallback || this.contextLost || !this.renderer) {
       return;
     }
+    const info = this.renderer.info;
+    info?.reset?.();
     if (this.bloomEnabled && this.composer && this.bloomPass?.strength > 0) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
+    }
+    if (info?.render) {
+      this.frameStats = { drawCalls: info.render.calls, triangles: info.render.triangles };
     }
     this.needsRender = false;
   }
@@ -703,9 +711,10 @@ export class SharedRenderer {
       };
     }
     const { render, memory } = this.renderer.info;
+    const frame = this.frameStats;
     return {
-      drawCalls: render?.calls ?? 0,
-      triangles: render?.triangles ?? 0,
+      drawCalls: frame?.drawCalls ?? render?.calls ?? 0,
+      triangles: frame?.triangles ?? render?.triangles ?? 0,
       geometries: memory?.geometries ?? 0,
       textures: memory?.textures ?? 0,
       tier: this.tier,

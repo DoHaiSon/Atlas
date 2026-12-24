@@ -141,6 +141,18 @@ export const ZONING_STYLE = Object.freeze({
     radius: 0.16,
     threshold: 0.94,
   }),
+  // Dark theme: the same city at dusk. Only sky, fog and lights change.
+  nightLook: Object.freeze({
+    background: "#16233a",
+    fogColor: "#1a2840",
+    hemiColor: "#9fb3d9",
+    hemiGround: "#3b4a3c",
+    hemiIntensity: 0.7,
+    sunColor: "#c7d4f2",
+    sunIntensity: 0.95,
+    rimColor: "#7ea6e0",
+    rimIntensity: 0.45,
+  }),
   cameraPosition: Object.freeze([30, 28, 30]),
   cameraTarget: Object.freeze([0, 1.0, 0]),
 });
