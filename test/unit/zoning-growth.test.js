@@ -171,6 +171,9 @@ describe("zoning world over time", () => {
     await Promise.resolve();
     const today = zoning.pickables();
     expect(today).toHaveLength(atlas.nodes.length);
+    kit.renderer.callback(0);
+    const lifeToday = zoning.getStats().life;
+    expect(lifeToday.landGrowth).toBe(1);
     expect(today[0]).toMatchObject({ kind: "repo" });
 
     const first = tl.years[0];
@@ -180,10 +183,24 @@ describe("zoning world over time", () => {
     const expected = [...tl.repos].filter(([, r]) => r.state(first) !== "none").map(([n]) => n);
     expect(early.sort()).toEqual(expected.sort());
     expect(early.length).toBeLessThan(atlas.nodes.length);
+    // Rails, lamps, buses and boats grow with the city too.
+    const lifeEarly = zoning.getStats().life;
+    expect(lifeEarly.landGrowth).toBeLessThan(1);
+    expect(lifeEarly.litLamps).toBeLessThan(lifeToday.litLamps);
+    expect(lifeEarly.railSegments).toBeLessThanOrEqual(lifeToday.railSegments);
+    expect(lifeEarly.trainsRunning).toBeLessThanOrEqual(lifeToday.trainsRunning);
+    expect(lifeEarly.busesRunning).toBeLessThanOrEqual(lifeToday.busesRunning);
 
     zoning.setYear(null);
     kit.renderer.callback(0);
     expect(zoning.pickables()).toHaveLength(atlas.nodes.length);
+    expect(zoning.getStats().life).toMatchObject({
+      landGrowth: 1,
+      litLamps: lifeToday.litLamps,
+      railSegments: lifeToday.railSegments,
+      trainsRunning: lifeToday.trainsRunning,
+      busesRunning: lifeToday.busesRunning,
+    });
 
     const links = kit.renderer.scene.getObjectByName("zoning-relation-links");
     zoning.onSelect(today[0].id);

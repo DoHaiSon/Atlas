@@ -19,6 +19,7 @@ import { createCityLife } from "./life/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 import { MAX_CARS } from "./growth.js";
+import { createInfraHook } from "./growth/infra.js";
 import {
   addDataSigns,
   addStyledBuilding,
@@ -3154,7 +3155,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   for (let i = 0; i < 60; i += 1) rng();
   const floorMesh = terrain.getObjectByName("walk-floor");
   renderer.scene.add(terrain);
-  const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf });
+  const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf, districts: layout.districts, routes });
   renderer.scene.add(land.group);
   layout.land = land;
 
@@ -3519,6 +3520,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     reducedMotion: () => Boolean(renderer.reducedMotion),
   });
   state.life = life;
+  // Rails, lamps, buses, boats and the land around follow the year too (growth/infra.js).
+  state.infra = createInfraHook({ timeline, relations, layout, routes, life, land });
+  state.infra.apply(history.year(), { snap: true });
   const applyTheme = (dark) => {
     life.setTheme(dark);
     renderer.needsRender = true;
@@ -3632,6 +3636,7 @@ export function setYear(year) {
   const shownBefore = state.history.year();
   state.history.setYear(requestedYear ?? years[years.length - 1]);
   state.life?.onYear(shownBefore, state.history.year());
+  state.infra?.apply(state.history.year(), { snap: shownBefore !== null && state.history.year() < shownBefore - 1 });
   if (state.selected) state.history.select(state.selected);
 }
 

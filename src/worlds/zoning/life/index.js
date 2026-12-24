@@ -10,6 +10,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { VILLAGE_CELL, WATER_LEVEL, hash2, pickBiome, seededRandom } from "../land/field.js";
 import { villageHouses } from "../land/chunk.js";
+import { builtBy, houseThreshold, villageStart } from "../land/grow.js";
+import { createGrowthField, tagGrowth } from "../growth-field.js";
+import { easeToward, railSegmentsOpen } from "../growth/infra.js";
 import {
   DAY_SECONDS,
   busRoutes,
@@ -103,7 +106,8 @@ const hide = (mesh, i) => mesh.setMatrixAt(i, ZERO);
  * Returns
  * -------
  * life
- *     { group, setTheme(dark), update(dt, center), onYear(prev, next), night(), stats(), dispose() }.
+ *     { group, setTheme(dark), update(dt, center), onYear(prev, next), railLines(),
+ *       applyInfra(infra, { snap }), night(), stats(), dispose() }.
  */
 export function createCityLife(options) {
   const { scene, field, layout, network, relations, timeline, lights, dayLook, nightLook, buildingGroup } = options;
@@ -180,10 +184,23 @@ export function createCityLife(options) {
   };
 
   // ---------- Static: rails, stations, lamp posts ----------
+  // Each piece follows a growth slot, so it rises when its road, district or line opens.
+  const ringSegments = 72;
+  const slots = { road: [], district: new Map(), ring: [], station: new Map() };
+  let slotCount = 1;
+  roads.forEach(() => slots.road.push(slotCount++));
+  for (const d of districts) slots.district.set(d.id, slotCount++);
+  for (let i = 0; i < ringSegments; i += 1) slots.ring.push(slotCount++);
+  for (const d of districts) slots.station.set(d.id, slotCount++);
+  const grow = createGrowthField(slotCount);
   const staticParts = [];
   const lampSpots = [];
-  for (const r of roads) {
-    if (r.length < 3) continue;
+  let partSlot = 0;
+  let partBase = 0;
+  const part = (geo) => staticParts.push(tagGrowth(geo, partSlot, partBase));
+  roads.forEach((r, ri) => {
+    if (r.length < 3) return;
+    partSlot = slots.road[ri];
     const yaw = Math.atan2(r.dirX, r.dirZ);
     const n = Math.max(1, Math.floor(r.length / 5.5));
     for (let i = 0; i < n; i += 1) {
@@ -193,17 +210,20 @@ export function createCityLife(options) {
       const x = r.startX + (r.endX - r.startX) * t + r.nx * off * side;
       const z = r.startZ + (r.endZ - r.startZ) * t + r.nz * off * side;
       const y = lerpNum(r.startY ?? 0, r.endY ?? 0, t);
-      staticParts.push(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, yaw, "#475569"));
-      staticParts.push(bakedBox(0.34, 0.06, 0.1, x - r.nx * 0.13 * side, y + 1.16, z - r.nz * 0.13 * side, yaw + Math.PI / 2, "#334155"));
-      lampSpots.push({ x: x - r.nx * 0.26 * side, y: y + 1.1, z: z - r.nz * 0.26 * side });
+      partBase = y;
+      part(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, yaw, "#475569"));
+      part(bakedBox(0.34, 0.06, 0.1, x - r.nx * 0.13 * side, y + 1.16, z - r.nz * 0.13 * side, yaw + Math.PI / 2, "#334155"));
+      lampSpots.push({ x: x - r.nx * 0.26 * side, y: y + 1.1, z: z - r.nz * 0.26 * side, slot: partSlot });
     }
-  }
+  });
 
   // Lamps along the edge of every district square.
   for (const d of districts) {
     const hw = d.padWidth * 0.5 - 0.3;
     const hd = d.padDepth * 0.5 - 0.3;
     const y = d.elevation ?? 0.08;
+    partSlot = slots.district.get(d.id);
+    partBase = y;
     const per = 2 * (hw + hd);
     const n = Math.max(4, Math.round(per * 2 / 6.5));
     for (let i = 0; i < n; i += 1) {
@@ -214,8 +234,8 @@ export function createCityLife(options) {
       else if ((u -= 2 * hw) < 2 * hd) [x, z] = [d.x + hw, d.z + hd - u];
       else if ((u -= 2 * hd) < 2 * hw) [x, z] = [d.x + hw - u, d.z - hd];
       else [x, z] = [d.x - hw, d.z - hd + (u - 2 * hw)];
-      staticParts.push(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, 0, "#475569"));
-      lampSpots.push({ x, y: y + 1.17, z });
+      part(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, 0, "#475569"));
+      lampSpots.push({ x, y: y + 1.17, z, slot: partSlot });
     }
   }
 
@@ -227,7 +247,7 @@ export function createCityLife(options) {
   } catch {
     edges = [];
   }
-  const ring = ringRail(districts, 4.5);
+  const ring = ringRail(districts, 4.5, ringSegments);
   const lines = railLines(ring, districts, edges, districtOf, budget.trains);
   if (ring && lines.length) {
     for (let i = 0; i < ring.points.length - 1; i += 1) {
@@ -239,11 +259,15 @@ export function createCityLife(options) {
       const mz = (a.z + b.z) / 2;
       const nx = Math.cos(yaw);
       const nz = -Math.sin(yaw);
-      staticParts.push(bakedBox(0.95, 0.22, len + 0.12, mx, RAIL_Y - 0.11, mz, yaw, "#94a3b8"));
+      // Deck and rails drop into place; pillars grow up from the ground.
+      partSlot = slots.ring[i];
+      partBase = RAIL_Y - 0.6;
+      part(bakedBox(0.95, 0.22, len + 0.12, mx, RAIL_Y - 0.11, mz, yaw, "#94a3b8"));
       for (const off of [-0.26, 0.26]) {
-        staticParts.push(bakedBox(0.06, 0.06, len + 0.12, mx + nx * off, RAIL_Y + 0.03, mz + nz * off, yaw, "#475569"));
+        part(bakedBox(0.06, 0.06, len + 0.12, mx + nx * off, RAIL_Y + 0.03, mz + nz * off, yaw, "#475569"));
       }
-      if (i % 2 === 0) staticParts.push(bakedBox(0.24, RAIL_Y - 0.2, 0.24, a.x, (RAIL_Y - 0.2) / 2, a.z, yaw, "#cbd5e1"));
+      partBase = 0;
+      if (i % 2 === 0) part(bakedBox(0.24, RAIL_Y - 0.2, 0.24, a.x, (RAIL_Y - 0.2) / 2, a.z, yaw, "#cbd5e1"));
     }
     // A station where each district meets the line.
     const stops = new Map();
@@ -251,24 +275,27 @@ export function createCityLife(options) {
       stops.set(line.fromId, line.start);
       stops.set(line.toId, line.end);
     }
-    for (const s0 of stops.values()) {
+    for (const [stopId, s0] of stops) {
       const at = ringAt(ring, s0);
+      partSlot = slots.station.get(stopId) ?? 0;
+      partBase = 0;
       const ox = at.x - ring.cx;
       const oz = at.z - ring.cz;
       const ol = Math.hypot(ox, oz) || 1;
       const x = at.x + (ox / ol) * 0.95;
       const z = at.z + (oz / ol) * 0.95;
-      staticParts.push(bakedBox(1.1, 0.16, 2.6, x, RAIL_Y - 0.08, z, at.yaw, "#e2e8f0"));
-      staticParts.push(bakedBox(1.3, 0.08, 2.4, x, RAIL_Y + 1.05, z, at.yaw, "#ef4444"));
-      staticParts.push(bakedBox(0.08, 1.0, 0.08, x + (ox / ol) * 0.45, RAIL_Y + 0.5, z + (oz / ol) * 0.45, at.yaw, "#64748b"));
-      staticParts.push(bakedBox(0.3, RAIL_Y - 0.2, 0.3, x, (RAIL_Y - 0.2) / 2, z, at.yaw, "#cbd5e1"));
-      lampSpots.push({ x, y: RAIL_Y + 0.97, z });
+      part(bakedBox(1.1, 0.16, 2.6, x, RAIL_Y - 0.08, z, at.yaw, "#e2e8f0"));
+      part(bakedBox(1.3, 0.08, 2.4, x, RAIL_Y + 1.05, z, at.yaw, "#ef4444"));
+      part(bakedBox(0.08, 1.0, 0.08, x + (ox / ol) * 0.45, RAIL_Y + 0.5, z + (oz / ol) * 0.45, at.yaw, "#64748b"));
+      part(bakedBox(0.3, RAIL_Y - 0.2, 0.3, x, (RAIL_Y - 0.2) / 2, z, at.yaw, "#cbd5e1"));
+      lampSpots.push({ x, y: RAIL_Y + 0.97, z, slot: partSlot });
     }
   }
   const staticGeo = staticParts.length ? mergeGeometries(staticParts) : null;
   for (const g of staticParts) g.dispose();
-  // Same settings as the crane material, so no new shader is compiled.
+  // Follows growth slots like the city's roads, so it shares their shader.
   const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, flatShading: true });
+  grow.patch(staticMat);
   let staticMesh = null;
   if (staticGeo) {
     staticMesh = new THREE.Mesh(staticGeo, staticMat);
@@ -296,10 +323,22 @@ export function createCityLife(options) {
   let bi = 0;
   let li = 0;
   const lampStart = li;
-  lampSpots.forEach((s, k) => {
-    put(lightMesh, lampStart + k, s.x, s.y, s.z, 0.17, 0.09, 0.17);
-    lightMesh.setColorAt(lampStart + k, C.set("#ffd98a"));
-  });
+  let litLamps = 0;
+  // A lamp lights once its post has grown most of the way.
+  const placeLamps = () => {
+    litLamps = 0;
+    lampSpots.forEach((s, k) => {
+      const g = s.slot ? grow.current(s.slot) : { visible: true, scale: 1 };
+      if (!g.visible || g.scale < 0.6) {
+        hide(lightMesh, lampStart + k);
+        return;
+      }
+      litLamps += 1;
+      put(lightMesh, lampStart + k, s.x, s.y, s.z, 0.17, 0.09, 0.17);
+    });
+  };
+  lampSpots.forEach((s, k) => lightMesh.setColorAt(lampStart + k, C.set("#ffd98a")));
+  placeLamps();
   li += lampSpots.length;
 
   const trains = lines.map((line, k) => {
@@ -313,7 +352,7 @@ export function createCityLife(options) {
       lightMesh.setColorAt(li, C.set("#fff1c2"));
       li += 1;
     }
-    return { line, cars, bands, offset: hash2(k, 7, seed) * 40, passes: 0, lastMoving: false };
+    return { line, cars, bands, offset: hash2(k, 7, seed) * 40, passes: 0, lastMoving: false, open: true, shown: cars.length };
   });
 
   const buses = busIdx.map((ri, k) => {
@@ -323,7 +362,7 @@ export function createCityLife(options) {
     const band = li;
     lightMesh.setColorAt(li, C.set("#fff1c2"));
     li += 1;
-    return { road: roads[ri], id, band, t: rnd(), dir: rnd() < 0.5 ? 1 : -1, wait: 0 };
+    return { road: roads[ri], roadIndex: ri, id, band, t: rnd(), dir: rnd() < 0.5 ? 1 : -1, wait: 0, shown: true };
   });
 
   const boatStart = bi;
@@ -463,10 +502,13 @@ export function createCityLife(options) {
       }
     }
     found.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
+    const cityHalf = field.cityHalf ?? terrainHalf;
     for (const v of found) {
       const houses = villageHouses(field, v);
+      const start = villageStart(v, cityHalf);
       const r2 = seededRandom(v.seed ^ 0x5eed);
       for (const h of houses) {
+        const t = houseThreshold(v, h, cityHalf);
         const y = field.heightAt(h.x, h.z) - 0.25;
         const cos = Math.cos(h.yaw);
         const sin = Math.sin(h.yaw);
@@ -476,16 +518,16 @@ export function createCityLife(options) {
           if (villageLights.length >= MAX_WINDOWS) break;
           if (r2() < 0.22) continue;
           const p = local(lx, lz);
-          villageLights.push({ x: p.x, y: y + (h.h + 0.25) * f, z: p.z, yaw: h.yaw });
+          villageLights.push({ x: p.x, y: y + (h.h + 0.25) * f, z: p.z, yaw: h.yaw, t });
         }
         if (!h.church && chimneys.length < MAX_CHIMNEYS && r2() < 0.45) {
           const p = local(h.w * 0.28, 0);
-          chimneys.push({ x: p.x, y: y + h.h + 0.25 + h.roofH * 0.8, z: p.z, phase: r2(), drift: 0.6 + r2() * 0.6 });
+          chimneys.push({ x: p.x, y: y + h.h + 0.25 + h.roofH * 0.8, z: p.z, phase: r2(), drift: 0.6 + r2() * 0.6, t });
         }
       }
       const people = 2 + Math.floor(r2() * 3);
       for (let k = 0; k < people && squareWalkers.length < MAX_VILLAGE_WALKERS; k += 1) {
-        squareWalkers.push({ x: v.x, z: v.z, r: 3.2 + r2() * 4, a: r2() * 6.28, speed: (0.12 + r2() * 0.12) * (r2() < 0.5 ? 1 : -1), color: ["#e11d48", "#2563eb", "#d97706", "#059669", "#7c3aed"][k % 5] });
+        squareWalkers.push({ x: v.x, z: v.z, r: 3.2 + r2() * 4, a: r2() * 6.28, speed: (0.12 + r2() * 0.12) * (r2() < 0.5 ? 1 : -1), color: ["#e11d48", "#2563eb", "#d97706", "#059669", "#7c3aed"][k % 5], t: start });
       }
     }
     squareWalkers.forEach((w, k) => boxes.setColorAt(walkerStart + k, C.set(w.color)));
@@ -494,14 +536,30 @@ export function createCityLife(options) {
   };
   let windowsShown = null;
 
+  // What the year shown has built (applyInfra); today everything.
+  const shown = { boats: MAX_BOATS, flocks: MAX_FLOCKS, smoke: MAX_CHIMNEYS };
+  let landGrowth = 1;
+  let landTarget = 1;
+  let lampsDirty = false;
+
   // ---------- Per frame ----------
   const placeTrains = () => {
     for (const tr of trains) {
       const { line } = tr;
+      if (!tr.open) {
+        tr.cars.forEach((id) => hide(boxes, id));
+        tr.bands.forEach((id) => hide(lightMesh, id));
+        continue;
+      }
       const at = trainAt(line, clock + tr.offset);
       if (!at.moving && tr.lastMoving) tr.passes += 1;
       tr.lastMoving = at.moving;
-      const n = tr.cars.length;
+      // Longer trains as the link between the two districts grows.
+      const n = Math.max(1, Math.min(tr.cars.length, tr.shown));
+      for (let c = n; c < tr.cars.length; c += 1) {
+        hide(boxes, tr.cars[c]);
+        hide(lightMesh, tr.bands[c]);
+      }
       // The middle car stops at the station; the others trail behind on the oval.
       const mid = line.start + line.dir * at.u * line.length;
       for (let c = 0; c < n; c += 1) {
@@ -516,6 +574,11 @@ export function createCityLife(options) {
   const placeBuses = (dt) => {
     for (const b of buses) {
       const r = b.road;
+      if (!b.shown) {
+        hide(boxes, b.id);
+        hide(lightMesh, b.band);
+        continue;
+      }
       if (b.wait > 0) b.wait -= dt;
       else {
         b.t += (b.dir * 1.3 * dt) / Math.max(2, r.length);
@@ -537,7 +600,7 @@ export function createCityLife(options) {
 
   const placeBoats = (dt, cx, cz) => {
     for (let k = 0; k < MAX_BOATS; k += 1) {
-      const b = boats[k];
+      const b = k < shown.boats ? boats[k] : null;
       if (!b || Math.hypot(b.x - cx, b.z - cz) > FAR) {
         hide(boxes, boatStart + k * 2);
         hide(boxes, boatStart + k * 2 + 1);
@@ -583,7 +646,7 @@ export function createCityLife(options) {
   const placeBirds = (cx, cz) => {
     let i = 0;
     for (let f = 0; f < MAX_FLOCKS; f += 1) {
-      const fl = flocks[f];
+      const fl = f < shown.flocks ? flocks[f] : null;
       for (let k = 0; k < BIRDS_PER_FLOCK; k += 1, i += 1) {
         if (!fl || Math.hypot(fl.x - cx, fl.z - cz) > FAR) {
           hide(birds, i);
@@ -603,7 +666,7 @@ export function createCityLife(options) {
   const placeSmoke = (cx, cz) => {
     let i = 0;
     for (let c = 0; c < MAX_CHIMNEYS; c += 1) {
-      const ch = chimneys[c];
+      const ch = c < shown.smoke && builtBy(chimneys[c]?.t, landGrowth) ? chimneys[c] : null;
       for (let p = 0; p < PUFFS; p += 1, i += 1) {
         if (!ch || Math.hypot(ch.x - cx, ch.z - cz) > FAR) {
           hide(smoke, i);
@@ -623,7 +686,7 @@ export function createCityLife(options) {
     windowsShown = show;
     for (let k = 0; k < MAX_WINDOWS; k += 1) {
       const w = villageLights[k];
-      if (!w || !show) hide(lightMesh, windowStart + k);
+      if (!w || !show || !builtBy(w.t, landGrowth)) hide(lightMesh, windowStart + k);
       else put(lightMesh, windowStart + k, w.x, w.y, w.z, 0.46, 0.38, 0.46, w.yaw);
     }
   };
@@ -631,7 +694,7 @@ export function createCityLife(options) {
   const placeWalkers = (dt) => {
     for (let k = 0; k < MAX_VILLAGE_WALKERS; k += 1) {
       const w = squareWalkers[k];
-      if (!w) {
+      if (!w || !builtBy(w.t, landGrowth)) {
         hide(boxes, walkerStart + k);
         continue;
       }
@@ -692,6 +755,14 @@ export function createCityLife(options) {
       clock += dt;
       phase += dt / DAY_SECONDS;
     }
+    if (grow.step(dt > 0 ? dt : 0, 3.2)) lampsDirty = true;
+    if (lampsDirty) {
+      lampsDirty = false;
+      placeLamps();
+    }
+    const nextGrowth = easeToward(landGrowth, landTarget, dt);
+    if (Math.abs(nextGrowth - landGrowth) > 0 && Math.floor(nextGrowth * 100) !== Math.floor(landGrowth * 100)) windowsShown = null;
+    landGrowth = nextGrowth;
     applySky();
     if (!scan.done) scanStep(started ? 900 : 0);
     started = true;
@@ -742,6 +813,43 @@ export function createCityLife(options) {
     return names;
   };
 
+  /**
+   * Follow the year: rails, stations, lamps, trains, buses, boats, birds and
+   * village smoke appear as the city that needs them is built.
+   *
+   * Parameters
+   * ----------
+   * infra
+   *     infraForYear() result.
+   * options
+   *     { snap }: jump straight there (first frame, scrubbing back).
+   */
+  const applyInfra = (infra, { snap = false } = {}) => {
+    if (!infra) return;
+    roads.forEach((_, i) => grow.setTarget(slots.road[i], 1, 1, infra.routes?.[i] ?? true));
+    for (const d of districts) grow.setTarget(slots.district.get(d.id), 1, 1, infra.districts?.get(d.id)?.exists ?? true);
+    const open = railSegmentsOpen(ring, lines, infra.lines ?? []);
+    slots.ring.forEach((slot, i) => grow.setTarget(slot, 1, 1, Boolean(open[i])));
+    for (const d of districts) grow.setTarget(slots.station.get(d.id), 1, 1, Boolean(infra.stations?.has(d.id)));
+    trains.forEach((tr, k) => {
+      tr.open = Boolean(infra.lines?.[k]?.open);
+      tr.shown = infra.lines?.[k]?.cars ?? tr.cars.length;
+    });
+    buses.forEach((b, k) => {
+      b.shown = k < (infra.buses ?? buses.length) && (infra.routes?.[b.roadIndex] ?? true);
+    });
+    shown.boats = infra.boats ?? MAX_BOATS;
+    shown.flocks = infra.flocks ?? MAX_FLOCKS;
+    shown.smoke = infra.smoke ?? MAX_CHIMNEYS;
+    landTarget = infra.growth ?? 1;
+    if (snap) {
+      grow.snap();
+      landGrowth = landTarget;
+    }
+    lampsDirty = true;
+    windowsShown = null;
+  };
+
   const setTheme = (isDark) => {
     dark = Boolean(isDark);
     phase = startPhase(dark);
@@ -757,6 +865,8 @@ export function createCityLife(options) {
     setTheme,
     update,
     onYear,
+    applyInfra,
+    railLines: () => lines.map((l) => ({ fromId: l.fromId, toId: l.toId })),
     night: () => night,
     phase: () => phase,
     stats: () => ({
@@ -769,6 +879,12 @@ export function createCityLife(options) {
       chimneys: chimneys.length,
       villageWindows: villageLights.length,
       lamps: lampSpots.length,
+      litLamps,
+      trainsRunning: trains.filter((t) => t.open).length,
+      busesRunning: buses.filter((b) => b.shown).length,
+      boatsShown: Math.min(boats.length, shown.boats),
+      railSegments: slots.ring.filter((slot) => grow.current(slot).visible).length,
+      landGrowth: +landGrowth.toFixed(3),
       fireworks: bursts.length,
       night: +night.toFixed(3),
     }),
@@ -776,6 +892,7 @@ export function createCityLife(options) {
       scene.remove(group);
       staticGeo?.dispose();
       staticMat.dispose();
+      grow.dispose();
       boxGeo.dispose();
       boxMat.dispose();
       lightMat.dispose();

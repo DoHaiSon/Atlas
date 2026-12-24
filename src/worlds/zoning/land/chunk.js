@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CHUNK_SIZE, VILLAGE_CELL, WATER_LEVEL, hash2, pickBiome, seededRandom, smoothstep } from "./field.js";
 import { LAND_STYLE } from "./palette.js";
+import { GROW_MODE, farmThreshold, houseThreshold, wildTreeAt } from "./grow.js";
 
 /** Vertex room for one chunk: near (full detail) and far. */
 export const CHUNK_VERTEX_BUDGET = Object.freeze([16000, 4800]);
@@ -57,7 +58,15 @@ class Writer {
     this.cap = cap;
     this.pos = new Float32Array(cap * 3);
     this.col = new Uint8Array(cap * 3);
+    // Growth tag per vertex (mode, district, threshold), see grow.js.
+    this.grow = new Uint8Array(cap * 3);
+    this.tag = [0, 0, 0];
     this.n = 0;
+  }
+
+  /** Tag the next vertices: mode from GROW_MODE, district index + 1, threshold 0..1 (null: always). */
+  setTag(mode = GROW_MODE.always, ref = 0, t = null) {
+    this.tag = t === null || t === undefined ? [0, 0, 0] : [mode, ref, Math.round(t * 255)];
   }
 
   room(verts) {
@@ -72,6 +81,9 @@ class Writer {
     this.col[i] = c[0];
     this.col[i + 1] = c[1];
     this.col[i + 2] = c[2];
+    this.grow[i] = this.tag[0];
+    this.grow[i + 1] = this.tag[1];
+    this.grow[i + 2] = this.tag[2];
     this.n += 1;
   }
 
@@ -184,13 +196,15 @@ function villagesNear(field, x0, z0, x1, z1) {
  *     Chunk coordinates.
  * lod
  *     0 full detail, 1 far.
+ * clearings
+ *     cityClearings() result: the wild wood on and around the city waits on its districts.
  *
  * Returns
  * -------
  * chunk
- *     { position: Float32Array, color: Uint8Array, count, trees, houses, water }.
+ *     { position: Float32Array, color: Uint8Array, grow: Uint8Array, count, trees, houses, water }.
  */
-export function buildChunk(field, cx, cz, lod = 0) {
+export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
   const size = CHUNK_SIZE;
   const n = GRID[lod];
   const cell = size / n;
@@ -198,6 +212,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
   const z0 = cz * size;
   const w = new Writer(CHUNK_VERTEX_BUDGET[lod]);
   const seed = field.seed;
+  const cityHalf = field.cityHalf ?? 30;
 
   // Ground: heights at the grid corners.
   const hs = new Float32Array((n + 1) * (n + 1));
@@ -234,6 +249,9 @@ export function buildChunk(field, cx, cz, lod = 0) {
       const s = field.sample(mx, mz);
       const slope = (Math.max(h00, h10, h01, h11) - Math.min(h00, h10, h01, h11)) / cell;
       const base = groundColor(field, s, mx, mz, slope);
+      // Farmland near the city stays wild until the city has grown enough.
+      if (pickBiome(s) === "farm") w.setTag(GROW_MODE.farm, 0, farmThreshold(mx, mz, cityHalf, field.fieldPatch(mx, mz), seed));
+      else w.setTag();
       const flip = (i + j) % 2 === 0;
       const tris = flip
         ? [[ax, h00, az, ax, h01, bz, bx, h11, bz], [ax, h00, az, bx, h11, bz, bx, h10, az]]
@@ -243,6 +261,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
         const shade = 0.95 + 0.08 * hash2(i * 2 + k, j, seed ^ (cx * 31 + cz));
         w.tri(...t, toByte(base, shade));
       });
+      w.setTag();
       if (Math.min(h00, h10, h01, h11) < WATER_LEVEL) {
         waterCells += 1;
         const deep = s.height < WATER_LEVEL - 2.2;
@@ -262,6 +281,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
       const y = field.heightAt(h.x, h.z) - 0.25;
       const wall = toByte(h.church ? COLORS.steeple : COLORS.wall[h.wall]);
       const roof = toByte(COLORS.roof[h.roof]);
+      w.setTag(GROW_MODE.appear, 0, houseThreshold(v, h, cityHalf));
       w.shape("box", h.x, y, h.z, h.w, h.h + 0.25, h.d, h.yaw, wall);
       w.shape("roof", h.x, y + h.h + 0.25, h.z, h.w * 1.08, h.roofH, h.d * 1.15, h.yaw, roof);
       if (h.church) {
@@ -273,6 +293,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
       houseCount += 1;
     }
   }
+  w.setTag();
 
   // Trees, hedgerows and hay bales.
   const step = TREE_STEP[lod];
@@ -286,7 +307,21 @@ export function buildChunk(field, cx, cz, lod = 0) {
       const x = x0 + (gx + 0.15 + 0.7 * r2) * step;
       const z = z0 + (gz + 0.15 + 0.7 * r3) * step;
       const s = field.sample(x, z);
-      if (s.city < 0.35 || s.river > 0 || s.lake > 0.02) continue;
+      if (s.river > 0 || s.lake > 0.02) continue;
+      if (s.city < 0.35) {
+        // Wild wood on and around the city, cleared as the nearest district grows; gone today.
+        const wild = s.height > WATER_LEVEL + 0.3 ? wildTreeAt(x, z, cityHalf, clearings, seed) : null;
+        if (!wild || r1 >= 0.62) continue;
+        w.setTag(GROW_MODE.clear, wild.ref, wild.t);
+        const y = s.height - 0.05;
+        const trunkH = (0.6 + 0.3 * r2) * grow;
+        const leaf = toByte(COLORS.broadleaf[Math.floor(r1 * 97) % COLORS.broadleaf.length], 0.9 + 0.12 * r2);
+        if (!w.shape("trunk", x, y, z, 1, trunkH + 0.3, 1, r3 * 6.28, toByte(COLORS.trunk))) break;
+        const sc = (1.1 + 0.5 * r3) * grow;
+        w.shape("blob", x, y + trunkH - 0.2 * grow, z, sc, sc * (1.05 + 0.3 * r1), sc, r3 * 6.28, leaf);
+        w.setTag();
+        continue;
+      }
       const biome = pickBiome(s);
       let p = 0;
       if (biome === "forest") p = 0.55 + 0.4 * smoothstep(0.12, 0.45, s.forest);
@@ -296,13 +331,19 @@ export function buildChunk(field, cx, cz, lod = 0) {
         const { pu } = field.fieldPatch(x, z);
         const { pu: pu2 } = field.fieldPatch(x + 1.4, z + 1.4);
         p = pu !== pu2 ? 0.45 : 0;
+        // Hedgerows and bales come with the farm.
+        w.setTag(GROW_MODE.appear, 0, farmThreshold(x, z, cityHalf, field.fieldPatch(x, z), seed));
         if (p === 0 && r1 < 0.018) {
           w.shape("bale", x, s.height - 0.05, z, 0.7, 0.6, 0.6, r2 * Math.PI, toByte(COLORS.hay, 0.95 + 0.1 * r3));
+          w.setTag();
           continue;
         }
       }
       if (villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.radius * 0.95)) p *= 0.12;
-      if (r1 >= p) continue;
+      if (r1 >= p) {
+        w.setTag();
+        continue;
+      }
       const y = s.height - 0.05;
       const pine = biome === "hills" || s.height > 7 || (biome === "forest" && s.forest + (r2 - 0.5) * 0.4 > 0.34);
       const yaw = r3 * Math.PI * 2;
@@ -320,6 +361,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
         const sc = (1.4 + 0.7 * r3) * grow;
         w.shape("blob", x, y + trunkH - 0.2 * grow, z, sc, sc * (1.05 + 0.3 * r1), sc, yaw, leaf);
       }
+      w.setTag();
       trees += 1;
     }
   }
@@ -327,6 +369,7 @@ export function buildChunk(field, cx, cz, lod = 0) {
   return {
     position: w.pos.slice(0, w.n * 3),
     color: w.col.slice(0, w.n * 3),
+    grow: w.grow.slice(0, w.n * 3),
     count: w.n,
     trees,
     houses: houseCount,
