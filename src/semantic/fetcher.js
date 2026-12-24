@@ -302,48 +302,6 @@ async function fetchUserProfile(username, apiHeaders, fetchImpl, signal) {
 }
 
 /**
- * Fetch approximate search totals in public mode without failing on rate limits.
- *
- * Parameters
- * ----------
- * username
- *     GitHub username.
- * apiHeaders
- *     Headers for api.github.com.
- * fetchImpl
- *     Fetch function.
- * signal
- *     Optional AbortSignal.
- *
- * Returns
- * -------
- * Object with nullable ``prs``, ``mergedPRs``, ``issues``, and ``commits``.
- */
-async function fetchPublicSearchCounts(username, apiHeaders, fetchImpl, signal) {
-  const queries = {
-    prs: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:pr&per_page=1`,
-    mergedPRs: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:pr+is:merged&per_page=1`,
-    issues: `https://api.github.com/search/issues?q=author:${encodeURIComponent(username)}+type:issue&per_page=1`,
-    commits: `https://api.github.com/search/commits?q=author:${encodeURIComponent(username)}&per_page=1`,
-  };
-  const out = { prs: null, mergedPRs: null, issues: null, commits: null };
-  for (const [key, url] of Object.entries(queries)) {
-    try {
-      const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
-      if (res.ok) {
-        const json = await res.json();
-        if (typeof json?.total_count === "number") {
-          out[key] = json.total_count;
-        }
-      }
-    } catch (err) {
-      if (err?.name === "AbortError") throw err;
-    }
-  }
-  return out;
-}
-
-/**
  * Fetch full contribution statistics via GitHub GraphQL when a token is present.
  *
  * Parameters
@@ -426,6 +384,121 @@ async function fetchGraphqlStats(username, apiHeaders, fetchImpl, signal) {
   }
 }
 
+/** Most repo list pages read in public mode (100 repos each). */
+const PUBLIC_MAX_PAGES = 10;
+
+/**
+ * Build an error for a failed GitHub API response.
+ *
+ * Parameters
+ * ----------
+ * res
+ *     Failed fetch response.
+ * username
+ *     GitHub username being loaded.
+ * rateLimit
+ *     Latest parsed rate limit, or null.
+ *
+ * Returns
+ * -------
+ * err
+ *     Error carrying ``status`` and ``rateLimit``.
+ */
+function apiError(res, username, rateLimit) {
+  const err = new Error(`GitHub API returned ${res.status} for user ${username}`);
+  err.status = res.status;
+  err.rateLimit = rateLimit;
+  return err;
+}
+
+/**
+ * Build the error raised when the anonymous quota cannot cover the next calls.
+ *
+ * Parameters
+ * ----------
+ * rateLimit
+ *     Latest parsed rate limit.
+ * needed
+ *     Number of REST calls still needed.
+ *
+ * Returns
+ * -------
+ * err
+ *     Error with ``kind`` "rate_limit", ``status`` 429, ``rateLimit`` and ``needed``.
+ */
+function quotaError(rateLimit, needed) {
+  const err = new Error(
+    `GitHub public quota too low: ${rateLimit?.remaining ?? 0} left, ${needed} needed.`,
+  );
+  err.status = 429;
+  err.kind = "rate_limit";
+  err.rateLimit = rateLimit;
+  err.needed = needed;
+  return err;
+}
+
+/**
+ * List a user's public repos with the fewest anonymous REST calls.
+ *
+ * Calls ``GET /users/{u}`` once, then ``GET /users/{u}/repos`` once per 100
+ * repos. Stops before a call the remaining quota cannot cover.
+ *
+ * Parameters
+ * ----------
+ * username
+ *     GitHub username.
+ * apiHeaders
+ *     Headers for api.github.com (no Authorization).
+ * fetchImpl
+ *     Fetch function.
+ * signal
+ *     Optional AbortSignal.
+ *
+ * Returns
+ * -------
+ * Object with ``user``, ``items`` and ``rateLimit``.
+ */
+async function fetchPublicListing(username, apiHeaders, fetchImpl, signal) {
+  const base = `https://api.github.com/users/${encodeURIComponent(username)}`;
+  let rateLimit = null;
+  let user = null;
+
+  try {
+    const res = await safeFetch(base, { headers: apiHeaders, signal }, fetchImpl);
+    rateLimit = parseRateLimit(res.headers);
+    if (res.ok) {
+      user = await res.json();
+    } else if ([403, 404, 429].includes(res.status)) {
+      throw apiError(res, username, rateLimit);
+    }
+  } catch (err) {
+    if (err?.name === "AbortError" || err?.status) throw err;
+  }
+
+  const publicRepos = typeof user?.public_repos === "number" ? user.public_repos : null;
+  if (publicRepos === 0) return { user, items: [], rateLimit };
+
+  const pagesNeeded =
+    publicRepos === null ? 1 : Math.min(PUBLIC_MAX_PAGES, Math.ceil(publicRepos / 100));
+  const enoughFor = (n) => rateLimit?.remaining == null || rateLimit.remaining >= n;
+  if (!enoughFor(pagesNeeded)) throw quotaError(rateLimit, pagesNeeded);
+
+  const items = [];
+  for (let page = 1; page <= PUBLIC_MAX_PAGES; page += 1) {
+    if (!enoughFor(1)) throw quotaError(rateLimit, 1);
+    const url = `${base}/repos?per_page=100&sort=pushed&page=${page}`;
+    const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
+    rateLimit = parseRateLimit(res.headers) ?? rateLimit;
+    if (!res.ok) throw apiError(res, username, rateLimit);
+    const pageItems = await res.json();
+    if (!Array.isArray(pageItems) || pageItems.length === 0) break;
+    items.push(...pageItems);
+    if (pageItems.length < 100) break;
+    if (publicRepos !== null && page >= pagesNeeded) break;
+  }
+  return { user, items, rateLimit };
+}
+
 /**
  * Fetch repository metadata, READMEs, file lists, manifests, and stats.
  *
@@ -465,27 +538,30 @@ export async function fetchProfileData(username, options = {}) {
 
   onProgress?.("repos", "running", { username });
 
-  const allItems = [];
+  let allItems = [];
   let rateLimit = null;
+  let publicUser = null;
 
-  const pageLimit = maxRepos > 100 ? 2 : 1;
-  for (let page = 1; page <= pageLimit; page += 1) {
-    const url = `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&page=${page}`;
-    const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
-    const pageRateLimit = parseRateLimit(res.headers);
-    if (pageRateLimit) {
-      rateLimit = pageRateLimit;
+  if (!token) {
+    const listing = await fetchPublicListing(username, apiHeaders, fetchImpl, signal);
+    allItems = listing.items;
+    rateLimit = listing.rateLimit;
+    publicUser = listing.user;
+  } else {
+    const pageLimit = maxRepos > 100 ? 2 : 1;
+    for (let page = 1; page <= pageLimit; page += 1) {
+      const url = `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&page=${page}`;
+      const res = await safeFetch(url, { headers: apiHeaders, signal }, fetchImpl);
+      const pageRateLimit = parseRateLimit(res.headers);
+      if (pageRateLimit) {
+        rateLimit = pageRateLimit;
+      }
+      if (!res.ok) throw apiError(res, username, rateLimit);
+      const pageItems = await res.json();
+      if (!Array.isArray(pageItems) || pageItems.length === 0) break;
+      allItems.push(...pageItems);
+      if (pageItems.length < 100) break;
     }
-    if (!res.ok) {
-      const err = new Error(`GitHub API returned ${res.status} for user ${username}`);
-      err.status = res.status;
-      err.rateLimit = rateLimit;
-      throw err;
-    }
-    const pageItems = await res.json();
-    if (!Array.isArray(pageItems) || pageItems.length === 0) break;
-    allItems.push(...pageItems);
-    if (pageItems.length < 100) break;
   }
 
   let filtered = includeForks ? allItems : allItems.filter((repo) => !repo.fork);
@@ -504,10 +580,13 @@ export async function fetchProfileData(username, options = {}) {
   onProgress?.("repos", "done", { count: filtered.length, rateLimit });
   onProgress?.("readmes", "running", { count: filtered.length });
 
-  const userRes = await fetchUserProfile(username, apiHeaders, fetchImpl, signal);
+  const userRes = token
+    ? await fetchUserProfile(username, apiHeaders, fetchImpl, signal)
+    : { user: publicUser, rateLimit: null };
   if (userRes.rateLimit) rateLimit = userRes.rateLimit;
 
-  const langCap = token ? filtered.length : Math.min(15, filtered.length);
+  // Public mode: no per-repo /languages calls; stats fall back to primary language.
+  const langCap = token ? filtered.length : 0;
   const languageBytes = {};
 
   const repos = await mapWithConcurrency(filtered, concurrency, async (item, idx) => {
@@ -562,7 +641,7 @@ export async function fetchProfileData(username, options = {}) {
       readme,
       files: tree.files,
       manifests,
-      languages: repoLangs,
+      languages: token ? repoLangs : null,
     };
   });
 
@@ -570,8 +649,6 @@ export async function fetchProfileData(username, options = {}) {
   let graphqlStats = null;
   if (token) {
     graphqlStats = await fetchGraphqlStats(username, apiHeaders, fetchImpl, signal);
-  } else if (rateLimit === null || rateLimit.remaining === null || rateLimit.remaining > 4) {
-    searchCounts = await fetchPublicSearchCounts(username, apiHeaders, fetchImpl, signal);
   }
 
   onProgress?.("readmes", "done", { count: repos.length });
@@ -581,7 +658,7 @@ export async function fetchProfileData(username, options = {}) {
     user: userRes.user,
     searchCounts,
     graphqlStats,
-    languageBytes,
+    languageBytes: token ? languageBytes : null,
     rateLimit,
   };
 }
