@@ -6,6 +6,30 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { QUALITY_TIERS } from "../contract.js";
 
+/**
+ * Pick MSAA samples for the post-processing targets.
+ *
+ * The canvas antialias flag does not reach the post chain, so without samples
+ * thin edges and lines crawl and flicker while the camera moves. Dense screens
+ * alias less and cost more memory per sample, so they get fewer samples.
+ *
+ * Parameters
+ * ----------
+ * preset
+ *     Tier preset with pixelRatio and bloom (the composer only runs with bloom).
+ *
+ * Returns
+ * -------
+ * samples
+ *     0, 2, or 4.
+ */
+export function composerSamplesFor(preset) {
+  if (!preset || !preset.bloom) {
+    return 0;
+  }
+  return preset.pixelRatio < 1.5 ? 4 : 2;
+}
+
 const TEXTURE_KEYS = Object.freeze([
   "map",
   "normalMap",
@@ -252,7 +276,7 @@ export class SharedRenderer {
       this.renderer.toneMappingExposure = this.options.exposure ?? 1.0;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
       // Count every pass of a frame; renderOnce resets the totals per frame.
       this.renderer.info.autoReset = false;
       this.renderer.setSize(this.width, this.height, false);
@@ -273,7 +297,14 @@ export class SharedRenderer {
       this.controls.maxPolarAngle = Math.PI * 0.49;
       this.controls.addEventListener("change", this.handleControlsChange);
 
-      this.composer = new EffectComposer(this.renderer);
+      // Multisampled targets; setQualityTier sets the sample count per tier.
+      this.composer = new EffectComposer(
+        this.renderer,
+        new THREE.WebGLRenderTarget(this.width, this.height, {
+          type: THREE.HalfFloatType,
+          samples: 4,
+        }),
+      );
       this.renderPass = new RenderPass(this.scene, this.camera);
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(this.width, this.height),
@@ -503,6 +534,13 @@ export class SharedRenderer {
       }
 
       if (this.composer) {
+        const samples = composerSamplesFor(preset);
+        for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+          if (target && target.samples !== samples) {
+            target.samples = samples;
+            target.dispose();
+          }
+        }
         this.composer.setPixelRatio(preset.pixelRatio);
         this.composer.setSize(this.width, this.height);
       }
