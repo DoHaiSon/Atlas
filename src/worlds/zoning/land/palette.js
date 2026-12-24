@@ -1,6 +1,5 @@
 // Colours of the country around the city, in the same soft low-poly look.
 export const LAND_STYLE = Object.freeze({
-  cityMeadow: "#d6e8c9",
   meadow: "#b8d79f",
   meadowAlt: "#a9cf92",
   forestFloor: "#8fbd7c",

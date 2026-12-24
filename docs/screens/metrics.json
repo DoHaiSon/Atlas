@@ -1,11 +1,11 @@
 {
-  "measuredAt": "2026-12-24T15:57:09.601Z",
+  "measuredAt": "2026-12-24T16:04:55.287Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 279,
+      "loadMs": 266,
       "drawCalls": 83,
-      "triangles": 41096,
+      "triangles": 41744,
       "geometries": 51,
       "textures": 19,
       "repoCount": 26,

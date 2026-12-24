@@ -111,13 +111,17 @@ describe("chunk geometry", () => {
     expect(buildChunk(field, 5, 5, 1).count).toBeLessThanOrEqual(CHUNK_VERTEX_BUDGET[1]);
   });
 
-  it("draws nothing under the city slab", () => {
+  it("lies flat under the city, a little below the roads", () => {
     const c = buildChunk(field, 0, 0, 0);
+    let inside = 0;
     for (let i = 0; i < c.count; i += 1) {
       const x = c.position[i * 3];
       const z = c.position[i * 3 + 2];
-      expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(28 - 1 - 3.01);
+      if (Math.max(Math.abs(x), Math.abs(z)) > 28 + 2) continue;
+      inside += 1;
+      expect(c.position[i * 3 + 1]).toBeCloseTo(-0.05, 5);
     }
+    expect(inside).toBeGreaterThan(0);
   });
 
   it("builds village houses from the village seed", () => {
