@@ -21,6 +21,7 @@ import { createCityHistory } from "./history.js";
 
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
 const MAX_OPEN_DISTANCE = 170;
+const LABEL_NDC = new THREE.Vector3();
 import {
   DEFAULT_TIER,
   addRepoDetail,
@@ -29,6 +30,7 @@ import {
   cloudBand,
   districtLabelShown,
   getTier,
+  labelFits,
   outskirtsClearance,
   planOutskirts,
   viewDirection,
@@ -3345,7 +3347,7 @@ function mount(sourceAtlas, seed, kit, answers) {
         border: ZONING_STYLE.labelBorder,
         title: ZONING_STYLE.labelTitle,
         subtitle: ZONING_STYLE.labelSubtitle,
-      }, 13);
+      }, tier.houseFontPx);
       sign.position.set(p.x, (p.peakY ?? p.y + p.height) + 0.7, p.z);
       renderer.scene.add(sign);
       houseFit.push({ x: p.x, y: sign.position.y - 0.6, z: p.z, halfTan: 0, widthPx: sign.userData.widthPx, sprite: sign, proxy: proxyOf.get(n.repoName) });
@@ -3377,7 +3379,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(pedestrians.group);
 
   // Scale hook: small places open with a low camera; keep clouds out of its way.
-  const clouds = buildDriftingClouds(terrainHalf, rng, cloudBand(renderer.camera.position.y));
+  const clouds = buildDriftingClouds(terrainHalf, rng, cloudBand(renderer.camera.position.y, tier));
   renderer.scene.add(clouds.group);
 
   // The city by year: timeline from creation and push dates, traffic from relations.
@@ -3680,6 +3682,16 @@ function mount(sourceAtlas, seed, kit, answers) {
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;
+    // A metropolis on a phone: hide area names that would be cut at the screen edge.
+    if (tier.hideEdgeLabels) {
+      for (const e of signFit) {
+        const el = e.sprite.element;
+        if (!el) continue;
+        LABEL_NDC.copy(e.sprite.position).project(renderer.camera);
+        const shown = labelFits(LABEL_NDC, e.widthPx / 2, renderer.width) ? "" : "hidden";
+        if (el.style.visibility !== shown) el.style.visibility = shown;
+      }
+    }
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
