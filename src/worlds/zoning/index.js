@@ -2901,7 +2901,6 @@ export function dispose() {
     if (rec.winDormantGeo) rec.winDormantGeo.dispose();
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
-  state.character?.userData?.dispose?.();
   state.history?.dispose();
   state.life?.dispose();
   state.land?.dispose();

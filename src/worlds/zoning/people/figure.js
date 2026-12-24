@@ -96,6 +96,46 @@ export function buildFigureGeometry(options = {}) {
   return merged;
 }
 
+const geometryCache = new Map();
+let depthMaterial = null;
+
+/**
+ * The figure geometry for a set of options, built once per page and shared
+ * by every mount (meshes wrap its attributes, see createFigureMesh).
+ *
+ * Parameters
+ * ----------
+ * options
+ *     As buildFigureGeometry().
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Shared BufferGeometry; never dispose it.
+ */
+export function figureGeometry(options = {}) {
+  const key = ["hardHat", "clipboard", "vest", "dress"].map((k) => (options[k] ? 1 : 0)).join("");
+  if (!geometryCache.has(key)) geometryCache.set(key, buildFigureGeometry(options));
+  return geometryCache.get(key);
+}
+
+/**
+ * Shadow material for figures, one per page. Scene clean-up does not reach a
+ * customDepthMaterial, so it is kept rather than disposed on every remount,
+ * which would compile its shader again.
+ *
+ * Returns
+ * -------
+ * material
+ *     Patched MeshDepthMaterial; never dispose it.
+ */
+export function figureDepthMaterial() {
+  if (!depthMaterial) {
+    depthMaterial = patchFigureMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
+  }
+  return depthMaterial;
+}
+
 /**
  * Limb angles of a walk at one phase of the stride.
  *
@@ -193,7 +233,7 @@ ${
  * Parameters
  * ----------
  * geometry
- *     buildFigureGeometry() result (shared, not owned).
+ *     figureGeometry() result (shared, not owned).
  * count
  *     Instances.
  * material
@@ -206,7 +246,10 @@ ${
  *     bottom } InstancedBufferAttributes.
  */
 export function createFigureMesh(geometry, count, material) {
-  const geo = geometry.clone();
+  // A light wrapper over the shared attributes: nothing to copy per mount.
+  const geo = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(geometry.attributes)) geo.setAttribute(name, attr);
+  geo.boundingSphere = geometry.boundingSphere?.clone() ?? null;
   const attrs = {
     limbs: new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4),
     skin: new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(0.8), 3),

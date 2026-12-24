@@ -17,7 +17,10 @@ import {
   SLOT,
   buildFigureGeometry,
   buildSurveyor,
+  circleHeading,
   createResidents,
+  createVillagers,
+  figureGeometry,
   planResidents,
   residentPlace,
   walkAngles,
@@ -190,7 +193,42 @@ describe("people", () => {
     const limbs = mesh.userData.attrs.limbs;
     expect(limbs.getX(0)).toBeCloseTo(0.4, 6);
     expect(limbs.getW(0)).toBeCloseTo(-0.2, 6);
-    expect(mesh.customDepthMaterial).toBeTruthy();
-    planner.userData.dispose();
+    // The shadow material and figure shapes are shared by every mount.
+    const again = buildSurveyor().children.find((c) => c.isInstancedMesh);
+    expect(again.customDepthMaterial).toBe(mesh.customDepthMaterial);
+    expect(again.geometry.getAttribute("position")).toBe(mesh.geometry.getAttribute("position"));
+    expect(again.geometry.getAttribute("aLimbs")).not.toBe(limbs);
+  });
+
+  it("caches figure shapes per option set", () => {
+    expect(figureGeometry({ dress: true })).toBe(figureGeometry({ dress: true }));
+    expect(figureGeometry({ dress: true })).not.toBe(figureGeometry());
+  });
+
+  it("walks villagers round the square facing forward and hides the rest", () => {
+    for (const a of [0, 1, 2.5, -2]) {
+      for (const cw of [false, true]) {
+        const dir = cw ? -1 : 1;
+        const p0 = [Math.cos(a), Math.sin(a)];
+        const p1 = [Math.cos(a + dir * 0.001), Math.sin(a + dir * 0.001)];
+        const heading = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
+        const yaw = circleHeading(a, cw);
+        expect(Math.abs(Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)))).toBeLessThan(1e-3);
+      }
+    }
+    const v = createVillagers(4);
+    expect(v.mesh.visible).toBe(false);
+    v.use(2);
+    expect(v.mesh.count).toBe(2);
+    expect(v.mesh.visible).toBe(true);
+    v.paint(0, seq([0.1, 0.5, 0.9]));
+    v.place(0, 1, 2, 3, 0.5, 1);
+    v.commit();
+    const m = new THREE.Matrix4();
+    v.mesh.getMatrixAt(0, m);
+    expect(m.elements[13]).toBeGreaterThan(1.99);
+    v.mesh.getMatrixAt(1, m);
+    expect(Math.abs(m.elements[0])).toBe(0);
+    expect(v.mesh.geometry.getAttribute("position")).toBe(figureGeometry().getAttribute("position"));
   });
 });

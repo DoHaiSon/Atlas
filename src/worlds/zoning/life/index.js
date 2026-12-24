@@ -13,6 +13,7 @@ import { villageHouses } from "../land/chunk.js";
 import { builtBy, houseThreshold, villageStart } from "../land/grow.js";
 import { createGrowthField, tagGrowth } from "../growth-field.js";
 import { easeToward, railSegmentsOpen } from "../growth/infra.js";
+import { circleHeading, createVillagers } from "../people/index.js";
 import {
   DAY_SECONDS,
   busRoutes,
@@ -307,7 +308,7 @@ export function createCityLife(options) {
   const trainCars = lines.map(() => 3);
   const busIdx = busRoutes(roads, budget.buses);
   const boxCount =
-    trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_BOATS * 2 + MAX_VILLAGE_WALKERS;
+    trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_BOATS * 2;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   // Every instanced mesh here uses the same shader as the cars (instanced, per-instance colour).
   const boxMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12 });
@@ -369,8 +370,9 @@ export function createCityLife(options) {
   bi += MAX_BOATS * 2;
   const boatLightStart = li;
   li += MAX_BOATS;
-  const walkerStart = bi;
-  bi += MAX_VILLAGE_WALKERS;
+  // People on village squares are human figures (people/), not boxes.
+  const villagers = createVillagers(MAX_VILLAGE_WALKERS);
+  group.add(villagers.mesh);
   const windowStart = li;
   li += MAX_WINDOWS;
   for (let i = 0; i < MAX_WINDOWS; i += 1) lightMesh.setColorAt(windowStart + i, C.set(i % 5 === 0 ? "#ffe9b0" : "#ffc96b"));
@@ -527,11 +529,11 @@ export function createCityLife(options) {
       }
       const people = 2 + Math.floor(r2() * 3);
       for (let k = 0; k < people && squareWalkers.length < MAX_VILLAGE_WALKERS; k += 1) {
-        squareWalkers.push({ x: v.x, z: v.z, r: 3.2 + r2() * 4, a: r2() * 6.28, speed: (0.12 + r2() * 0.12) * (r2() < 0.5 ? 1 : -1), color: ["#e11d48", "#2563eb", "#d97706", "#059669", "#7c3aed"][k % 5], t: start });
+        squareWalkers.push({ x: v.x, z: v.z, r: 3.2 + r2() * 4, a: r2() * 6.28, speed: (0.12 + r2() * 0.12) * (r2() < 0.5 ? 1 : -1), stride: r2() * 6.28, t: start });
+        villagers.paint(squareWalkers.length - 1, r2);
       }
     }
-    squareWalkers.forEach((w, k) => boxes.setColorAt(walkerStart + k, C.set(w.color)));
-    if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
+    villagers.use(squareWalkers.length);
     windowsShown = null;
   };
   let windowsShown = null;
@@ -695,15 +697,20 @@ export function createCityLife(options) {
     for (let k = 0; k < MAX_VILLAGE_WALKERS; k += 1) {
       const w = squareWalkers[k];
       if (!w || !builtBy(w.t, landGrowth)) {
-        hide(boxes, walkerStart + k);
+        villagers.hide(k);
         continue;
       }
-      if (dt > 0) w.a += (w.speed * dt * 4) / w.r;
+      // A person's pace (about 0.3 to 0.6 units a second) and steps to match.
+      const pace = Math.abs(w.speed) * 2.4;
+      if (dt > 0) {
+        w.a += (Math.sign(w.speed) * pace * dt) / w.r;
+        w.stride += (pace / 0.2) * Math.PI * dt;
+      }
       const x = w.x + Math.cos(w.a) * w.r;
       const z = w.z + Math.sin(w.a) * w.r;
-      const y = field.heightAt(x, z) + 0.22 + Math.abs(Math.sin(clock * 6 + k)) * 0.04;
-      put(boxes, walkerStart + k, x, y, z, 0.2, 0.42, 0.16, w.a + (w.speed > 0 ? 0 : Math.PI));
+      villagers.place(k, x, field.heightAt(x, z), z, circleHeading(w.a, w.speed < 0), w.stride);
     }
+    villagers.commit();
   };
 
   const placeSparks = (dt) => {
@@ -902,6 +909,9 @@ export function createCityLife(options) {
       smokeMat.dispose();
       sparkMat.dispose();
       for (const m of [boxes, lightMesh, birds, smoke, sparks]) m.dispose();
+      // The figure material is left for the next mount so its shader is reused.
+      villagers.mesh.geometry.dispose();
+      villagers.mesh.dispose();
       for (const w of windowMats) {
         w.mat.emissive.copy(w.day);
       }
