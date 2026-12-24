@@ -17,7 +17,8 @@ import { cleanReadme, splitIdentifier } from "./text.js";
  * }
  *
  * Area     { id, name, summary, bestRepo, repoCount, repos: string[], clusterIds: number[] }
- * Pick     { repo, reason, kind: "stars"|"forks"|"docs"|"recent"|"area", areaId }
+ * Pick     { repo, reason, kind: "stars"|"forks"|"docs"|"recent"|"area", areaId, count? }
+ *          count is the star or fork number for "stars" and "forks" picks.
  * Activity { referenceDate,
  *            repos: { repo, state: "active"|"slowing"|"dormant"|"unknown", pushedAt, days, archived }[],
  *            byArea: { areaId, active, slowing, dormant, unknown, repos: { active, slowing, dormant } }[],
@@ -346,11 +347,13 @@ function dominantLanguage(records) {
  *
  * Returns
  * -------
- * name
- *     Plain area name.
+ * naming
+ *     { name, key }: the plain area name, and the main topic it starts with.
+ *     Clusters that share a key become one area, so names never repeat.
  */
 function nameCluster(cluster, records) {
-  if (!cluster || cluster.isUncertain || records.length === 0) return OTHER_NAME;
+  const named = (name, key = name) => ({ name, key });
+  if (!cluster || cluster.isUncertain || records.length === 0) return named(OTHER_NAME);
 
   const termCounts = new Map();
   const bump = (term, n) => termCounts.set(term, (termCounts.get(term) ?? 0) + n);
@@ -397,25 +400,25 @@ function nameCluster(cluster, records) {
       const tail = PROPER_START.has(word)
         ? second.name
         : second.name.charAt(0).toLowerCase() + second.name.slice(1);
-      return `${first.name} and ${tail}`;
+      return named(`${first.name} and ${tail}`, first.name);
     }
-    return first.name;
+    return named(first.name);
   }
 
   const sharedTopics = [...topicCounts.entries()]
     .filter(([, n]) => n >= 2)
     .sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]));
-  if (sharedTopics.length > 0) return plainWord(sharedTopics[0][0]);
+  if (sharedTopics.length > 0) return named(plainWord(sharedTopics[0][0]));
 
   const lang = dominantLanguage(records);
-  if (lang) return `${lang} projects`;
+  if (lang) return named(`${lang} projects`);
 
   const words = (cluster.keywords ?? []).filter((w) => /^[a-z][a-z0-9]{3,}$/.test(w));
   const family = words.find((w) => (nameCounts.get(w) ?? 0) >= 2);
-  if (family) return `${plainWord(family)} and related`;
-  if (words.length >= 2) return `${plainWord(words[0])} and ${words[1]}`;
-  if (words.length === 1) return plainWord(words[0]);
-  return OTHER_NAME;
+  if (family) return named(`${plainWord(family)} and related`);
+  if (words.length >= 2) return named(`${plainWord(words[0])} and ${words[1]}`);
+  if (words.length === 1) return named(plainWord(words[0]));
+  return named(OTHER_NAME);
 }
 
 /**
@@ -464,8 +467,8 @@ function areaSummary(records, best) {
 }
 
 /**
- * Build the areas answer: rename clusters in plain words, merge clusters that
- * get the same name, and fold the smallest into "Other work" beyond MAX_AREAS.
+ * Build the areas answer: rename clusters in plain words, merge clusters on the
+ * same main topic so area names are unique, and fold the smallest into "Other work" beyond MAX_AREAS.
  *
  * Parameters
  * ----------
@@ -491,9 +494,12 @@ function buildAreas(atlas, records) {
   const groups = new Map();
   for (const cid of [...byCluster.keys()].sort((a, b) => a - b)) {
     const members = byCluster.get(cid);
-    const name = nameCluster(clusterById.get(cid), members);
-    if (!groups.has(name)) groups.set(name, { name, records: [], clusterIds: [] });
-    const group = groups.get(name);
+    const { name, key } = nameCluster(clusterById.get(cid), members);
+    if (!groups.has(key)) groups.set(key, { name, records: [], clusterIds: [] });
+    const group = groups.get(key);
+    // Two clusters on the same main topic ("Neural networks" and "Neural
+    // networks and data science") become one area named by that topic.
+    if (group.name !== name) group.name = key;
     group.records.push(...members);
     group.clusterIds.push(cid);
   }
@@ -557,19 +563,21 @@ function buildStartHere(records, areas, areaOfRepo) {
   const pool = records.filter((r) => !r.fork && !r.archived.value && !r.isProfile);
   const picks = [];
   const taken = new Set();
-  const add = (record, kind, reason) => {
+  const add = (record, kind, reason, count) => {
     if (!record || taken.has(record.name) || picks.length >= MAX_PICKS) return;
     taken.add(record.name);
-    picks.push({ repo: record.name, reason, kind, areaId: areaOfRepo.get(record.name) ?? null });
+    const pick = { repo: record.name, reason, kind, areaId: areaOfRepo.get(record.name) ?? null };
+    if (count !== undefined) pick.count = count;
+    picks.push(pick);
   };
   const top = (list, score) =>
     [...list].filter((r) => !taken.has(r.name)).sort((a, b) => score(b) - score(a) || byUse(a, b))[0];
 
   const starred = top(pool.filter((r) => r.stars > 0), (r) => r.stars);
-  if (starred) add(starred, "stars", `Most starred (${starred.stars} star${starred.stars === 1 ? "" : "s"})`);
+  if (starred) add(starred, "stars", `Most starred (${starred.stars} star${starred.stars === 1 ? "" : "s"})`, starred.stars);
 
   const forked = top(pool.filter((r) => r.forks > 0), (r) => r.forks);
-  if (forked) add(forked, "forks", `Most forked (${forked.forks} fork${forked.forks === 1 ? "" : "s"})`);
+  if (forked) add(forked, "forks", `Most forked (${forked.forks} fork${forked.forks === 1 ? "" : "s"})`, forked.forks);
 
   const documented = top(
     pool.filter((r) => r.readme.value && r.readme.length >= 200 && r.description),

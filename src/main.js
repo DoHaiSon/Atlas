@@ -9,11 +9,14 @@
  */
 import { APP_NAME } from "./config.js";
 import { currentLang, detectLang, onLangChange, setLang, t } from "./i18n/index.js";
+import { buildAnswers } from "./semantic/answers.js";
 import { compareProfiles } from "./semantic/compare.js";
 import { loadProfileInput } from "./semantic/input-loader.js";
 import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
 import { OverlayController } from "./ui/overlay.js";
+import { ReadingPanel } from "./ui/reading-panel.js";
+import { TourCaption, buildTourSteps, createTour } from "./ui/tour.js";
 import { WORLD_IDS, validateWorldModule } from "./worlds/contract.js";
 import {
   addJournalEntry,
@@ -258,6 +261,63 @@ export async function startAtlasApp(doc) {
       selectedRepo: appState.selectedRepo,
       ...activity,
     });
+    if (reading.isOpen()) reading.setAnswers(currentAnswers());
+  }
+
+  let answersCache = { atlas: null, answers: null };
+
+  /**
+   * Five plain-word answers for the loaded profile, cached per atlas.
+   *
+   * Returns
+   * -------
+   * answers
+   *     Answers object, or null before a profile loads.
+   */
+  function currentAnswers() {
+    const atlas = appState.atlas;
+    if (!atlas) return null;
+    if (answersCache.atlas !== atlas) {
+      let answers = null;
+      try {
+        answers = buildAnswers(atlas, { referenceDate: atlas.generatedAt || new Date().toISOString() });
+      } catch {
+        answers = null;
+      }
+      answersCache = { atlas, answers };
+    }
+    return answersCache.answers;
+  }
+
+  let tour = null;
+
+  /**
+   * Start the guided tour over the five answers in the current world.
+   */
+  function startTour() {
+    const answers = currentAnswers();
+    if (!answers) return;
+    tour?.stop("stop");
+    const steps = buildTourSteps(answers);
+    tour = createTour({
+      steps,
+      world: () => activeWorldMod,
+      reducedMotion: Boolean(
+        kit?.renderer?.reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      ),
+      doc,
+      ignore: tourCaption.element,
+      onStep: (step, index, total) => {
+        tourCaption.show(step, index, total);
+        reading.focusSection(step.id);
+      },
+      onEnd: () => {
+        tourCaption.hide();
+        reading.clearFocus();
+        tour = null;
+      },
+    });
+    tour.start();
   }
 
   /**
@@ -273,6 +333,7 @@ export async function startAtlasApp(doc) {
     kit = createWorldKit(stageEl, {
       onSelectRepo: (repoName) => {
         if (!repoName) return;
+        reading.close();
         appState.selectedRepo = repoName;
         overlay.openRepo(repoName, "read");
         pushOverlayState();
@@ -674,6 +735,15 @@ export async function startAtlasApp(doc) {
     onCompareProfiles: (userA, userB) => {
       void runProfileComparison(userA, userB);
     },
+    onToggleReading: (trigger) => {
+      if (reading.isOpen()) {
+        reading.close();
+        return;
+      }
+      overlay.closePanel();
+      reading.setAnswers(currentAnswers());
+      reading.open(trigger);
+    },
     onJoystickMove: (dx, dy) => {
       activeController?.setJoystickVector?.(dx, dy);
     },
@@ -683,6 +753,12 @@ export async function startAtlasApp(doc) {
     getRelatedRepos,
     compareTwoRepos,
   });
+
+  const readingHost = doc.createElement("div");
+  readingHost.className = "reading-host";
+  overlayEl.appendChild(readingHost);
+  const reading = ReadingPanel(readingHost, { doc, onStartTour: () => startTour() });
+  const tourCaption = TourCaption(readingHost, () => tour?.stop("stop"));
 
   // React to language switches in place without interrupting active runs
   onLangChange(() => {
