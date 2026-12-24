@@ -1,27 +1,12 @@
 /**
  * Wires up the static shell that Vite inserts into every page (src/shell.js):
- * translations, theme cycle button, language picker, and back-to-top links.
+ * translations, theme cycle button, and language picker in the footer.
  * English renders immediately and another language swaps in place once loaded.
  */
 import "./ui/style.css";
 import { APP_NAME } from "./config.js";
 import { bind, bindAll, currentLang, detectLang, onLangChange, setLang, t } from "./i18n/index.js";
 import { applyTheme, nextTheme, storedTheme } from "./theme.js";
-
-/**
- * Scroll smoothly to the top of the page, or jump when reduced motion is enabled.
- *
- * Parameters
- * ----------
- * event
- *     Click event whose default jump is cancelled.
- */
-function toTop(event) {
-  event.preventDefault();
-  const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  globalThis.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
-  document.getElementById("main")?.focus({ preventScroll: true });
-}
 
 /**
  * Wire the theme toggle button to cycle System, Light, and Dark.
@@ -86,12 +71,9 @@ export function startShell(doc) {
   if (button) wireTheme(button);
   const select = doc.getElementById("lang");
   if (select) wireLanguage(select);
-  const page = doc.documentElement.dataset.page || "atlas";
-  doc.querySelectorAll(".foot-top").forEach((a) => a.addEventListener("click", toTop));
-  if (page === "atlas") doc.querySelector("#site-header .brand")?.addEventListener("click", toTop);
   onLangChange(updateMeta);
   // English is already on screen. Another language swaps in once loaded.
   return setLang(detectLang());
 }
 
-if (typeof document !== "undefined" && document.getElementById("site-header")) startShell(document);
+if (typeof document !== "undefined" && document.getElementById("site-footer")) startShell(document);

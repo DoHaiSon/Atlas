@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
 import { renderShell } from "../../src/shell.js";
+import { AUTHOR_URL, DISCLAIMER_URL } from "../../src/config.js";
 
 const INDEX_HTML = readFileSync("index.html", "utf8");
 const HOW_HTML = readFileSync("how.html", "utf8");
@@ -20,24 +21,25 @@ describe("Static page shell", () => {
     expect(doc.getElementById("site-header")).toBeNull();
     expect(doc.getElementById("site-footer")).toBeNull();
     expect(doc.getElementById("tabbar")).toBeNull();
+    expect(doc.querySelector("svg.sprite #i-menu")).toBeTruthy();
   });
 
-  it("renders header, footer pills, back-to-top, and tabbar on how.html and about.html", () => {
-    for (const raw of [HOW_HTML, ABOUT_HTML]) {
+  it("renders no header or tab bar and one lean footer on how.html and about.html", () => {
+    for (const [raw, page] of [[HOW_HTML, "how.html"], [ABOUT_HTML, "about.html"]]) {
       const out = renderShell(raw);
       const doc = new JSDOM(out).window.document;
-      expect(doc.getElementById("site-header")).toBeTruthy();
-      expect(doc.getElementById("site-footer")).toBeTruthy();
-      expect(doc.getElementById("tabbar")).toBeTruthy();
-      expect(doc.querySelectorAll("#site-footer .foot-link").length).toBe(3);
-      expect(doc.querySelector("#site-footer .foot-top")?.getAttribute("href")).toBe("#site-header");
+      expect(doc.getElementById("site-header")).toBeNull();
+      expect(doc.getElementById("tabbar")).toBeNull();
+      expect(doc.querySelector("nav.mainnav")).toBeNull();
+      const foot = doc.getElementById("site-footer");
+      expect(foot.querySelector('a.brand[href="./"]')).toBeTruthy();
+      const links = [...foot.querySelectorAll(".foot-link")].map((a) => a.getAttribute("href"));
+      expect(links).toEqual(["how.html", "about.html", DISCLAIMER_URL, AUTHOR_URL]);
+      expect(foot.querySelector(`a[href="${page}"]`).getAttribute("aria-current")).toBe("page");
+      expect(foot.textContent).toContain("© 2026 Do Hai Son".slice(2));
+      expect(foot.querySelector(".theme-btn")).toBeTruthy();
+      expect(foot.querySelector("select#lang")).toBeTruthy();
+      expect(foot.querySelector(".foot-top")).toBeNull();
     }
-  });
-
-  it("marks the active link on how.html and about.html", () => {
-    const howDoc = new JSDOM(renderShell(HOW_HTML)).window.document;
-    expect(howDoc.querySelector('#site-header .navlink.active')?.getAttribute("href")).toBe("how.html");
-    const aboutDoc = new JSDOM(renderShell(ABOUT_HTML)).window.document;
-    expect(aboutDoc.querySelector('#site-header .navlink.active')?.getAttribute("href")).toBe("about.html");
   });
 });

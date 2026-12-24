@@ -3,18 +3,19 @@
  *
  * On ``page === "atlas"`` (``/``) Vite writes only the full-bleed stage,
  * overlay root, and static themed staged loading screen with a ``<noscript>``
- * fallback so the world owns the entire viewport. Secondary links live in the
- * overlay Info menu.
+ * fallback so the world owns the entire viewport. The overlay adds the menu
+ * button and the thin footer line.
  *
- * On ``how.html`` and ``about.html`` Vite keeps the full static header,
- * navigation bar, content sections, footer pills, and phone tab bar.
+ * On ``how.html`` and ``about.html`` Vite writes the content sections and one
+ * lean footer: links back to Atlas and the other page, the disclaimer, the
+ * author, theme and language. There is no header or nav bar.
  */
 import {
-  ArrowUp, BookOpen, Check, ChevronDown, Code2, Compass, Copy, Copyright, Cpu,
+  BookOpen, Check, ChevronDown, Code2, Compass, Copy, Copyright, Cpu,
   Dices, ExternalLink, FileJson, FolderGit2, GitBranch, GitCompare, Github, Globe,
-  Info, KeyRound, Layers, List, Lock, Monitor, Moon, Move, Network, NotebookPen,
+  Info, KeyRound, Layers, List, Lock, Menu, Monitor, Moon, Move, Network, NotebookPen,
   RefreshCw, RotateCcw, Scale, Search, Share2, Shield, SlidersHorizontal, Sparkles,
-  Sun, Tag, Trash2, TriangleAlert, Undo2, Upload, X,
+  Sun, Tag, Trash2, TriangleAlert, Undo2, X,
 } from "lucide";
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL, REPO_URL } from "./config.js";
 import en from "./i18n/en.js";
@@ -23,12 +24,8 @@ import { aboutContentHtml, howContentHtml } from "./pages-content.js";
 
 export { AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
 
-/** The three pages: id, link, translation key of the label, icon. */
-export const PAGES = [
-  ["atlas", "./", "nav.atlas", "atlas"],
-  ["how", "how.html", "nav.how", "how"],
-  ["about", "about.html", "nav.about", "about"],
-];
+/** Page ids, from ``<html data-page>``. */
+export const PAGE_IDS = ["atlas", "how", "about"];
 
 /** Staged loading step identifiers rendered in the static Atlas loader. */
 export const LOADER_STAGES = [
@@ -39,19 +36,16 @@ export const LOADER_STAGES = [
 ];
 
 const ICONS = {
-  up: ArrowUp,
   how: BookOpen,
   chevron: ChevronDown,
   code: Code2,
   compass: Compass,
-  atlas: Compass,
   copyright: Copyright,
   cpu: Cpu,
   external: ExternalLink,
   git: GitBranch,
   github: Github,
   globe: Globe,
-  about: Info,
   info: Info,
   layers: Layers,
   lock: Lock,
@@ -79,18 +73,17 @@ export const SPRITE = {
   git: GitBranch,
   compare: GitCompare,
   globe: Globe,
-  info: Info,
   key: KeyRound,
   layers: Layers,
   list: List,
   lock: Lock,
+  menu: Menu,
   dark: Moon,
   move: Move,
   network: Network,
   journal: NotebookPen,
   refresh: RefreshCw,
   reset: RotateCcw,
-  scale: Scale,
   search: Search,
   share: Share2,
   sliders: SlidersHorizontal,
@@ -100,10 +93,8 @@ export const SPRITE = {
   tag: Tag,
   trash: Trash2,
   undo: Undo2,
-  upload: Upload,
   warn: TriangleAlert,
   close: X,
-  github: Github,
 };
 
 /**
@@ -132,10 +123,10 @@ export function escapeHtml(value) {
  *
  * Returns
  * -------
- * One of the page ids in ``PAGES``, defaulting to "atlas".
+ * One of the page ids in ``PAGE_IDS``, defaulting to "atlas".
  */
 export function pageName(value) {
-  return PAGES.some(([id]) => id === value) ? value : "atlas";
+  return PAGE_IDS.includes(value) ? value : "atlas";
 }
 
 /**
@@ -250,30 +241,6 @@ function attrs(pairs) {
 }
 
 /**
- * Render navigation links to the three pages.
- *
- * Parameters
- * ----------
- * page
- *     Current page identifier.
- * className
- *     CSS class for each link.
- * withIcon
- *     Whether to include each page icon.
- *
- * Returns
- * -------
- * Concatenated anchor markup.
- */
-function pageLinks(page, className, withIcon) {
-  return PAGES.map(([id, href, key, ic]) => {
-    const current = id === page;
-    return `<a href="${href}" class="${className}${current ? " active" : ""}"${current ? ' aria-current="page"' : ""}>`
-      + (withIcon ? icon(ic, 22) : "") + text("span", key) + "</a>";
-  }).join("");
-}
-
-/**
  * Render the static themed loading screen for ``/`` before scripts hydrate.
  *
  * Returns
@@ -313,31 +280,6 @@ export function loaderHtml() {
 }
 
 /**
- * Render the header bar with brand, navigation links, theme toggle, and language picker.
- *
- * Parameters
- * ----------
- * page
- *     Current page identifier.
- *
- * Returns
- * -------
- * Inner markup of ``#site-header``.
- */
-export function headerHtml(page) {
-  const options = LANGUAGES.filter(([code]) => isSupported(code))
-    .map(([code, name]) => `<option value="${code}" lang="${code}">${escapeHtml(name)}</option>`).join("");
-  return '<div class="bar glass">'
-    + `<a href="./" class="brand" aria-label="${escapeHtml(APP_NAME)}">${logo(28)}<span class="brand-name">${escapeHtml(APP_NAME)}</span></a>`
-    + `<nav class="mainnav" ${attrs({ "aria-label": "nav.label" })}>${pageLinks(page, "navlink", false)}</nav>`
-    + '<div class="bar-tools">'
-    // The icon shown follows <html data-theme> in CSS so it is right before any script runs.
-    + `<button type="button" class="icon-btn theme-btn" aria-label="Theme: System" title="Theme: System">${icon("system", 20, "i-system")}${icon("light", 20, "i-light")}${icon("dark", 20, "i-dark")}</button>`
-    + `<label class="langwrap">${icon("globe", 20)}<select id="lang" class="lang" ${attrs({ "aria-label": "lang.label", title: "lang.label" })}>${options}</select>${icon("chevron", 14, "chev")}</label>`
-    + "</div></div>";
-}
-
-/**
  * Render the main content region.
  *
  * Parameters
@@ -362,27 +304,7 @@ export function mainHtml(page) {
 }
 
 /**
- * Render the footer with brand mark, pill links, and back-to-top anchor.
- *
- * Returns
- * -------
- * Inner markup of ``#site-footer``.
- */
-export function footerHtml() {
-  const pill = (href, ic, label, rel) => `<a href="${href}" target="_blank" rel="${rel ? rel + " " : ""}noopener" class="foot-link">${icon(ic, 15)}${label}</a>`;
-  return '<div class="wrap foot-line">'
-    + `<a href="./" class="brand small">${logo(20)}<span>${escapeHtml(APP_NAME)}</span></a>`
-    + '<div class="foot-links">'
-    + pill(AUTHOR_URL, "copyright", `<span>2026 ${escapeHtml(AUTHOR_NAME)}</span>`, "author")
-    + pill(REPO_URL, "github", text("span", "footer.source"))
-    + pill(DISCLAIMER_URL, "scale", text("span", "footer.disclaimer"))
-    + "</div>"
-    + `<a href="#site-header" class="foot-top" ${attrs({ "aria-label": "footer.top", title: "footer.top" })}>${icon("up", 18)}</a>`
-    + "</div>";
-}
-
-/**
- * Render the bottom tab bar shown on phone viewports on static pages.
+ * Render the lean footer of the static pages.
  *
  * Parameters
  * ----------
@@ -391,10 +313,28 @@ export function footerHtml() {
  *
  * Returns
  * -------
- * The ``<nav>`` markup.
+ * Inner markup of ``#site-footer``: Atlas, the other page links, disclaimer,
+ * author, theme toggle, and language picker.
  */
-export function tabbarHtml(page) {
-  return `<nav id="tabbar" class="tabbar glass" ${attrs({ "aria-label": "nav.label" })}>${pageLinks(page, "tab", true)}</nav>`;
+export function footerHtml(page) {
+  const link = (href, ic, label, extra = "") => `<a href="${href}" class="foot-link"${extra}>${icon(ic, 15)}${label}</a>`;
+  const here = (id) => (id === page ? ' aria-current="page"' : "");
+  const external = (rel) => ` target="_blank" rel="${rel ? rel + " " : ""}noopener"`;
+  const options = LANGUAGES.filter(([code]) => isSupported(code))
+    .map(([code, name]) => `<option value="${code}" lang="${code}">${escapeHtml(name)}</option>`).join("");
+  return '<div class="wrap foot-line">'
+    + `<a href="./" class="brand small">${logo(20)}<span>${escapeHtml(APP_NAME)}</span></a>`
+    + '<nav class="foot-links">'
+    + link("how.html", "how", text("span", "footer.how"), here("how"))
+    + link("about.html", "info", text("span", "footer.about"), here("about"))
+    + link(DISCLAIMER_URL, "scale", text("span", "footer.disclaimer"), external(""))
+    + link(AUTHOR_URL, "copyright", `<span>2026 ${escapeHtml(AUTHOR_NAME)}</span>`, external("author"))
+    + "</nav>"
+    + '<div class="foot-tools">'
+    // The icon shown follows <html data-theme> in CSS so it is right before any script runs.
+    + `<button type="button" class="icon-btn theme-btn" aria-label="Theme: System" title="Theme: System">${icon("system", 18, "i-system")}${icon("light", 18, "i-light")}${icon("dark", 18, "i-dark")}</button>`
+    + `<label class="langwrap">${icon("globe", 18)}<select id="lang" class="lang" ${attrs({ "aria-label": "lang.label", title: "lang.label" })}>${options}</select>${icon("chevron", 14, "chev")}</label>`
+    + "</div></div>";
 }
 
 /**
@@ -403,7 +343,8 @@ export function tabbarHtml(page) {
  * Parameters
  * ----------
  * html
- *     Page HTML containing empty header, main, footer, and tabbar elements.
+ *     Page HTML containing an empty ``<main id="main">`` and, on the static
+ *     pages, an empty ``<footer id="site-footer">``.
  *
  * Returns
  * -------
@@ -411,18 +352,11 @@ export function tabbarHtml(page) {
  */
 export function renderShell(html) {
   const page = pageName((/<html[^>]*\sdata-page="([^"]*)"/.exec(html) || [])[1]);
+  const skip = (out) => out.replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
   if (page === "atlas") {
-    return html
-      .replace('<header id="site-header"></header>', "")
-      .replace('<main id="main"></main>', `<main id="main" class="atlas-main" tabindex="-1">${mainHtml(page)}</main>`)
-      .replace('<footer id="site-footer"></footer>', "")
-      .replace('<nav id="tabbar"></nav>', spriteHtml())
-      .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
+    return skip(html.replace('<main id="main"></main>', `<main id="main" class="atlas-main" tabindex="-1">${mainHtml(page)}</main>${spriteHtml()}`));
   }
-  return html
-    .replace('<header id="site-header"></header>', `<header id="site-header">${headerHtml(page)}</header>`)
+  return skip(html
     .replace('<main id="main"></main>', `<main id="main" tabindex="-1">${mainHtml(page)}</main>`)
-    .replace('<footer id="site-footer"></footer>', `<footer id="site-footer">${footerHtml()}</footer>`)
-    .replace('<nav id="tabbar"></nav>', tabbarHtml(page))
-    .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
+    .replace('<footer id="site-footer"></footer>', `<footer id="site-footer">${footerHtml(page)}</footer>`));
 }

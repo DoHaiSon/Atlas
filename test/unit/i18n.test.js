@@ -96,16 +96,15 @@ describe("translations", () => {
 
     await setLang("vi");
     expect(currentLang()).toBe("vi");
-    expect(t("nav.atlas")).toBe("Atlas");
-    expect(t("nav.how")).toBe("Cách hoạt động");
+    expect(t("footer.how")).toBe("Cách hoạt động");
     expect(t("theme.button", { mode: () => t("theme.dark") })).toBe("Giao diện: Tối");
     expect(t("no.such.key")).toBe("no.such.key");
 
     await setLang("xx");
     expect(currentLang()).toBe("en");
     for (const key of [
-      "nav.atlas", "nav.how", "nav.about", "theme.button",
-      "footer.source", "footer.disclaimer", "footer.top",
+      "footer.how", "footer.about", "theme.button",
+      "footer.disclaimer", "menu.open",
       "overview.title", "overview.heading", "overview.summary",
       "clusters.title", "clusters.coverage",
       "how.steps.title", "about.links.title",
@@ -117,9 +116,9 @@ describe("translations", () => {
   it("updates bound DOM elements in place on setLang without reloading", async () => {
     const dom = new JSDOM(
       '<!DOCTYPE html><html lang="en" dir="ltr"><body>'
-      + '<a id="nav-how" data-i18n="nav.how">How it works</a>'
+      + '<a id="nav-how" data-i18n="footer.how">How it works</a>'
       + '<button id="theme-btn" aria-label="Theme: System"></button>'
-      + '<a id="top" data-i18n-attr="aria-label=footer.top title=footer.top"></a>'
+      + '<a id="top" data-i18n-attr="aria-label=menu.open title=menu.open"></a>'
       + "</body></html>",
     );
     globalThis.document = dom.window.document;
@@ -138,13 +137,13 @@ describe("translations", () => {
     await setLang("vi");
     expect(document.documentElement.lang).toBe("vi");
     expect(document.documentElement.dir).toBe("ltr");
-    expect(document.getElementById("nav-how").textContent).toBe(vi["nav.how"]);
+    expect(document.getElementById("nav-how").textContent).toBe(vi["footer.how"]);
     expect(themeBtn.getAttribute("aria-label")).toBe("Giao diện: Tối");
-    expect(document.getElementById("top").getAttribute("title")).toBe(vi["footer.top"]);
+    expect(document.getElementById("top").getAttribute("title")).toBe(vi["menu.open"]);
 
     await setLang("en");
     expect(document.documentElement.lang).toBe("en");
-    expect(document.getElementById("nav-how").textContent).toBe(en["nav.how"]);
+    expect(document.getElementById("nav-how").textContent).toBe(en["footer.how"]);
     expect(themeBtn.getAttribute("aria-label")).toBe("Theme: Dark");
     expect(seen).toEqual(["vi", "en"]);
     unsubscribe();
