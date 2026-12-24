@@ -2,8 +2,18 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ZONING_STYLE } from "./style.js";
 import { disposeObject3D } from "../kit/renderer.js";
+import {
+  ISO_DIRECTION,
+  cityRadius,
+  fitIsoDistance,
+  signText,
+  startHereHeight,
+  zoneAtlasByArea,
+} from "./answer-look.js";
+import { createDistrictSign } from "./signs.js";
 
 let state = null;
+let pending = null;
 
 const TYPE_TO_ARCHETYPE = Object.freeze({
   "web-app": "plaza",
@@ -439,6 +449,25 @@ function createBatchCollector() {
 }
 
 /**
+ * True when a repo reads as dormant: from the answers when present, otherwise
+ * from archived status or a very low recency brightness.
+ *
+ * Parameters
+ * ----------
+ * node
+ *     Atlas node, optionally carrying a `look` from answer-look.js.
+ *
+ * Returns
+ * -------
+ * dormant
+ *     Boolean.
+ */
+function isNodeDormant(node) {
+  if (node?.look) return node.look.dormant;
+  return Boolean(node?.archived) || (node?.brightness ?? 1) < 0.12;
+}
+
+/**
  * Resolve a cluster's architectural district archetype from dormancy and repo kinds.
  *
  * Parameters
@@ -455,8 +484,7 @@ function createBatchCollector() {
  */
 function resolveDistrictArchetype(cluster, clusterNodes) {
   const allDormant =
-    clusterNodes.length > 0 &&
-    clusterNodes.every((n) => Boolean(n.archived) || (n.brightness ?? 1) < 0.12);
+    clusterNodes.length > 0 && clusterNodes.every((n) => isNodeDormant(n));
   if (cluster?.isDormant || allDormant) {
     return "museum";
   }
@@ -596,7 +624,7 @@ function computeCityLayout(atlas, bridgeMap, rng) {
 
     const sized = clusterNodes.map((node) => {
       const isBridge = bridgeMap.has(node.repoName);
-      const repoDormant = isDormant || Boolean(node.archived) || (node.brightness ?? 1) < 0.12;
+      const repoDormant = isDormant || isNodeDormant(node);
       const dims = computeBuildingDimensions(node, archetype, isBridge, repoDormant, rng);
       return {
         node,
@@ -606,6 +634,17 @@ function computeCityLayout(atlas, bridgeMap, rng) {
         ...dims,
       };
     });
+
+    // Start-here repos become the district's landmarks: tallest and nearest the centre.
+    const ordinaryMax = Math.max(
+      2,
+      ...sized.filter((s) => !s.node.look?.startHere).map((s) => s.height),
+    );
+    for (const s of sized) {
+      if (!s.node.look?.startHere) continue;
+      s.height = +startHereHeight(s.height, ordinaryMax).toFixed(3);
+      s.prominence += 1000;
+    }
 
     sized.sort((a, b) => b.prominence - a.prominence);
 
@@ -1744,6 +1783,73 @@ function addRoofDetails(collector, placement, rng) {
 }
 
 /**
+ * Add the answer marks to one building: a beacon flag on start-here
+ * landmarks, a rooftop crane on active repos, shutters on dormant ones and
+ * scaffolding on repos that need tidying. Looks come from answer-look.js.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Per-building batch collector.
+ * p
+ *     Building placement with node.look.
+ * glow
+ *     Array collecting unlit beacon geometry.
+ */
+function addAnswerMarks(col, p, glow) {
+  const look = p.node.look;
+  if (!look) return;
+  const { x, y, z, width: w, height: h, depth: d } = p;
+  const top = y + h + 0.06;
+  const S = ZONING_STYLE;
+
+  if (look.startHere) {
+    const fx = x - w * 0.3;
+    const fz = z - d * 0.3;
+    col.addCylinder(col.solid, 0.035, 0.035, 1.5, 5, fx, top + 0.75, fz, S.roofDarkColor);
+    col.addBox(col.accent, 0.03, 0.34, 0.56, fx, top + 1.3, fz + 0.28, S.landmarkFlag);
+    const beacon = new THREE.OctahedronGeometry(0.16, 0);
+    REUSABLE_MAT4.makeTranslation(fx, top + 1.62, fz);
+    glow.push(bakeColoredGeometry(beacon, S.landmarkBeacon, REUSABLE_MAT4));
+    beacon.dispose();
+  }
+
+  if (look.crane) {
+    const cx = x + w * 0.28;
+    const cz = z + d * 0.28;
+    const mast = 1.35;
+    const jib = Math.max(1.1, w * 1.05);
+    col.addBox(col.accent, 0.1, mast, 0.1, cx, top + mast * 0.5, cz, S.craneColor);
+    col.addBox(col.accent, jib, 0.08, 0.08, cx - jib * 0.32, top + mast, cz, S.craneColor);
+    col.addBox(col.solid, 0.22, 0.16, 0.16, cx + jib * 0.2, top + mast - 0.08, cz, S.roofDarkColor);
+    col.addBox(col.solid, 0.02, 0.5, 0.02, cx - jib * 0.7, top + mast - 0.25, cz, S.roofDarkColor);
+  }
+
+  if (look.shutters) {
+    const sh = Math.min(0.75, h * 0.3);
+    const sy = y + sh * 0.5 + 0.02;
+    col.addBox(col.solid, w * 0.7, sh, 0.05, x, sy, z + d * 0.5 + 0.03, S.shutterColor);
+    col.addBox(col.solid, 0.05, sh, d * 0.7, x + w * 0.5 + 0.03, sy, z, S.shutterColor);
+    for (let i = 1; i <= 3; i += 1) {
+      const ly = y + 0.02 + (sh * i) / 4;
+      col.addBox(col.solid, w * 0.7, 0.02, 0.06, x, ly, z + d * 0.5 + 0.035, S.shutterLine);
+      col.addBox(col.solid, 0.06, 0.02, d * 0.7, x + w * 0.5 + 0.035, ly, z, S.shutterLine);
+    }
+  }
+
+  if (look.scaffold) {
+    const sx = x + w * 0.5 + 0.2;
+    const sHeight = Math.max(1.2, h * 0.6);
+    for (const off of [-0.4, 0, 0.4]) {
+      col.addBox(col.solid, 0.04, sHeight, 0.04, sx, y + sHeight * 0.5, z + d * off, S.scaffoldColor);
+    }
+    for (let ly = 0.7; ly < sHeight; ly += 0.7) {
+      col.addBox(col.solid, 0.2, 0.03, d * 0.86, sx - 0.08, y + ly, z, S.scaffoldPlank);
+    }
+  }
+}
+
+/**
  * Construct merged per-building geometries via kit.builders.buildBuilding plus outlines.
  *
  * Parameters
@@ -1766,6 +1872,7 @@ function buildCityBuildings(placements, kit, rng) {
   const globalWinActive = [];
   const globalWinDormant = [];
   const globalEdges = [];
+  const globalGlow = [];
 
   const nodeRecords = new Map();
   const pickables = [];
@@ -1794,7 +1901,7 @@ function buildCityBuildings(placements, kit, rng) {
         col.addGeo(
           p.isDormant ? col.windowsDormant : col.windowsActive,
           child.geometry,
-          matColor,
+          p.node.look?.lit && !p.isDormant ? ZONING_STYLE.landmarkWindow : matColor,
           child.matrixWorld,
         );
       } else {
@@ -1808,6 +1915,7 @@ function buildCityBuildings(placements, kit, rng) {
     disposeObject3D(rawGroup);
 
     addRoofDetails(col, p, rng);
+    addAnswerMarks(col, p, globalGlow);
 
     if (p.node.isUncertain && !p.isDormant) {
       col.addBox(
@@ -1923,8 +2031,19 @@ function buildCityBuildings(placements, kit, rng) {
     buildingGroup.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
   }
 
+  const mergedGlow = mergeWithoutDispose(globalGlow);
+  for (const geo of globalGlow) geo.dispose();
+  const glowGroup = new THREE.Group();
+  glowGroup.name = "zoning-landmark-beacons";
+  if (mergedGlow) {
+    glowGroup.add(
+      new THREE.Mesh(mergedGlow, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+    );
+  }
+
   return {
     buildingGroup,
+    glowGroup,
     nodeRecords,
     pickables,
     perRepoSlices,
@@ -2765,6 +2884,7 @@ function applySearchBatches(query) {
  *     Search string matched against repoName, description, language, typeLabel, and terms.
  */
 export function setSearchFilter(query) {
+  flushPending();
   if (!state) return;
   const q = typeof query === "string" ? query.trim().toLowerCase() : "";
   applySearchBatches(q);
@@ -2780,6 +2900,7 @@ export function setSearchFilter(query) {
  *     Ordered array of repository names to link.
  */
 export function highlightFollowPath(repoNames = []) {
+  flushPending();
   if (!state) return;
   const { followGroup } = state;
   while (followGroup.children.length > 0) {
@@ -2827,6 +2948,7 @@ export function highlightFollowPath(repoNames = []) {
  *     Target repository name.
  */
 export function focusRepo(repoName) {
+  flushPending();
   if (!state) return;
   const record = state.nodes.get(repoName);
   if (!record) return;
@@ -2865,6 +2987,91 @@ export function focusRepo(repoName) {
 }
 
 /**
+ * Move the camera so one area's district fills the view.
+ *
+ * Parameters
+ * ----------
+ * areaId
+ *     Area.id from the answers.
+ */
+export function focusArea(areaId) {
+  flushPending();
+  if (!state) return;
+  const district = state.layout.districts.find((d) => d.cluster?.areaId === areaId);
+  if (!district) return;
+  const renderer = state.kit.renderer;
+  const radius = Math.hypot(district.padWidth, district.padDepth) * 0.5 + 1;
+  const dist = Math.max(14, fitIsoDistance(radius, renderer.camera.aspect, renderer.camera.fov));
+  const target = new THREE.Vector3(district.x, district.elevation + 1.5, district.z);
+  const cameraPos = new THREE.Vector3(
+    target.x + ISO_DIRECTION.x * dist,
+    target.y + ISO_DIRECTION.y * dist,
+    target.z + ISO_DIRECTION.z * dist,
+  );
+  // The camera stays on the area afterwards instead of following the planner.
+  state.userOrbiting = true;
+  if (renderer.reducedMotion || !renderer.controls) {
+    renderer.camera.position.copy(cameraPos);
+    if (renderer.controls) {
+      renderer.controls.target.copy(target);
+      renderer.controls.update();
+    }
+    state.focusGoal = null;
+  } else {
+    state.focusGoal = { target, camera: cameraPos };
+  }
+  renderer.needsRender = true;
+}
+
+/**
+ * Outline one building. With moveCamera false (reduced motion, guided tour)
+ * only the outline changes.
+ *
+ * Parameters
+ * ----------
+ * repoName
+ *     Repository name, or null to clear.
+ * options
+ *     { moveCamera } (default true).
+ */
+export function highlightRepo(repoName, { moveCamera = true } = {}) {
+  flushPending();
+  if (!state) return;
+  const group = state.highlightGroup;
+  while (group.children.length > 0) {
+    const child = group.children[0];
+    group.remove(child);
+    disposeObject3D(child);
+  }
+  const rec = repoName ? state.nodes.get(repoName) : null;
+  if (rec) {
+    const w = rec.width + 0.24;
+    const h = rec.height + 0.24;
+    const d = rec.depth + 0.24;
+    const shell = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({
+        color: ZONING_STYLE.highlightColor,
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0.85,
+      }),
+    );
+    shell.position.set(rec.position.x, rec.position.y + h * 0.5 - 0.06, rec.position.z);
+    group.add(shell);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(w, d) * 0.75, Math.max(w, d) * 0.75 + 0.18, 32),
+      new THREE.MeshBasicMaterial({ color: ZONING_STYLE.highlightColor, side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(rec.position.x, rec.position.y + 0.05, rec.position.z);
+    group.add(ring);
+    if (moveCamera) focusRepo(repoName);
+  }
+  state.kit.renderer.needsRender = true;
+}
+
+/**
  * Update renderer quality tier for the zoning world.
  *
  * Parameters
@@ -2873,8 +3080,8 @@ export function focusRepo(repoName) {
  *     Quality tier string ("low", "medium", or "high").
  */
 export function updateQuality(tier) {
-  if (!state) return;
-  state.kit.renderer.setQualityTier(tier);
+  const kit = state?.kit ?? pending?.kit;
+  kit?.renderer.setQualityTier(tier);
 }
 
 /**
@@ -2886,6 +3093,7 @@ export function updateQuality(tier) {
  *     Object with drawCalls, triangles, geometries, textures, tier, world, repoCount, and clusterCount.
  */
 export function getStats() {
+  flushPending();
   if (!state) {
     return {
       drawCalls: 0,
@@ -2910,7 +3118,11 @@ export function getStats() {
  * Remove zoning event listeners, cached geometries, controller, and scene objects.
  */
 export function dispose() {
+  pending = null;
   if (!state) return;
+  if (state.kit.renderer.controls && state.prevMaxDistance !== null) {
+    state.kit.renderer.controls.maxDistance = state.prevMaxDistance;
+  }
   const canvas = state.kit.renderer.renderer?.domElement;
   if (canvas) {
     canvas.removeEventListener("pointerdown", state.onPointerDown);
@@ -2950,15 +3162,66 @@ export function dispose() {
  */
 export function init(atlas, seed, kit) {
   dispose();
+  // The host hands over the answers right after init; build once, with them,
+  // at the end of this task. Any other call builds straight away.
+  const job = { atlas, seed, kit, answers: null };
+  pending = job;
+  queueMicrotask(() => {
+    if (pending === job) flushPending();
+  });
+}
 
+/**
+ * Build a waiting mount now, if one is queued.
+ */
+function flushPending() {
+  if (!pending) return;
+  const job = pending;
+  pending = null;
+  mount(job.atlas, job.seed, job.kit, job.answers);
+}
+
+/**
+ * Take the five answers: districts become areas with plain-name signs and
+ * buildings show start-here, activity and tidy marks. Rebuilds the city when
+ * it is already up.
+ *
+ * Parameters
+ * ----------
+ * answers
+ *     buildAnswers() result.
+ */
+export function setAnswers(answers) {
+  if (pending) {
+    pending.answers = answers ?? null;
+    return;
+  }
+  if (!state || state.answers === answers) return;
+  const { atlas, seed, kit } = state.source;
+  mount(atlas, seed, kit, answers ?? null);
+}
+
+/**
+ * Build the city.
+ *
+ * Parameters
+ * ----------
+ * sourceAtlas
+ *     AtlasData from the host.
+ * seed
+ *     Layout seed.
+ * kit
+ *     Shared WorldKit.
+ * answers
+ *     buildAnswers() result, or null.
+ */
+function mount(sourceAtlas, seed, kit, answers) {
+  dispose();
+
+  const atlas = zoneAtlasByArea(sourceAtlas, answers) ?? sourceAtlas;
   const renderer = kit.renderer;
   renderer.clearScene();
   renderer.scene.background = new THREE.Color(ZONING_STYLE.background);
-  renderer.scene.fog = new THREE.Fog(
-    ZONING_STYLE.fogColor,
-    ZONING_STYLE.fogNear,
-    ZONING_STYLE.fogFar,
-  );
   renderer.setBloomOptions(ZONING_STYLE.bloom);
 
   const rng = createRng(parseSeedInt(seed));
@@ -2976,8 +3239,21 @@ export function init(atlas, seed, kit) {
 
   const camDist = clamp(terrainHalf * 1.15, 24, 42);
   const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
-  renderer.camera.position.set(camDist, camDist * 0.92, camDist);
+  // Fit every district on screen, also on narrow phones.
+  const viewDist = fitIsoDistance(cityRadius(layout.districts), renderer.camera.aspect, renderer.camera.fov);
+  renderer.camera.position.set(
+    ISO_DIRECTION.x * viewDist,
+    1.0 + ISO_DIRECTION.y * viewDist,
+    ISO_DIRECTION.z * viewDist,
+  );
+  renderer.scene.fog = new THREE.Fog(
+    ZONING_STYLE.fogColor,
+    Math.max(ZONING_STYLE.fogNear, viewDist + 8),
+    Math.max(ZONING_STYLE.fogFar, viewDist + 95),
+  );
+  const prevMaxDistance = renderer.controls ? renderer.controls.maxDistance : null;
   if (renderer.controls) {
+    renderer.controls.maxDistance = Math.max(prevMaxDistance ?? 85, viewDist * 1.25);
     renderer.controls.target.set(0, 1.0, 0);
     renderer.controls.update();
   }
@@ -3066,12 +3342,19 @@ export function init(atlas, seed, kit) {
   }
   renderer.scene.add(infraGroup);
 
-  const { buildingGroup, nodeRecords, pickables, perRepoSlices } = buildCityBuildings(
+  const { buildingGroup, glowGroup, nodeRecords, pickables, perRepoSlices } = buildCityBuildings(
     layout.nodePlacements,
     kit,
     rng,
   );
   renderer.scene.add(buildingGroup);
+  renderer.scene.add(glowGroup);
+  // The host's panels read the original nodes (their cluster ids), not the area copies.
+  const sourceNodes = new Map((sourceAtlas?.nodes ?? []).map((n) => [n.repoName, n]));
+  for (const rec of perRepoSlices) {
+    rec.look = rec.node.look ?? null;
+    rec.node = sourceNodes.get(rec.node.repoName) ?? rec.node;
+  }
 
   const searchGroup = new THREE.Group();
   searchGroup.name = "zoning-search-overlay";
@@ -3082,21 +3365,15 @@ export function init(atlas, seed, kit) {
   renderer.scene.add(trees);
 
   for (const d of layout.districts) {
-    const repoLabel = d.repoCount === 1 ? "1 repo" : `${d.repoCount} repos`;
-    const subtitle = `${d.theme.label} · ${repoLabel}`;
-    const label = kit.builders.createLabelSprite(d.cluster.label, subtitle, {
+    const { title, subtitle } = signText(d.cluster, d.repoCount);
+    const sign = createDistrictSign(title, subtitle, {
       bg: d.isDormant ? ZONING_STYLE.labelDormantBg : ZONING_STYLE.labelBg,
       border: d.isDormant ? ZONING_STYLE.labelDormantBorder : ZONING_STYLE.labelBorder,
-      titleColor: d.isDormant ? ZONING_STYLE.labelDormantTitle : ZONING_STYLE.labelTitle,
-      subtitleColor: d.isDormant
-        ? ZONING_STYLE.labelDormantSubtitle
-        : ZONING_STYLE.labelSubtitle,
-      scale: d.isDormant ? 0.92 : 1.0,
-      depthTest: false,
+      title: d.isDormant ? ZONING_STYLE.labelDormantTitle : ZONING_STYLE.labelTitle,
+      subtitle: d.isDormant ? ZONING_STYLE.labelDormantSubtitle : ZONING_STYLE.labelSubtitle,
     });
-    label.position.set(d.x, d.elevation + Math.max(4.0, d.maxBuildingHeight + 1.85), d.z);
-    label.renderOrder = 8;
-    renderer.scene.add(label);
+    sign.position.set(d.x, d.elevation + d.maxBuildingHeight + 2.4, d.z);
+    renderer.scene.add(sign);
   }
 
   const vehicles = buildAmbientVehicles(network, rng);
@@ -3111,6 +3388,10 @@ export function init(atlas, seed, kit) {
   const followGroup = new THREE.Group();
   followGroup.name = "zoning-follow-path";
   renderer.scene.add(followGroup);
+
+  const highlightGroup = new THREE.Group();
+  highlightGroup.name = "zoning-highlight";
+  renderer.scene.add(highlightGroup);
 
   let spawnX = 0;
   let spawnZ = 0;
@@ -3265,6 +3546,10 @@ export function init(atlas, seed, kit) {
   }
 
   state = {
+    source: { atlas: sourceAtlas, seed, kit },
+    answers,
+    prevMaxDistance,
+    highlightGroup,
     kit,
     controller,
     character,
@@ -3367,6 +3652,9 @@ export function init(atlas, seed, kit) {
 export default {
   init,
   dispose,
+  setAnswers,
+  focusArea,
+  highlightRepo,
   focusRepo,
   setSearchFilter,
   highlightFollowPath,
