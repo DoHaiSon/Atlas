@@ -1,14 +1,14 @@
 /**
  * Full-bleed world overlay controller for ``/``.
  *
- * Renders and wires the top-left identity chip and 1-line world question,
- * top-right action controls and Info dropdown, bottom-center fading hint,
+ * Renders and wires the round menu button and its action sheet, the thin
+ * footer line, the first-visit hint,
  * touch virtual joystick, 3-tab Load profile drawer, 5-verb inspector drawer
  * (Read with ProfileStats, Follow, Compare, Regroup, Journal), Journal and
  * Missions drawer, 2-profile Compare modal, search filter, and keyboard-first
  * List view.
  */
-import { APP_NAME, DISCLAIMER_URL, REPO_URL } from "../config.js";
+import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL } from "../config.js";
 import { LANGUAGES, bind, currentLang, isSupported, onLangChange, t } from "../i18n/index.js";
 import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader.js";
 import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
@@ -16,6 +16,8 @@ import { WORLD_IDS, QUALITY_TIERS } from "../worlds/contract.js";
 import { areaNameOf } from "../worlds/kit/answer-hints.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const HINT_SEEN_KEY = "atlas.hint.seen";
+const HINT_MS = 7000;
 const SAMPLE_PROFILES = ["DoHaiSon", "karpathy", "simonw", "BurntSushi"];
 export const EXPORT_CMD = [
   "curl -fsSL https://dohaison.github.io/Atlas/swarm.graphql -o swarm.graphql",
@@ -82,44 +84,6 @@ function spriteIcon(name, size = 18, extraClass = "") {
   const use = document.createElementNS(SVG_NS, "use");
   use.setAttribute("href", `#i-${name}`);
   svg.appendChild(use);
-  return svg;
-}
-
-/**
- * Build the compact Atlas logo SVG mark matching ``public/favicon.svg``.
- *
- * Parameters
- * ----------
- * size
- *     Width and height in CSS pixels.
- *
- * Returns
- * -------
- * Inline logo ``<svg>`` element.
- */
-function buildLogoSvg(size = 26) {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "logo");
-  svg.setAttribute("viewBox", "0 0 32 32");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-
-  const mk = (tag, attrs) => {
-    const n = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    return n;
-  };
-  svg.append(
-    mk("rect", { class: "logo-plate", width: "32", height: "32", rx: "8" }),
-    mk("rect", { class: "logo-rim", x: ".5", y: ".5", width: "31", height: "31", rx: "7.5" }),
-    mk("path", { class: "logo-ink", d: "M9 22.5L16 8.5L23 22.5" }),
-    mk("path", { class: "logo-accent-stroke", d: "M11.8 17.5h8.4" }),
-    mk("circle", { class: "logo-accent", cx: "16", cy: "8.5", r: "2.8" }),
-    mk("circle", { class: "logo-ink-fill", cx: "9", cy: "22.5", r: "2.3" }),
-    mk("circle", { class: "logo-accent", cx: "23", cy: "22.5", r: "2.3" }),
-  );
   return svg;
 }
 
@@ -345,49 +309,100 @@ export function OverlayController(root, callbacks = {}) {
   );
 
   // ---------- Persistent HUD elements ----------
-  const topBar = el("div", "hud-top");
-  const topLeft = el("div", "hud-brand-stack glass");
-  const brandLink = el("a", "hud-brand");
-  brandLink.href = "./";
-  brandLink.setAttribute("aria-label", APP_NAME);
-  brandLink.append(buildLogoSvg(26), el("span", "brand-name", APP_NAME));
+  // The world fills the screen. One round button opens a compact sheet with every
+  // action, and one thin footer line names the profile and world.
+  const menuBtn = el("button", "hud-menu-btn glass");
+  menuBtn.type = "button";
+  menuBtn.setAttribute("aria-haspopup", "dialog");
+  menuBtn.setAttribute("aria-expanded", "false");
+  menuBtn.setAttribute("aria-controls", "hud-menu");
+  menuBtn.setAttribute("aria-keyshortcuts", "M");
+  bind(menuBtn, "menu.open", {}, "aria-label");
+  bind(menuBtn, "menu.open", {}, "title");
+  menuBtn.appendChild(spriteIcon("menu", 20));
 
-  const identityBtn = el("button", "hud-chip");
-  identityBtn.type = "button";
-  const identityText = el("span");
-  identityBtn.appendChild(identityText);
-  identityBtn.addEventListener("click", (e) => openLoadDrawer(defaultLoadTab, e.currentTarget));
+  const menu = el("div", "hud-menu glass");
+  menu.id = "hud-menu";
+  menu.setAttribute("role", "dialog");
+  bind(menu, "menu.open", {}, "aria-label");
+  menu.hidden = true;
 
-  const questionEl = el("p", "hud-question");
-  const topLeftMeta = el("div", "hud-meta");
-  topLeftMeta.append(identityBtn, questionEl);
-  topLeft.append(brandLink, topLeftMeta);
-
-  // Top-right action bar
-  const topRight = el("div", "hud-actions glass");
-  topRight.setAttribute("role", "toolbar");
-  bind(topRight, "drawer.verbs_label", {}, "aria-label");
-
-  const makeActionBtn = (iconName, labelKey, onClick, className = "hud-btn") => {
-    const btn = el("button", className);
+  /**
+   * Make one sheet row button that closes the sheet before acting.
+   *
+   * Parameters
+   * ----------
+   * iconName
+   *     Sprite icon name.
+   * labelKey
+   *     Translation key for the label.
+   * onClick
+   *     Click handler, given the menu button as the focus trigger.
+   * className
+   *     Extra CSS class names.
+   *
+   * Returns
+   * -------
+   * The button element.
+   */
+  const menuItem = (iconName, labelKey, onClick, className = "") => {
+    const btn = el("button", `menu-item${className ? " " + className : ""}`);
     btn.type = "button";
     btn.appendChild(spriteIcon(iconName, 17));
-    const span = el("span", "hud-btn-label");
+    const span = el("span", "menu-item-label");
     bind(span, labelKey);
     btn.appendChild(span);
-    bind(btn, labelKey, {}, "title");
-    bind(btn, labelKey, {}, "aria-label");
-    btn.addEventListener("click", onClick);
+    btn.addEventListener("click", () => {
+      closeMenu(false);
+      onClick(menuBtn);
+    });
     return btn;
   };
 
-  const loadBtn = makeActionBtn("upload", "action.load", (e) => openLoadDrawer(defaultLoadTab, e.currentTarget), "hud-btn primary");
-  const newWorldBtn = makeActionBtn("dices", "action.new_world", () => callbacks.onNewWorld?.());
-  const readingBtn = makeActionBtn("book", "action.reading", (e) => callbacks.onToggleReading?.(e.currentTarget));
+  /**
+   * Make a labelled group of sheet rows.
+   *
+   * Parameters
+   * ----------
+   * titleKey
+   *     Translation key for the group heading.
+   * children
+   *     Elements inside the group.
+   *
+   * Returns
+   * -------
+   * The group element.
+   */
+  const menuGroup = (titleKey, children) => {
+    const group = el("div", "menu-group");
+    group.setAttribute("role", "group");
+    const title = el("p", "menu-group-title");
+    bind(title, titleKey);
+    bind(group, titleKey, {}, "aria-label");
+    group.append(title, ...children);
+    return group;
+  };
 
-  const worldWrap = el("label", "hud-select-wrap");
-  worldWrap.appendChild(spriteIcon("compass", 16));
-  const worldSelect = el("select", "hud-select");
+  const selectRow = (iconName, select) => {
+    const wrap = el("label", "menu-select");
+    wrap.append(spriteIcon(iconName, 16), select, spriteIcon("chevron", 13, "chev"));
+    return wrap;
+  };
+
+  const readingItem = menuItem("book", "action.reading", (trigger) => callbacks.onToggleReading?.(trigger), "primary");
+
+  const loadTabs = [
+    ["public", "load.tab.public", "globe"],
+    ["token", "load.tab.token", "key"],
+    ["file", "load.tab.file", "file"],
+  ].filter(([id]) => !(onTokenPage && id === "public"));
+  const loadItems = loadTabs.map(([id, key, ic]) => menuItem(ic, key, (trigger) => openLoadDrawer(id, trigger)));
+  loadItems.push(
+    menuItem("compare", "action.compare_profiles", (trigger) => openCompareModal(trigger)),
+    menuItem("reset", "menu.reset_profile", () => callbacks.onResetProfile?.()),
+  );
+
+  const worldSelect = el("select", "menu-select-input");
   worldSelect.id = "hud-world-select";
   bind(worldSelect, "world.label", {}, "aria-label");
   for (const wid of WORLD_IDS) {
@@ -397,27 +412,27 @@ export function OverlayController(root, callbacks = {}) {
     worldSelect.appendChild(opt);
   }
   worldSelect.addEventListener("change", () => callbacks.onSwitchWorld?.(worldSelect.value));
-  worldWrap.append(worldSelect, spriteIcon("chevron", 13, "chev"));
+  const newWorldItem = menuItem("dices", "action.new_world", () => callbacks.onNewWorld?.());
 
-  const listBtn = makeActionBtn("list", "action.list_view", (e) => togglePanel("list", e.currentTarget));
-  const journalBtn = makeActionBtn("journal", "action.journal", (e) => togglePanel("journal", e.currentTarget));
-  const shareBtn = makeActionBtn("share", "action.share", async () => {
+  const listItem = menuItem("list", "action.list_view", (trigger) => togglePanel("list", trigger));
+  const journalItem = menuItem("journal", "action.journal", (trigger) => togglePanel("journal", trigger));
+  const shareItem = el("button", "menu-item");
+  shareItem.type = "button";
+  const shareLabel = el("span", "menu-item-label");
+  bind(shareLabel, "action.share");
+  shareItem.append(spriteIcon("share", 17), shareLabel);
+  shareItem.addEventListener("click", async () => {
     const shareUrl = callbacks.onShare?.() || globalThis.location?.href || "";
     try {
       await globalThis.navigator?.clipboard?.writeText(shareUrl);
     } catch {
       // Clipboard may be unavailable in headless or restricted contexts
     }
-    const labelSpan = shareBtn.querySelector(".hud-btn-label");
-    if (labelSpan) bind(labelSpan, "action.copied");
-    setTimeout(() => {
-      if (labelSpan) bind(labelSpan, "action.share");
-    }, 1800);
+    bind(shareLabel, "action.copied");
+    setTimeout(() => bind(shareLabel, "action.share"), 1800);
   });
 
-  const qualityWrap = el("label", "hud-select-wrap hud-quality-wrap");
-  qualityWrap.appendChild(spriteIcon("sliders", 16));
-  const qualitySelect = el("select", "hud-select");
+  const qualitySelect = el("select", "menu-select-input");
   qualitySelect.id = "hud-quality-select";
   bind(qualitySelect, "quality.label", {}, "aria-label");
   for (const tier of QUALITY_TIERS) {
@@ -427,20 +442,19 @@ export function OverlayController(root, callbacks = {}) {
     qualitySelect.appendChild(opt);
   }
   qualitySelect.addEventListener("change", () => callbacks.onQualityChange?.(qualitySelect.value));
-  qualityWrap.append(qualitySelect, spriteIcon("chevron", 13, "chev"));
 
-  const themeBtn = el("button", "icon-btn theme-btn hud-icon-btn");
+  const themeBtn = el("button", "menu-item theme-btn");
   themeBtn.type = "button";
+  const themeLabel = el("span", "menu-item-label");
   themeBtn.append(
-    spriteIcon("system", 18, "i-system"),
-    spriteIcon("light", 18, "i-light"),
-    spriteIcon("dark", 18, "i-dark"),
+    spriteIcon("system", 17, "i-system"),
+    spriteIcon("light", 17, "i-light"),
+    spriteIcon("dark", 17, "i-dark"),
+    themeLabel,
   );
   themeBtn.addEventListener("click", () => callbacks.onCycleTheme?.());
 
-  const langWrap = el("label", "hud-select-wrap hud-lang-wrap");
-  langWrap.appendChild(spriteIcon("globe", 16));
-  const langSelect = el("select", "hud-select");
+  const langSelect = el("select", "menu-select-input");
   langSelect.id = "lang";
   bind(langSelect, "lang.label", {}, "aria-label");
   bind(langSelect, "lang.label", {}, "title");
@@ -452,90 +466,71 @@ export function OverlayController(root, callbacks = {}) {
   }
   langSelect.value = currentLang();
   langSelect.addEventListener("change", () => callbacks.onLangChange?.(langSelect.value));
-  langWrap.append(langSelect, spriteIcon("chevron", 13, "chev"));
 
-  // Info dropdown
-  const infoWrap = el("div", "hud-info-wrap");
-  const infoBtn = el("button", "icon-btn hud-icon-btn");
-  infoBtn.type = "button";
-  infoBtn.setAttribute("aria-haspopup", "menu");
-  infoBtn.setAttribute("aria-expanded", "false");
-  bind(infoBtn, "action.info", {}, "aria-label");
-  bind(infoBtn, "action.info", {}, "title");
-  infoBtn.appendChild(spriteIcon("info", 18));
+  menu.append(
+    readingItem,
+    menuGroup("action.load", loadItems),
+    menuGroup("world.label", [selectRow("compass", worldSelect), newWorldItem]),
+    menuGroup("menu.view", [listItem, journalItem, shareItem]),
+    menuGroup("menu.settings", [selectRow("sliders", qualitySelect), themeBtn, selectRow("globe", langSelect)]),
+  );
 
-  const infoMenu = el("div", "info-menu glass");
-  infoMenu.setAttribute("role", "menu");
-  infoMenu.hidden = true;
+  menuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (menu.hidden) openMenu();
+    else closeMenu();
+  });
 
-  const addMenuLink = (href, iconName, key, external = false) => {
-    const a = el("a", "info-menu-item");
+  /**
+   * Open the action sheet and move focus to its first row.
+   */
+  function openMenu() {
+    menu.hidden = false;
+    menuBtn.setAttribute("aria-expanded", "true");
+    hideHint();
+    readingItem.focus?.();
+  }
+
+  /**
+   * Close the action sheet.
+   *
+   * Parameters
+   * ----------
+   * restoreFocus
+   *     Whether to move focus back to the menu button.
+   */
+  function closeMenu(restoreFocus = true) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    menuBtn.setAttribute("aria-expanded", "false");
+    if (restoreFocus) menuBtn.focus?.();
+  }
+
+  // Footer: one thin line with the app, the loaded profile and world, and a few links.
+  const footer = el("footer", "world-foot glass");
+  const footApp = el("span", "foot-app", APP_NAME);
+  const footWhere = el("span", "foot-where");
+  const footLink = (href, key, className = "", external = false) => {
+    const a = el("a", `foot-a${className ? " " + className : ""}`);
     a.href = href;
-    a.setAttribute("role", "menuitem");
     if (external) {
       a.target = "_blank";
       a.rel = "noopener";
     }
-    a.appendChild(spriteIcon(iconName, 16));
-    const sp = el("span");
-    bind(sp, key);
-    a.appendChild(sp);
-    if (external) a.appendChild(spriteIcon("external", 14, "info-menu-ext"));
-    a.addEventListener("click", () => closeInfoMenu());
-    infoMenu.appendChild(a);
+    if (key) bind(a, key);
+    return a;
   };
-
-  const addMenuAction = (iconName, key, fn) => {
-    const btn = el("button", "info-menu-item");
-    btn.type = "button";
-    btn.setAttribute("role", "menuitem");
-    btn.appendChild(spriteIcon(iconName, 16));
-    const sp = el("span");
-    bind(sp, key);
-    btn.appendChild(sp);
-    btn.addEventListener("click", (e) => {
-      closeInfoMenu();
-      fn(e);
-    });
-    infoMenu.appendChild(btn);
-  };
-
-  addMenuLink("how.html", "book", "info.how");
-  addMenuLink("about.html", "info", "info.about");
-  addMenuLink(REPO_URL, "github", "info.source", true);
-  addMenuLink(DISCLAIMER_URL, "scale", "info.disclaimer", true);
-  addMenuAction("compare", "action.compare_profiles", (e) => openCompareModal(e.currentTarget));
-  addMenuAction("reset", "info.reset_profile", () => callbacks.onResetProfile?.());
-
-  infoBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const opening = infoMenu.hidden;
-    infoMenu.hidden = !opening;
-    infoBtn.setAttribute("aria-expanded", String(opening));
-  });
-
-  function closeInfoMenu() {
-    infoMenu.hidden = true;
-    infoBtn.setAttribute("aria-expanded", "false");
-  }
-
-  infoWrap.append(infoBtn, infoMenu);
-
-  topRight.append(
-    loadBtn,
-    readingBtn,
-    newWorldBtn,
-    worldWrap,
-    listBtn,
-    journalBtn,
-    shareBtn,
-    qualityWrap,
-    themeBtn,
-    langWrap,
-    infoWrap,
+  const footAuthor = footLink(AUTHOR_URL, "", "foot-author", true);
+  footAuthor.rel = "author noopener";
+  footAuthor.textContent = `© 2026 ${AUTHOR_NAME}`;
+  footer.append(
+    footApp,
+    footWhere,
+    footLink("how.html", "footer.how", "foot-page"),
+    footLink("about.html", "footer.about", "foot-page"),
+    footLink(DISCLAIMER_URL, "footer.disclaimer", "foot-page", true),
+    footAuthor,
   );
-
-  topBar.append(topLeft, topRight);
 
   // Bottom-center fading hint
   const hintEl = el("div", "hud-hint glass");
@@ -599,47 +594,72 @@ export function OverlayController(root, callbacks = {}) {
   backdrop.addEventListener("click", () => closePanel());
 
   const drawerHost = el("div", "panel-host");
-  root.replaceChildren(topBar, hintEl, joystick, backdrop, drawerHost);
+  root.replaceChildren(menuBtn, menu, footer, hintEl, joystick, backdrop, drawerHost);
 
-  // ---------- Global dismissal & click-outside ----------
+  // The hint shows on the first visit only, then fades on its own.
+  const storage = (() => {
+    try {
+      return globalThis.localStorage || null;
+    } catch {
+      return null;
+    }
+  })();
+  let hintTimer = null;
+  if (storage?.getItem(HINT_SEEN_KEY)) {
+    state.hintHidden = true;
+    hintEl.classList.add("is-hidden");
+    hintEl.hidden = true;
+  } else {
+    try {
+      storage?.setItem(HINT_SEEN_KEY, "1");
+    } catch {
+      // Storage may be full or blocked
+    }
+    hintTimer = setTimeout(() => hideHint(), HINT_MS);
+  }
+
+  // ---------- Global dismissal & keyboard ----------
   const onDocClick = (e) => {
-    if (!infoWrap.contains(e.target)) closeInfoMenu();
+    if (!menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(false);
   };
   const onKeyDown = (e) => {
     if (e.key === "Escape") {
-      if (!infoMenu.hidden) {
-        closeInfoMenu();
-        infoBtn.focus();
-      } else if (state.activePanel) {
-        closePanel();
-      }
+      if (!menu.hidden) closeMenu();
+      else if (state.activePanel) closePanel();
+      return;
+    }
+    const target = e.target;
+    const typing = target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || "");
+    if ((e.key === "m" || e.key === "M") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (menu.hidden) openMenu();
+      else closeMenu();
     }
   };
   document.addEventListener("click", onDocClick);
   document.addEventListener("keydown", onKeyDown);
 
   /**
-   * Update the top-left identity chip, world question, and select values.
+   * Update the footer line, sheet select values, and theme label.
    */
   function updateHud() {
-    bind(identityText, "chip.summary", {
+    bind(footWhere, "footer.where", {
       profile: state.profile || "DoHaiSon",
       world: () => t(`world.${state.world}`),
-      seed: state.seed,
     });
-    bind(questionEl, `world.${state.world}.q`);
     worldSelect.value = state.world;
     qualitySelect.value = state.quality;
     langSelect.value = currentLang();
     themeBtn.dataset.mode = state.theme;
-    bind(themeBtn, "theme.button", { mode: () => t(`theme.${state.theme}`) }, "aria-label");
-    bind(themeBtn, "theme.button", { mode: () => t(`theme.${state.theme}`) }, "title");
+    bind(themeLabel, "theme.button", { mode: () => t(`theme.${state.theme}`) });
   }
 
   /**
-   * Fade away the bottom contextual hint after the first interaction.
+   * Fade away the hint after the first interaction or a few seconds.
    */
   function hideHint() {
+    if (hintTimer) clearTimeout(hintTimer);
+    hintTimer = null;
     if (state.hintHidden) return;
     state.hintHidden = true;
     hintEl.classList.add("is-hidden");
@@ -1908,6 +1928,7 @@ export function OverlayController(root, callbacks = {}) {
   function destroy() {
     document.removeEventListener("click", onDocClick);
     document.removeEventListener("keydown", onKeyDown);
+    if (hintTimer) clearTimeout(hintTimer);
     if (unsubLang) unsubLang();
   }
 
