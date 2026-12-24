@@ -1,16 +1,22 @@
 {
-  "measuredAt": "2026-12-24T15:00:40.921Z",
+  "measuredAt": "2026-12-24T15:57:09.601Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 265,
-      "drawCalls": 82,
-      "triangles": 26230,
-      "geometries": 50,
-      "textures": 17,
-      "tier": "medium",
+      "loadMs": 279,
+      "drawCalls": 83,
+      "triangles": 41096,
+      "geometries": 51,
+      "textures": 19,
       "repoCount": 26,
-      "clusterCount": 3
+      "clusterCount": 3,
+      "land": {
+        "chunks": 112,
+        "near": 16,
+        "trees": 1964,
+        "houses": 17,
+        "pending": 0
+      }
     }
   ]
 }
