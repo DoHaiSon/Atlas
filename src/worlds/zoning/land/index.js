@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { CHUNK_SIZE, WATER_LEVEL, chunksAround, createLandField, diffChunks } from "./field.js";
 import { CHUNK_VERTEX_BUDGET, buildChunk } from "./chunk.js";
+import { MAX_GROW_DISTRICTS, cityClearings } from "./grow.js";
+import { LAND_STYLE } from "./palette.js";
 
 /** Chunks nearer than this get full detail. */
 export const NEAR_RADIUS = 70;
@@ -68,7 +70,7 @@ function buildSky() {
 /**
  * Ground material: flat low-poly colours, water rippling where y is the water level.
  */
-function buildMaterial(timeUniform) {
+function buildMaterial(timeUniform, growUniforms) {
   // Lambert: matte like the city ground, and cheaper per pixel over a whole screen of land.
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -80,17 +82,36 @@ function buildMaterial(timeUniform) {
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLandTime = timeUniform;
+    Object.assign(shader.uniforms, growUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uLandTime;
+        uniform float uLandGrow;
+        uniform float uDistrictGrow[${MAX_GROW_DISTRICTS}];
+        attribute vec3 aLandGrow;
         varying float vLandWater;
-        varying vec2 vLandXZ;`,
+        varying float vLandWild;
+        varying vec2 vLandXZ;
+        float landHidden;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        // Growth with the city (grow.js): 1 appears, 2 is cleared, 3 is farmland.
+        landHidden = 0.0;
+        vLandWild = 0.0;
+        int landMode = int(aLandGrow.x * 3.0 + 0.5);
+        if (landMode == 1) {
+          landHidden = uLandGrow < aLandGrow.z ? 1.0 : 0.0;
+        } else if (landMode == 2) {
+          int landRef = int(aLandGrow.y * 255.0 + 0.5);
+          float landShare = landRef > 0 ? uDistrictGrow[landRef - 1] : uLandGrow;
+          landHidden = landShare >= aLandGrow.z ? 1.0 : 0.0;
+        } else if (landMode == 3) {
+          vLandWild = 1.0 - smoothstep(aLandGrow.z - 0.06, aLandGrow.z, uLandGrow);
+        }
         vLandWater = 0.0;
         vLandXZ = transformed.xz;
         if (abs(transformed.y - (${WATER_LEVEL.toFixed(2)})) < 0.002) {
@@ -98,25 +119,33 @@ function buildMaterial(timeUniform) {
           transformed.y += 0.07 * sin(transformed.x * 0.35 + uLandTime * 1.3)
             + 0.05 * sin(transformed.z * 0.42 - uLandTime * 1.1);
         }`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        if (landHidden > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uLandTime;
+        uniform vec3 uLandWildColor;
         varying float vLandWater;
+        varying float vLandWild;
         varying vec2 vLandXZ;`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, uLandWildColor, vLandWild);
         if (vLandWater > 0.5) {
           float glint = sin(vLandXZ.x * 0.9 + uLandTime * 1.7) * sin(vLandXZ.y * 0.8 - uLandTime * 1.3);
           diffuseColor.rgb *= 0.97 + 0.1 * smoothstep(0.55, 1.0, glint);
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v1";
+  mat.customProgramCacheKey = () => "zoning-land-v2";
   return mat;
 }
 
@@ -126,14 +155,17 @@ function buildMaterial(timeUniform) {
  * Parameters
  * ----------
  * options
- *     { seed, cityHalf }: profile seed and half side of the city slab.
+ *     { seed, cityHalf, districts, routes }: profile seed, half side of the city slab,
+ *     the city districts and the roads between them; the wild wood there is
+ *     cleared as the city grows.
  *
  * Returns
  * -------
  * land
- *     { group, field, mesh, update(center, camera, fog, dt), groundAt(x, z), fill(center, radius), stats(), dispose() }.
+ *     { group, field, mesh, update(center, camera, fog, dt), groundAt(x, z), fill(center, radius),
+ *       applyInfra(infra, { snap }), growth(), stats(), dispose() }.
  */
-export function createEndlessLand({ seed, cityHalf }) {
+export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] }) {
   const field = createLandField({ seed, cityHalf });
   const group = new THREE.Group();
   group.name = "zoning-land";
@@ -142,7 +174,16 @@ export function createEndlessLand({ seed, cityHalf }) {
   const farSlots = chunksAround(CHUNK_SIZE * 0.5, CHUNK_SIZE * 0.5, MAX_LOAD_RADIUS + CHUNK_SIZE, 0).length + 6;
   const maxVerts = nearSlots * CHUNK_VERTEX_BUDGET[0] + farSlots * CHUNK_VERTEX_BUDGET[1];
   const time = { value: 0 };
-  const material = buildMaterial(time);
+  // Growth of the city and of each district, eased toward the year shown; 1 is today.
+  const districtSpots = districts.map((d) => ({ id: d.id }));
+  const clearings = cityClearings(districts, routes);
+  const growUniforms = {
+    uLandGrow: { value: 1 },
+    uDistrictGrow: { value: new Array(MAX_GROW_DISTRICTS).fill(1) },
+    uLandWildColor: { value: new THREE.Color(LAND_STYLE.meadow) },
+  };
+  const growTarget = { city: 1, districts: new Array(MAX_GROW_DISTRICTS).fill(1) };
+  const material = buildMaterial(time, growUniforms);
   const mesh = new THREE.BatchedMesh(nearSlots + farSlots, maxVerts, 0, material);
   mesh.name = "zoning-land-chunks";
   // City shadows fall on the slab; the land needs none.
@@ -165,10 +206,11 @@ export function createEndlessLand({ seed, cityHalf }) {
   const place = (c) => {
     const pool = free[c.lod];
     if (pool.length === 0 && made[c.lod] >= caps[c.lod]) return false;
-    const built = buildChunk(field, c.cx, c.cz, c.lod);
+    const built = buildChunk(field, c.cx, c.cz, c.lod, clearings);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(built.position, 3));
     g.setAttribute("color", new THREE.BufferAttribute(built.color, 3, true));
+    g.setAttribute("aLandGrow", new THREE.BufferAttribute(built.grow, 3, true));
     g.computeBoundingBox();
     g.computeBoundingSphere();
     let geometryId;
@@ -264,8 +306,39 @@ export function createEndlessLand({ seed, cityHalf }) {
       if (background?.isColor) sky.material.uniforms.top.value.copy(background);
       sky.position.copy(camera.position);
       time.value += dt;
+      const ease = (a, b) => (dt > 0 ? (Math.abs(b - a) < 0.002 ? b : a + (b - a) * (1 - Math.exp(-dt * 3.2))) : b);
+      growUniforms.uLandGrow.value = ease(growUniforms.uLandGrow.value, growTarget.city);
+      const shares = growUniforms.uDistrictGrow.value;
+      for (let i = 0; i < shares.length; i += 1) shares[i] = ease(shares[i], growTarget.districts[i]);
       pending = stream(center.x, center.z, range.load, 5);
     },
+
+    /**
+     * Follow the year: farms, villages and the cleared edge grow with the city.
+     *
+     * Parameters
+     * ----------
+     * infra
+     *     infraForYear() result.
+     * options
+     *     { snap }: jump straight there.
+     */
+    applyInfra(infra, { snap = false } = {}) {
+      if (!infra) return;
+      growTarget.city = infra.growth ?? 1;
+      districtSpots.forEach((d, i) => {
+        if (i >= MAX_GROW_DISTRICTS) return;
+        const info = infra.districts?.get(d.id);
+        growTarget.districts[i] = info ? (info.exists ? info.share : 0) : 1;
+      });
+      if (snap) {
+        growUniforms.uLandGrow.value = growTarget.city;
+        growUniforms.uDistrictGrow.value.splice(0, MAX_GROW_DISTRICTS, ...growTarget.districts);
+      }
+    },
+
+    /** Eased growth of the land, 0 (wild) to 1 (today). */
+    growth: () => growUniforms.uLandGrow.value,
 
     /** Height where a walker stands. */
     groundAt(x, z) {
