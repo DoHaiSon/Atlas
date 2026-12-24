@@ -1,0 +1,18 @@
+/* Legend: what each sign in the city means */
+.legend-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  font-size: 0.9rem;
+}
+.legend-glyph {
+  flex: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.legend-glyph.is-dim { stroke: var(--muted); }

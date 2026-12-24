@@ -14,6 +14,8 @@ import { compareProfiles } from "./semantic/compare.js";
 import { loadProfileInput } from "./semantic/input-loader.js";
 import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
+import { areaBlocks, areaLookup, createMapDock, reposFromPickables } from "./ui/minimap.js";
+import { SearchBox, searchList } from "./ui/search.js";
 import { OverlayController } from "./ui/overlay.js";
 import { ReadingPanel } from "./ui/reading-panel.js";
 import { clampYear, createTimelineControl } from "./ui/timeline.js";
@@ -193,6 +195,7 @@ export async function startAtlasApp(doc) {
   let lastWrittenHash = "";
   let interaction = null;
   let lastPointer = null;
+  let mapDock = null;
 
   const appState = {
     profile: DEFAULT_PROFILE,
@@ -268,6 +271,7 @@ export async function startAtlasApp(doc) {
       ...activity,
     });
     if (reading.isOpen()) reading.setAnswers(currentAnswers());
+    mapDock?.map.setSelected(appState.selectedRepo);
   }
 
   let answersCache = { atlas: null, answers: null };
@@ -431,6 +435,7 @@ export async function startAtlasApp(doc) {
     appState.world = safeId;
     interaction?.refresh();
     syncTimeline();
+    refreshMap();
     return true;
   }
 
@@ -466,6 +471,7 @@ export async function startAtlasApp(doc) {
     timelineControl.enable(true);
     activeWorldMod.setYear(year);
     interaction?.refresh();
+    refreshMap();
   }
 
   /**
@@ -752,6 +758,7 @@ export async function startAtlasApp(doc) {
       appState.year = year === years[years.length - 1] ? null : year;
       activeWorldMod?.setYear?.(year);
       interaction?.refresh();
+      refreshMap();
       syncHash();
     },
   });
@@ -773,6 +780,70 @@ export async function startAtlasApp(doc) {
       closeItem();
     },
   });
+
+  // Corner map and search: find a repo or area and fly there.
+  let searchCache = { atlas: null, items: [] };
+  mapDock = createMapDock(overlayEl, {
+    phone: globalThis.matchMedia?.("(max-width: 640px)") ?? false,
+    storage: (() => {
+      try {
+        return globalThis.localStorage || null;
+      } catch {
+        return null;
+      }
+    })(),
+    getView: () => {
+      const r = kit?.renderer;
+      if (!r?.camera || !r.controls) return null;
+      return { camera: r.camera.position, target: r.controls.target, fov: r.camera.fov, aspect: r.camera.aspect };
+    },
+    onPickRepo: (id) => openView({ repo: id }),
+    onFlyTo: (point) => flyToGround(point),
+    SearchBox,
+    searchOptions: {
+      getItems: () => {
+        if (searchCache.atlas !== appState.atlas) {
+          const answers = currentAnswers();
+          const names = new Map((answers?.areas ?? []).map((a) => [a.id, a.name]));
+          const areaOf = areaLookup(answers?.areas);
+          searchCache = { atlas: appState.atlas, items: searchList(appState.atlas, answers?.areas, (r) => names.get(areaOf(r))) };
+        }
+        return searchCache.items;
+      },
+      onPick: (item) => openView(item.kind === "area" ? { area: item.id } : { repo: item.id }),
+    },
+  });
+
+  /** Redraw the map from the repos standing in the year shown. */
+  function refreshMap() {
+    if (!mapDock || typeof activeWorldMod?.pickables !== "function") return;
+    let repos = [];
+    try {
+      repos = reposFromPickables(activeWorldMod.pickables());
+    } catch {
+      repos = [];
+    }
+    const areas = currentAnswers()?.areas ?? [];
+    mapDock.map.setData(repos, areaBlocks(repos, areas, areaLookup(areas)));
+  }
+
+  /**
+   * Fly the camera over a ground point picked on the map, keeping its distance.
+   *
+   * Parameters
+   * ----------
+   * point
+   *     { x, z } world ground point.
+   */
+  function flyToGround(point) {
+    const r = kit?.renderer;
+    if (!r?.controls || !r.camera || !interaction || !point) return;
+    // Tell the world the view is now free, as when the visitor drags.
+    r.controls.dispatchEvent?.({ type: "start" });
+    const dist = r.camera.position.distanceTo(r.controls.target);
+    interaction.flyTo({ x: point.x, y: r.controls.target.y, z: point.z }, dist);
+    r.controls.dispatchEvent?.({ type: "end" });
+  }
 
   stageEl.addEventListener("pointermove", (e) => {
     lastPointer = { x: e.clientX, y: e.clientY };
