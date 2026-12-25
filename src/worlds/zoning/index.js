@@ -67,10 +67,14 @@ import {
   variantFor,
 } from "./buildings/index.js";
 
+import { addServices, addZoneLot, districtGround, attachDistrictPanel, createViewTint, planServices, rushAt, rushCount, viewEntries, viewLegend, VIEW_IDS } from "./city/index.js";
+
 let state = null;
 let pending = null;
 // Year picked on the timeline; null shows the latest year.
 let requestedYear = null;
+// Info view picked in the legend (city/); "none" keeps the city's own colours.
+let requestedView = "none";
 // When the shown year last changed: labels fade while the timeline plays (scale hook).
 let yearMovedAt = -Infinity;
 
@@ -1054,7 +1058,8 @@ function populateDistrictGeometry(districts, batch, rng) {
       x,
       tops.inlay - 0.009,
       z,
-      theme.inlay,
+      // City hook: the pad leans toward its main zone's colour (city/).
+      districtGround(d, theme.inlay),
     );
 
     if (archetype === "museum") {
@@ -1345,6 +1350,8 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
     });
     p.peakY = shape.peakY;
     p.floorStep = shape.floorStep;
+    // City hook: a soft lot in the repo's zone colour (city/); big cities tint the pads only.
+    if (!tier.lod) addZoneLot(col, p);
 
     addAnswerMarks(col, p, globalGlow);
     col.setSlot(p.growSlot ?? 0, p.y);
@@ -1750,6 +1757,8 @@ function buildAmbientVehicles(network, rng) {
           : 1,
   );
   const perRoute = Math.max(1, Math.min(MAX_CARS, Math.floor(40 / Math.max(1, routes.length))));
+  // City hook: more cars at dawn and dusk, few at night (city/).
+  let rush = 1;
   const agents = [];
   for (const [routeIndex, route] of routes.entries()) {
     for (let i = 0; i < perRoute; i += 1) {
@@ -1771,7 +1780,7 @@ function buildAmbientVehicles(network, rng) {
   const group = new THREE.Group();
   group.name = "zoning-vehicles";
   if (agents.length === 0) {
-    return { group, update: () => {}, setCounts: () => {} };
+    return { group, update: () => {}, setCounts: () => {}, setRush: () => {} };
   }
 
   const bodyGeo = new THREE.BoxGeometry(0.56, 0.28, 1.05);
@@ -1821,7 +1830,7 @@ function buildAmbientVehicles(network, rng) {
       // Turn first, then tilt along the road (yaw before pitch).
       CAR_EULER.set(pitch, yaw, 0);
       REUSABLE_QUAT.setFromEuler(CAR_EULER);
-      REUSABLE_SCALE.setScalar(a.rank < (counts[a.routeIndex] ?? 0) ? 1 : 0);
+      REUSABLE_SCALE.setScalar(a.rank < rushCount(counts[a.routeIndex], rush, perRoute) ? 1 : 0);
 
       REUSABLE_POS.set(px, baseY + 0.24, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
@@ -1864,7 +1873,11 @@ function buildAmbientVehicles(network, rng) {
     syncInstances();
   };
 
-  return { group, update, setCounts };
+  const setRush = (k) => {
+    rush = Number.isFinite(k) ? k : 1;
+  };
+
+  return { group, update, setCounts, setRush };
 }
 
 /**
@@ -2356,6 +2369,7 @@ export function getStats() {
     life: state.life?.stats() ?? null,
     roads: state.roadStats ?? null,
     ambient: state.ambient?.stats() ?? null,
+    city: { view: state.view, services: (state.services ?? []).map((it) => it.kind) },
   };
 }
 
@@ -2395,6 +2409,7 @@ export function dispose() {
   state.land?.dispose(release);
   state.infra?.dispose();
   state.growth?.dispose(release);
+  state.viewTint?.dispose();
   state.stopThemeWatch?.();
   state.kit.renderer.setRenderCallback(null);
   state.kit.renderer.clearScene();
@@ -2582,6 +2597,11 @@ function mount(sourceAtlas, seed, kit, answers) {
 
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
+  // City hook: parks, schools, water towers and depots where the data earns them (city/).
+  const services = planServices(layout.districts, (x, z) => serviceBlocked(layout, network, x, z));
+  addServices(infraCollector, services);
+  const keepClearBefore = layout.keepClear;
+  layout.keepClear = (x, z) => Boolean(keepClearBefore?.(x, z)) || services.some((it) => Math.hypot(it.x - x, it.z - z) < 2.3);
   populateRoadsGeometry(network.roadSegments, infraCollector);
   populateBridges(network.bridgeSpans, infraCollector, ZONING_STYLE);
 
@@ -2651,6 +2671,13 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(glowGroup);
   followGrowth(buildingGroup);
   followGrowth(glowGroup);
+  // City hook: info views recolour buildings through one texture (city/). The shader
+  // change is added only once a view is picked, so the normal city costs nothing more.
+  const viewTint = createViewTint(slotCount);
+  const viewMats = [];
+  buildingGroup.traverse((o) => {
+    if (o.isMesh && o.material?.isMeshStandardMaterial && !o.userData.growLit) viewMats.push(o.material);
+  });
   // Buildings hook: window glass catches the sky colours.
   const skyGlass = applySkyGlass(buildingGroup);
   // The host's panels read the original nodes (their cluster ids), not the area copies.
@@ -2699,6 +2726,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     ];
     sign.position.copy(anchors[0]);
     if (sign.center) sign.center.set(0.5, -0.15);
+    // City hook: tap a district sign for its numbers (city/).
+    const subEl = attachDistrictPanel(sign.element, d.buildings.map((b) => b.node), atlas?.nodes ?? []);
     renderer.scene.add(sign);
     signFit.push({
       x: d.x,
@@ -2712,7 +2741,7 @@ function mount(sourceAtlas, seed, kit, answers) {
       shownCount: d.repoCount,
       // The second line counts the repos standing in the year shown.
       relabel: (count) => {
-        const line = sign.element?.lastElementChild;
+        const line = subEl;
         const text = signText(d.cluster, count).subtitle;
         if (line) line.textContent = text;
         sign.userData.subtitle = text;
@@ -2855,6 +2884,11 @@ function mount(sourceAtlas, seed, kit, answers) {
     history,
     reducedMotion: () => Boolean(renderer.reducedMotion),
     followGrowth,
+    viewTint,
+    viewMats,
+    services,
+    view: "none",
+    languageColor: kit.builders.getLanguageColor,
     focusGoal: null,
     onPointerDown,
     onControlsStart,
@@ -2973,6 +3007,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     // Each area name takes the first spot that is on screen and covers no
     // district's buildings; with none, it hides rather than cover them.
     placeLabels();
+    vehicles.setRush(rushAt(life.phase()));
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
@@ -2996,9 +3031,74 @@ function mount(sourceAtlas, seed, kit, answers) {
       }
     }
   });
+  applyView(requestedView);
   // Compile the new glass and figure shaders while the loader still shows.
   renderer.renderer?.compileAsync?.(renderer.scene, renderer.camera)?.catch?.(() => {});
   renderer.start();
+}
+
+/**
+ * Whether a service may stand at (x, z): clear of roads, bridges, districts and the outskirts.
+ */
+function serviceBlocked(layout, network, x, z) {
+  for (const d of layout.districts) {
+    if (Math.abs(x - d.x) < d.padWidth * 0.5 + 1.6 && Math.abs(z - d.z) < d.padDepth * 0.5 + 1.6) return true;
+  }
+  for (const seg of [...network.roadSegments, ...network.bridgeSpans]) {
+    const rx = x - seg.startX;
+    const rz = z - seg.startZ;
+    const proj = rx * seg.dirX + rz * seg.dirZ;
+    if (proj < -1.6 || proj > seg.length + 1.6) continue;
+    if (Math.abs(rx * seg.nx + rz * seg.nz) < (seg.width ?? seg.deckWidth ?? 2) * 0.5 + 1.9) return true;
+  }
+  return Boolean(layout.keepClear?.(x, z));
+}
+
+function applyView(view) {
+  if (!state?.viewTint) return;
+  state.view = view;
+  if (view !== "none") for (const m of state.viewMats) state.viewTint.patch(m);
+  if (view === "none") state.viewTint.clear();
+  else state.viewTint.paint(viewEntries(view, state.layout.nodePlacements, state.languageColor));
+  state.kit.renderer.needsRender = true;
+}
+
+/**
+ * Recolour buildings by one kind of data, like a city builder's info views.
+ *
+ * Parameters
+ * ----------
+ * view
+ *     "none", "zones", "activity", "stars", "issues", "age" or "language".
+ */
+export function setView(view) {
+  requestedView = VIEW_IDS.includes(view) ? view : "none";
+  flushPending();
+  applyView(requestedView);
+}
+
+/**
+ * Legend rows for an info view of the city shown.
+ *
+ * Parameters
+ * ----------
+ * view
+ *     View id.
+ *
+ * Returns
+ * -------
+ * rows
+ *     Array of { color, key } or { color, text }.
+ */
+export function viewLegendRows(view) {
+  flushPending();
+  if (!state) return [];
+  return viewLegend(view, state.layout.nodePlacements.map((p) => p.node), state.languageColor);
+}
+
+/** Info view shown now. */
+export function currentView() {
+  return requestedView;
 }
 
 /**
@@ -3087,4 +3187,7 @@ export default {
   setSearchFilter,
   highlightFollowPath,
   getStats,
+  setView,
+  viewLegendRows,
+  currentView,
 };

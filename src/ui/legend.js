@@ -25,7 +25,101 @@ export const LEGEND_ITEMS = Object.freeze([
   { key: "legend.shop", paths: ["M4 10h16v4H4z", "M6 14v7h12v-7", "M4 10l2-5h12l2 5"] },
   { key: "legend.flag", paths: ["M6 21V4", "M6 4h11l-2 3 2 3H6", "M3 21h8"] },
   { key: "legend.billboard", paths: ["M3 4h18v10H3z", "M8 14v7M16 14v7", "M7 8h10"] },
+  { key: "legend.zones", paths: ["M3 14l9-4 9 4-9 4z", "M9 13V7h6v6"] },
+  { key: "legend.services", paths: ["M5 21v-9h6v9", "M14 21V9", "M11 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0", "M3 21h18"] },
 ]);
+
+/** Info views offered above the legend, in order. */
+export const VIEW_CHOICES = Object.freeze(["none", "zones", "activity", "stars", "issues", "age", "language"]);
+
+// Info view picked last; the legend opens on it again.
+let shownView = "none";
+
+/**
+ * Ask the city to show an info view and get its legend rows back.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     Document the city listens on.
+ * view
+ *     View id.
+ *
+ * Returns
+ * -------
+ * rows
+ *     Array of { color, key } or { color, text }.
+ */
+export function requestView(doc, view) {
+  shownView = VIEW_CHOICES.includes(view) ? view : "none";
+  const detail = { view: shownView, rows: [] };
+  doc.dispatchEvent(new doc.defaultView.CustomEvent("atlas:view", { detail }));
+  return detail.rows ?? [];
+}
+
+/**
+ * Chips that pick an info view, and the colour key under them.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     Document.
+ *
+ * Returns
+ * -------
+ * box
+ *     Element.
+ */
+function renderViews(doc) {
+  const box = doc.createElement("div");
+  box.className = "view-box";
+  const label = doc.createElement("div");
+  label.className = "view-label";
+  bind(label, "view.label");
+  const chips = doc.createElement("div");
+  chips.className = "view-chips";
+  chips.setAttribute("role", "radiogroup");
+  const key = doc.createElement("ul");
+  key.className = "view-key";
+  const note = doc.createElement("p");
+  note.className = "view-note";
+  bind(note, "view.note");
+  const showKey = (rows) => {
+    key.replaceChildren();
+    for (const row of rows) {
+      const li = doc.createElement("li");
+      const sw = doc.createElement("span");
+      sw.className = "view-swatch";
+      sw.style.background = row.color;
+      const text = doc.createElement("span");
+      if (row.key) bind(text, row.key);
+      else text.textContent = row.text ?? "";
+      li.append(sw, text);
+      key.appendChild(li);
+    }
+    key.hidden = rows.length === 0;
+    note.hidden = !["activity", "age"].includes(shownView);
+  };
+  const buttons = VIEW_CHOICES.map((view) => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = "view-chip";
+    b.dataset.view = view;
+    b.setAttribute("role", "radio");
+    bind(b, `view.${view}`);
+    b.addEventListener("click", () => {
+      const rows = requestView(doc, view);
+      for (const other of buttons) other.setAttribute("aria-checked", String(other === b));
+      showKey(rows);
+    });
+    return b;
+  });
+  for (const b of buttons) b.setAttribute("aria-checked", String(b.dataset.view === shownView));
+  chips.append(...buttons);
+  box.append(label, chips, key, note);
+  showKey(shownView === "none" ? [] : requestView(doc, shownView));
+  return box;
+}
 
 /**
  * Small line drawing for one sign.
@@ -72,6 +166,7 @@ function glyph(doc, item) {
  */
 export function renderLegend(body) {
   const doc = body.ownerDocument;
+  body.appendChild(renderViews(doc));
   const list = doc.createElement("ul");
   list.className = "legend-list";
   for (const item of LEGEND_ITEMS) {
