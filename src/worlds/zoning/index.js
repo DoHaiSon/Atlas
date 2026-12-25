@@ -19,6 +19,10 @@ import { createCityLife } from "./life/index.js";
 import { createAmbient } from "./ambient/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
+import { districtLinks } from "./roads/links.js";
+import { bridgeDeckY, planRoutes } from "./roads/route.js";
+import { populateBridges } from "./roads/bridge.js";
+import { createRoadTips } from "./roads/tips.js";
 
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
 const MAX_OPEN_DISTANCE = 170;
@@ -107,6 +111,7 @@ const REUSABLE_POS = new THREE.Vector3();
 const REUSABLE_QUAT = new THREE.Quaternion();
 const REUSABLE_SCALE = new THREE.Vector3();
 const REUSABLE_EULER = new THREE.Euler();
+const CAR_EULER = new THREE.Euler(0, 0, 0, "YXZ");
 const REUSABLE_COLOR = new THREE.Color();
 
 /**
@@ -895,336 +900,53 @@ function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
 }
 
 /**
- * Compute an affinity score matrix between district pairs using similarity and dependencies.
+ * District links from the relation edges and bridge repos of this city.
  *
  * Parameters
  * ----------
- * atlas
- *     AtlasData object containing optional similarityMatrix and dependencyEdges.
- * districts
- *     District array from computeCityLayout.
- *
- * Returns
- * -------
- * affinity
- *     Map keyed by "a:b" (a < b) storing normalized similarity weight in [0, 1].
- */
-function computeClusterAffinity(atlas, districts) {
-  const affinity = new Map();
-  const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
-  const sim = atlas?.similarityMatrix;
-  const nodeClusterByIndex = new Map();
-  const nodeClusterByName = new Map();
-  nodes.forEach((n, idx) => {
-    nodeClusterByIndex.set(idx, n.clusterId);
-    nodeClusterByName.set(n.repoName, n.clusterId);
-  });
-
-  const sums = new Map();
-  const counts = new Map();
-
-  if (Array.isArray(sim) && sim.length === nodes.length) {
-    for (let i = 0; i < nodes.length; i += 1) {
-      const ca = nodeClusterByIndex.get(i);
-      const row = sim[i];
-      if (!Array.isArray(row)) continue;
-      for (let j = i + 1; j < nodes.length; j += 1) {
-        const cb = nodeClusterByIndex.get(j);
-        if (ca === cb) continue;
-        const key = ca < cb ? `${ca}:${cb}` : `${cb}:${ca}`;
-        const val = Math.max(0, Number(row[j] ?? 0));
-        sums.set(key, (sums.get(key) ?? 0) + val);
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    }
-  }
-
-  const depBoost = new Map();
-  for (const edge of atlas?.dependencyEdges ?? []) {
-    const ca = nodeClusterByName.get(edge.source ?? edge.from);
-    const cb = nodeClusterByName.get(edge.target ?? edge.to);
-    if (ca === undefined || cb === undefined || ca === cb) continue;
-    const key = ca < cb ? `${ca}:${cb}` : `${cb}:${ca}`;
-    depBoost.set(key, (depBoost.get(key) ?? 0) + 1);
-  }
-
-  for (let i = 0; i < districts.length; i += 1) {
-    for (let j = i + 1; j < districts.length; j += 1) {
-      const a = districts[i];
-      const b = districts[j];
-      const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
-      const avgSim = (counts.get(key) ?? 0) > 0 ? sums.get(key) / counts.get(key) : 0;
-      const deps = Math.min(0.35, (depBoost.get(key) ?? 0) * 0.05);
-      const dist = Math.hypot(b.x - a.x, b.z - a.z);
-      const prox = 1 / (1 + dist * 0.06);
-      affinity.set(key, avgSim * 0.72 + deps + prox * 0.28);
-    }
-  }
-  return affinity;
-}
-
-/**
- * Project a direction vector onto the outer boundary edge of a rectangular district pad.
- *
- * Parameters
- * ----------
- * district
- *     District layout record with center and pad dimensions.
- * targetX
- *     World X coordinate being faced.
- * targetZ
- *     World Z coordinate being faced.
- * inset
- *     Optional distance inward from the exact outer edge (negative extends outward).
- *
- * Returns
- * -------
- * anchor
- *     Object containing boundary x, z coordinates and outward unit normal nx, nz.
- */
-function projectToPadEdge(district, targetX, targetZ, inset = 0) {
-  const dx = targetX - district.x;
-  const dz = targetZ - district.z;
-  const hx = Math.max(0.5, district.padWidth * 0.5 - inset);
-  const hz = Math.max(0.5, district.padDepth * 0.5 - inset);
-  if (Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4) {
-    return { x: district.x + hx, z: district.z, nx: 1, nz: 0 };
-  }
-  const tx = Math.abs(dx) > 1e-4 ? hx / Math.abs(dx) : Infinity;
-  const tz = Math.abs(dz) > 1e-4 ? hz / Math.abs(dz) : Infinity;
-  const t = Math.min(tx, tz);
-  const nx = tx < tz ? Math.sign(dx) : 0;
-  const nz = tx < tz ? 0 : Math.sign(dz);
-  return {
-    x: district.x + dx * t,
-    z: district.z + dz * t,
-    nx,
-    nz,
-  };
-}
-
-/**
- * Test whether a line segment crosses through the interior of any given district pad.
- *
- * Parameters
- * ----------
- * ax
- *     Segment start X.
- * az
- *     Segment start Z.
- * bx
- *     Segment end X.
- * bz
- *     Segment end Z.
- * districts
- *     District list to check against.
- * ignoreIds
- *     Set of endpoint district IDs excluded from intersection blocking.
- *
- * Returns
- * -------
- * blocked
- *     True when the segment passes inside an intermediate district rectangle.
- */
-function segmentCrossesDistrict(ax, az, bx, bz, districts, ignoreIds) {
-  const steps = 12;
-  for (let s = 1; s < steps; s += 1) {
-    const t = s / steps;
-    const px = ax + (bx - ax) * t;
-    const pz = az + (bz - az) * t;
-    for (const d of districts) {
-      if (ignoreIds.has(d.id)) continue;
-      if (
-        Math.abs(px - d.x) < d.padWidth * 0.5 + 0.6 &&
-        Math.abs(pz - d.z) < d.padDepth * 0.5 + 0.6
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * Build the connected paved road graph and arched bridge span definitions between districts.
- *
- * Parameters
- * ----------
- * atlas
- *     AtlasData containing bridgeRepos and similarity data.
  * layout
- *     Computed layout containing districts and districtById.
+ *     Layout with nodePlacements (node.repoName, districtId).
+ * relations
+ *     buildRelations() result, or null.
+ * bridgeRepos
+ *     Bridge repos in district ids.
+ *
+ * Returns
+ * -------
+ * links
+ *     districtLinks() result.
+ */
+function cityLinks(layout, relations, bridgeRepos) {
+  const districtOf = new Map(layout.nodePlacements.map((p) => [p.node.repoName, p.districtId]));
+  let edges = [];
+  try {
+    edges = relations ? relations.edges(3) : [];
+  } catch {
+    edges = [];
+  }
+  return districtLinks(edges, districtOf, bridgeRepos ?? []);
+}
+
+/**
+ * Roads and bridges only between districts the analysis links (roads/links.js).
+ *
+ * Parameters
+ * ----------
+ * layout
+ *     Computed layout containing districts, terrainHalf, boundsHalf and tier.
+ * links
+ *     districtLinks() result.
  *
  * Returns
  * -------
  * network
- *     Object containing roadSegments array and bridgeSpans array.
+ *     { roadSegments, bridgeSpans, links } (links: Map key -> link).
  */
-function buildTransportNetwork(atlas, layout) {
-  const { districts, districtById } = layout;
-  const affinity = computeClusterAffinity(atlas, districts);
-  const bridgeSpans = [];
-  const bridgePairKeys = new Set();
-
-  const rawBridges = Array.isArray(atlas?.bridgeRepos) ? atlas.bridgeRepos : [];
-  for (const br of rawBridges) {
-    if (bridgeSpans.length >= 8) break;
-    const da = districtById.get(br.primaryClusterId);
-    const db = districtById.get(br.secondaryClusterId);
-    if (!da || !db || da.id === db.id) continue;
-    const key = da.id < db.id ? `${da.id}:${db.id}` : `${db.id}:${da.id}`;
-    if (bridgePairKeys.has(key)) continue;
-
-    const repoNode = da.buildings.find((b) => b.node.repoName === br.repoName);
-    const refX = repoNode ? repoNode.x : da.x;
-    const refZ = repoNode ? repoNode.z : da.z;
-    const startEdge = projectToPadEdge(da, db.x, db.z, 0.15);
-    const endEdge = projectToPadEdge(db, refX, refZ, 0.15);
-
-    const sx = startEdge.x;
-    const sz = startEdge.z;
-    const ex = endEdge.x;
-    const ez = endEdge.z;
-    const length = Math.hypot(ex - sx, ez - sz);
-    if (length < 2.2) continue;
-
-    const archPeak = clamp(length * 0.19, 1.05, 2.25);
-    bridgePairKeys.add(key);
-    bridgeSpans.push({
-      key,
-      repoName: br.repoName,
-      fromId: da.id,
-      toId: db.id,
-      startX: sx,
-      startZ: sz,
-      startY: da.elevation,
-      endX: ex,
-      endZ: ez,
-      endY: db.elevation,
-      length,
-      dirX: (ex - sx) / length,
-      dirZ: (ez - sz) / length,
-      nx: -(ez - sz) / length,
-      nz: (ex - sx) / length,
-      archPeak,
-      deckWidth: 2.1,
-      activity: Math.max(da.recency, db.recency),
-    });
-  }
-
-  const roadSegments = [];
-  const connectedKeys = new Set();
-
-  if (districts.length >= 2) {
-    const visited = new Set([districts[0].id]);
-    while (visited.size < districts.length) {
-      let bestPair = null;
-      let bestScore = Infinity;
-      for (const a of districts) {
-        if (!visited.has(a.id)) continue;
-        for (const b of districts) {
-          if (visited.has(b.id)) continue;
-          const dist = Math.hypot(b.x - a.x, b.z - a.z);
-          const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
-          const aff = affinity.get(key) ?? 0;
-          const score = dist * (1.25 - Math.min(0.65, aff * 0.7));
-          if (score < bestScore) {
-            bestScore = score;
-            bestPair = [a, b, key];
-          }
-        }
-      }
-      if (!bestPair) break;
-      const [da, db, key] = bestPair;
-      visited.add(db.id);
-      if (!bridgePairKeys.has(key)) {
-        connectedKeys.add(key);
-        roadSegments.push(createRoadSegment(da, db));
-      }
-    }
-
-    const candidates = [];
-    for (let i = 0; i < districts.length; i += 1) {
-      for (let j = i + 1; j < districts.length; j += 1) {
-        const a = districts[i];
-        const b = districts[j];
-        const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
-        if (connectedKeys.has(key) || bridgePairKeys.has(key)) continue;
-        const aff = affinity.get(key) ?? 0;
-        const dist = Math.hypot(b.x - a.x, b.z - a.z);
-        if (dist > 46) continue;
-        const startEdge = projectToPadEdge(a, b.x, b.z, 0.25);
-        const endEdge = projectToPadEdge(b, a.x, a.z, 0.25);
-        if (
-          segmentCrossesDistrict(
-            startEdge.x,
-            startEdge.z,
-            endEdge.x,
-            endEdge.z,
-            districts,
-            new Set([a.id, b.id]),
-          )
-        ) {
-          continue;
-        }
-        candidates.push({ a, b, key, score: aff - dist * 0.008 });
-      }
-    }
-    candidates.sort((c1, c2) => c2.score - c1.score);
-    const maxExtra = Math.min(candidates.length, Math.max(2, Math.floor(districts.length * 0.85)));
-    for (let k = 0; k < maxExtra; k += 1) {
-      const c = candidates[k];
-      connectedKeys.add(c.key);
-      roadSegments.push(createRoadSegment(c.a, c.b));
-    }
-  }
-
-  return { roadSegments, bridgeSpans };
-}
-
-/**
- * Create a clean straight road segment descriptor connecting the edges of two districts.
- *
- * Parameters
- * ----------
- * da
- *     First district layout record.
- * db
- *     Second district layout record.
- *
- * Returns
- * -------
- * segment
- *     Road descriptor with endpoints, direction, normal, width, and activity level.
- */
-function createRoadSegment(da, db) {
-  const startEdge = projectToPadEdge(da, db.x, db.z, 0.15);
-  const endEdge = projectToPadEdge(db, da.x, da.z, 0.15);
-  const sx = startEdge.x;
-  const sz = startEdge.z;
-  const ex = endEdge.x;
-  const ez = endEdge.z;
-  const length = Math.max(0.5, Math.hypot(ex - sx, ez - sz));
-  const dirX = (ex - sx) / length;
-  const dirZ = (ez - sz) / length;
-  return {
-    fromId: da.id,
-    toId: db.id,
-    startX: sx,
-    startZ: sz,
-    endX: ex,
-    endZ: ez,
-    startY: da.elevation,
-    endY: db.elevation,
-    length,
-    dirX,
-    dirZ,
-    nx: -dirZ,
-    nz: dirX,
-    width: 2.3,
-    activity: Math.max(da.recency, db.recency),
-    isDormantRoute: da.isDormant && db.isDormant,
-  };
+function buildTransportNetwork(layout, links) {
+  const ringHalf = layout.tier?.ringRoad ? Math.min(layout.terrainHalf - 1.6, layout.boundsHalf + 3.2) : null;
+  const { roadSegments, bridgeSpans, unrouted } = planRoutes(layout.districts, links, { ringHalf });
+  const stats = { links: links.map((l) => l.key), roads: roadSegments.length, bridges: bridgeSpans.length, unrouted };
+  return { roadSegments, bridgeSpans, links: new Map(links.map((l) => [l.key, l])), stats };
 }
 
 /**
@@ -1449,6 +1171,7 @@ function populateRoadsGeometry(roadSegments, batch) {
     const mz = (seg.startZ + seg.endZ) * 0.5;
     const yaw = Math.atan2(seg.dirX, seg.dirZ);
     const fullLen = seg.length + 0.9;
+    const lift = seg.lift ?? 0;
 
     batch.addBox(
       batch.solid,
@@ -1456,7 +1179,7 @@ function populateRoadsGeometry(roadSegments, batch) {
       0.06,
       fullLen,
       mx,
-      0.025,
+      0.025 + lift,
       mz,
       ZONING_STYLE.sidewalkColor,
       0,
@@ -1470,7 +1193,7 @@ function populateRoadsGeometry(roadSegments, batch) {
       0.045,
       fullLen - 0.1,
       mx,
-      0.048,
+      0.048 + lift,
       mz,
       ZONING_STYLE.roadColor,
       0,
@@ -1484,7 +1207,7 @@ function populateRoadsGeometry(roadSegments, batch) {
       if (t < 0.14 || t > 0.86) continue;
       const sx = seg.startX + (seg.endX - seg.startX) * t;
       const sz = seg.startZ + (seg.endZ - seg.startZ) * t;
-      batch.addBox(batch.accent, 0.13, 0.015, 0.82, sx, 0.075, sz, ZONING_STYLE.stripeColor, 0, yaw, 0);
+      batch.addBox(batch.accent, 0.13, 0.015, 0.82, sx, 0.075 + lift, sz, ZONING_STYLE.stripeColor, 0, yaw, 0);
     }
 
     for (const endT of [0.06, 0.94]) {
@@ -1493,126 +1216,7 @@ function populateRoadsGeometry(roadSegments, batch) {
       for (let lane = -2; lane <= 2; lane += 1) {
         const px = cx + seg.nx * (lane * 0.38);
         const pz = cz + seg.nz * (lane * 0.38);
-        batch.addBox(batch.accent, 0.18, 0.016, 0.5, px, 0.076, pz, ZONING_STYLE.stripeColor, 0, yaw, 0);
-      }
-    }
-  }
-}
-
-/**
- * Append decorative canals, piers, arched truss ribs, and sloped decks for bridge repos.
- *
- * Parameters
- * ----------
- * bridgeSpans
- *     Array of bridge span descriptors from buildTransportNetwork.
- * batch
- *     Shared geometry batch collector.
- */
-function populateBridgesGeometry(bridgeSpans, batch) {
-  for (const br of bridgeSpans) {
-    batch.setSlot?.(br.growSlot ?? 0, 0);
-    const yaw = Math.atan2(br.dirX, br.dirZ);
-    const mx = (br.startX + br.endX) * 0.5;
-    const mz = (br.startZ + br.endZ) * 0.5;
-
-    const canalLen = Math.max(1.8, br.length * 0.58);
-    const canalWidth = br.deckWidth + 3.2;
-    batch.addBox(batch.solid, canalWidth + 0.5, 0.035, canalLen + 0.4, mx, 0.015, mz, ZONING_STYLE.canalBorderColor, 0, yaw, 0);
-    batch.addBox(batch.accent, canalWidth, 0.04, canalLen, mx, 0.025, mz, ZONING_STYLE.canalColor, 0, yaw, 0);
-
-    const segs = Math.max(8, Math.min(14, Math.ceil(br.length * 1.1)));
-    for (let i = 0; i < segs; i += 1) {
-      const t0 = i / segs;
-      const t1 = (i + 1) / segs;
-      const tm = (t0 + t1) * 0.5;
-      const y0 = br.startY + (br.endY - br.startY) * t0 + 4 * t0 * (1 - t0) * br.archPeak;
-      const y1 = br.startY + (br.endY - br.startY) * t1 + 4 * t1 * (1 - t1) * br.archPeak;
-      const ym = (y0 + y1) * 0.5;
-      const segLen = Math.hypot((t1 - t0) * br.length, y1 - y0) + 0.06;
-      const pitch = -Math.atan2(y1 - y0, (t1 - t0) * br.length);
-
-      const px = br.startX + (br.endX - br.startX) * tm;
-      const pz = br.startZ + (br.endZ - br.startZ) * tm;
-
-      batch.addBox(
-        batch.solid,
-        br.deckWidth,
-        0.22,
-        segLen,
-        px,
-        ym - 0.08,
-        pz,
-        ZONING_STYLE.bridgeDeckColor,
-        pitch,
-        yaw,
-        0,
-        i % 2 === 0,
-      );
-
-      for (const side of [-1, 1]) {
-        const rx = px + br.nx * (side * (br.deckWidth * 0.5 + 0.1));
-        const rz = pz + br.nz * (side * (br.deckWidth * 0.5 + 0.1));
-        const archLift = br.archPeak * 1.25 * (4 * tm * (1 - tm));
-        const archY = ym + 0.35 + archLift * 0.65;
-        batch.addBox(
-          batch.solid,
-          0.18,
-          0.24,
-          segLen + 0.04,
-          rx,
-          archY,
-          rz,
-          ZONING_STYLE.bridgeColor,
-          pitch,
-          yaw,
-          0,
-          true,
-        );
-
-        batch.addBox(
-          batch.solid,
-          0.14,
-          0.28,
-          segLen,
-          rx,
-          ym + 0.18,
-          rz,
-          ZONING_STYLE.bridgeStoneColor,
-          pitch,
-          yaw,
-          0,
-        );
-
-        if (i % 2 === 0 && i > 0 && i < segs) {
-          const postH = Math.max(0.28, archY - ym);
-          batch.addBox(
-            batch.solid,
-            0.09,
-            postH,
-            0.09,
-            rx,
-            ym + postH * 0.5,
-            rz,
-            ZONING_STYLE.bridgeColor,
-          );
-        }
-      }
-
-      if (i % 2 === 1) {
-        batch.addBox(batch.accent, 0.1, 0.02, segLen * 0.55, px, ym + 0.045, pz, ZONING_STYLE.stripeColor, pitch, yaw, 0);
-      }
-    }
-
-    for (const tEnd of [0.02, 0.98]) {
-      const ex = br.startX + (br.endX - br.startX) * tEnd;
-      const ez = br.startZ + (br.endZ - br.startZ) * tEnd;
-      const ey = tEnd < 0.5 ? br.startY : br.endY;
-      for (const side of [-1, 1]) {
-        const px = ex + br.nx * (side * (br.deckWidth * 0.5 + 0.14));
-        const pz = ez + br.nz * (side * (br.deckWidth * 0.5 + 0.14));
-        batch.addBox(batch.solid, 0.42, 0.92, 0.42, px, ey + 0.46, pz, ZONING_STYLE.bridgeStoneColor, 0, yaw, 0, true);
-        batch.addBox(batch.accent, 0.24, 0.24, 0.24, px, ey + 1.04, pz, ZONING_STYLE.beaconAmber, 0, yaw, 0);
+        batch.addBox(batch.accent, 0.18, 0.016, 0.5, px, 0.076 + lift, pz, ZONING_STYLE.stripeColor, 0, yaw, 0);
       }
     }
   }
@@ -2204,10 +1808,7 @@ function buildAmbientVehicles(network, rng) {
       const t = a.t;
       const px = r.startX + (r.endX - r.startX) * t + r.nx * a.laneOffset;
       const pz = r.startZ + (r.endZ - r.startZ) * t + r.nz * a.laneOffset;
-      const baseY =
-        r.kind === "bridge"
-          ? r.startY + (r.endY - r.startY) * t + 4 * t * (1 - t) * r.archPeak + 0.04
-          : 0.075;
+      const baseY = r.kind === "bridge" ? bridgeDeckY(r, t) : 0.075 + (r.lift ?? 0);
       const slope =
         r.kind === "bridge"
           ? ((r.endY - r.startY) + 4 * (1 - 2 * t) * r.archPeak) / Math.max(1, r.length)
@@ -2215,8 +1816,9 @@ function buildAmbientVehicles(network, rng) {
       const yaw = Math.atan2(r.dirX * a.dir, r.dirZ * a.dir);
       const pitch = -Math.atan(slope * a.dir);
 
-      REUSABLE_EULER.set(pitch, yaw, 0);
-      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      // Turn first, then tilt along the road (yaw before pitch).
+      CAR_EULER.set(pitch, yaw, 0);
+      REUSABLE_QUAT.setFromEuler(CAR_EULER);
       REUSABLE_SCALE.setScalar(a.rank < (counts[a.routeIndex] ?? 0) ? 1 : 0);
 
       REUSABLE_POS.set(px, baseY + 0.24, pz);
@@ -2712,6 +2314,7 @@ export function getStats() {
     tier: state.tier?.id ?? null,
     land: state.land?.stats() ?? null,
     life: state.life?.stats() ?? null,
+    roads: state.roadStats ?? null,
     ambient: state.ambient?.stats() ?? null,
   };
 }
@@ -2742,6 +2345,7 @@ export function dispose() {
     if (rec.winDormantGeo) rec.winDormantGeo.dispose();
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
+  state.roadTips?.dispose();
   state.history?.dispose();
   state.life?.dispose();
   state.ambient?.dispose();
@@ -2842,7 +2446,14 @@ function mount(sourceAtlas, seed, kit, answers) {
   // Scale hook: the whole profile's repo count picks hamlet ... metropolis.
   const tier = getTier(sourceAtlas);
   const layout = computeCityLayout(atlas, bridgeMap, rng, tier);
-  const network = buildTransportNetwork(atlas, layout);
+  // Roads hook: relations decide which districts get a road (roads/).
+  let relations = null;
+  try {
+    relations = buildRelations(sourceAtlas, [], answers ? { answers } : {});
+  } catch {
+    relations = null;
+  }
+  const network = buildTransportNetwork(layout, cityLinks(layout, relations, atlas?.bridgeRepos));
   const terrainHalf = layout.terrainHalf;
 
   // Growth slots: two per building (body, shutters), one per district, road and bridge.
@@ -2929,7 +2540,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
   populateRoadsGeometry(network.roadSegments, infraCollector);
-  populateBridgesGeometry(network.bridgeSpans, infraCollector);
+  populateBridges(network.bridgeSpans, infraCollector, ZONING_STYLE);
 
   const infraGroup = new THREE.Group();
   infraGroup.name = "zoning-infrastructure";
@@ -3124,12 +2735,6 @@ function mount(sourceAtlas, seed, kit, answers) {
       timeline = null;
     }
   }
-  let relations = null;
-  try {
-    relations = buildRelations(sourceAtlas, [], answers ? { answers } : {});
-  } catch {
-    relations = null;
-  }
   const history = createCityHistory({
     scene: renderer.scene,
     renderer,
@@ -3232,6 +2837,19 @@ function mount(sourceAtlas, seed, kit, answers) {
     reducedMotion: () => Boolean(renderer.reducedMotion),
   });
   state.life = life;
+  state.roadStats = network.stats;
+  // Roads hook: hover or tap a road to see why it links two districts.
+  const repoNamesOf = new Map(layout.districts.map((d) => [d.id, d.buildings.map((b) => b.node.repoName)]));
+  const districtStands = (id) => (repoNamesOf.get(id) ?? []).some((name) => history.exists(name));
+  state.roadTips = createRoadTips({
+    renderer,
+    roads: network.roadSegments,
+    bridges: network.bridgeSpans,
+    links: network.links,
+    nameOf: (id) => signText(layout.districtById.get(id)?.cluster ?? {}, 0).title,
+    isShown: (r) => districtStands(r.fromId) && districtStands(r.toId),
+    occluders: () => pickables,
+  });
   // Ambient life: birds, balloons, kites, grazers, fish (ambient/).
   const ambient = createAmbient({
     scene: renderer.scene,
