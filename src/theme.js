@@ -1,14 +1,17 @@
 /**
  * Light, dark or system theme handling.
  *
- * The choice is kept in ``localStorage`` under ``atlas.theme``. "system"
- * removes the key and the ``data-theme`` attribute, so the
- * ``prefers-color-scheme`` rules in the CSS apply and follow the device.
- * ``public/theme.js`` applies a saved choice before the first paint.
+ * The choice is kept in ``localStorage`` under ``atlas.theme``. With nothing
+ * saved the page is light. "system" removes the ``data-theme`` attribute, so
+ * the ``prefers-color-scheme`` rules in the CSS apply and follow the device.
+ * ``public/theme.js`` applies the theme before the first paint.
  */
 
 export const THEME_KEY = "atlas.theme";
 export const THEMES = ["system", "light", "dark"];
+
+/** Theme used when nothing valid is saved. */
+export const DEFAULT_THEME = "light";
 
 /** Browser bar colors, matching the page background and public/theme.js. */
 export const THEME_COLORS = { light: "#f2f2f7", dark: "#000000" };
@@ -40,14 +43,14 @@ export function nextTheme(current) {
  *
  * Returns
  * -------
- * One of ``THEMES``, or "system" when nothing valid is stored.
+ * One of ``THEMES``, or ``DEFAULT_THEME`` when nothing valid is stored.
  */
 export function storedTheme(storage) {
   try {
     const value = storage && storage.getItem(THEME_KEY);
-    return THEMES.includes(value) ? value : "system";
+    return THEMES.includes(value) ? value : DEFAULT_THEME;
   } catch {
-    return "system";
+    return DEFAULT_THEME;
   }
 }
 
@@ -97,7 +100,7 @@ export function themeColors(theme) {
  * doc
  *     The document object.
  * storage
- *     Object with ``setItem`` and ``removeItem``, or null to skip saving.
+ *     Object with ``setItem``, or null to skip saving.
  */
 export function applyTheme(theme, doc, storage) {
   const root = doc.documentElement;
@@ -107,8 +110,7 @@ export function applyTheme(theme, doc, storage) {
   doc.querySelectorAll('meta[name="theme-color"]').forEach((meta, index) => meta.setAttribute("content", colors[Math.min(index, 1)]));
   if (!storage) return;
   try {
-    if (theme === "system") storage.removeItem(THEME_KEY);
-    else storage.setItem(THEME_KEY, theme);
+    storage.setItem(THEME_KEY, theme);
   } catch {
     // Storage can be blocked. The theme still applies for this visit.
   }

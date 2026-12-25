@@ -60,9 +60,8 @@ export default {
   "action.cancel": "Hủy",
   "action.compare_profiles": "So sánh hồ sơ",
   "action.search_placeholder": "Tìm kho mã hoặc nhóm…",
-  "hint.explore": "Kéo để xoay góc nhìn, bấm vào vật để mở, WASD để đi, phím mũi tên để chuyển giữa các mục.",
-  "hint.touch": "Dùng nút điều hướng để đi, kéo để xoay, chạm điểm mốc để xem chi tiết.",
-  "joystick.label": "Điều khiển di chuyển",
+  "hint.explore": "Kéo để xoay góc nhìn, cuộn để thu phóng, bấm vào vật để mở, phím mũi tên để chuyển giữa các mục.",
+  "hint.touch": "Kéo để xoay, chụm hai ngón để thu phóng, chạm tòa nhà để mở.",
   "noscript.message": "Atlas cần bật JavaScript để dựng và dạo quanh các thế giới GitHub tương tác.",
 
   // Staged loading screen
@@ -158,7 +157,7 @@ export default {
   "stats.no_languages": "Chưa có tỷ lệ ngôn ngữ.",
   "follow.heading": "Kho mã liên quan",
   "follow.empty": "Chọn một kho mã để lần theo các dự án gần nhất.",
-  "follow.walk_btn": "Đi tới đó",
+  "follow.go_btn": "Tới đó",
   "follow.shared_deps": "{n} thư viện chung",
   "follow.similarity": "Độ gần {pct}%",
   "compare.heading": "So sánh hai kho mã",

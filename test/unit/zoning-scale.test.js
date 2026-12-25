@@ -27,7 +27,6 @@ import {
 import { ISO_DIRECTION } from "../../src/worlds/zoning/answer-look.js";
 import { readmeHeadings } from "../../src/semantic/readme-headings.js";
 import * as builders from "../../src/worlds/kit/builders.js";
-import { CharacterController } from "../../src/worlds/kit/character-controller.js";
 import zoning from "../../src/worlds/zoning/index.js";
 import { makeBigAtlas } from "../fixtures/big-atlas.js";
 
@@ -230,7 +229,6 @@ function stubKit() {
   return {
     renderer,
     builders,
-    createCharacterController: (c, o) => new CharacterController(c, { ...o, listenKeyboard: false }),
     selectRepo() {},
     hoverRepo() {},
     notifyHintUsed() {},

@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildAtlasFromRaw } from "../../src/semantic/index.js";
 import { buildAnswers } from "../../src/semantic/answers.js";
 import * as builders from "../../src/worlds/kit/builders.js";
-import { CharacterController } from "../../src/worlds/kit/character-controller.js";
 import {
   cityRadius,
   fitIsoDistance,
@@ -144,7 +143,6 @@ function stubKit() {
   return {
     renderer,
     builders,
-    createCharacterController: (c, o) => new CharacterController(c, { ...o, listenKeyboard: false }),
     selectRepo() {},
     hoverRepo() {},
     notifyHintUsed() {},

@@ -90,8 +90,13 @@
     inset-inline-start: auto;
     inset-inline-end: max(12px, env(safe-area-inset-right));
     top: calc(max(12px, env(safe-area-inset-top)) + var(--tap) + 8px);
-    width: min(220px, calc(100vw - 24px));
+    width: 152px;
+    gap: 6px;
   }
+  /* The map stays small; the search box widens only while typing */
+  .minimap-canvas { width: 140px !important; height: 140px !important; border-radius: 12px; }
+  .map-dock:has(.map-search-input:focus) { width: min(360px, calc(100vw - 24px)); }
+  .map-dock:has(.map-search-input:focus) .map-dock-body { display: none; }
   .map-dock-bar { flex-direction: row-reverse; }
   .map-dock-toggle { width: 34px; height: 34px; }
   .map-dock[data-open="false"] {

@@ -53,10 +53,10 @@
   line-height: 1.25;
   color: var(--muted);
 }
-/* Phones: leave the joystick free on the left */
+/* Phones: full width */
 @media (pointer: coarse), (max-width: 768px) {
   .tl {
-    left: calc(max(16px, env(safe-area-inset-left)) + 76px + 12px);
+    left: max(12px, env(safe-area-inset-left));
     right: max(12px, env(safe-area-inset-right));
     width: auto;
     transform: none;

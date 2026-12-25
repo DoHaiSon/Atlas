@@ -55,9 +55,6 @@ export const ZONING_STYLE = Object.freeze({
   scaffoldPlank: "#d6b98c",
   highlightColor: "#ea580c",
   waterColor: "#38bdf8",
-  scooterColor: "#f59e0b",
-  scooterTrimColor: "#1e293b",
-  scooterSeatColor: "#334155",
   vehiclePalette: Object.freeze([
     "#ef4444",
     "#3b82f6",

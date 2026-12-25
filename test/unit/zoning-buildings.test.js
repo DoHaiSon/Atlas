@@ -26,7 +26,6 @@ import { ZONING_STYLE } from "../../src/worlds/zoning/style.js";
 import { buildAtlasFromRaw } from "../../src/semantic/index.js";
 import { buildAnswers } from "../../src/semantic/answers.js";
 import * as builders from "../../src/worlds/kit/builders.js";
-import { CharacterController } from "../../src/worlds/kit/character-controller.js";
 import zoning from "../../src/worlds/zoning/index.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -245,7 +244,6 @@ function stubKit() {
   return {
     renderer,
     builders,
-    createCharacterController: (c, o) => new CharacterController(c, { ...o, listenKeyboard: false }),
     selectRepo() {},
     hoverRepo() {},
     notifyHintUsed() {},

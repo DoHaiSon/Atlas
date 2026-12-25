@@ -690,7 +690,7 @@ export function generateMissions(atlas) {
       id: "mission-overview",
       kind: "overview",
       title: "Survey the profile layout",
-      description: "Walk or orbit across the clusters to map out major topics.",
+      description: "Orbit across the clusters to map out major topics.",
       targetRepos: [],
       targetClusterId: null,
       evidence: [],

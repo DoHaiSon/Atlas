@@ -1,6 +1,6 @@
 # Gallery
 
-Rendered from `dist/` in headless Chrome (SwiftShader WebGL2), profile `DoHaiSon`, `#seed=1a2b3c`. Checked by eye: no horizontal scroll, area names readable and uncut, hint and joystick clear of the scene centre and footer.
+Rendered from `dist/` in headless Chrome (SwiftShader WebGL2), profile `DoHaiSon`, `#seed=1a2b3c`. Checked by eye: no horizontal scroll, area names readable and uncut, hint clear of the scene centre and footer.
 
 | File | Viewport, theme | Note |
 |---|---|---|

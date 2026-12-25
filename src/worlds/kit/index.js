@@ -1,7 +1,6 @@
 import * as builders from "./builders.js";
 import * as verbs from "./verbs.js";
 import { SharedRenderer } from "./renderer.js";
-import { CharacterController } from "./character-controller.js";
 import { createInteraction } from "./interaction.js";
 
 /**
@@ -18,31 +17,12 @@ import { createInteraction } from "./interaction.js";
  * Returns
  * -------
  * kit
- *     WorldKit object exposing renderer, createInteraction,
- *     createCharacterController, builders, verbs, selectRepo (name, meta with
+ *     WorldKit object exposing renderer, createInteraction, builders, verbs, selectRepo (name, meta with
  *     optional related list for the card), hoverRepo, regroupRepo,
  *     notifyHintUsed, and dispose.
  */
 export function createWorldKit(container, callbacks = {}) {
   const renderer = new SharedRenderer(container, callbacks.rendererOptions ?? {});
-
-  /**
-   * Create a CharacterController wired to a character group and options.
-   *
-   * Parameters
-   * ----------
-   * characterGroup
-   *     Three.js Group produced by builders.buildCharacter.
-   * options
-   *     Optional controller configuration overrides.
-   *
-   * Returns
-   * -------
-   * controller
-   *     Configured CharacterController instance.
-   */
-  const createCharacterController = (characterGroup, options = {}) =>
-    new CharacterController(characterGroup, options);
 
   /**
    * Notify the host UI that a repository item was selected inside a world.
@@ -125,7 +105,6 @@ export function createWorldKit(container, callbacks = {}) {
   return {
     renderer,
     createInteraction: interact,
-    createCharacterController,
     builders,
     verbs,
     selectRepo,
