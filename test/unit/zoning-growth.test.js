@@ -217,12 +217,10 @@ describe("zoning world over time", () => {
     const expected = [...tl.repos].filter(([, r]) => r.state(first) !== "none").map(([n]) => n);
     expect(early.sort()).toEqual(expected.sort());
     expect(early.length).toBeLessThan(atlas.nodes.length);
-    // Rails, lamps, buses and boats grow with the city too.
+    // Lamps, buses and boats grow with the city too.
     const lifeEarly = zoning.getStats().life;
     expect(lifeEarly.landGrowth).toBeLessThan(1);
     expect(lifeEarly.litLamps).toBeLessThan(lifeToday.litLamps);
-    expect(lifeEarly.railSegments).toBeLessThanOrEqual(lifeToday.railSegments);
-    expect(lifeEarly.trainsRunning).toBeLessThanOrEqual(lifeToday.trainsRunning);
     expect(lifeEarly.busesRunning).toBeLessThanOrEqual(lifeToday.busesRunning);
 
     zoning.setYear(null);
@@ -231,8 +229,6 @@ describe("zoning world over time", () => {
     expect(zoning.getStats().life).toMatchObject({
       landGrowth: 1,
       litLamps: lifeToday.litLamps,
-      railSegments: lifeToday.railSegments,
-      trainsRunning: lifeToday.trainsRunning,
       busesRunning: lifeToday.busesRunning,
     });
 

@@ -13,7 +13,6 @@ import {
 import { buildTimeline } from "../../src/semantic/timeline.js";
 import { builtHeight, stepBuild } from "../../src/worlds/zoning/growth-field.js";
 import { moveMode } from "../../src/worlds/zoning/history.js";
-import { layOrder } from "../../src/worlds/zoning/growth/infra.js";
 import { newReposIn, shouldCelebrate } from "../../src/worlds/zoning/life/plan.js";
 
 const atlas = {
@@ -80,12 +79,6 @@ describe("building over time", () => {
     expect(moveMode(2021, 2024)).toBe("settle");
     expect(moveMode(2021, 2021 + 1 / 12, true)).toBe("snap");
     expect(moveMode(null, 2021)).toBe("snap");
-  });
-
-  it("lays new track from the start of each run", () => {
-    expect(layOrder([5, 3, 4, 9], 10)).toEqual([3, 4, 5, 9]);
-    expect(layOrder([0, 9, 1], 10)).toEqual([9, 0, 1]);
-    expect(layOrder([], 10)).toEqual([]);
   });
 
   it("fires for repos made in the month Play reached", () => {

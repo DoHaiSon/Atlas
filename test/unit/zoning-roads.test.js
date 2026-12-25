@@ -6,7 +6,6 @@ import { districtLinks, linkReasonLines, roadWidth } from "../../src/worlds/zoni
 import { bridgeDeckY, crossesDistrict, planRoutes, ringStub, roadLegs } from "../../src/worlds/zoning/roads/route.js";
 import { archRibY, deckPath, sweepBeam } from "../../src/worlds/zoning/roads/bridge.js";
 import { bridgeHit, roadAt } from "../../src/worlds/zoning/roads/tips.js";
-import { railLines, ringRail } from "../../src/worlds/zoning/life/plan.js";
 
 const pad = (id, x, z, w = 6, d = 6) => ({ id, x, z, padWidth: w, padDepth: d, elevation: 0.08, recency: 0.5 });
 const tr = (key, p = {}) => `${key}:${p.list ?? ""}`;
@@ -129,21 +128,15 @@ describe("bridge geometry and picking", () => {
   });
 });
 
-describe("roads and trains on real profiles", () => {
+describe("roads on real profiles", () => {
   for (const name of ["karpathy", "simonw", "BurntSushi", "DoHaiSon"]) {
-    it(`${name}: every road and train joins linked districts`, () => {
+    it(`${name}: every road joins linked districts`, () => {
       const atlas = JSON.parse(fs.readFileSync(`public/data/${name}.atlas.json`, "utf8"));
       const answers = buildAnswers(atlas, {});
       const zoned = zoneAtlasByArea(atlas, answers);
       const edges = buildRelations(atlas, [], { answers }).edges(3);
       const districtOf = new Map(zoned.nodes.map((n) => [n.repoName, n.clusterId]));
       const links = districtLinks(edges, districtOf, zoned.bridgeRepos);
-      const keys = new Set(links.map((l) => l.key));
-      const districts = zoned.clusters.map((c, i) => ({ id: c.id, x: Math.cos(i) * 20, z: Math.sin(i) * 20 }));
-      const ring = ringRail(districts.map((d) => ({ ...d, padWidth: 4, padDepth: 4 })), 4);
-      for (const l of railLines(ring, districts, edges, districtOf, 3)) {
-        expect(keys.has(l.fromId < l.toId ? `${l.fromId}|${l.toId}` : `${l.toId}|${l.fromId}`)).toBe(true);
-      }
       for (const l of links) expect(l.pairs + l.bridges.length).toBeGreaterThan(0);
     });
   }

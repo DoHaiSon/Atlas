@@ -4,7 +4,7 @@
  * A road joins two districts only when the analysis links them: related repos
  * on both sides (one uses or documents the other, rare shared dependencies,
  * topics or words, a fork) or a bridge repo that belongs to both. Nothing else (distance, language alone)
- * makes a road. Trains and traffic read the same relation edges.
+ * makes a road. Traffic reads the same relation edges.
  */
 
 import { reasonLine } from "../../../semantic/relations.js";
