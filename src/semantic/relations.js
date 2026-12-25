@@ -1,53 +1,186 @@
 /**
  * Relation graph between repos: for any repo, its closest repos and why.
  *
- * Scores reuse the blended similarity already in AtlasData (text plus shared
- * dependencies). When a profile has no matrix, it is rebuilt from the raw repos
- * with the same TF-IDF and dependency code. Embeddings are never recomputed.
+ * A link needs a concrete reason: one repo is a fork of, uses, links to or is
+ * a companion of the other (repo-x and repo-x-docs), they share rare
+ * dependencies or topics, or their texts are about the same rare words.
+ * Everyday packages, tooling and generic words never link repos on their own,
+ * and edges() caps how many links one repo gets. Deterministic, no new data.
  */
 import { buildAnswers } from "./answers.js";
-import { blendSimilarityMatrices } from "./clustering.js";
-import { computeDependencySimilarity, parseManifests } from "./dependencies.js";
-import { extractTokens } from "./text.js";
+import { dependencyRarity, parseManifests } from "./dependencies.js";
+import { buildStopwordSet, cleanReadme, splitIdentifier } from "./text.js";
 import { computeTfidf } from "./tfidf.js";
 
-const README_SIMILAR = 0.15;
-const SHARED_TERMS = 2;
 const LIST_MAX = 3;
+const MIN_SCORE = 0.2;
+const TEXT_MIN = 0.18;
+
+// Words that say nothing about what a repo is about.
+const GENERIC_WORDS = new Set(
+  (
+    "project implementation implement implements simple small tiny minimal tool tools library libraries lib framework " +
+    "python javascript typescript rust golang java cpp script scripts app apps application applications data based " +
+    "written write page pages website web api cli command line support supports supported feature features provides " +
+    "provide allows allow like way work works working first one two three easy fast quick experimental plugin plugins " +
+    "package packages module modules output input list user users time number without within via also just can will " +
+    "may well get got make makes made want need needs help helps thing things stuff etc see new old latest version " +
+    "repo repository repositories github code coding source sources open run runs running built building builds " +
+    "useful collection various personal demo demos sample samples example examples template templates test tests " +
+    "readme description directory folder files file contains contain included include includes using used uses use " +
+    "currently still now today please thanks thank note notes wip available different pure arbitrary py go " +
+    "licensed license various many multiple each every other another single own best good great nice better quickly simply"
+  ).split(" "),
+);
+
+// Name parts too common to tie two repos together.
+const GENERIC_NAME = new Set(
+  (
+    "rust rs python py go golang js node java cpp c lib libs app apps demo demos test tests template templates repository " +
+    "repo my the awesome simple tool tools notes note data web site api cli master student project projects paper code " +
+    "github io ui llm llms gpt ai ml nn deep neural learning net util utils core plugin plugins example examples new old " +
+    "matlab pytorch torch tf tensorflow keras react vue wasm package packages"
+  ).split(" "),
+);
+
+// Topics that tag a language or a habit, not a subject.
+const GENERIC_TOPICS = new Set(
+  (
+    "python python3 javascript typescript rust golang go java cpp c nodejs node hacktoberfest awesome github cli " +
+    "library tool tools api web open-source opensource"
+  ).split(" "),
+);
+
+// Name suffixes that make a repo a companion of another.
+const ROLES = [
+  ["docs", /^(docs?|documentation|site|website|web|io|book|guide|manual|tutorial|slides|paper)$/],
+  ["demo", /^(demos?|examples?|samples?|playground|showcase)$/],
+  ["template", /^(templates?|cookiecutter|boilerplate|starter|skeleton)$/],
+  ["tests", /^(tests?|testing|bench|benchmarks?|regression|ci)$/],
+  ["copy", /^(backup|archive|mirror|mirrors|snapshot)$/],
+  ["plugin", /^(plugins?|ext|extension|extensions|addon|addons)$/],
+];
+
+const WEIGHT = { fork: 0.95, uses: 0.85, version: 0.8, companion: 0.8, builds: 0.6, mentions: 0.7, family: 0.35 };
+const ROLE_KINDS = ["docs", "demo", "template", "tests", "copy", "plugin", "version", "builds"];
+const ORDER = ["fork", "uses", ...ROLE_KINDS, "mentions", "dependency", "topics", "family", "about", "language"];
 
 function byName(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function listText(items) {
-  const head = items.slice(0, LIST_MAX).join(", ");
-  const rest = items.length - LIST_MAX;
-  return rest > 0 ? `${head} and ${rest} more` : head;
-}
-
-function parentName(raw) {
-  const p = raw?.parent ?? raw?.forkOf ?? raw?.source ?? null;
+function parentName(raw, node) {
+  const p = raw?.parent ?? raw?.forkOf ?? raw?.source ?? node?.parent ?? null;
   if (!p) return null;
   if (typeof p === "string") return p;
   return p.full_name ?? p.nameWithOwner ?? p.fullName ?? null;
 }
 
-function readmeSimilarity(names, rawByName) {
-  const lists = names.map((name) => {
-    const raw = rawByName.get(name);
-    if (!raw?.readme) return [];
-    return extractTokens({ name: "", description: "", topics: [], readme: raw.readme }, "").tokens;
-  });
-  if (lists.every((l) => l.length === 0)) return null;
-  return computeTfidf(lists).similarityMatrix;
+function squash(name) {
+  return String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function rebuildSimilarity(atlas, names, rawByName) {
-  const username = atlas?.username ?? "";
-  const docs = names.map((name) => rawByName.get(name) ?? { name });
-  const tfidf = computeTfidf(docs.map((repo) => extractTokens({ ...repo, topics: repo.topics ?? [] }, username).tokens));
-  const deps = computeDependencySimilarity(names, docs.map((repo) => parseManifests(repo.manifests ?? {})));
-  return blendSimilarityMatrices(names.length, tfidf.similarityMatrix, null, deps.matrix);
+function normPkg(name) {
+  return String(name ?? "").trim().toLowerCase().replace(/^@/, "").replace(/[_]/g, "-");
+}
+
+/** Package names a repo is likely published under: csv for rust-csv, foo for foo.js. */
+function packageNames(name) {
+  const base = normPkg(name);
+  const out = new Set([base]);
+  const stripped = base
+    .replace(/^(rust|py|python|node|go|lib)-/, "")
+    .replace(/(-rs|-py|-js|\.js|-go|-rust|-python)$/, "");
+  if (stripped.length >= 3) out.add(stripped);
+  return out;
+}
+
+function noisyOr(parts) {
+  let keep = 1;
+  for (const p of parts) keep *= 1 - Math.max(0, Math.min(0.99, p));
+  return 1 - keep;
+}
+
+// English reason lines; the app translates the same keys (road.*) for the tooltip and card.
+const EN = {
+  "road.fork": "fork of {list}",
+  "road.uses": "uses {list}",
+  "road.docs": "docs for {list}",
+  "road.demo": "demo of {list}",
+  "road.template": "template for {list}",
+  "road.tests": "tests for {list}",
+  "road.copy": "copy of {list}",
+  "road.plugin": "plugin for {list}",
+  "road.version": "new version of {list}",
+  "road.builds": "builds on {list}",
+  "road.mentions": "links to {list}",
+  "road.shared": "shared rare deps: {list}",
+  "road.topics": "shared topics: {list}",
+  "road.family": "same name family: {list}",
+  "road.about": "both about {list}",
+  "road.readme": "similar README",
+  "road.language": "same language",
+};
+
+/**
+ * One reason in words.
+ *
+ * Parameters
+ * ----------
+ * item
+ *     { kind, items } from a relation's why.
+ * t
+ *     Translate function (key, { list }) -> text, with the road.* keys.
+ * max
+ *     Items to name before "and N more".
+ *
+ * Returns
+ * -------
+ * line
+ *     Text such as "Uses memchr" (from t), or "" for an unknown kind.
+ */
+export function reasonLine(item, t, max = LIST_MAX) {
+  const kind = item?.kind === "dependency" ? "shared" : item?.kind;
+  const key = `road.${kind}`;
+  if (!(key in EN)) return "";
+  const items = item.items ?? [];
+  const head = items.slice(0, max).join(", ");
+  const rest = items.length - max;
+  return t(key, { list: rest > 0 ? `${head} +${rest}` : head });
+}
+
+/**
+ * Companion test from names: other is base's docs, demo, template, tests,
+ * copy, plugin or next version, or simply builds on it (base-something).
+ *
+ * Returns
+ * -------
+ * role
+ *     "docs", "demo", "template", "tests", "copy", "plugin", "version",
+ *     "builds", or null when the names are not related this way.
+ */
+export function companionRole(base, other, username = "") {
+  return roleFrom(nameShape(base), nameShape(other), squash(username));
+}
+
+function nameShape(name) {
+  return { tokens: splitIdentifier(name), flat: squash(name) };
+}
+
+function roleFrom(b, o, user) {
+  const bt = b.tokens;
+  const ot = o.tokens;
+  const bs = b.flat;
+  const os = o.flat;
+  if (bs === user || bs.length < 3 || os.length <= bs.length || GENERIC_NAME.has(bs)) return null;
+  let rest = null;
+  if (bt.length && ot.length > bt.length && bt.every((t, i) => ot[i] === t)) rest = ot.slice(bt.length);
+  else if (bt.length === 1 && os.startsWith(bs)) rest = splitIdentifier(os.slice(bs.length));
+  else if (bs.length >= 5 && os.endsWith(bs)) rest = [];
+  if (!rest) return null;
+  if (rest.length && rest.every((t) => /^\d+$/.test(t))) return "version";
+  for (const [role, re] of ROLES) if (rest.some((t) => re.test(t))) return role;
+  return "builds";
 }
 
 /**
@@ -58,7 +191,7 @@ function rebuildSimilarity(atlas, names, rawByName) {
  * atlas
  *     AtlasData from buildAtlasFromRaw or a bundled sample.
  * rawRepos
- *     Optional raw repo records (adds topics, README text and fork parents).
+ *     Optional raw repo records (adds topics, README text, manifests and fork parents).
  * options
  *     Optional { answers } to reuse already built areas.
  *
@@ -66,87 +199,186 @@ function rebuildSimilarity(atlas, names, rawByName) {
  * -------
  * relations
  *     { neighbours(repo, k), edgesForArea(areaId, perRepo), edges(perRepo) }.
- *     Each relation is { repo, score, reasons, why } and has at least one reason
- *     beyond "same language". reasons are plain
- *     English lines, why is [{ kind, items }] for translated labels.
+ *     Each relation is { repo, score, reasons, why } with at least one
+ *     concrete reason. reasons are plain English lines, why is
+ *     [{ kind, items }] for translated labels (reasonLine). kinds: fork, uses,
+ *     docs, demo, template, tests, copy, plugin, version, builds (items: the
+ *     main repo), mentions, dependency (rare packages), topics, family
+ *     (shared name part), about (shared words), language (never alone).
  */
 export function buildRelations(atlas, rawRepos = [], options = {}) {
   const nodes = Array.isArray(atlas?.nodes) ? atlas.nodes : [];
-  const names = nodes.map((n) => n.repoName);
+  const n = nodes.length;
+  const names = nodes.map((node) => node.repoName);
   const index = new Map(names.map((name, i) => [name, i]));
   const rawByName = new Map((rawRepos ?? []).map((r) => [r.name, r]));
+  const username = atlas?.username ?? "";
+  const owner = username.toLowerCase();
+  const stop = buildStopwordSet(username);
 
-  const matrix =
-    Array.isArray(atlas?.similarityMatrix) && atlas.similarityMatrix.length === names.length
-      ? atlas.similarityMatrix
-      : rebuildSimilarity(atlas, names, rawByName);
-  const readmeSim = readmeSimilarity(names, rawByName);
+  const info = nodes.map((node) => {
+    const raw = rawByName.get(node.repoName);
+    const deps = raw?.manifests ? parseManifests(raw.manifests) : node.dependencies ?? [];
+    const topics = [...new Set((raw?.topics ?? node.topics ?? []).map((t) => String(t).toLowerCase()))];
+    const readme = raw?.readme ?? "";
+    const description = raw?.description ?? node.description ?? "";
+    const prose = [description, readme ? cleanReadme(readme, 1800) : node.readmeExcerpt ?? ""].join(" ");
+    const words = [...splitIdentifier(prose), ...topics.flatMap(splitIdentifier), ...(node.topTerms ?? []).flatMap(splitIdentifier)];
+    const tokens = words.filter((w) => w.length >= 2 && !/^\d+$/.test(w) && !stop.has(w) && !GENERIC_WORDS.has(w));
+    return {
+      deps: new Set(deps.map(normPkg)),
+      topics,
+      tokens,
+      linkText: `${readme} ${description} ${node.readmeExcerpt ?? ""}`.toLowerCase(),
+      nameTokens: [...new Set(splitIdentifier(node.repoName).filter((t) => !stop.has(t)))],
+      fullName: (raw?.fullName ?? `${username}/${node.repoName}`).toLowerCase(),
+      parent: (parentName(raw, node) ?? "").toLowerCase(),
+      fork: Boolean(raw?.fork ?? node.fork),
+      packages: packageNames(node.repoName),
+      language: node.language ?? raw?.language ?? null,
+    };
+  });
 
-  const sharedDeps = new Map();
-  for (const edge of atlas?.dependencyEdges ?? []) {
-    const key = [edge.source, edge.target].sort(byName).join("\n");
-    sharedDeps.set(key, edge.sharedDeps ?? []);
+  const rarity = dependencyRarity(info.map((x) => [...x.deps]));
+  const depMemo = new Map();
+  const depInfo = (dep) => {
+    let v = depMemo.get(dep);
+    if (!v) depMemo.set(dep, (v = { weight: rarity.weight(dep), rare: rarity.rare(dep) }));
+    return v;
+  };
+  const topicDf = new Map();
+  for (const x of info) for (const t of x.topics) topicDf.set(t, (topicDf.get(t) ?? 0) + 1);
+  const nameDf = new Map();
+  for (const x of info) for (const t of x.nameTokens) nameDf.set(t, (nameDf.get(t) ?? 0) + 1);
+  const text = computeTfidf(info.map((x) => x.tokens));
+  const shapes = names.map(nameShape);
+  const userFlat = squash(username);
+
+  /** Does repo i use repo j as a package? */
+  function uses(i, j) {
+    const a = info[i];
+    const b = info[j];
+    if (b.fork) return false;
+    const goPath = `github.com/${owner}/${names[j].toLowerCase()}`;
+    for (const dep of a.deps) if (dep === goPath || dep.startsWith(`${goPath}/`)) return true;
+    for (const pkg of b.packages) {
+      if (!a.deps.has(pkg)) continue;
+      // A common word like toml is only trusted between repos of one language.
+      const distinctive = pkg.length >= 7 || /[^a-z]/.test(pkg);
+      if (distinctive || !a.language || !b.language || a.language === b.language) return true;
+    }
+    return false;
   }
 
-  const fullNameOf = new Map(
-    nodes.map((n) => [n.repoName, rawByName.get(n.repoName)?.fullName ?? `${atlas?.username ?? ""}/${n.repoName}`]),
-  );
-
-  function why(a, b) {
-    const i = index.get(a);
-    const j = index.get(b);
-    const na = nodes[i];
-    const nb = nodes[j];
-    const ra = rawByName.get(a);
-    const rb = rawByName.get(b);
-    const out = [];
-
-    const pa = parentName(ra);
-    const pb = parentName(rb);
-    if (pa && pa.toLowerCase() === fullNameOf.get(b).toLowerCase()) out.push({ kind: "fork", items: [b] });
-    else if (pb && pb.toLowerCase() === fullNameOf.get(a).toLowerCase()) out.push({ kind: "fork", items: [a] });
-
-    const topicsA = new Set((ra?.topics ?? []).map((t) => t.toLowerCase()));
-    const topics = [...new Set((rb?.topics ?? []).map((t) => t.toLowerCase()))].filter((t) => topicsA.has(t)).sort(byName);
-    if (topics.length > 0) out.push({ kind: "topics", items: topics });
-
-    const deps = sharedDeps.get([a, b].sort(byName).join("\n")) ?? [];
-    if (deps.length > 0) out.push({ kind: "dependency", items: [...deps].sort(byName) });
-
-    let readme = false;
-    if (readmeSim) readme = readmeSim[i][j] >= README_SIMILAR;
-    else {
-      const termsA = new Set(na.topTerms ?? []);
-      readme = (nb.topTerms ?? []).filter((t) => termsA.has(t)).length >= SHARED_TERMS;
+  // Repos each README or description points at by owner/name.
+  const lowerIndex = new Map(names.map((name, i) => [name.toLowerCase(), i]));
+  const pointsAt = info.map((x, i) => {
+    const out = new Set();
+    if (!owner) return out;
+    const prefix = `${owner}/`;
+    for (let at = x.linkText.indexOf(prefix); at >= 0; at = x.linkText.indexOf(prefix, at + 1)) {
+      const match = /^[a-z0-9_.-]+/.exec(x.linkText.slice(at + prefix.length, at + prefix.length + 120));
+      if (!match) continue;
+      const target = lowerIndex.get(match[0].replace(/\.+$/, "").replace(/\.git$/, ""));
+      if (target !== undefined && target !== i) out.add(target);
     }
-    if (readme) out.push({ kind: "readme", items: [] });
+    return out;
+  });
+  const mentions = (i, j) => pointsAt[i].has(j);
 
-    if (na.language && na.language === nb.language) out.push({ kind: "language", items: [na.language] });
+  function sharedTerms(i, j) {
+    const va = text.vectors[i];
+    const vb = text.vectors[j];
+    const out = [];
+    for (const [term, w] of va) {
+      const w2 = vb.get(term);
+      if (w2 !== undefined) out.push([term, w * w2]);
+    }
+    out.sort((x, y) => y[1] - x[1] || byName(x[0], y[0]));
     return out;
   }
 
-  function reasonText(item) {
-    switch (item.kind) {
-      case "fork":
-        return `fork of ${item.items[0]}`;
-      case "topics":
-        return `shared topics: ${listText(item.items)}`;
-      case "dependency":
-        return `same dependency: ${listText(item.items)}`;
-      case "readme":
-        return "similar README";
-      default:
-        return "same language";
+  function compute(i, j) {
+    const a = info[i];
+    const b = info[j];
+    const why = [];
+    const parts = [];
+    const add = (kind, items, weight) => {
+      why.push({ kind, items });
+      parts.push(weight);
+    };
+
+    if (a.parent && a.parent === b.fullName) add("fork", [names[j]], WEIGHT.fork);
+    else if (b.parent && b.parent === a.fullName) add("fork", [names[i]], WEIGHT.fork);
+
+    const used = [];
+    if (uses(i, j)) used.push(names[j]);
+    if (uses(j, i)) used.push(names[i]);
+    if (used.length) add("uses", used.sort(byName), WEIGHT.uses);
+
+    const roleAB = roleFrom(shapes[i], shapes[j], userFlat);
+    const roleBA = roleAB ? null : roleFrom(shapes[j], shapes[i], userFlat);
+    const role = roleAB ?? roleBA;
+    if (role) add(role, [roleAB ? names[i] : names[j]], WEIGHT[role] ?? WEIGHT.companion);
+
+    if (mentions(i, j)) add("mentions", [names[j]], WEIGHT.mentions);
+    else if (mentions(j, i)) add("mentions", [names[i]], WEIGHT.mentions);
+
+    let depW = 0;
+    let unionW = 0;
+    const rareDeps = [];
+    for (const dep of new Set([...a.deps, ...b.deps])) {
+      const d = depInfo(dep);
+      unionW += d.weight;
+      if (!a.deps.has(dep) || !b.deps.has(dep)) continue;
+      depW += d.weight;
+      if (d.rare) rareDeps.push(dep);
     }
+    if (rareDeps.length) add("dependency", rareDeps.sort(byName), Math.min(0.7, 0.25 + 0.6 * (depW / Math.max(1e-9, unionW))));
+
+    const topics = a.topics.filter(
+      (t) => b.topics.includes(t) && !GENERIC_TOPICS.has(t) && (n < 5 || (topicDf.get(t) ?? 0) <= 0.4 * n),
+    );
+    if (topics.length) add("topics", topics.sort(byName), Math.min(0.6, 0.25 * topics.length));
+
+    if (!role) {
+      const common = a.nameTokens.filter((t) => b.nameTokens.includes(t) && t.length >= 2 && !GENERIC_NAME.has(t) && !/^\d+$/.test(t));
+      const rare = common.filter((t) => (nameDf.get(t) ?? 0) <= Math.max(3, 0.15 * n) || (a.nameTokens[0] === t && b.nameTokens[0] === t));
+      if (rare.length) add("family", rare, Math.min(0.55, WEIGHT.family + 0.1 * (rare.length - 1)));
+    }
+
+    const cos = text.similarityMatrix[i][j] ?? 0;
+    if (cos >= TEXT_MIN) {
+      // One shared word is a coincidence; two make a subject.
+      const terms = sharedTerms(i, j).slice(0, 2).map(([t]) => t);
+      if (terms.length === 2) add("about", terms, Math.min(0.6, cos));
+    }
+
+    if (why.length === 0) return null;
+    const score = +noisyOr(parts).toFixed(4);
+    if (score < MIN_SCORE) return null;
+    if (a.language && a.language === b.language) why.push({ kind: "language", items: [a.language] });
+    why.sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
+    return { score, why };
+  }
+
+  const cache = new Map();
+  function pair(a, b) {
+    const i = index.get(a);
+    const j = index.get(b);
+    const key = i < j ? i * n + j : j * n + i;
+    if (!cache.has(key)) cache.set(key, i < j ? compute(i, j) : compute(j, i));
+    return cache.get(key);
+  }
+
+  function reasonText(item) {
+    return reasonLine(item, (key, params) => EN[key].replace("{list}", params.list));
   }
 
   function relation(a, b) {
-    const score = +Math.max(0, Math.min(1, matrix[index.get(a)][index.get(b)] ?? 0)).toFixed(4);
-    const items = why(a, b);
-    // Every relation states its reason; a bare score or language alone is not one.
-    const strong = items.some((item) => item.kind !== "language");
-    if (!strong) return null;
-    return { repo: b, score, reasons: items.map(reasonText), why: items };
+    const found = pair(a, b);
+    if (!found) return null;
+    return { repo: b, score: found.score, reasons: found.why.map(reasonText), why: found.why };
   }
 
   function neighbours(repo, k = 5, within = null) {
@@ -162,16 +394,32 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
     return out.slice(0, Math.max(0, k));
   }
 
+  /** Strongest pairs first, at most perRepo links per repo; a repo left alone keeps its best link. */
   function edgesAmong(members, perRepo) {
-    const seen = new Map();
-    for (const repo of [...members].sort(byName)) {
-      for (const rel of neighbours(repo, perRepo, members)) {
-        const [source, target] = [repo, rel.repo].sort(byName);
-        const key = `${source}\n${target}`;
-        if (!seen.has(key)) seen.set(key, { source, target, score: rel.score, reasons: rel.reasons, why: rel.why });
+    const list = [...members].sort(byName);
+    const all = [];
+    for (let x = 0; x < list.length; x += 1) {
+      for (let y = x + 1; y < list.length; y += 1) {
+        const found = pair(list[x], list[y]);
+        if (found) all.push({ source: list[x], target: list[y], score: found.score, why: found.why });
       }
     }
-    return [...seen.values()].sort((x, y) => y.score - x.score || byName(x.source, y.source) || byName(x.target, y.target));
+    all.sort((p, q) => q.score - p.score || byName(p.source, q.source) || byName(p.target, q.target));
+    const cap = Math.max(1, perRepo);
+    const degree = new Map();
+    const deg = (name) => degree.get(name) ?? 0;
+    const kept = new Set();
+    const keep = (e) => {
+      kept.add(e);
+      degree.set(e.source, deg(e.source) + 1);
+      degree.set(e.target, deg(e.target) + 1);
+    };
+    for (const e of all) if (deg(e.source) < cap && deg(e.target) < cap) keep(e);
+    for (const e of all) {
+      if (kept.has(e) || (deg(e.source) > 0 && deg(e.target) > 0)) continue;
+      if (deg(e.source) <= cap && deg(e.target) <= cap) keep(e);
+    }
+    return all.filter((e) => kept.has(e)).map((e) => ({ ...e, reasons: e.why.map(reasonText) }));
   }
 
   let areas = null;

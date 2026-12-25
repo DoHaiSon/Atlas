@@ -2,12 +2,21 @@
  * Which districts get a road between them, and why.
  *
  * A road joins two districts only when the analysis links them: related repos
- * on both sides (shared dependencies, topics, similar READMEs, a fork) or a
- * bridge repo that belongs to both. Nothing else (distance, language alone)
+ * on both sides (one uses or documents the other, rare shared dependencies,
+ * topics or words, a fork) or a bridge repo that belongs to both. Nothing else (distance, language alone)
  * makes a road. Trains and traffic read the same relation edges.
  */
 
+import { reasonLine } from "../../../semantic/relations.js";
+
 const LIST_MAX = 3;
+// Strongest kinds of reason first.
+const ORDER = ["fork", "uses", "docs", "demo", "template", "tests", "copy", "plugin", "version", "builds", "mentions", "dependency", "topics", "family", "about", "readme"];
+
+function rank(kind) {
+  const i = ORDER.indexOf(kind);
+  return i < 0 ? ORDER.length : i;
+}
 
 /** Pair key, smaller id first. */
 export function linkKey(a, b) {
@@ -32,7 +41,7 @@ export function linkKey(a, b) {
  * links
  *     [{ key, a, b, weight, strength, pairs, why: [{ kind, items }], bridges: [name] }],
  *     strongest first. strength is weight over the strongest link, in (0, 1].
- *     why merges the reasons of every related pair, dependencies first.
+ *     why merges the reasons of every related pair, strongest kind first.
  */
 export function districtLinks(edges, districtOf, bridgeRepos = []) {
   const byKey = new Map();
@@ -73,7 +82,6 @@ export function districtLinks(edges, districtOf, bridgeRepos = []) {
     }
   }
 
-  const order = ["dependency", "topics", "fork", "readme"];
   const links = [...byKey.values()].map((l) => ({
     key: l.key,
     a: l.a,
@@ -82,7 +90,7 @@ export function districtLinks(edges, districtOf, bridgeRepos = []) {
     pairs: l.pairs,
     bridges: l.bridges.sort(),
     why: [...l.kinds.entries()]
-      .sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]))
+      .sort((x, y) => rank(x[0]) - rank(y[0]))
       .map(([kind, items]) => ({ kind, items: [...items].sort() })),
   }));
   links.sort((x, y) => y.weight - x.weight || x.key.localeCompare(y.key));
@@ -128,17 +136,15 @@ function list(items) {
  * Returns
  * -------
  * lines
- *     Up to three lines such as "Shared: numpy, torch".
+ *     Up to three lines such as "Uses memchr" or "Shared rare deps: filterpy".
  */
 export function linkReasonLines(link, t) {
   if (!link) return [t("road.alone")];
   const out = [];
   if (link.bridges.length) out.push(t("road.bridge", { list: list(link.bridges) }));
   for (const w of link.why) {
-    if (w.kind === "dependency") out.push(t("road.shared", { list: list(w.items) }));
-    else if (w.kind === "topics") out.push(t("road.topics", { list: list(w.items) }));
-    else if (w.kind === "fork") out.push(t("road.fork", { list: list(w.items) }));
-    else if (w.kind === "readme") out.push(t("road.readme"));
+    const line = reasonLine(w, t);
+    if (line) out.push(line);
   }
   return out.slice(0, 3);
 }
