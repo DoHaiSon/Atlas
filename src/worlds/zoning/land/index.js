@@ -149,6 +149,26 @@ function buildMaterial(timeUniform, growUniforms) {
   return mat;
 }
 
+/** Far chunks a usual view loads; more come with room made when needed. */
+export const USUAL_FAR_CHUNKS = 96;
+
+/**
+ * Vertex room the land batch starts with.
+ *
+ * Parameters
+ * ----------
+ * nearSlots, farSlots
+ *     Chunk slots of each detail level.
+ *
+ * Returns
+ * -------
+ * vertices
+ *     Room for every near slot and a usual far ring.
+ */
+export function landStartCapacity(nearSlots, farSlots) {
+  return nearSlots * CHUNK_VERTEX_BUDGET[0] + Math.min(farSlots, USUAL_FAR_CHUNKS) * CHUNK_VERTEX_BUDGET[1];
+}
+
 /**
  * Endless land streamed in chunks around the view: one draw call for all of it.
  *
@@ -184,7 +204,10 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
   };
   const growTarget = { city: 1, districts: new Array(MAX_GROW_DISTRICTS).fill(1) };
   const material = buildMaterial(time, growUniforms);
-  const mesh = new THREE.BatchedMesh(nearSlots + farSlots, maxVerts, 0, material);
+  // Start with room for the near ring and a usual far ring; grow when the view
+  // reaches further, so building a city uploads far less empty room.
+  let capacity = Math.min(maxVerts, landStartCapacity(nearSlots, farSlots));
+  const mesh = new THREE.BatchedMesh(nearSlots + farSlots, capacity, 0, material);
   mesh.name = "zoning-land-chunks";
   // City shadows fall on the slab; the land needs none.
   mesh.receiveShadow = false;
@@ -198,6 +221,7 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
   // Slots are geometry ids with room for a near or a far chunk, made when first needed.
   const free = [[], []];
   const made = [0, 0];
+  let reserved = 0;
   const caps = [nearSlots, farSlots];
   const loaded = new Map(); // key -> { geometryId, instanceId, lod }
   let lastCenter = null;
@@ -218,7 +242,13 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
       geometryId = pool.pop();
       mesh.setGeometryAt(geometryId, g);
     } else {
+      const need = reserved + CHUNK_VERTEX_BUDGET[c.lod];
+      if (need > capacity) {
+        capacity = Math.min(maxVerts, Math.max(need, Math.ceil(capacity * 1.5)));
+        mesh.setGeometrySize(capacity, 0);
+      }
       geometryId = mesh.addGeometry(g, CHUNK_VERTEX_BUDGET[c.lod]);
+      reserved = need;
       made[c.lod] += 1;
     }
     g.dispose();
@@ -369,12 +399,12 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
       return { chunks: loaded.size, near, trees, houses, pending };
     },
 
-    dispose() {
+    dispose(release = (m) => m.dispose()) {
       loaded.clear();
       mesh.dispose();
-      material.dispose();
+      release(material);
       sky.geometry.dispose();
-      sky.material.dispose();
+      release(sky.material);
       group.removeFromParent();
     },
   };

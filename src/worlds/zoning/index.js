@@ -2346,13 +2346,16 @@ export function dispose() {
     if (rec.winDormantGeo) rec.winDormantGeo.dispose();
     if (rec.edgeGeo) rec.edgeGeo.dispose();
   }
+  // Materials go after the next scene's first frame, which reuses their shaders.
+  const host = state.kit.renderer;
+  const release = host.retireMaterial ? (m) => host.retireMaterial(m) : (m) => m.dispose();
   state.roadTips?.dispose();
-  state.history?.dispose();
-  state.life?.dispose();
-  state.ambient?.dispose();
-  state.land?.dispose();
+  state.history?.dispose(release);
+  state.life?.dispose(release);
+  state.ambient?.dispose(release);
+  state.land?.dispose(release);
   state.infra?.dispose();
-  state.growth?.dispose();
+  state.growth?.dispose(release);
   state.stopThemeWatch?.();
   state.kit.renderer.setRenderCallback(null);
   state.kit.renderer.clearScene();

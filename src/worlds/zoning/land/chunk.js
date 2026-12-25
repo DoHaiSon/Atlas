@@ -3,8 +3,12 @@ import { CHUNK_SIZE, VILLAGE_CELL, WATER_LEVEL, hash2, pickBiome, seededRandom, 
 import { LAND_STYLE } from "./palette.js";
 import { GROW_MODE, farmThreshold, houseThreshold, wildTreeAt } from "./grow.js";
 
-/** Vertex room for one chunk: near (full detail) and far. */
-export const CHUNK_VERTEX_BUDGET = Object.freeze([16000, 4800]);
+/**
+ * Vertex room for one chunk: near (full detail) and far. The biggest chunks seen
+ * use about 9,900 and 2,500; the batch holds room for every slot, and all of it
+ * goes to the GPU when a city is built, so the room stays close to that.
+ */
+export const CHUNK_VERTEX_BUDGET = Object.freeze([12000, 3000]);
 const GRID = [16, 8];
 const TREE_STEP = [3.1, 6.4];
 

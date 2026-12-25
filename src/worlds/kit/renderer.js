@@ -83,6 +83,28 @@ export function composerSamplesFor(preset) {
   return preset.pixelRatio < 1.5 ? 4 : 2;
 }
 
+/** Frames slower than this, in ms, leave the next frame to the page. */
+export const SLOW_FRAME_MS = 100;
+
+/**
+ * Whether the render loop skips this frame.
+ *
+ * Parameters
+ * ----------
+ * sinceLastDraw
+ *     Milliseconds since the last drawn frame began (0 for the first).
+ * drewLastTick
+ *     Whether the previous frame drew the scene.
+ *
+ * Returns
+ * -------
+ * skip
+ *     True after a drawn frame that took longer than SLOW_FRAME_MS.
+ */
+export function shouldYieldFrame(sinceLastDraw, drewLastTick) {
+  return Boolean(drewLastTick) && sinceLastDraw > SLOW_FRAME_MS;
+}
+
 const TEXTURE_KEYS = Object.freeze([
   "map",
   "normalMap",
@@ -138,6 +160,9 @@ export function disposeObject3D(root, retired = null) {
     if (obj.geometry && typeof obj.geometry.dispose === "function") {
       obj.geometry.dispose();
     }
+    // Shadow materials compile shaders too.
+    if (obj.customDepthMaterial) disposeMaterial(obj.customDepthMaterial, retired);
+    if (obj.customDistanceMaterial) disposeMaterial(obj.customDistanceMaterial, retired);
     if (obj.material) {
       if (Array.isArray(obj.material)) {
         for (const mat of obj.material) {
@@ -358,6 +383,9 @@ export class SharedRenderer {
         powerPreference: "high-performance",
         alpha: false,
       });
+      // Shader error checks cost a wait on the GPU per program at first draw;
+      // three.js advises turning them off outside development.
+      this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = this.options.exposure ?? 1.0;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -770,6 +798,19 @@ export class SharedRenderer {
    * fn
    *     Callback receiving delta time in seconds and total elapsed seconds.
    */
+  /**
+   * Release a material once the next scene has drawn, so a matching material
+   * there reuses its compiled shader. Its textures are released now.
+   *
+   * Parameters
+   * ----------
+   * material
+   *     Three.js Material a world no longer uses.
+   */
+  retireMaterial(material) {
+    disposeMaterial(material, this.retiredMaterials);
+  }
+
   flushRetiredMaterials() {
     if (!this.retiredMaterials?.size) return;
     for (const mat of this.retiredMaterials) mat.dispose();
@@ -817,6 +858,13 @@ export class SharedRenderer {
       return;
     }
     const now = typeof timestamp === "number" ? timestamp : performance.now();
+    // When the GPU needs longer than SLOW_FRAME_MS per frame, leave every other
+    // frame to the page: buttons and panels answer at once and the city draws as often.
+    if (shouldYieldFrame(this.lastTimestamp > 0 ? now - this.lastTimestamp : 0, this.drewLastTick)) {
+      this.drewLastTick = false;
+      return;
+    }
+    this.drewLastTick = true;
     const rawDt = this.lastTimestamp > 0 ? (now - this.lastTimestamp) / 1000 : 1 / 60;
     this.lastTimestamp = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));

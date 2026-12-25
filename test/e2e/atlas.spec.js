@@ -191,6 +191,9 @@ test.describe("Atlas core product e2e", () => {
     expect(link.length).toBeLessThan(8000);
 
     // Someone else opens it: no token, and GitHub is not reachable at all.
+    // Close the first city: two cities drawing at once on the runner's software GPU
+    // made the viewer's first frame wait behind the other page's frames.
+    await page.close();
     const viewer = await context.newPage();
     const calls = [];
     await viewer.route(/https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//, (route) => {
