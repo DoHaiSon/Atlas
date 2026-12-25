@@ -22,6 +22,7 @@ import { createCityHistory } from "./history.js";
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
 const MAX_OPEN_DISTANCE = 170;
 const LABEL_NDC = new THREE.Vector3();
+const ORIGIN = new THREE.Vector3();
 /** Labels stay faded this long after the shown year changes. */
 const LABEL_FADE_MS = 1400;
 /** Room kept free under area names for the timeline bar at the bottom of the scene. */
@@ -42,7 +43,7 @@ import {
 } from "./scale/index.js";
 import { MAX_CARS } from "./growth.js";
 import { createInfraHook } from "./growth/infra.js";
-import { buildSurveyor, createResidents } from "./people/index.js";
+import { createResidents } from "./people/index.js";
 import {
   addDataSigns,
   addStyledBuilding,
@@ -175,26 +176,6 @@ function createRng(seedInt) {
  */
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
-}
-
-/**
- * Wrap an angular difference into [-PI, PI].
- *
- * Parameters
- * ----------
- * angle
- *     Angle in radians.
- *
- * Returns
- * -------
- * wrapped
- *     Equivalent angle within [-PI, PI].
- */
-function normalizeAngle(angle) {
-  let result = angle;
-  while (result > Math.PI) result -= Math.PI * 2;
-  while (result < -Math.PI) result += Math.PI * 2;
-  return result;
 }
 
 /**
@@ -2128,129 +2109,6 @@ function buildCityTrees(layout, network, buildTree, rng) {
 }
 
 /**
- * Create a charming tiny low-poly survey scooter with headlamp and survey flag.
- *
- * Returns
- * -------
- * scooter
- *     Three.js Group facing +Z with animated wheel pivots in userData.wheels.
- */
-function buildSurveyScooter() {
-  const scooter = new THREE.Group();
-  scooter.name = "survey-scooter";
-
-  const bodyCol = new THREE.MeshStandardMaterial({
-    color: ZONING_STYLE.scooterColor,
-    roughness: 0.42,
-    metalness: 0.14,
-  });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: ZONING_STYLE.scooterTrimColor,
-    roughness: 0.72,
-    metalness: 0.25,
-  });
-  const seatMat = new THREE.MeshStandardMaterial({
-    color: ZONING_STYLE.scooterSeatColor,
-    roughness: 0.82,
-  });
-
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 1.05), bodyCol);
-  deck.position.set(0, 0.24, 0);
-  deck.castShadow = true;
-  scooter.add(deck);
-
-  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.14), bodyCol);
-  shield.position.set(0, 0.54, 0.36);
-  shield.rotation.x = -0.18;
-  shield.castShadow = true;
-  scooter.add(shield);
-
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.07), trimMat);
-  bar.position.set(0, 0.84, 0.3);
-  bar.castShadow = true;
-  scooter.add(bar);
-
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.44), seatMat);
-  seat.position.set(0, 0.36, -0.22);
-  scooter.add(seat);
-
-  const headlamp = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.11, 0.08),
-    new THREE.MeshBasicMaterial({ color: "#fef9c3" }),
-  );
-  headlamp.position.set(0, 0.72, 0.44);
-  scooter.add(headlamp);
-
-  const wheels = [];
-  for (const wz of [-0.36, 0.38]) {
-    const wheel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.15, 0.12, 8),
-      trimMat,
-    );
-    wheel.rotation.z = Math.PI * 0.5;
-    wheel.position.set(0, 0.15, wz);
-    wheel.castShadow = true;
-    scooter.add(wheel);
-    wheels.push(wheel);
-  }
-
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.78, 5), trimMat);
-  mast.position.set(-0.16, 0.68, -0.45);
-  scooter.add(mast);
-
-  const flag = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.18, 0.03),
-    new THREE.MeshStandardMaterial({ color: "#0ea5e9", roughness: 0.5 }),
-  );
-  flag.position.set(-0.02, 1.0, -0.45);
-  scooter.add(flag);
-
-  scooter.userData = { wheels, flag };
-  return scooter;
-}
-
-/**
- * Sample ground or arched bridge deck elevation beneath an XZ coordinate.
- *
- * Parameters
- * ----------
- * x
- *     World X coordinate.
- * z
- *     World Z coordinate.
- * layout
- *     City layout containing district pads and elevations.
- * bridgeSpans
- *     Arched bridge descriptors.
- *
- * Returns
- * -------
- * height
- *     Elevation Y coordinate in world units.
- */
-function sampleGroundHeight(x, z, layout, bridgeSpans) {
-  for (const br of bridgeSpans) {
-    const rx = x - br.startX;
-    const rz = z - br.startZ;
-    const proj = rx * br.dirX + rz * br.dirZ;
-    if (proj >= -0.2 && proj <= br.length + 0.2) {
-      const perp = Math.abs(rx * br.nx + rz * br.nz);
-      if (perp <= br.deckWidth * 0.55) {
-        const t = clamp(proj / br.length, 0, 1);
-        return br.startY + (br.endY - br.startY) * t + 4 * t * (1 - t) * br.archPeak + 0.04;
-      }
-    }
-  }
-  for (const d of layout.districts) {
-    if (Math.abs(x - d.x) <= d.padWidth * 0.52 && Math.abs(z - d.z) <= d.padDepth * 0.52) {
-      return d.elevation;
-    }
-  }
-  if (layout.land && Math.max(Math.abs(x), Math.abs(z)) > layout.terrainHalf) return layout.land.groundAt(x, z);
-  return 0.04;
-}
-
-/**
  * Build instanced ambient vehicles traveling across roads and arched bridges.
  *
  * Parameters
@@ -2725,31 +2583,15 @@ export function focusRepo(repoName) {
   const target = new THREE.Vector3(pos.x, pos.y + height * 0.45, pos.z);
   const cameraPos = new THREE.Vector3(pos.x + 11.5, pos.y + height + 10.5, pos.z + 11.5);
 
-  const standOffset = Math.max(record.width, record.depth) * 0.65 + 1.15;
-  const dirToCenter = new THREE.Vector2(-pos.x, -pos.z);
-  if (dirToCenter.lengthSq() < 0.01) {
-    dirToCenter.set(1, 1);
-  }
-  dirToCenter.normalize();
-  const walkX = pos.x + dirToCenter.x * standOffset;
-  const walkZ = pos.z + dirToCenter.y * standOffset;
-
-  state.userOrbiting = false;
   if (state.kit.renderer.reducedMotion) {
     state.kit.renderer.camera.position.copy(cameraPos);
     if (state.kit.renderer.controls) {
       state.kit.renderer.controls.target.copy(target);
       state.kit.renderer.controls.update();
     }
-    state.character.position.set(
-      walkX,
-      sampleGroundHeight(walkX, walkZ, state.layout, state.bridgeSpans),
-      walkZ,
-    );
     state.focusGoal = null;
   } else {
     state.focusGoal = { target, camera: cameraPos };
-    state.controller.walkTo(walkX, walkZ);
   }
   state.kit.renderer.needsRender = true;
 }
@@ -2776,8 +2618,6 @@ export function focusArea(areaId) {
     target.y + ISO_DIRECTION.y * dist,
     target.z + ISO_DIRECTION.z * dist,
   );
-  // The camera stays on the area afterwards instead of following the planner.
-  state.userOrbiting = true;
   if (renderer.reducedMotion || !renderer.controls) {
     renderer.camera.position.copy(cameraPos);
     if (renderer.controls) {
@@ -2875,7 +2715,7 @@ export function getStats() {
 }
 
 /**
- * Remove zoning event listeners, cached geometries, controller, and scene objects.
+ * Remove zoning event listeners, cached geometries, and scene objects.
  */
 export function dispose() {
   pending = null;
@@ -2886,7 +2726,6 @@ export function dispose() {
   const canvas = state.kit.renderer.renderer?.domElement;
   if (canvas) {
     canvas.removeEventListener("pointerdown", state.onPointerDown);
-    canvas.removeEventListener("pointerup", state.onPointerUp);
   }
   if (state.kit.renderer.controls && state.onControlsStart) {
     state.kit.renderer.controls.removeEventListener("start", state.onControlsStart);
@@ -2906,7 +2745,6 @@ export function dispose() {
   state.land?.dispose();
   state.infra?.dispose();
   state.growth?.dispose();
-  state.controller.dispose();
   state.stopThemeWatch?.();
   state.kit.renderer.setRenderCallback(null);
   state.kit.renderer.clearScene();
@@ -3025,7 +2863,6 @@ function mount(sourceAtlas, seed, kit, answers) {
 
   const camDist = clamp(terrainHalf * 1.15, tier.walkCam[0], tier.walkCam[1]);
   const viewDir = viewDirection(tier);
-  const isoOffset = new THREE.Vector3(camDist * 0.78, camDist * 0.72, camDist * 0.78);
   // Fit every district on screen, also on narrow phones.
   renderer.scene.fog = new THREE.Fog(ZONING_STYLE.fogColor, ZONING_STYLE.fogNear, ZONING_STYLE.fogFar);
   const prevMaxDistance = renderer.controls ? renderer.controls.maxDistance : null;
@@ -3075,7 +2912,6 @@ function mount(sourceAtlas, seed, kit, answers) {
   // The old slab hills drew 60 numbers here; keep drawing them so trees, cars
   // and clouds stay where they were.
   for (let i = 0; i < 60; i += 1) rng();
-  const floorMesh = terrain.getObjectByName("walk-floor");
   renderer.scene.add(terrain);
   const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf, districts: layout.districts, routes });
   renderer.scene.add(land.group);
@@ -3316,80 +3152,10 @@ function mount(sourceAtlas, seed, kit, answers) {
   highlightGroup.name = "zoning-highlight";
   renderer.scene.add(highlightGroup);
 
-  let spawnX = 0;
-  let spawnZ = 0;
-  if (network.roadSegments.length > 0) {
-    const first = network.roadSegments[0];
-    spawnX = (first.startX + first.endX) * 0.5 + first.nx * 0.85;
-    spawnZ = (first.startZ + first.endZ) * 0.5 + first.nz * 0.85;
-  } else if (layout.districts.length > 0) {
-    spawnX = layout.districts[0].x;
-    spawnZ = layout.districts[0].z + layout.districts[0].padDepth * 0.5 + 1.3;
-  }
-  const spawnY = sampleGroundHeight(spawnX, spawnZ, layout, network.bridgeSpans);
-
-  const character = buildSurveyor();
-  character.position.set(spawnX, spawnY, spawnZ);
-  character.rotation.y = Math.PI * 0.25;
-  renderer.scene.add(character);
-
-  const scooter = buildSurveyScooter();
-  scooter.position.set(spawnX + 0.88, spawnY, spawnZ - 0.12);
-  scooter.rotation.y = Math.PI * 0.25;
-  renderer.scene.add(scooter);
-
-  // Walk out into the country as far as you like.
-  const walkBound = 2400;
-  const controller = kit.createCharacterController(character, {
-    mode: "isometric",
-    cameraMode: "isometric",
-    isoOffset,
-    bounds: { minX: -walkBound, maxX: walkBound, minZ: -walkBound, maxZ: walkBound },
-    speed: tier.walkSpeed,
-  });
-  if (typeof controller.setCameraMode === "function") {
-    controller.setCameraMode("isometric");
-  }
-
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  let pointerDownPos = { x: 0, y: 0 };
-  let scooterMountBlend = 0;
-  let scooterClock = 0;
-
   /**
-   * Convert a pointer event into normalized device coordinates.
-   *
-   * Parameters
-   * ----------
-   * event
-   *     DOM pointer event.
-   *
-   * Returns
-   * -------
-   * valid
-   *     True when conversion succeeded.
+   * Stop a camera glide when the user starts a drag.
    */
-  const updatePointer = (event) => {
-    const canvas = renderer.renderer?.domElement;
-    if (!canvas) return false;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return false;
-    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    return true;
-  };
-
-  /**
-   * Record pointer down coordinates to distinguish clicks from camera drags.
-   *
-   * Parameters
-   * ----------
-   * event
-   *     DOM pointerdown event.
-   */
-  const onPointerDown = (event) => {
-    pointerDownPos = { x: event.clientX, y: event.clientY };
+  const onPointerDown = () => {
     if (state) state.focusGoal = null;
   };
 
@@ -3400,42 +3166,12 @@ function mount(sourceAtlas, seed, kit, answers) {
     cameraTouched = true;
     if (state) {
       state.focusGoal = null;
-      state.userOrbiting = true;
-    }
-  };
-
-  /**
-   * Send the planner riding toward a clicked ground spot. Buildings are picked
-   * by the shared kit through pickables().
-   *
-   * Parameters
-   * ----------
-   * event
-   *     DOM pointerup event.
-   */
-  const onPointerUp = (event) => {
-    const moved = Math.hypot(
-      event.clientX - pointerDownPos.x,
-      event.clientY - pointerDownPos.y,
-    );
-    if (moved > 6 || !updatePointer(event)) return;
-    raycaster.setFromCamera(pointer, renderer.camera);
-    const repoHits = raycaster.intersectObjects(pickables.filter((o) => o.visible), false);
-    if (repoHits.length > 0) return;
-    const groundTargets = floorMesh ? [floorMesh, infraGroup, land.mesh] : [infraGroup, land.mesh];
-    const groundHits = raycaster.intersectObjects(groundTargets, true);
-    if (groundHits.length > 0) {
-      const pt = groundHits[0].point;
-      if (state) state.userOrbiting = false;
-      controller.walkTo(pt.x, pt.z);
-      kit.notifyHintUsed("walk-click", { world: ZONING_STYLE.id });
     }
   };
 
   const canvas = renderer.renderer?.domElement;
   if (canvas) {
     canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointerup", onPointerUp);
   }
   if (renderer.controls) {
     renderer.controls.addEventListener("start", onControlsStart);
@@ -3448,9 +3184,6 @@ function mount(sourceAtlas, seed, kit, answers) {
     land,
     highlightGroup,
     kit,
-    controller,
-    character,
-    scooter,
     layout,
     tier,
     bridgeSpans: network.bridgeSpans,
@@ -3465,9 +3198,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     history,
     followGrowth,
     focusGoal: null,
-    userOrbiting: true,
     onPointerDown,
-    onPointerUp,
     onControlsStart,
   };
 
@@ -3549,68 +3280,6 @@ function mount(sourceAtlas, seed, kit, answers) {
     if (!state) return;
     if (state.focusGoal) cameraTouched = true;
     if (!cameraTouched && renderer.camera.aspect !== framedAspect) frameCity();
-    const manualControl = controller.computeManualMove(renderer.camera);
-    if (manualControl.active) {
-      cameraTouched = true;
-      state.userOrbiting = false;
-      state.focusGoal = null;
-    }
-
-    const moveControls = state.userOrbiting || state.focusGoal ? null : renderer.controls;
-    const step = controller.update(dt, renderer.camera, moveControls);
-    const moving = Boolean(step?.moving);
-
-    const groundY = sampleGroundHeight(
-      character.position.x,
-      character.position.z,
-      layout,
-      network.bridgeSpans,
-    );
-
-    if (dt > 0) {
-      const targetBlend = moving ? 1 : 0;
-      scooterMountBlend += (targetBlend - scooterMountBlend) * Math.min(1, dt * 8);
-    }
-
-    const deckLift = scooterMountBlend * 0.24;
-    character.position.y = groundY + deckLift;
-
-    const yaw = character.rotation.y;
-    const sideX = Math.cos(yaw) * 0.88 * (1 - scooterMountBlend);
-    const sideZ = -Math.sin(yaw) * 0.88 * (1 - scooterMountBlend);
-    const scooterTargetX = character.position.x + sideX;
-    const scooterTargetZ = character.position.z + sideZ;
-    const scooterGroundY = sampleGroundHeight(
-      scooterTargetX,
-      scooterTargetZ,
-      layout,
-      network.bridgeSpans,
-    );
-
-    scooter.position.set(scooterTargetX, scooterGroundY, scooterTargetZ);
-    const yawDiff = normalizeAngle(yaw - scooter.rotation.y);
-    scooter.rotation.y += dt > 0 ? yawDiff * Math.min(1, dt * 10) : yawDiff;
-
-    const parts = character.userData?.parts;
-    if (parts && scooterMountBlend > 0.25) {
-      const damp = 1 - scooterMountBlend * 0.85;
-      parts.leftLeg.rotation.x *= damp;
-      parts.rightLeg.rotation.x *= damp;
-      parts.leftArm.rotation.x = -0.58 * scooterMountBlend;
-      parts.rightArm.rotation.x = 0.08 * scooterMountBlend;
-    }
-
-    character.userData.sync?.();
-
-    if (moving && dt > 0) {
-      scooterClock += dt;
-      for (const wheel of scooter.userData.wheels) {
-        wheel.rotation.x += dt * 14;
-      }
-      scooter.userData.flag.rotation.y = Math.sin(scooterClock * 12) * 0.18;
-    } else if (!moving) {
-      scooter.userData.flag.rotation.y *= dt > 0 ? 1 - Math.min(1, dt * 6) : 0;
-    }
 
     history.update(dt);
     state.infra?.update(dt);
@@ -3627,10 +3296,10 @@ function mount(sourceAtlas, seed, kit, answers) {
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
-    life.update(dt, renderer.controls?.target ?? character.position);
+    life.update(dt, renderer.controls?.target ?? ORIGIN);
     skyGlass.update(renderer.scene);
     land.update(
-      renderer.controls?.target ?? character.position,
+      renderer.controls?.target ?? ORIGIN,
       renderer.camera,
       renderer.scene.fog,
       dt,

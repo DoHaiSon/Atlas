@@ -16,7 +16,6 @@ import {
   PART,
   SLOT,
   buildFigureGeometry,
-  buildSurveyor,
   circleHeading,
   createResidents,
   createVillagers,
@@ -180,24 +179,6 @@ describe("people", () => {
     }
     crowd.update(0.5);
     crowd.dispose();
-  });
-
-  it("gives the planner limb pivots the controller can turn", () => {
-    const planner = buildSurveyor();
-    const { parts } = planner.userData;
-    for (const key of ["leftLeg", "rightLeg", "leftArm", "rightArm", "head"]) expect(parts[key]).toBeTruthy();
-    parts.leftLeg.rotation.x = 0.4;
-    parts.rightArm.rotation.x = -0.2;
-    planner.userData.sync();
-    const mesh = planner.children.find((c) => c.isInstancedMesh);
-    const limbs = mesh.userData.attrs.limbs;
-    expect(limbs.getX(0)).toBeCloseTo(0.4, 6);
-    expect(limbs.getW(0)).toBeCloseTo(-0.2, 6);
-    // The shadow material and figure shapes are shared by every mount.
-    const again = buildSurveyor().children.find((c) => c.isInstancedMesh);
-    expect(again.customDepthMaterial).toBe(mesh.customDepthMaterial);
-    expect(again.geometry.getAttribute("position")).toBe(mesh.geometry.getAttribute("position"));
-    expect(again.geometry.getAttribute("aLimbs")).not.toBe(limbs);
   });
 
   it("caches figure shapes per option set", () => {

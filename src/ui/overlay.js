@@ -2,8 +2,7 @@
  * Full-bleed world overlay controller for ``/``.
  *
  * Renders and wires the round menu button and its action sheet, the thin
- * footer line, the first-visit hint,
- * touch virtual joystick, 3-tab Load profile drawer, 5-verb inspector drawer
+ * footer line, the first-visit hint, 3-tab Load profile drawer, 5-verb inspector drawer
  * (Read with ProfileStats, Follow, Compare, Regroup, Journal), Journal and
  * Missions drawer, 2-profile Compare modal, search filter, and keyboard-first
  * List view.
@@ -286,7 +285,7 @@ function renderLanguageBar(topLanguages) {
  *     The ``#world-overlay`` container element.
  * callbacks
  *     Event handlers for world actions, profile loading, local edits, search,
- *     theme, language, comparison, journal notes, and touch joystick.
+ *     theme, language, comparison, and journal notes.
  *
  * Returns
  * -------
@@ -601,57 +600,6 @@ export function OverlayController(root, callbacks = {}) {
   bind(hintText, isTouch ? "hint.touch" : "hint.explore");
   hintEl.appendChild(hintText);
 
-  // Touch virtual joystick
-  const joystick = el("div", "virtual-joystick");
-  joystick.setAttribute("role", "application");
-  bind(joystick, "joystick.label", {}, "aria-label");
-  const joyKnob = el("div", "virtual-joystick-knob");
-  joystick.appendChild(joyKnob);
-
-  let joyPointerId = null;
-  let joyOrigin = { x: 0, y: 0 };
-  // Knob travel follows the pad size (34 px on the 92 px pad).
-  let joyRadius = 34;
-
-  const resetJoy = () => {
-    joyPointerId = null;
-    joyKnob.style.transform = "translate3d(0, 0, 0)";
-    joystick.classList.remove("is-active");
-    callbacks.onJoystickMove?.(0, 0);
-  };
-
-  joystick.addEventListener("pointerdown", (e) => {
-    if (joyPointerId !== null) return;
-    joyPointerId = e.pointerId;
-    joystick.setPointerCapture?.(e.pointerId);
-    const rect = joystick.getBoundingClientRect();
-    joyOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    if (rect.width > 0) joyRadius = rect.width * 0.37;
-    joystick.classList.add("is-active");
-    hideHint();
-    callbacks.onHintUsed?.();
-  });
-
-  joystick.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== joyPointerId) return;
-    const dx = e.clientX - joyOrigin.x;
-    const dy = e.clientY - joyOrigin.y;
-    const dist = Math.hypot(dx, dy);
-    const clamped = Math.min(joyRadius, dist);
-    const angle = Math.atan2(dy, dx);
-    const ox = dist > 0 ? Math.cos(angle) * clamped : 0;
-    const oy = dist > 0 ? Math.sin(angle) * clamped : 0;
-    joyKnob.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0)`;
-    callbacks.onJoystickMove?.(ox / joyRadius, oy / joyRadius);
-  });
-
-  joystick.addEventListener("pointerup", (e) => {
-    if (e.pointerId === joyPointerId) resetJoy();
-  });
-  joystick.addEventListener("pointercancel", (e) => {
-    if (e.pointerId === joyPointerId) resetJoy();
-  });
-
   // Panel backdrop & slots
   const backdrop = el("div", "panel-backdrop");
   backdrop.hidden = true;
@@ -660,7 +608,7 @@ export function OverlayController(root, callbacks = {}) {
   const drawerHost = el("div", "panel-host");
   // Shared timeline control mounts here (src/ui/timeline.js).
   const timelineHost = el("div", "timeline-host");
-  root.replaceChildren(menuBtn, menu, footer, hintEl, joystick, timelineHost, backdrop, drawerHost);
+  root.replaceChildren(menuBtn, menu, footer, hintEl, timelineHost, backdrop, drawerHost);
 
   // The hint shows on the first visit only, then fades on its own.
   const storage = (() => {
@@ -1435,7 +1383,7 @@ export function OverlayController(root, callbacks = {}) {
 
           const goBtn = el("button", "btn btn-sm primary");
           goBtn.type = "button";
-          bind(goBtn, "follow.walk_btn");
+          bind(goBtn, "follow.go_btn");
           goBtn.addEventListener("click", () => callbacks.onFollowRepo?.(node.repoName, rel.repoName, related));
           li.append(info, goBtn);
           list.appendChild(li);

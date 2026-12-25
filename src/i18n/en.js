@@ -60,9 +60,8 @@ export default {
   "action.cancel": "Cancel",
   "action.compare_profiles": "Compare profiles",
   "action.search_placeholder": "Search repos or groups…",
-  "hint.explore": "Drag to orbit, click anything to open it, WASD to walk, arrow keys to step between items.",
-  "hint.touch": "Use the pad to walk, drag to look, and tap a landmark to inspect.",
-  "joystick.label": "Walk control",
+  "hint.explore": "Drag to orbit, scroll to zoom, click anything to open it, arrow keys to step between items.",
+  "hint.touch": "Drag to look, pinch to zoom, tap a building to open it.",
   "noscript.message": "Atlas needs JavaScript enabled to build and walk around interactive GitHub worlds.",
 
   // Staged loading screen
@@ -158,7 +157,7 @@ export default {
   "stats.no_languages": "No language breakdown available.",
   "follow.heading": "Related repositories",
   "follow.empty": "Select a repository to follow its nearest neighbors and links.",
-  "follow.walk_btn": "Walk there",
+  "follow.go_btn": "Go there",
   "follow.shared_deps": "{n} shared deps",
   "follow.similarity": "Closeness {pct}%",
   "compare.heading": "Compare two repositories",

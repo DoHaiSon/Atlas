@@ -198,7 +198,6 @@ export async function startAtlasApp(doc) {
   let kit = null;
   let wrappedKit = null;
   let activeWorldMod = null;
-  let activeController = null;
   let activeAbort = null;
   let runSeq = 0;
   let lastRequest = null;
@@ -351,7 +350,7 @@ export async function startAtlasApp(doc) {
    *
    * Returns
    * -------
-   * Wrapped kit object capturing the active character controller for joystick input.
+   * The shared WorldKit.
    */
   async function ensureKit() {
     if (wrappedKit) return wrappedKit;
@@ -387,13 +386,7 @@ export async function startAtlasApp(doc) {
       doc,
     });
 
-    wrappedKit = {
-      ...kit,
-      createCharacterController: (characterGroup, options) => {
-        activeController = kit.createCharacterController(characterGroup, options);
-        return activeController;
-      },
-    };
+    wrappedKit = kit;
     return wrappedKit;
   }
 
@@ -409,7 +402,6 @@ export async function startAtlasApp(doc) {
       }
       activeWorldMod = null;
     }
-    activeController = null;
     kit?.renderer?.clearScene?.();
   }
 
@@ -795,9 +787,6 @@ export async function startAtlasApp(doc) {
       overlay.closePanel();
       reading.setAnswers(currentAnswers());
       reading.open(trigger);
-    },
-    onJoystickMove: (dx, dy) => {
-      activeController?.setJoystickVector?.(dx, dy);
     },
     onHintUsed: () => {
       overlay.hideHint();

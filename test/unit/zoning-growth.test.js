@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildAtlasFromRaw, buildTimeline } from "../../src/semantic/index.js";
 import { buildAnswers } from "../../src/semantic/answers.js";
 import * as builders from "../../src/worlds/kit/builders.js";
-import { CharacterController } from "../../src/worlds/kit/character-controller.js";
 import { MAX_CARS, MIN_SCALE, cityAt, repoLookAt, trafficAt } from "../../src/worlds/zoning/growth.js";
 import { createGrowthField, tagGrowth } from "../../src/worlds/zoning/growth-field.js";
 import zoning from "../../src/worlds/zoning/index.js";
@@ -144,7 +143,6 @@ function stubKit() {
   return {
     renderer,
     builders,
-    createCharacterController: (c, o) => new CharacterController(c, { ...o, listenKeyboard: false }),
     selectRepo() {},
     hoverRepo() {},
     notifyHintUsed() {},

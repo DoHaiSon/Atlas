@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_THEME,
   THEME_KEY,
   THEMES,
   applyTheme,
@@ -67,12 +68,14 @@ describe("theme", () => {
     expect(nextTheme("dark")).toBe("system");
   });
 
-  it("reads only valid stored themes", () => {
-    expect(storedTheme(memoryStorage())).toBe("system");
+  it("defaults to light and reads only valid stored themes", () => {
+    expect(DEFAULT_THEME).toBe("light");
+    expect(storedTheme(memoryStorage())).toBe("light");
+    expect(storedTheme(memoryStorage({ [THEME_KEY]: "system" }))).toBe("system");
     expect(storedTheme(memoryStorage({ [THEME_KEY]: "dark" }))).toBe("dark");
     expect(storedTheme(memoryStorage({ [THEME_KEY]: "light" }))).toBe("light");
-    expect(storedTheme(memoryStorage({ [THEME_KEY]: "purple" }))).toBe("system");
-    expect(storedTheme({ getItem() { throw new Error("blocked"); } })).toBe("system");
+    expect(storedTheme(memoryStorage({ [THEME_KEY]: "purple" }))).toBe("light");
+    expect(storedTheme({ getItem() { throw new Error("blocked"); } })).toBe("light");
   });
 
   it("follows the device only in system mode", () => {
@@ -113,7 +116,21 @@ describe("theme", () => {
     applyTheme("system", doc, storage);
     expect(doc.rootAttrs.has("data-theme")).toBe(false);
     expect(doc.metas.map((meta) => meta.content)).toEqual([light, dark]);
-    expect(storage.getItem(THEME_KEY)).toBeNull();
+    expect(storage.getItem(THEME_KEY)).toBe("system");
+  });
+
+  it("sets light before paint when nothing is saved, and leaves system to the device", () => {
+    const early = readFileSync(new URL("../../public/theme.js", import.meta.url), "utf8");
+    const run = (saved) => {
+      const doc = fakeDocument();
+      const storage = memoryStorage(saved === undefined ? {} : { [THEME_KEY]: saved });
+      new Function("localStorage", "document", early)(storage, doc);
+      return doc.rootAttrs.get("data-theme") ?? null;
+    };
+    expect(run()).toBe("light");
+    expect(run("purple")).toBe("light");
+    expect(run("dark")).toBe("dark");
+    expect(run("system")).toBeNull();
   });
 
   it("applies theme cleanly when storage is null or throws", () => {
