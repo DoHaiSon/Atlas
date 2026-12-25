@@ -2827,13 +2827,12 @@ function mount(sourceAtlas, seed, kit, answers) {
     rimColor: ZONING_STYLE.rimColor,
     rimIntensity: ZONING_STYLE.rimIntensity,
   };
-  // Life: day and night, lights, trains, boats, birds, fireworks (life/).
+  // Life: day and night, lights, buses, boats, birds, fireworks (life/).
   const life = createCityLife({
     scene: renderer.scene,
     field: land.field,
     layout,
     network,
-    relations,
     timeline,
     lights: { hemi, sun, rim },
     dayLook,
@@ -2867,7 +2866,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   });
   state.ambient = ambient;
   // Rails, lamps, buses, boats and the land around follow the year too (growth/infra.js).
-  state.infra = createInfraHook({ timeline, relations, layout, routes, life, land, parts: [outskirts.userData.timeline] });
+  state.infra = createInfraHook({ timeline, layout, routes, life, land, parts: [outskirts.userData.timeline] });
   state.infra.apply(history.year(), { snap: true });
   const applyTheme = (dark) => {
     life.setTheme(dark);

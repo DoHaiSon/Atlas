@@ -6,28 +6,11 @@ import {
   lifeBudget,
   newReposIn,
   nightAt,
-  railLines,
-  ringAt,
-  ringRail,
   shouldCelebrate,
   startPhase,
   sunDirection,
-  trainAt,
-  trainPeriod,
   windowGlow,
 } from "../../src/worlds/zoning/life/plan.js";
-
-const districts = [
-  { id: 0, x: 11, z: 10, padWidth: 16, padDepth: 14 },
-  { id: 1, x: -11, z: 9, padWidth: 16, padDepth: 13 },
-  { id: 2, x: 0, z: -10, padWidth: 14, padDepth: 14 },
-];
-const districtOf = new Map([
-  ["a", 0],
-  ["b", 0],
-  ["c", 1],
-  ["d", 2],
-]);
 
 describe("day and night", () => {
   it("starts at noon on light pages and at midnight on dark ones", () => {
@@ -64,52 +47,7 @@ describe("day and night", () => {
   });
 });
 
-describe("railway", () => {
-  it("runs an oval around every district pad", () => {
-    const ring = ringRail(districts, 4);
-    for (const d of districts) {
-      for (const p of ring.points) {
-        const inside = Math.abs(p.x - d.x) < d.padWidth / 2 && Math.abs(p.z - d.z) < d.padDepth / 2;
-        expect(inside).toBe(false);
-      }
-    }
-    const a = ringAt(ring, 0);
-    const b = ringAt(ring, ring.length);
-    expect(a.x).toBeCloseTo(b.x, 5);
-    expect(a.z).toBeCloseTo(b.z, 5);
-    expect(ringRail([], 4)).toBeNull();
-  });
-
-  it("links only districts whose repos are related, strongest first", () => {
-    const ring = ringRail(districts, 4);
-    const edges = [
-      { source: "a", target: "b", score: 0.9 },
-      { source: "a", target: "d", score: 0.2 },
-      { source: "b", target: "c", score: 0.6 },
-      { source: "c", target: "a", score: 0.3 },
-    ];
-    const lines = railLines(ring, districts, edges, districtOf, 3);
-    expect(lines.map((l) => [l.fromId, l.toId])).toEqual([
-      [0, 1],
-      [0, 2],
-    ]);
-    expect(lines[0].strength).toBe(1);
-    expect(lines[1].strength).toBeCloseTo(0.2 / 0.9, 5);
-    for (const l of lines) expect(l.length).toBeLessThanOrEqual(ring.length / 2 + 1e-6);
-    expect(railLines(ring, districts, [{ source: "a", target: "b", score: 1 }], districtOf)).toEqual([]);
-  });
-
-  it("sends trains more often on stronger links", () => {
-    const strong = { length: 30, strength: 1 };
-    const weak = { length: 30, strength: 0.2 };
-    expect(trainPeriod(strong)).toBeLessThan(trainPeriod(weak));
-    expect(trainAt(strong, 0)).toMatchObject({ u: 0, dir: 1, moving: true });
-    const far = trainAt(strong, trainPeriod(strong) / 2 - 0.01);
-    expect(far.u).toBe(1);
-    expect(far.moving).toBe(false);
-    expect(trainAt(strong, trainPeriod(strong) * 0.75).dir).toBe(-1);
-  });
-
+describe("buses", () => {
   it("gives buses to the busiest live roads", () => {
     const roads = [
       { activity: 0.2, length: 10 },
@@ -125,17 +63,14 @@ describe("railway", () => {
 describe("life budget", () => {
   it("keeps a hamlet quiet and fills a big city", () => {
     const hamlet = lifeBudget(3);
-    expect(hamlet.trains).toBe(0);
     expect(hamlet.buses).toBe(0);
     expect(hamlet.boats).toBe(2);
     const village = lifeBudget(12);
-    expect(village.trains).toBe(0);
     expect(village.buses).toBeGreaterThan(0);
     const city = lifeBudget(26);
-    expect(city.trains).toBe(2);
     expect(city.buses).toBe(3);
     const metro = lifeBudget(300);
-    expect(metro).toEqual({ trains: 3, buses: 4, boats: 10, flocks: 4 });
+    expect(metro).toEqual({ buses: 4, boats: 10, flocks: 4 });
     for (let n = 1; n < 200; n += 1) {
       expect(lifeBudget(n + 1).boats).toBeGreaterThanOrEqual(lifeBudget(n).boats);
     }

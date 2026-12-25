@@ -1,10 +1,10 @@
 /**
  * Life in the Zoning world: day and night, lit windows and street lights,
- * buses, trains between related districts, boats, birds, chimney smoke,
- * people on village squares, and fireworks for repos started in a year.
+ * buses, boats, birds, chimney smoke, people on village squares, and
+ * fireworks for repos started in a year.
  *
- * A handful of draw calls in all: one static mesh (rails, posts, stations)
- * and instanced meshes for moving things, lights, birds, smoke and sparks.
+ * A handful of draw calls in all: one static mesh (lamp posts) and
+ * instanced meshes for moving things, lights, birds, smoke and sparks.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -12,7 +12,7 @@ import { VILLAGE_CELL, WATER_LEVEL, hash2, pickBiome, seededRandom } from "../la
 import { villageHouses } from "../land/chunk.js";
 import { builtBy, houseThreshold, villageStart } from "../land/grow.js";
 import { createGrowthField, tagGrowth } from "../growth-field.js";
-import { easeToward, layOrder, railSegmentsOpen } from "../growth/infra.js";
+import { easeToward } from "../growth/infra.js";
 import { circleHeading, createVillagers } from "../people/index.js";
 import {
   DAY_SECONDS,
@@ -21,21 +21,12 @@ import {
   duskAt,
   newReposIn,
   nightAt,
-  railLines,
-  ringAt,
-  ringRail,
   shouldCelebrate,
   startPhase,
   sunDirection,
-  trainAt,
   windowGlow,
 } from "./plan.js";
 
-const RAIL_Y = 3.1;
-/** Pieces of ring track laid per second while the timeline moves. */
-const RING_PIECES_PER_SECOND = 30;
-const CAR_LEN = 1.5;
-const CAR_GAP = 0.12;
 const MAX_BOATS = 10;
 const MAX_FLOCKS = 4;
 const BIRDS_PER_FLOCK = 7;
@@ -102,18 +93,18 @@ const hide = (mesh, i) => mesh.setMatrixAt(i, ZERO);
  * Parameters
  * ----------
  * options
- *     { scene, renderer, field, layout, network, relations, timeline, lights: { hemi, sun, rim },
+ *     { scene, renderer, field, layout, network, timeline, lights: { hemi, sun, rim },
  *       dayLook, nightLook, buildingGroup, seed, reducedMotion: () => boolean }.
  *     field is the endless land field (sample, heightAt, villagesInCell).
  *
  * Returns
  * -------
  * life
- *     { group, setTheme(dark), update(dt, center), onYear(prev, next), railLines(),
+ *     { group, setTheme(dark), update(dt, center), onYear(prev, next),
  *       applyInfra(infra, { snap }), night(), stats(), dispose() }.
  */
 export function createCityLife(options) {
-  const { scene, field, layout, network, relations, timeline, lights, dayLook, nightLook, buildingGroup } = options;
+  const { scene, field, layout, network, timeline, lights, dayLook, nightLook, buildingGroup } = options;
   const seed = (options.seed ?? 1) >>> 0;
   const reducedMotion = options.reducedMotion ?? (() => false);
   const rnd = seededRandom((seed ^ 0x1f5e) >>> 0);
@@ -186,15 +177,12 @@ export function createCityLife(options) {
     }
   };
 
-  // ---------- Static: rails, stations, lamp posts ----------
-  // Each piece follows a growth slot, so it rises when its road, district or line opens.
-  const ringSegments = 72;
-  const slots = { road: [], district: new Map(), ring: [], station: new Map() };
+  // ---------- Static: lamp posts ----------
+  // Each piece follows a growth slot, so it rises when its road or district opens.
+  const slots = { road: [], district: new Map() };
   let slotCount = 1;
   roads.forEach(() => slots.road.push(slotCount++));
   for (const d of districts) slots.district.set(d.id, slotCount++);
-  for (let i = 0; i < ringSegments; i += 1) slots.ring.push(slotCount++);
-  for (const d of districts) slots.station.set(d.id, slotCount++);
   const grow = createGrowthField(slotCount);
   const staticParts = [];
   const lampSpots = [];
@@ -243,58 +231,6 @@ export function createCityLife(options) {
     }
   }
 
-  // Elevated railway around the city; trains run between related districts.
-  const districtOf = new Map(placements.map((p) => [p.node.repoName, p.districtId]));
-  let edges = [];
-  try {
-    edges = relations ? relations.edges(3) : [];
-  } catch {
-    edges = [];
-  }
-  const ring = ringRail(districts, 4.5, ringSegments);
-  const lines = railLines(ring, districts, edges, districtOf, budget.trains);
-  if (ring && lines.length) {
-    for (let i = 0; i < ring.points.length - 1; i += 1) {
-      const a = ring.points[i];
-      const b = ring.points[i + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      const mx = (a.x + b.x) / 2;
-      const mz = (a.z + b.z) / 2;
-      const nx = Math.cos(yaw);
-      const nz = -Math.sin(yaw);
-      // Deck and rails drop into place; pillars grow up from the ground.
-      partSlot = slots.ring[i];
-      partBase = RAIL_Y - 0.6;
-      part(bakedBox(0.95, 0.22, len + 0.12, mx, RAIL_Y - 0.11, mz, yaw, "#94a3b8"));
-      for (const off of [-0.26, 0.26]) {
-        part(bakedBox(0.06, 0.06, len + 0.12, mx + nx * off, RAIL_Y + 0.03, mz + nz * off, yaw, "#475569"));
-      }
-      partBase = 0;
-      if (i % 2 === 0) part(bakedBox(0.24, RAIL_Y - 0.2, 0.24, a.x, (RAIL_Y - 0.2) / 2, a.z, yaw, "#cbd5e1"));
-    }
-    // A station where each district meets the line.
-    const stops = new Map();
-    for (const line of lines) {
-      stops.set(line.fromId, line.start);
-      stops.set(line.toId, line.end);
-    }
-    for (const [stopId, s0] of stops) {
-      const at = ringAt(ring, s0);
-      partSlot = slots.station.get(stopId) ?? 0;
-      partBase = 0;
-      const ox = at.x - ring.cx;
-      const oz = at.z - ring.cz;
-      const ol = Math.hypot(ox, oz) || 1;
-      const x = at.x + (ox / ol) * 0.95;
-      const z = at.z + (oz / ol) * 0.95;
-      part(bakedBox(1.1, 0.16, 2.6, x, RAIL_Y - 0.08, z, at.yaw, "#e2e8f0"));
-      part(bakedBox(1.3, 0.08, 2.4, x, RAIL_Y + 1.05, z, at.yaw, "#ef4444"));
-      part(bakedBox(0.08, 1.0, 0.08, x + (ox / ol) * 0.45, RAIL_Y + 0.5, z + (oz / ol) * 0.45, at.yaw, "#64748b"));
-      part(bakedBox(0.3, RAIL_Y - 0.2, 0.3, x, (RAIL_Y - 0.2) / 2, z, at.yaw, "#cbd5e1"));
-      lampSpots.push({ x, y: RAIL_Y + 0.97, z, slot: partSlot });
-    }
-  }
   const staticGeo = staticParts.length ? mergeGeometries(staticParts) : null;
   for (const g of staticParts) g.dispose();
   // Follows growth slots like the city's roads, so it shares their shader.
@@ -303,23 +239,21 @@ export function createCityLife(options) {
   let staticMesh = null;
   if (staticGeo) {
     staticMesh = new THREE.Mesh(staticGeo, staticMat);
-    staticMesh.name = "zoning-rails-lamps";
+    staticMesh.name = "zoning-lamps";
     group.add(staticMesh);
   }
 
   // ---------- Moving things share one box mesh ----------
-  const trainCars = lines.map(() => 3);
   const busIdx = busRoutes(roads, budget.buses);
-  const boxCount =
-    trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_BOATS * 2;
+  const boxCount = busIdx.length + MAX_BOATS * 2;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   // Every instanced mesh here uses the same shader as the cars (instanced, per-instance colour).
   const boxMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.12 });
   const boxes = instanced(boxGeo, boxMat, boxCount, "zoning-life-movers");
   group.add(boxes);
 
-  // Lights: lamp heads, station lamps, train and bus window bands, village windows, boat lamps.
-  const lightCount = lampSpots.length + trainCars.reduce((a, b) => a + b, 0) + busIdx.length + MAX_WINDOWS + MAX_BOATS;
+  // Lights: lamp heads, bus window bands, village windows, boat lamps.
+  const lightCount = lampSpots.length + busIdx.length + MAX_WINDOWS + MAX_BOATS;
   const lightMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffd48a", emissiveIntensity: 0, roughness: 0.5 });
   const lightMesh = instanced(boxGeo, lightMat, lightCount, "zoning-life-lights");
   group.add(lightMesh);
@@ -344,20 +278,6 @@ export function createCityLife(options) {
   lampSpots.forEach((s, k) => lightMesh.setColorAt(lampStart + k, C.set("#ffd98a")));
   placeLamps();
   li += lampSpots.length;
-
-  const trains = lines.map((line, k) => {
-    const cars = [];
-    const bands = [];
-    for (let c = 0; c < trainCars[k]; c += 1) {
-      cars.push(bi);
-      boxes.setColorAt(bi, C.set(c === 0 ? "#dc2626" : "#f1f5f9"));
-      bi += 1;
-      bands.push(li);
-      lightMesh.setColorAt(li, C.set("#fff1c2"));
-      li += 1;
-    }
-    return { line, cars, bands, offset: hash2(k, 7, seed) * 40, passes: 0, lastMoving: false, open: true, shown: cars.length };
-  });
 
   const buses = busIdx.map((ri, k) => {
     const id = bi;
@@ -546,40 +466,8 @@ export function createCityLife(options) {
   let landGrowth = 1;
   let landTarget = 1;
   let lampsDirty = false;
-  // Ring track pieces open in order; ringStep counts pieces owed this frame.
-  const ringOpen = slots.ring.map(() => true);
-  let ringQueue = [];
-  let ringStep = 0;
 
   // ---------- Per frame ----------
-  const placeTrains = () => {
-    for (const tr of trains) {
-      const { line } = tr;
-      if (!tr.open) {
-        tr.cars.forEach((id) => hide(boxes, id));
-        tr.bands.forEach((id) => hide(lightMesh, id));
-        continue;
-      }
-      const at = trainAt(line, clock + tr.offset);
-      if (!at.moving && tr.lastMoving) tr.passes += 1;
-      tr.lastMoving = at.moving;
-      // Longer trains as the link between the two districts grows.
-      const n = Math.max(1, Math.min(tr.cars.length, tr.shown));
-      for (let c = n; c < tr.cars.length; c += 1) {
-        hide(boxes, tr.cars[c]);
-        hide(lightMesh, tr.bands[c]);
-      }
-      // The middle car stops at the station; the others trail behind on the oval.
-      const mid = line.start + line.dir * at.u * line.length;
-      for (let c = 0; c < n; c += 1) {
-        const s0 = mid - (c - (n - 1) / 2) * (CAR_LEN + CAR_GAP) * line.dir * at.dir;
-        const p = ringAt(ring, s0);
-        put(boxes, tr.cars[c], p.x, RAIL_Y + 0.33, p.z, 0.66, 0.5, CAR_LEN, p.yaw);
-        put(lightMesh, tr.bands[c], p.x, RAIL_Y + 0.42, p.z, 0.68, 0.12, CAR_LEN * 0.82, p.yaw);
-      }
-    }
-  };
-
   const placeBuses = (dt) => {
     for (const b of buses) {
       const r = b.road;
@@ -769,16 +657,6 @@ export function createCityLife(options) {
       clock += dt;
       phase += dt / DAY_SECONDS;
     }
-    if (ringQueue.length) {
-      ringStep = ringStep === Infinity || !(dt > 0) ? Infinity : ringStep + dt * RING_PIECES_PER_SECOND;
-      while (ringQueue.length && ringStep >= 1) {
-        const i = ringQueue.shift();
-        ringOpen[i] = true;
-        grow.setTarget(slots.ring[i], 1, 1, true);
-        ringStep -= 1;
-      }
-      if (!ringQueue.length) ringStep = 0;
-    }
     if (grow.step(dt > 0 ? dt : 0, 3.2)) lampsDirty = true;
     if (lampsDirty) {
       lampsDirty = false;
@@ -791,7 +669,6 @@ export function createCityLife(options) {
     if (!scan.done) scanStep(started ? 900 : 0);
     started = true;
     refreshVillages(cx, cz);
-    placeTrains();
     placeBuses(dt > 0 ? dt : 0);
     placeBoats(dt, cx, cz);
     placeWalkers(dt);
@@ -838,7 +715,7 @@ export function createCityLife(options) {
   };
 
   /**
-   * Follow the year: rails, stations, lamps, trains, buses, boats, birds and
+   * Follow the year: lamps, buses, boats, birds and
    * village smoke appear as the city that needs them is built.
    *
    * Parameters
@@ -853,31 +730,6 @@ export function createCityLife(options) {
     if (settle) grow.settle?.();
     roads.forEach((_, i) => grow.setTarget(slots.road[i], 1, 1, infra.routes?.[i] ?? true));
     for (const d of districts) grow.setTarget(slots.district.get(d.id), 1, 1, infra.districts?.get(d.id)?.exists ?? true);
-    const open = railSegmentsOpen(ring, lines, infra.lines ?? []);
-    // New track is laid piece by piece from the end of what stands; closing goes at once.
-    ringQueue = ringQueue.filter((i) => open[i]);
-    const fresh = [];
-    slots.ring.forEach((slot, i) => {
-      if (!open[i]) {
-        ringOpen[i] = false;
-        grow.setTarget(slot, 1, 1, false);
-      } else if (!ringOpen[i] && !ringQueue.includes(i)) fresh.push(i);
-    });
-    if (snap) {
-      for (const i of [...ringQueue, ...fresh]) {
-        ringOpen[i] = true;
-        grow.setTarget(slots.ring[i], 1, 1, true);
-      }
-      ringQueue = [];
-    } else {
-      ringQueue.push(...layOrder(fresh, slots.ring.length));
-      if (settle) ringStep = Infinity;
-    }
-    for (const d of districts) grow.setTarget(slots.station.get(d.id), 1, 1, Boolean(infra.stations?.has(d.id)));
-    trains.forEach((tr, k) => {
-      tr.open = Boolean(infra.lines?.[k]?.open);
-      tr.shown = infra.lines?.[k]?.cars ?? tr.cars.length;
-    });
     buses.forEach((b, k) => {
       b.shown = k < (infra.buses ?? buses.length) && (infra.routes?.[b.roadIndex] ?? true);
     });
@@ -909,13 +761,9 @@ export function createCityLife(options) {
     update,
     onYear,
     applyInfra,
-    railLines: () => lines.map((l) => ({ fromId: l.fromId, toId: l.toId })),
     night: () => night,
     phase: () => phase,
     stats: () => ({
-      railLines: lines.length,
-      trains: trains.length,
-      trainPasses: trains.reduce((a, t) => a + t.passes, 0),
       buses: buses.length,
       boats: boats.length,
       flocks: flocks.length,
@@ -923,10 +771,8 @@ export function createCityLife(options) {
       villageWindows: villageLights.length,
       lamps: lampSpots.length,
       litLamps,
-      trainsRunning: trains.filter((t) => t.open).length,
       busesRunning: buses.filter((b) => b.shown).length,
       boatsShown: Math.min(boats.length, shown.boats),
-      railSegments: slots.ring.filter((slot) => grow.current(slot).visible).length,
       landGrowth: +landGrowth.toFixed(3),
       fireworks: bursts.length,
       night: +night.toFixed(3),
