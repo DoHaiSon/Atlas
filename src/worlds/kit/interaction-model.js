@@ -17,7 +17,8 @@ export const FLY_SECONDS = 0.9;
  * ----------
  * options
  *     { getItems, onHover, onSelect, onClose }. getItems returns the current
- *     [{ id, kind }] list; callbacks receive an item (or null for onHover).
+ *     [{ id, kind }] list; callbacks receive an item (or null for onHover)
+ *     and, for onSelect, the info passed to select().
  *
  * Returns
  * -------
@@ -51,18 +52,20 @@ export function createSelectionModel({ getItems, onHover, onSelect, onClose } = 
    * ----------
    * id
    *     Item id.
+   * info
+   *     Optional { local } when the visitor picked it on the scene (click, tap, keys).
    *
    * Returns
    * -------
    * opened
    *     True when the id named an item.
    */
-  function select(id) {
+  function select(id, info) {
     const item = byId(id);
     if (!item) return false;
     state.selectedId = id;
     state.focusIndex = items().indexOf(item);
-    onSelect?.(item);
+    onSelect?.(item, info);
     return true;
   }
 
@@ -111,7 +114,7 @@ export function createSelectionModel({ getItems, onHover, onSelect, onClose } = 
     }
     if (key === "Enter") {
       const item = list[state.focusIndex];
-      return item ? select(item.id) : false;
+      return item ? select(item.id, { local: true }) : false;
     }
     return false;
   }
@@ -156,6 +159,54 @@ export function flyGoal(camera, target, point, distance = 12, { min = 4, max = 6
     camera: { x: point.x + (dx / len) * d, y: point.y + (dy / len) * d, z: point.z + (dz / len) * d },
     target: { x: point.x, y: point.y, z: point.z },
   };
+}
+
+/**
+ * Camera goal that slides the view sideways over a point, keeping the
+ * current distance, angle and height.
+ *
+ * Parameters
+ * ----------
+ * camera
+ *     Current camera position { x, y, z }.
+ * target
+ *     Current orbit target { x, y, z }.
+ * point
+ *     Point to bring into view { x, y, z }.
+ *
+ * Returns
+ * -------
+ * goal
+ *     { camera, target } plain points.
+ */
+export function panGoal(camera, target, point) {
+  const dx = point.x - target.x;
+  const dz = point.z - target.z;
+  return {
+    camera: { x: camera.x + dx, y: camera.y, z: camera.z + dz },
+    target: { x: target.x + dx, y: target.y, z: target.z + dz },
+  };
+}
+
+/**
+ * Whether a projected point sits well inside the view.
+ *
+ * Parameters
+ * ----------
+ * ndc
+ *     { x, y, z } in normalised device coordinates (Vector3.project).
+ * margin
+ *     Share of the half view kept clear at the edges.
+ *
+ * Returns
+ * -------
+ * inView
+ *     True when in front of the camera and inside the margin.
+ */
+export function inView(ndc, margin = 0.15) {
+  if (!ndc || !(ndc.z < 1) || !(ndc.z > -1)) return false;
+  const edge = 1 - margin;
+  return Math.abs(ndc.x) <= edge && Math.abs(ndc.y) <= edge;
 }
 
 /**

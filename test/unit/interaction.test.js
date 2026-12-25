@@ -5,8 +5,10 @@ import {
   easeInOut,
   flyGoal,
   ignoreKey,
+  inView,
   isClick,
   mixPoint,
+  panGoal,
 } from "../../src/worlds/kit/interaction-model.js";
 import { REDUCED_MOTION_SCALE, SharedRenderer, motionDt } from "../../src/worlds/kit/renderer.js";
 import { OPTIONAL_MODULE_METHODS } from "../../src/worlds/contract.js";
@@ -38,7 +40,7 @@ describe("selection model", () => {
     m.handleKey("ArrowLeft");
     expect(onHover).toHaveBeenLastCalledWith(ITEMS[2], { fromKeyboard: true });
     expect(m.handleKey("Enter")).toBe(true);
-    expect(onSelect).toHaveBeenCalledWith(ITEMS[2]);
+    expect(onSelect).toHaveBeenCalledWith(ITEMS[2], { local: true });
     expect(m.state.selectedId).toBe("r2");
     expect(m.handleKey("Escape")).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -55,7 +57,7 @@ describe("selection model", () => {
   it("continues from a clicked item and reports hover changes once", () => {
     const { m, onHover, onSelect } = model();
     expect(m.select("r1")).toBe(true);
-    expect(onSelect).toHaveBeenCalledWith(ITEMS[1]);
+    expect(onSelect).toHaveBeenCalledWith(ITEMS[1], undefined);
     m.handleKey("ArrowRight");
     expect(onHover).toHaveBeenLastCalledWith(ITEMS[2], { fromKeyboard: true });
     onHover.mockClear();
@@ -107,6 +109,15 @@ describe("camera fly-to", () => {
     expect(goal.camera.y).toBeCloseTo(goal.camera.z - 5);
     const same = flyGoal({ x: 1, y: 1, z: 1 }, { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0 }, 1, { min: 4, max: 20 });
     expect(Math.hypot(same.camera.x, same.camera.y, same.camera.z)).toBeCloseTo(4);
+  });
+
+  it("slides sideways for a pick, keeping distance and height", () => {
+    const goal = panGoal({ x: 0, y: 10, z: 10 }, { x: 0, y: 0, z: 0 }, { x: 30, y: 4, z: -6 });
+    expect(goal).toEqual({ camera: { x: 30, y: 10, z: 4 }, target: { x: 30, y: 0, z: -6 } });
+    expect(inView({ x: 0.2, y: -0.5, z: 0.9 })).toBe(true);
+    expect(inView({ x: 0.95, y: 0, z: 0.9 })).toBe(false);
+    expect(inView({ x: 0, y: 0, z: 1.2 })).toBe(false);
+    expect(inView(null)).toBe(false);
   });
 
   it("eases and blends", () => {

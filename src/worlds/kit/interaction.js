@@ -1,5 +1,9 @@
 /**
- * Shared picking for every world: hover, click, keyboard and camera fly-to.
+ * Shared picking for every world: hover, click, keyboard and camera moves.
+ *
+ * A click, tap or key on the scene only selects; the camera slides over only
+ * when the item is off screen. Opening an item from elsewhere (search, map,
+ * share links) flies there.
  *
  * A world opts in by exporting pickables() (see contract.js). The plain logic
  * lives in interaction-model.js; this file wires it to the canvas and camera.
@@ -11,11 +15,13 @@ import {
   easeInOut,
   flyGoal,
   ignoreKey,
+  inView,
   isClick,
   mixPoint,
+  panGoal,
 } from "./interaction-model.js";
 
-export { FLY_SECONDS, createSelectionModel, easeInOut, flyGoal, ignoreKey, isClick, mixPoint };
+export { FLY_SECONDS, createSelectionModel, easeInOut, flyGoal, ignoreKey, inView, isClick, mixPoint, panGoal };
 
 /**
  * Wire picking, the tooltip hooks and fly-to into the shared renderer.
@@ -75,7 +81,7 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
       node.style.cursor = "pointer";
       const onClick = (e) => {
         e.stopPropagation();
-        model.select(item.id);
+        model.select(item.id, { local: true });
       };
       const onEnter = (e) => {
         pointerScreen = { x: e.clientX, y: e.clientY };
@@ -147,15 +153,17 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
       } catch {
         // A world hover error must not break the page
       }
+      if (item && info?.fromKeyboard) reveal(item);
       onHover?.(item, item && info?.fromKeyboard ? screenOf(item) : pointerScreen);
     },
-    onSelect: (item) => {
+    onSelect: (item, info) => {
       try {
         world()?.onSelect?.(item.id);
       } catch {
         // Keep the card even if the world fails to react
       }
-      flyTo(positionOf(item).clone(), item.distance);
+      if (info?.local) reveal(item);
+      else flyTo(positionOf(item).clone(), item.distance);
       onSelect?.(item);
     },
     onClose: () => onClose?.(),
@@ -207,7 +215,38 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
     const camera = renderer?.camera;
     if (!controls || !camera || !point) return;
     const limits = { min: controls.minDistance ?? 4, max: Math.min(60, controls.maxDistance ?? 60) };
-    const goal = flyGoal(camera.position, controls.target, point, distance ?? 12, limits);
+    moveTo(flyGoal(camera.position, controls.target, point, distance ?? 12, limits));
+  }
+
+  /**
+   * Slide the view over an item only when it is off screen, keeping the
+   * distance: picking on the scene never zooms.
+   *
+   * Parameters
+   * ----------
+   * item
+   *     Pickable record.
+   */
+  function reveal(item) {
+    const controls = renderer?.controls;
+    const camera = renderer?.camera;
+    if (!controls || !camera) return;
+    const point = positionOf(item).clone();
+    if (inView(point.clone().project(camera))) return;
+    moveTo(panGoal(camera.position, controls.target, point));
+  }
+
+  /**
+   * Move the camera and target to a goal; a jump under reduced motion.
+   *
+   * Parameters
+   * ----------
+   * goal
+   *     { camera, target } plain points.
+   */
+  function moveTo(goal) {
+    const controls = renderer.controls;
+    const camera = renderer.camera;
     if (renderer.reducedMotion) {
       camera.position.set(goal.camera.x, goal.camera.y, goal.camera.z);
       controls.target.set(goal.target.x, goal.target.y, goal.target.z);
@@ -246,7 +285,7 @@ export function createInteraction(renderer, { getWorld, onHover, onSelect, onClo
     down = null;
     if (!wasClick) return;
     const item = pick(e);
-    if (item) model.select(item.id);
+    if (item) model.select(item.id, { local: true });
   };
   const onPointerMove = (e) => {
     if (e.buttons || items.length === 0) return;

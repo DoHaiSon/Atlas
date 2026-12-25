@@ -61,9 +61,8 @@ describe("kit interaction with three.js", () => {
     ix.dispose();
   });
 
-  it("hovers and clicks an object under the pointer and flies the camera to it", () => {
+  it("hovers and clicks an object under the pointer and selects it without moving the camera", () => {
     const { ix, world, onHover, onSelect, fire, hooks, renderer } = setup();
-    renderer.controls.target.set(10, 0, 0);
     fire("pointermove", 100, 50);
     expect(world.onHover).toHaveBeenCalledWith("repoA");
     expect(onHover.mock.calls[0][0].id).toBe("repoA");
@@ -74,14 +73,37 @@ describe("kit interaction with three.js", () => {
     fire("pointerup", 101, 50);
     expect(world.onSelect).toHaveBeenCalledWith("repoA");
     expect(onSelect.mock.calls[0][0].id).toBe("repoA");
-    expect(hooks.size).toBe(1);
-    for (let i = 0; i < 60; i += 1) for (const h of [...hooks]) h(0.05);
     expect(hooks.size).toBe(0);
-    expect(renderer.controls.target.length()).toBeCloseTo(0);
+    expect(renderer.camera.position.toArray()).toEqual([0, 0, 20]);
+    expect(renderer.controls.target.length()).toBe(0);
     ix.dispose();
   });
 
-  it("jumps instead of flying under reduced motion and selects from the keyboard", () => {
+  it("slides over an off-screen pick at the same distance, and flies for outside opens", () => {
+    const { ix, world, hooks, renderer } = setup();
+    const label = document.createElement("div");
+    const far = new THREE.Object3D();
+    far.position.set(40, 0, 0);
+    far.updateMatrixWorld();
+    world.pickables = () => [{ id: "far", kind: "repo", object3D: far, element: label }];
+    ix.refresh();
+    label.click();
+    expect(hooks.size).toBe(1);
+    for (let i = 0; i < 60; i += 1) for (const h of [...hooks]) h(0.05);
+    expect(hooks.size).toBe(0);
+    expect(renderer.controls.target.x).toBeCloseTo(40);
+    expect(renderer.camera.position.distanceTo(renderer.controls.target)).toBeCloseTo(20);
+
+    renderer.camera.position.set(0, 0, 20);
+    renderer.controls.target.set(0, 0, 0);
+    expect(ix.select("far")).toBe(true);
+    for (let i = 0; i < 60; i += 1) for (const h of [...hooks]) h(0.05);
+    expect(renderer.controls.target.x).toBeCloseTo(40);
+    expect(renderer.camera.position.distanceTo(renderer.controls.target)).toBeCloseTo(12);
+    ix.dispose();
+  });
+
+  it("selects from the keyboard without moving an item already in view", () => {
     const { ix, onSelect, hooks, renderer } = setup({ reducedMotion: true });
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
