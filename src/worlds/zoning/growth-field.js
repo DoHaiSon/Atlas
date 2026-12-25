@@ -374,9 +374,9 @@ if (growHidden > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
     return mat;
   };
 
-  const dispose = () => {
+  const dispose = (release = (m) => m.dispose()) => {
     texture.dispose();
-    for (const mat of owned) mat.dispose();
+    for (const mat of owned) release(mat);
     owned.length = 0;
   };
 

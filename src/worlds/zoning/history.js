@@ -349,14 +349,14 @@ export function createCityHistory(options) {
     }
   };
 
-  const dispose = () => {
+  const dispose = (release = (m) => m.dispose()) => {
     clearLinks();
     scene.remove(linkGroup, masts, jibs, scaffolds);
     scaffoldGeo.dispose();
     scaffolds.dispose();
     mastGeo.dispose();
     jibGeo.dispose();
-    craneMat.dispose();
+    release(craneMat);
     masts.dispose();
     jibs.dispose();
   };

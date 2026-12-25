@@ -482,12 +482,12 @@ export function createAmbient(options) {
       fish: shownNow.fish ?? 0,
       surveyed: scan.done,
     }),
-    dispose: () => {
+    dispose: (release = (m) => m.dispose()) => {
       scene.remove(group);
       batch.dispose();
-      material.dispose();
+      release(material);
       fireGeo.dispose();
-      fireMat.dispose();
+      release(fireMat);
       fireflies.dispose();
     },
   };

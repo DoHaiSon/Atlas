@@ -931,19 +931,19 @@ export function createCityLife(options) {
       fireworks: bursts.length,
       night: +night.toFixed(3),
     }),
-    dispose: () => {
+    dispose: (release = (m) => m.dispose()) => {
       scene.remove(group);
       staticGeo?.dispose();
-      staticMat.dispose();
-      grow.dispose();
+      release(staticMat);
+      grow.dispose(release);
       boxGeo.dispose();
-      boxMat.dispose();
-      lightMat.dispose();
+      release(boxMat);
+      release(lightMat);
       birdGeo.dispose();
-      birdMat.dispose();
+      release(birdMat);
       puffGeo.dispose();
-      smokeMat.dispose();
-      sparkMat.dispose();
+      release(smokeMat);
+      release(sparkMat);
       for (const m of [boxes, lightMesh, birds, smoke, sparks]) m.dispose();
       // The figure material is left for the next mount so its shader is reused.
       villagers.mesh.geometry.dispose();
