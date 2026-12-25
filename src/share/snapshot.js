@@ -11,6 +11,7 @@
 
 import REPO_TYPES from "../rules/repo-types.json" with { type: "json" };
 import { profileSeed } from "../semantic/clustering.js";
+import { monthKey, parseMonthKey } from "../semantic/months.js";
 
 export const SNAPSHOT_VERSION = 1;
 /** Longest link we hand out; longer ones break in chat apps. */
@@ -151,7 +152,7 @@ function packStats(stats) {
  * atlas
  *     AtlasData shown on screen (overrides applied).
  * options
- *     ``view`` { year, repo, area }, ``play`` (play the timeline on open),
+ *     ``view`` { year (a year or a month, months.js), repo, area }, ``play`` (play the timeline on open),
  *     ``includePrivate`` (keep private repo names), ``sharedAt`` (ISO date).
  *
  * Returns
@@ -279,6 +280,7 @@ export function buildSnapshot(atlas, { view = {}, play = false, includePrivate =
 
   const v = {};
   if (Number.isInteger(view?.year)) v.y = view.year;
+  else if (Number.isFinite(view?.year) && view.year > 0) v.m = monthKey(view.year);
   if (view?.repo && names.has(String(view.repo))) v.r = nameOf(view.repo);
   else if (typeof view?.area === "string" && AREA_RE.test(view.area)) v.a = view.area;
   if (play) v.p = 1;
@@ -487,7 +489,12 @@ export function expandSnapshot(data) {
   const stats = expandStats(data.st, ck);
 
   const v = data.v && typeof data.v === "object" && !Array.isArray(data.v) ? data.v : {};
-  const year = v.y === undefined ? null : num(v.y, 1990, 2200, "v.year", { int: true });
+  let year = v.y === undefined ? null : num(v.y, 1990, 2200, "v.year", { int: true });
+  if (v.m !== undefined) {
+    const month = parseMonthKey(typeof v.m === "string" ? v.m : "");
+    if (month === null || month < 1990 || month > 2200) fail("v.month must be a month like 2021-03.");
+    else year = month;
+  }
   const repo = v.r === undefined ? null : str(v.r, LIMITS.name, "v.repo");
   const area = v.a === undefined ? null : str(v.a, 60, "v.area");
   if (area && !AREA_RE.test(area)) fail("v.area has odd characters.");
@@ -522,7 +529,7 @@ export function expandSnapshot(data) {
     errors: [],
     atlas,
     view: {
-      year: Number.isInteger(year) ? year : null,
+      year: Number.isFinite(year) ? year : null,
       repo: repo && seen.has(repo) ? repo : null,
       area: area || null,
     },

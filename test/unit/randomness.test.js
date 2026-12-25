@@ -47,7 +47,11 @@ describe("Profile choice and view links", () => {
 
   it("writes the view with no world or seed, and an area only when no repo is open", () => {
     expect(formatAtlasHash({ profile: "DoHaiSon", world: "zoning", year: 2024, repo: "cfp", area: "x" }))
-      .toBe("#profile=DoHaiSon&y=2024&repo=cfp");
+      .toBe("#profile=DoHaiSon&m=2024-12&repo=cfp");
+    // Months: m=YYYY-MM reads back to the same time; it wins over an old y.
+    const march = parseAtlasHash("#profile=DoHaiSon&m=2021-03&y=2019").year;
+    expect(formatAtlasHash({ year: march })).toBe("#m=2021-03");
+    expect(parseAtlasHash("#m=2021-13").year).toBeNull();
     expect(formatAtlasHash({ profile: "DoHaiSon", area: "wireless-signals" }))
       .toBe("#profile=DoHaiSon&area=wireless-signals");
     expect(parseAtlasHash("#area=wireless-signals&y=abc")).toMatchObject({ area: "wireless-signals", year: null });

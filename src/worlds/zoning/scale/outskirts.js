@@ -311,6 +311,8 @@ export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
     spokes: plan.spokes.map(() => slotCount++),
     suburbs: plan.suburbs.map(() => slotCount++),
   };
+  // Slots built rather than scaled in (growth-field.js setShape).
+  const shapes = [];
   // Tag what is pushed from `from` on with a slot, growing up from baseY.
   const tagFrom = (from, slot, baseY) => {
     for (let i = from; i < out.length; i += 1) tagGrowth(out[i], slot, baseY);
@@ -377,6 +379,8 @@ export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
       const k = h / Math.max(Math.abs(dx), Math.abs(dz));
       roadParts(out, dx * k, dz * k, dx * (cityHalf + 32), dz * (cityHalf + 32), ground, 1.5);
       tagFrom(from, slots.spokes[si], ground(dx * (cityHalf + 16), dz * (cityHalf + 16)));
+      // Laid from the ring outward.
+      shapes.push([slots.spokes[si], { extend: { x: dx * k, z: dz * k, dirX: dx, dirZ: dz, length: cityHalf + 32 - k + 0.5 } }]);
     });
   }
 
@@ -389,6 +393,7 @@ export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
     out.push(part(new THREE.BoxGeometry(w, hgt, w * 0.8), s.wall, s.x, y + hgt / 2, s.z, s.rot));
     out.push(part(new THREE.ConeGeometry(w * 0.72, hgt * 0.6, 4), s.roof, s.x, y + hgt + hgt * 0.3, s.z, s.rot + Math.PI / 4));
     tagFrom(from, slots.suburbs[hi], y);
+    shapes.push([slots.suburbs[hi], { rise: hgt * 1.6, floor: hgt * 0.5 }]);
   });
 
   if (out.length === 0) return group;
@@ -397,6 +402,7 @@ export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
   if (!geo) return group;
   geo.computeVertexNormals();
   const field = createGrowthField(slotCount);
+  for (const [slot, shape] of shapes) field.setShape(slot, shape);
   // Patched like the city roads, so it shares their shader.
   const material = field.patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, flatShading: true }));
   const mesh = new THREE.Mesh(geo, material);
@@ -405,7 +411,8 @@ export function buildOutskirts(plan, groundAt, cityHalf, seed = 1) {
   group.add(mesh);
   let lastShown = null;
   group.userData.timeline = {
-    applyInfra(infra, { snap = false } = {}) {
+    applyInfra(infra, { snap = false, settle = false } = {}) {
+      if (settle) field.settle();
       const shown = outskirtsShown(times, infra);
       lastShown = shown;
       field.setTarget(slots.bridge, 1, 1, shown.bridge);

@@ -1,16 +1,63 @@
 /**
- * The city over time: shows the year picked on the timeline, eases buildings,
+ * The city over time: shows the month picked on the timeline, eases buildings,
  * districts and roads toward it, turns cranes on active repos, sets traffic
  * from relations, and draws moving links from a selected repo to its
- * related repos.
+ * related repos. A new building starts as a foundation in scaffolding, rises
+ * floor by floor with a crane on top, then the scaffolding goes; roads are
+ * laid from one end. Going back takes them down the same way.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { disposeObject3D } from "../kit/renderer.js";
 import { cityAt, trafficAt } from "./growth.js";
+import { builtHeight } from "./growth-field.js";
 
 const MAST = 1.35;
 const LINK_COUNT = 5;
+/** A move longer than this (in years) is a jump: things settle fast instead of growing. */
+export const JUMP_YEARS = 0.5;
+
+/**
+ * How a move on the timeline should look.
+ *
+ * Parameters
+ * ----------
+ * prev
+ *     Time shown before, or null.
+ * next
+ *     Time shown now.
+ * reducedMotion
+ *     True when the system asks for less motion.
+ *
+ * Returns
+ * -------
+ * mode
+ *     "snap" (no animation), "settle" (fast) or "grow".
+ */
+export function moveMode(prev, next, reducedMotion = false) {
+  if (reducedMotion || prev === null || prev === undefined || !Number.isFinite(prev)) return "snap";
+  return Math.abs(next - prev) > JUMP_YEARS + 1e-9 ? "settle" : "grow";
+}
+
+/**
+ * Unit scaffold: four poles and a ledger ring every quarter, x and z in
+ * -0.5..0.5, y in 0..1, so one instance scales to any building.
+ */
+function scaffoldGeometry(style) {
+  const parts = [];
+  for (const sx of [-0.5, 0.5]) {
+    for (const sz of [-0.5, 0.5]) parts.push(coloredBox(0.035, 1, 0.035, sx, 0.5, sz, style.scaffoldColor));
+  }
+  for (const y of [0.25, 0.5, 0.75, 1]) {
+    parts.push(coloredBox(1.02, 0.025, 0.035, 0, y, -0.5, style.scaffoldPlank));
+    parts.push(coloredBox(1.02, 0.025, 0.035, 0, y, 0.5, style.scaffoldPlank));
+    parts.push(coloredBox(0.035, 0.025, 1.02, -0.5, y, 0, style.scaffoldPlank));
+    parts.push(coloredBox(0.035, 0.025, 1.02, 0.5, y, 0, style.scaffoldPlank));
+  }
+  const geo = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  return geo;
+}
 
 function coloredBox(w, h, d, x, y, z, color) {
   const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed();
@@ -31,19 +78,23 @@ function coloredBox(w, h, d, x, y, z, color) {
  * ----------
  * options
  *     { scene, renderer, field, placements, districts, routes, signs, proxies,
- *       vehicles, pedestrians, timeline, relations, style }.
+ *       vehicles, pedestrians, timeline, relations, style, reducedMotion }.
  *     placements carry growSlot and shutterSlot, districts and routes growSlot.
+ *     reducedMotion() true shows each month at once, without building.
  *
  * Returns
  * -------
  * history
- *     { setYear(year, { snap }), year(), years(), estimated(), isStanding(name),
+ *     { setYear(time, { snap }), year(), years(), months(), estimated(), isStanding(name),
  *       heightOf(name), select(name), update(dt), dispose() }.
  */
 export function createCityHistory(options) {
   const { scene, renderer, field, placements, districts, routes, signs, proxies, vehicles, pedestrians, timeline, relations, style } = options;
+  const reducedMotion = options.reducedMotion ?? (() => Boolean(renderer?.reducedMotion));
   const years = timeline?.years?.length ? timeline.years : [];
-  const lastYear = years.length ? years[years.length - 1] : null;
+  // Times the city can show: months when the timeline has them, else years.
+  const times = timeline?.months?.length ? timeline.months : years;
+  const lastYear = times.length ? times[times.length - 1] : null;
   const placementOf = new Map(placements.map((p) => [p.node.repoName, p]));
   const districtOf = new Map(placements.map((p) => [p.node.repoName, p.districtId]));
   const city = {
@@ -51,6 +102,26 @@ export function createCityHistory(options) {
     districts: districts.map((d) => ({ id: d.id, repos: d.buildings.map((b) => b.node.repoName) })),
     routes,
   };
+  // Buildings rise floor by floor; roads and bridges are laid from their start.
+  const fullHeight = (p) => Math.max(0.2, (Number.isFinite(p.peakY) ? p.peakY : p.y + p.height) - p.y);
+  const floorOf = (p) => (Number(p.floorStep) > 0 ? Number(p.floorStep) : 0.72);
+  if (field.setShape) {
+    for (const p of placements) {
+      field.setShape(p.growSlot, { rise: fullHeight(p), floor: floorOf(p) });
+      if (p.shutterSlot) field.setShape(p.shutterSlot, { rise: fullHeight(p), floor: floorOf(p) });
+    }
+    for (const r of routes) {
+      const dx = (r.endX ?? 0) - (r.startX ?? 0);
+      const dz = (r.endZ ?? 0) - (r.startZ ?? 0);
+      const len = Math.hypot(dx, dz);
+      if (!(len > 0.1)) continue;
+      const ux = dx / len;
+      const uz = dz / len;
+      // Road boxes reach a little past both ends.
+      field.setShape(r.growSlot, { extend: { x: r.startX - ux * 0.6, z: r.startZ - uz * 0.6, dirX: ux, dirZ: uz, length: len + 1.2 } });
+    }
+  }
+
   let edges = [];
   try {
     edges = relations ? relations.edges(3) : [];
@@ -84,12 +155,57 @@ export function createCityHistory(options) {
   const tmpS = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
 
+  // Scaffolding while a building is built; it sinks away once the roof is on.
+  const scaffoldGeo = scaffoldGeometry(style);
+  const scaffolds = new THREE.InstancedMesh(scaffoldGeo, craneMat, Math.max(1, placements.length));
+  scaffolds.name = "zoning-scaffolds";
+  scaffolds.frustumCulled = false;
+  scene.add(scaffolds);
+  const scaffoldShow = new Float32Array(placements.length);
+  let scaffoldsDirty = true;
+
+  // Top of what stands of a building now (floors while it is built).
+  const shownTop = (p, g) => {
+    const h = fullHeight(p) * g.scale;
+    const body = p.height * g.scale;
+    return g.build >= 0.996 ? body : Math.min(body, builtHeight(g.build, h, floorOf(p) * g.scale));
+  };
+
+  const placeScaffolds = (dt) => {
+    let moving = false;
+    let shown = 0;
+    // No scaffolding on a jump: things just settle.
+    const settling = Boolean(field.settling?.());
+    placements.forEach((p, i) => {
+      const g = field.current(p.growSlot);
+      const want = g.visible && g.build < 0.996 && !settling ? 1 : 0;
+      const before = scaffoldShow[i];
+      scaffoldShow[i] = dt > 0 ? (want > before ? Math.min(1, before + dt * 6) : Math.max(0, before - dt * (settling ? 10 : 2.5))) : want;
+      if (scaffoldShow[i] !== before) moving = true;
+      const s = scaffoldShow[i];
+      if (s <= 0.001) return;
+      // Only standing scaffolds are drawn: none at all on a finished city.
+      const h = (Math.max(shownTop(p, g), 0.05) + 0.3) * s;
+      tmpS.set(p.width + 0.3, Math.max(0.01, h), p.depth + 0.3);
+      tmpP.set(p.x, p.y, p.z);
+      tmpQ.identity();
+      scaffolds.setMatrixAt(shown, tmpM.compose(tmpP, tmpQ, tmpS));
+      shown += 1;
+    });
+    scaffolds.count = shown;
+    scaffolds.visible = shown > 0;
+    scaffolds.instanceMatrix.needsUpdate = true;
+    return moving;
+  };
+
   const placeCranes = () => {
     placements.forEach((p, i) => {
       const look = frame.repos.get(p.node.repoName);
       const g = field.current(p.growSlot);
-      const on = Boolean(look?.crane) && g.visible;
-      const top = p.y + p.height * g.scale + 0.06;
+      // Worked on, or still being built.
+      const building = g.visible && (g.build < 0.996 || scaffoldShow[i] > 0.05);
+      const on = (Boolean(look?.crane) || building) && g.visible;
+      const top = p.y + shownTop(p, g) + 0.06;
       tmpP.set(p.x + p.width * 0.28, top, p.z + p.depth * 0.28);
       tmpQ.identity();
       tmpS.set(on ? 1 : 0, on ? MAST : 0, on ? 1 : 0);
@@ -108,7 +224,7 @@ export function createCityHistory(options) {
       const p = placementOf.get(proxy.userData.repoName);
       if (!p) continue;
       const g = field.current(p.growSlot);
-      const s = Math.max(0.01, g.scale);
+      const s = Math.max(0.01, p.height > 0 ? shownTop(p, g) / p.height : g.scale);
       proxy.scale.y = s;
       proxy.position.y = p.y + (p.height + 0.4) * 0.5 * s;
       proxy.visible = g.visible;
@@ -161,7 +277,7 @@ export function createCityHistory(options) {
 
   const topOf = (p) => {
     const g = field.current(p.growSlot);
-    return new THREE.Vector3(p.x, p.y + p.height * Math.max(g.scale, 0.2) + 0.35, p.z);
+    return new THREE.Vector3(p.x, p.y + Math.max(shownTop(p, g), p.height * 0.2) + 0.35, p.z);
   };
 
   const select = (name) => {
@@ -203,18 +319,27 @@ export function createCityHistory(options) {
 
   const setYear = (next, { snap = false } = {}) => {
     if (lastYear === null) return;
-    const y = Number.isFinite(Number(next)) ? Math.round(Number(next)) : lastYear;
+    const y = next !== null && Number.isFinite(Number(next)) ? Number(next) : lastYear;
     const prev = year;
-    year = Math.max(years[0], Math.min(lastYear, y));
+    year = Math.max(times[0], Math.min(lastYear, y));
     frame = cityAt(city, timeline, year);
-    // Growing forward animates; a jump back (replay, scrubbing back) cuts straight to it.
-    apply(snap || (prev !== null && year < prev - 1));
+    // Small steps build and take down; a jump settles fast; reduced motion cuts to it.
+    const mode = snap ? "snap" : moveMode(prev, year, reducedMotion());
+    if (mode === "settle") field.settle?.();
+    apply(mode === "snap");
+    if (mode === "snap") placeScaffolds(0);
+    scaffoldsDirty = true;
   };
 
   const update = (dt) => {
-    if (field.step(dt, 3.2)) {
+    const changed = field.step(reducedMotion() ? 0 : dt, 3.2);
+    if (changed) {
       placeProxies();
       renderer.needsRender = true;
+    }
+    if (changed || scaffoldsDirty) {
+      scaffoldsDirty = placeScaffolds(reducedMotion() ? 0 : dt);
+      if (scaffoldsDirty) renderer.needsRender = true;
     }
     if (dt > 0) clock += dt;
     placeCranes();
@@ -226,7 +351,9 @@ export function createCityHistory(options) {
 
   const dispose = () => {
     clearLinks();
-    scene.remove(linkGroup, masts, jibs);
+    scene.remove(linkGroup, masts, jibs, scaffolds);
+    scaffoldGeo.dispose();
+    scaffolds.dispose();
     mastGeo.dispose();
     jibGeo.dispose();
     craneMat.dispose();
@@ -236,11 +363,13 @@ export function createCityHistory(options) {
 
   if (lastYear !== null) setYear(year, { snap: true });
   else apply(true);
+  placeScaffolds(0);
 
   return {
     setYear,
     year: () => year,
     years: () => years.slice(),
+    months: () => times.slice(),
     estimated: () => Boolean(timeline?.estimated),
     exists: (name) => frame.repos.get(name)?.exists ?? false,
     isStanding: (name) => {
@@ -249,7 +378,7 @@ export function createCityHistory(options) {
     },
     heightOf: (name) => {
       const p = placementOf.get(name);
-      return p ? p.height * field.current(p.growSlot).scale : 0;
+      return p ? shownTop(p, field.current(p.growSlot)) : 0;
     },
     select,
     update,

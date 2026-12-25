@@ -341,40 +341,50 @@ export function lifeBudget(repoCount) {
 }
 
 /**
- * Repos whose first year on the timeline is a given year.
+ * Repos that start in the step the timeline just made.
  *
  * Parameters
  * ----------
  * timeline
- *     buildTimeline() result with repos: Map name -> { activeFrom }.
+ *     buildTimeline() result with repos: Map name -> { activeFrom, startMonth }.
  * year
- *     Year reached.
+ *     Year or month reached (months.js time value).
  * max
  *     Bursts at most.
+ * prev
+ *     Time shown before; when given, repos starting after it and up to year count.
+ *     Without it, repos whose first year is year.
  *
  * Returns
  * -------
  * names
  *     Repo names, in timeline order.
  */
-export function newReposIn(timeline, year, max = 8) {
+export function newReposIn(timeline, year, max = 8, prev = null) {
   const out = [];
+  const eps = 1e-6;
   for (const [name, repo] of timeline?.repos ?? []) {
-    if (repo?.activeFrom === year) out.push(name);
+    const start = repo?.startMonth;
+    const hit =
+      Number.isFinite(prev) && Number.isFinite(start)
+        ? start > prev + eps && start <= year + eps
+        : repo?.activeFrom === year;
+    if (hit) out.push(name);
     if (out.length >= max) break;
   }
   return out;
 }
 
 /**
- * Fireworks show only when the timeline moves forward by a year, as Play does.
+ * Fireworks show only when the timeline moves forward by a month or a year,
+ * as Play does.
  *
  * Parameters
  * ----------
  * prev
- *     Year shown before, or null.
+ *     Time shown before, or null.
  * next
- *     Year shown now.
+ *     Time shown now.
  * reducedMotion
  *     True when the system asks for less motion.
  *
@@ -386,5 +396,6 @@ export function newReposIn(timeline, year, max = 8) {
 export function shouldCelebrate(prev, next, reducedMotion) {
   if (reducedMotion) return false;
   if (!Number.isFinite(prev) || !Number.isFinite(next)) return false;
-  return next === prev + 1;
+  const step = next - prev;
+  return Math.abs(step - 1) < 1e-6 || Math.abs(step - 1 / 12) < 1e-4;
 }

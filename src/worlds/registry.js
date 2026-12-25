@@ -1,3 +1,5 @@
+import { monthKey, parseMonthKey } from "../semantic/months.js";
+
 export const WORLD_META = Object.freeze({
   zoning: Object.freeze({
     id: "zoning",
@@ -88,7 +90,8 @@ function parseYear(value) {
 /**
  * Parse Atlas URL hash parameters into a view object.
  *
- * Supports #profile=<p>&y=<year>&repo=<name> or &area=<id>, legacy #u=<p>,
+ * Supports #profile=<p>&m=<YYYY-MM>&repo=<name> or &area=<id>, legacy y=<year>
+ * and #u=<p>,
  * and comparison links #a=<u1>&b=<u2>. A legacy world or seed is ignored, so
  * old links open the one world with their other keys.
  *
@@ -126,7 +129,8 @@ export function parseAtlasHash(hash = "") {
   const repo = pick("repo");
   return {
     profile: pick("profile") ?? pick("u"),
-    year: parseYear(params.get("y")),
+    // A month (m=2021-03) is a fraction of a year (months.js); old links carry y=2021.
+    year: parseMonthKey(params.get("m")) ?? parseYear(params.get("y")),
     repo,
     area: repo ? null : pick("area"),
     compareA: pick("a"),
@@ -162,7 +166,7 @@ export function formatAtlasHash({
   put("a", compareA);
   put("b", compareB);
   put("profile", profile);
-  if (Number.isInteger(year)) put("y", year);
+  if (Number.isFinite(year) && year > 0) put("m", monthKey(year));
   if (repo) put("repo", repo);
   else put("area", area);
   const encoded = params.toString();

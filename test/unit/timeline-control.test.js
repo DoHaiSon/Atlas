@@ -19,11 +19,18 @@ describe("timeline helpers", () => {
     expect(stepYear(YEARS, 2020, -1)).toBe(2019);
   });
 
-  it("plays a whole history in about 12 seconds", () => {
-    expect(playStepMs(16) * 15).toBeGreaterThanOrEqual(10000);
-    expect(playStepMs(16) * 15).toBeLessThanOrEqual(15000);
-    expect(playStepMs(2)).toBe(2500);
-    expect(playStepMs(100)).toBe(450);
+  it("plays ten years of months in 60 to 90 seconds", () => {
+    expect(playStepMs(121) * 120).toBeGreaterThanOrEqual(60000);
+    expect(playStepMs(121) * 120).toBeLessThanOrEqual(90000);
+    expect(playStepMs(2)).toBe(900);
+    expect(playStepMs(2000)).toBe(120);
+  });
+
+  it("snaps a time to the nearest month on the list", () => {
+    const months = [2021 - 1 / 12, 2021, 2021 + 1 / 12];
+    expect(clampYear(months, 2021.02)).toBe(2021);
+    expect(stepYear(months, 2021, 1)).toBe(2021 + 1 / 12);
+    expect(stepYear(months, 2021, -5)).toBe(2021 - 1 / 12);
   });
 });
 
@@ -64,6 +71,24 @@ describe("timeline control", () => {
     expect(control.isOpen()).toBe(false);
     control.dispose();
     expect(document.querySelector(".tl")).toBeNull();
+  });
+
+  it("labels months, steps a year with Page Up and speeds Play up", () => {
+    vi.useFakeTimers();
+    const months = Array.from({ length: 30 }, (_, i) => +((2020 * 12 + i - 11) / 12).toFixed(6));
+    const control = createTimelineControl(document.body, {});
+    control.setYears(months, { monthly: true });
+    control.enable(true);
+    expect(document.querySelector(".tl-year").textContent).toMatch(/Jun.*2022/);
+    control.setYear(months[0]);
+    document.querySelector(".tl-play").dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }));
+    expect(control.year()).toBe(months[12]);
+    document.querySelector(".tl-speed").click();
+    expect(control.speed()).toBe(2);
+    control.play();
+    vi.advanceTimersByTime(Math.round(playStepMs(months.length) / 2) * 3);
+    expect(control.year()).toBe(months[15]);
+    control.dispose();
   });
 
   it("steps a year with the arrow keys inside the control without reaching the page", () => {

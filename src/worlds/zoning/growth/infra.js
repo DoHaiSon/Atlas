@@ -86,7 +86,7 @@ function fullInfra(layout, budget) {
  *     { districts: [{ id, repos: [name] }], routes: [{ fromId, toId }],
  *       lines: [{ fromId, toId }] (candidate train lines, strongest first), repoCount }.
  * year
- *     Year shown; null or out of range shows the latest year.
+ *     Year or month (months.js time value) shown; null or out of range shows the latest.
  *
  * Returns
  * -------
@@ -108,10 +108,11 @@ export function infraForYear(timeline, relations, layout, year) {
     }
   }
   const budget = lifeBudget(layout.repoCount ?? repoNames.length);
-  const years = timeline?.years ?? [];
+  // Months when the timeline has them (a fraction of a year each), else whole years.
+  const years = timeline?.months?.length ? timeline.months : timeline?.years ?? [];
   if (!years.length) return fullInfra(layout, budget);
   const last = years[years.length - 1];
-  const y = Number.isFinite(Number(year)) && year !== null ? Math.max(years[0], Math.min(last, Math.round(Number(year)))) : last;
+  const y = Number.isFinite(Number(year)) && year !== null ? Math.max(years[0], Math.min(last, Number(year))) : last;
 
   const city = { repos: repoNames, districts: layout.districts ?? [], routes: layout.routes ?? [] };
   const frame = cityAt(city, timeline, y);
@@ -229,6 +230,39 @@ export function railSegmentsOpen(ring, lines, open) {
 }
 
 /**
+ * Order in which new pieces of a ring are laid: each run of new pieces from
+ * its first piece on, so track grows from one end instead of all at once.
+ *
+ * Parameters
+ * ----------
+ * fresh
+ *     Indices of pieces that just opened.
+ * count
+ *     Pieces in the ring.
+ *
+ * Returns
+ * -------
+ * order
+ *     The same indices, in laying order.
+ */
+export function layOrder(fresh, count) {
+  const set = new Set(fresh);
+  if (set.size === 0) return [];
+  const starts = [...set].filter((i) => !set.has((i - 1 + count) % count)).sort((a, b) => a - b);
+  if (starts.length === 0) starts.push(Math.min(...set));
+  const out = [];
+  for (const s of starts) {
+    let i = s;
+    while (set.has(i)) {
+      out.push(i);
+      set.delete(i);
+      i = (i + 1) % count;
+    }
+  }
+  return out;
+}
+
+/**
  * Ease a number toward a target, so land and lights grow smoothly when the year moves.
  *
  * Parameters
@@ -258,13 +292,13 @@ export function easeToward(current, target, dt, rate = 3.2) {
  * ----------
  * options
  *     { timeline, relations, layout ({ districts, nodePlacements }), routes, life, land, parts }.
- *     life, land and each of parts take applyInfra(infra, { snap }); parts may also
- *     have update(dt) and dispose().
+ *     life, land and each of parts take applyInfra(infra, { snap, settle }); parts may
+ *     also have update(dt) and dispose(). settle: a jump, move fast.
  *
  * Returns
  * -------
  * hook
- *     { apply(year, { snap }), current(), update(dt), dispose() }.
+ *     { apply(time, { snap, settle }), current(), update(dt), dispose() }.
  */
 export function createInfraHook({ timeline, relations, layout, routes, life, land, parts = [] }) {
   const districts = (layout.districts ?? []).map((d) => ({ id: d.id, repos: (d.buildings ?? []).map((b) => b.node.repoName) }));
@@ -276,11 +310,11 @@ export function createInfraHook({ timeline, relations, layout, routes, life, lan
   };
   let last = null;
   return {
-    apply(year, { snap = false } = {}) {
+    apply(year, { snap = false, settle = false } = {}) {
       last = infraForYear(timeline, relations, shape, year);
-      life?.applyInfra?.(last, { snap });
-      land?.applyInfra?.(last, { snap });
-      for (const p of parts) p?.applyInfra?.(last, { snap });
+      life?.applyInfra?.(last, { snap, settle });
+      land?.applyInfra?.(last, { snap, settle });
+      for (const p of parts) p?.applyInfra?.(last, { snap, settle });
       return last;
     },
     current: () => last,

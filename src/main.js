@@ -448,6 +448,11 @@ export async function startAtlasApp(doc) {
   }
 
   let timelineCache = { atlas: null, timeline: null };
+  // Months on the timeline (a fraction of a year each, semantic/months.js), else years.
+  const timelineTimes = () => {
+    const tl = timelineCache.timeline;
+    return tl?.months?.length ? tl.months : tl?.years ?? [];
+  };
 
   /**
    * Show the timeline for worlds that can show a year, and hand them the year.
@@ -468,13 +473,14 @@ export async function startAtlasApp(doc) {
       timelineCache = { atlas, timeline: tl };
     }
     const tl = timelineCache.timeline;
-    if (!tl?.years?.length) {
+    const times = timelineTimes();
+    if (!times.length) {
       timelineControl.enable(false);
       return;
     }
-    const year = clampYear(tl.years, appState.year);
-    appState.year = year === tl.years[tl.years.length - 1] ? null : year;
-    timelineControl.setYears(tl.years, { estimated: tl.estimated });
+    const year = clampYear(times, appState.year);
+    appState.year = year === times[times.length - 1] ? null : year;
+    timelineControl.setYears(times, { estimated: tl.estimated, monthly: Boolean(tl.months?.length) });
     timelineControl.setYear(year);
     timelineControl.enable(true);
     activeWorldMod.setYear(year);
@@ -577,7 +583,7 @@ export async function startAtlasApp(doc) {
       appState.selectedRepo = null;
       appState.selectedArea = null;
       const view = request.view ?? result.snapshot?.view ?? null;
-      appState.year = Number.isInteger(view?.year) ? view.year : null;
+      appState.year = Number.isFinite(view?.year) ? view.year : null;
       card.hide();
       if (appState.rateLimit) loader.setRateLimit(appState.rateLimit);
 
@@ -797,8 +803,8 @@ export async function startAtlasApp(doc) {
 
   const timelineControl = createTimelineControl(overlay.timelineHost ?? overlayEl, {
     onChange: (year) => {
-      const years = timelineCache.timeline?.years ?? [];
-      appState.year = year === years[years.length - 1] ? null : year;
+      const times = timelineTimes();
+      appState.year = year === times[times.length - 1] ? null : year;
       activeWorldMod?.setYear?.(year);
       interaction?.refresh();
       refreshMap();
@@ -979,11 +985,11 @@ export async function startAtlasApp(doc) {
     return `${publicPageUrl()}${formatAtlasHash({ profile: username })}`;
   }
 
-  /** Show the timeline and play the city from its first year. */
+  /** Show the timeline and play the city from its first month. */
   function playFromStart() {
-    const years = timelineCache.timeline?.years ?? [];
-    if (years.length < 2) return;
-    openView({ year: years[0] });
+    const times = timelineTimes();
+    if (times.length < 2) return;
+    openView({ year: times[0] });
     timelineControl.show();
     timelineControl.play();
   }
@@ -998,7 +1004,7 @@ export async function startAtlasApp(doc) {
    */
   function openView(view) {
     if (!view) return;
-    if (Number.isInteger(view.year)) appState.year = view.year;
+    if (Number.isFinite(view.year)) appState.year = view.year;
     syncTimeline();
     const item = view.repo ? { id: view.repo, kind: "repo" } : view.area ? { id: view.area, kind: "area" } : null;
     if (!item) return;
@@ -1085,6 +1091,8 @@ export async function startAtlasApp(doc) {
       cardOpen: () => card.isOpen(),
       repoNames: () => (appState.atlas?.nodes ?? []).map((n) => n.repoName),
       timelineYears: () => timelineCache.timeline?.years ?? [],
+      timelineMonths: () => timelineTimes().slice(),
+      timelineControl: () => ({ year: timelineControl.year(), playing: timelineControl.isPlaying(), speed: timelineControl.speed() }),
     };
   }
 

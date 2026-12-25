@@ -8,6 +8,7 @@
  * first and last year is a straight line and the repo is marked estimated.
  */
 import { ACTIVE_DAYS, SLOWING_DAYS, buildAnswers } from "./answers.js";
+import { endOfMonthMs, monthRange, timeOfMs } from "./months.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_MS = 365 * DAY_MS;
@@ -20,10 +21,6 @@ function toMs(value) {
 
 function yearOf(ms) {
   return new Date(ms).getUTCFullYear();
-}
-
-function endOfYearMs(year) {
-  return Date.UTC(year + 1, 0, 1) - 1;
 }
 
 function finiteOrNull(value) {
@@ -111,10 +108,15 @@ function buildRepoTimeline(node, raw, referenceMs) {
     anchors.push([lastMs, 1]);
   }
 
-  function sizeAt(year) {
-    if (activeFrom === null || year < activeFrom) return 0;
-    if (year >= activeTo || anchors.length < 2) return 1;
-    const t = endOfYearMs(year);
+  // Start of the repo on the timeline: its creation, or January of its first push year.
+  const startMs = Number.isFinite(firstMs) ? firstMs : activeFrom !== null ? Date.UTC(activeFrom, 0, 1) : NaN;
+
+  // A time value is a year (December) or a month (months.js); the point is the end of it.
+  function sizeAt(time) {
+    if (activeFrom === null) return 0;
+    const t = endOfMonthMs(time);
+    if (t < startMs) return 0;
+    if (!Number.isFinite(lastMs) || t >= lastMs || anchors.length < 2) return 1;
     for (let i = 1; i < anchors.length; i += 1) {
       const [t0, v0] = anchors[i - 1];
       const [t1, v1] = anchors[i];
@@ -126,10 +128,10 @@ function buildRepoTimeline(node, raw, referenceMs) {
     return 1;
   }
 
-  function state(year) {
-    if (activeFrom === null || year < activeFrom) return "none";
+  function state(time) {
+    if (activeFrom === null || endOfMonthMs(time) < startMs) return "none";
     if (!Number.isFinite(lastMs)) return "none";
-    const pointMs = Math.min(endOfYearMs(year), referenceMs);
+    const pointMs = Math.min(endOfMonthMs(time), referenceMs);
     if (pointMs < lastMs) return "active";
     return stateForDays((pointMs - lastMs) / DAY_MS);
   }
@@ -140,6 +142,7 @@ function buildRepoTimeline(node, raw, referenceMs) {
     lastPush: hasPush ? new Date(pushMs).toISOString() : null,
     activeFrom,
     activeTo,
+    startMonth: Number.isFinite(startMs) ? timeOfMs(startMs) : null,
     commitCount,
     lastYearCommits: viewerCommits,
     estimated,
@@ -166,8 +169,9 @@ function buildRepoTimeline(node, raw, referenceMs) {
  * Returns
  * -------
  * timeline
- *     { years, repos: Map name -> repo timeline, areasByYear, contributionsByYear,
- *     referenceDate, estimated }.
+ *     { years, months, repos: Map name -> repo timeline, areasByYear, contributionsByYear,
+ *     referenceDate, estimated }. months are time values (months.js); every
+ *     repo's sizeAt(t) and state(t) take a year or a month.
  */
 export function buildTimeline(atlas, rawRepos = [], stats = null, options = {}) {
   const referenceMs = toMs(options.referenceDate ?? atlas?.generatedAt);
@@ -186,6 +190,10 @@ export function buildTimeline(atlas, rawRepos = [], stats = null, options = {}) 
   const firstYear = starts.length > 0 ? Math.min(...starts, lastYear) : lastYear;
   const years = [];
   for (let y = firstYear; y <= lastYear; y += 1) years.push(y);
+  // Months from the first repo's start to the reference month; years stay as a coarse view.
+  const lastMonth = timeOfMs(referenceMs);
+  const startMonths = [...repos.values()].map((r) => r.startMonth).filter((m) => m !== null);
+  const months = monthRange(startMonths.length > 0 ? Math.min(...startMonths, lastMonth) : lastMonth, lastMonth);
 
   const areaOf = new Map();
   for (const area of answers.areas ?? []) {
@@ -212,6 +220,7 @@ export function buildTimeline(atlas, rawRepos = [], stats = null, options = {}) 
   return {
     referenceDate: new Date(referenceMs).toISOString(),
     years,
+    months,
     repos,
     areasByYear,
     contributionsByYear: contributionsByYear(stats ?? atlas?.stats),
