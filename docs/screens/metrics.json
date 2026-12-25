@@ -1,20 +1,20 @@
 {
-  "measuredAt": "2026-12-25T03:13:01.854Z",
+  "measuredAt": "2026-12-25T03:24:01.498Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 265,
-      "drawCalls": 39,
-      "triangles": 106245,
-      "geometries": 33,
+      "loadMs": 266,
+      "drawCalls": 41,
+      "triangles": 103885,
+      "geometries": 35,
       "textures": 9,
       "repoCount": 26,
       "clusterCount": 3,
       "tier": "town",
       "land": {
-        "chunks": 112,
+        "chunks": 88,
         "near": 16,
-        "trees": 1967,
+        "trees": 1683,
         "houses": 17,
         "pending": 0
       },
@@ -22,20 +22,28 @@
         "railLines": 1,
         "trains": 1,
         "trainPasses": 0,
-        "buses": 2,
+        "buses": 1,
         "boats": 9,
         "flocks": 3,
         "chimneys": 9,
         "villageWindows": 41,
-        "lamps": 31,
-        "litLamps": 31,
+        "lamps": 29,
+        "litLamps": 29,
         "trainsRunning": 1,
-        "busesRunning": 2,
+        "busesRunning": 1,
         "boatsShown": 9,
         "railSegments": 72,
         "landGrowth": 1,
         "fireworks": 0,
         "night": 1
+      },
+      "roads": {
+        "links": [
+          "0|2"
+        ],
+        "roads": 1,
+        "bridges": 0,
+        "unrouted": []
       },
       "ambient": {
         "flocks": 2,
@@ -48,7 +56,7 @@
         "butterflies": 0,
         "fireflies": 10,
         "grazers": 15,
-        "fish": 1,
+        "fish": 0,
         "surveyed": true
       }
     },
@@ -56,10 +64,10 @@
       "world": "zoning",
       "profile": "metropolis-300",
       "width": 390,
-      "frameMs": 273,
-      "drawCalls": 33,
-      "triangles": 260656,
-      "geometries": 27,
+      "frameMs": 258,
+      "drawCalls": 32,
+      "triangles": 260200,
+      "geometries": 26,
       "repoCount": 300,
       "clusterCount": 6,
       "tier": "metropolis"
@@ -68,10 +76,10 @@
       "world": "zoning",
       "profile": "metropolis-300",
       "width": 1280,
-      "frameMs": 553,
-      "drawCalls": 50,
-      "triangles": 330530,
-      "geometries": 40,
+      "frameMs": 484,
+      "drawCalls": 53,
+      "triangles": 330981,
+      "geometries": 43,
       "repoCount": 300,
       "clusterCount": 6,
       "tier": "metropolis"
