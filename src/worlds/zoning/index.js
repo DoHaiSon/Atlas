@@ -23,6 +23,7 @@ import { districtLinks } from "./roads/links.js";
 import { bridgeDeckY, planRoutes } from "./roads/route.js";
 import { populateBridges } from "./roads/bridge.js";
 import { createRoadTips } from "./roads/tips.js";
+import { addLaneGeometry, laneLook, planLanes } from "./roads/lanes.js";
 
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
 const MAX_OPEN_DISTANCE = 170;
@@ -945,13 +946,15 @@ function cityLinks(layout, relations, bridgeRepos) {
  * Returns
  * -------
  * network
- *     { roadSegments, bridgeSpans, links } (links: Map key -> link).
+ *     { roadSegments, bridgeSpans, laneSegments, links } (links: Map key -> link).
+ *     Lanes (roads/lanes.js) are decoration only: not pickable, no traffic.
  */
 function buildTransportNetwork(layout, links) {
   const ringHalf = layout.tier?.ringRoad ? Math.min(layout.terrainHalf - 1.6, layout.boundsHalf + 3.2) : null;
   const { roadSegments, bridgeSpans, unrouted } = planRoutes(layout.districts, links, { ringHalf });
-  const stats = { links: links.map((l) => l.key), roads: roadSegments.length, bridges: bridgeSpans.length, unrouted };
-  return { roadSegments, bridgeSpans, links: new Map(links.map((l) => [l.key, l])), stats };
+  const laneSegments = planLanes(layout.districts, [...roadSegments, ...bridgeSpans]);
+  const stats = { links: links.map((l) => l.key), roads: roadSegments.length, bridges: bridgeSpans.length, lanes: laneSegments.length, unrouted };
+  return { roadSegments, bridgeSpans, laneSegments, links: new Map(links.map((l) => [l.key, l])), stats };
 }
 
 /**
@@ -2521,7 +2524,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     p.shutterSlot = slotCount++;
   }
   for (const d of layout.districts) d.growSlot = slotCount++;
-  const routes = [...network.roadSegments, ...network.bridgeSpans];
+  // Lanes last: life/ and cars index roads and bridges from the start.
+  const routes = [...network.roadSegments, ...network.bridgeSpans, ...network.laneSegments];
   for (const r of routes) r.growSlot = slotCount++;
   const growth = createGrowthField(slotCount);
   const followGrowth = (group) => {
@@ -2603,6 +2607,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   const keepClearBefore = layout.keepClear;
   layout.keepClear = (x, z) => Boolean(keepClearBefore?.(x, z)) || services.some((it) => Math.hypot(it.x - x, it.z - z) < 2.3);
   populateRoadsGeometry(network.roadSegments, infraCollector);
+  addLaneGeometry(network.laneSegments, infraCollector, laneLook(tier.id));
   populateBridges(network.bridgeSpans, infraCollector, ZONING_STYLE);
 
   const infraGroup = new THREE.Group();
@@ -3038,13 +3043,13 @@ function mount(sourceAtlas, seed, kit, answers) {
 }
 
 /**
- * Whether a service may stand at (x, z): clear of roads, bridges, districts and the outskirts.
+ * Whether a service may stand at (x, z): clear of roads, bridges, lanes, districts and the outskirts.
  */
 function serviceBlocked(layout, network, x, z) {
   for (const d of layout.districts) {
     if (Math.abs(x - d.x) < d.padWidth * 0.5 + 1.6 && Math.abs(z - d.z) < d.padDepth * 0.5 + 1.6) return true;
   }
-  for (const seg of [...network.roadSegments, ...network.bridgeSpans]) {
+  for (const seg of [...network.roadSegments, ...network.bridgeSpans, ...(network.laneSegments ?? [])]) {
     const rx = x - seg.startX;
     const rz = z - seg.startZ;
     const proj = rx * seg.dirX + rz * seg.dirZ;
