@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   TIERS,
   cloudBand,
+  cloudInView,
   convexHull,
   labelRect,
   rectHitsPolygon,
@@ -80,6 +81,14 @@ describe("settlement tiers", () => {
     const [lo, hi] = cloudBand(18);
     expect(lo).toBeGreaterThan(18);
     expect(hi).toBeGreaterThan(lo);
+  });
+
+  it("spots a cloud between the opening camera and the city", () => {
+    const view = { camera: { x: 0, y: 40, z: 40 }, target: { x: 0, y: 1, z: 0 }, fov: 50, aspect: 1.6 };
+    expect(cloudInView(view, { x: 0, y: 20, z: 20 })).toBe(true);
+    expect(cloudInView(view, { x: 60, y: 20, z: 20 })).toBe(false);
+    expect(cloudInView(view, { x: 0, y: 20, z: -20 })).toBe(false);
+    expect(cloudInView(view, { x: 0, y: 46, z: 46 })).toBe(false);
   });
 
   it("names only the bigger districts of a metropolis", () => {
