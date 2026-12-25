@@ -753,5 +753,6 @@ export function addStyledBuilding(col, p, look) {
     roofFlat: !["gable", "hip", "mansard", "dome", "sawtooth"].includes(roofKind),
     frontWindows,
     round: fam.round,
+    floorStep: variant.floorStep,
   };
 }

@@ -28,9 +28,10 @@ export default {
   "loading": "Đang tải…",
   "load.error": "Không tải được phần này. Vui lòng tải lại trang để thử lại.",
   "timeline.label": "Dòng thời gian",
-  "timeline.year": "Năm",
+  "timeline.year": "Tháng",
   "timeline.play": "Phát",
   "timeline.pause": "Tạm dừng",
+  "timeline.speed": "Tốc độ phát",
   "timeline.estimated": "Ước tính từ ngày tạo và lần push cuối",
 
   // World chrome and actions

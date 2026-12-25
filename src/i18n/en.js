@@ -28,9 +28,10 @@ export default {
   "loading": "Loading…",
   "load.error": "This part did not load. Reload the page to try again.",
   "timeline.label": "Timeline",
-  "timeline.year": "Year",
+  "timeline.year": "Month",
   "timeline.play": "Play",
   "timeline.pause": "Pause",
+  "timeline.speed": "Play speed",
   "timeline.estimated": "Estimated from creation and last push dates",
 
   // World chrome and actions

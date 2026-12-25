@@ -106,9 +106,45 @@ describe("growth field", () => {
     field.step(0);
     expect(field.current(2).scale).toBeCloseTo(0.8, 5);
     expect(field.current(2).visible).toBe(true);
-    expect(field.texture.image.data[2 * 4 + 2]).toBe(255);
+    expect(field.texture.image.data[2 * 4 + 2]).toBe(1);
     const geo = tagGrowth(new THREE.BoxGeometry(1, 1, 1), 2, 0.5);
     expect(Array.from(geo.getAttribute("aGrow").array.slice(0, 2))).toEqual([2, 0.5]);
+    field.dispose();
+  });
+
+  it("builds shaped slots from a foundation, takes them down, and settles fast after a jump", () => {
+    const field = createGrowthField(3);
+    field.setShape(1, { rise: 4, floor: 0.8 });
+    field.setShape(2, { extend: { x: 0, z: 0, dirX: 1, dirZ: 0, length: 6 } });
+    field.setTarget(1, 0.6, 1, false);
+    field.setTarget(2, 1, 1, false);
+    field.snap();
+    expect(field.current(1)).toMatchObject({ visible: false, build: 0 });
+    field.setTarget(1, 0.6, 1, true);
+    field.step(0.3);
+    // Up at once at its size, but only partly built.
+    expect(field.current(1).visible).toBe(true);
+    expect(field.current(1).scale).toBeCloseTo(0.6, 5);
+    expect(field.current(1).build).toBeCloseTo(0.2, 5);
+    for (let i = 0; i < 30; i += 1) field.step(0.05);
+    expect(field.current(1).build).toBe(1);
+    // Going back takes it down floor by floor before it hides.
+    field.setTarget(1, 0.6, 1, false);
+    field.step(0.3);
+    expect(field.current(1).visible).toBe(true);
+    expect(field.current(1).build).toBeLessThan(1);
+    for (let i = 0; i < 30; i += 1) field.step(0.05);
+    expect(field.current(1).visible).toBe(false);
+    // A jump: the road is laid within the settle time.
+    field.setTarget(2, 1, 1, true);
+    field.settle();
+    expect(field.settling()).toBe(true);
+    for (let i = 0; i < 6; i += 1) field.step(0.05);
+    expect(field.current(2).build).toBe(1);
+    field.step(0.1);
+    expect(field.settling()).toBe(false);
+    // The shape sits in the texture's second half.
+    expect(field.texture.image.data[(256 + 2) * 4 + 3]).toBe(6);
     field.dispose();
   });
 });

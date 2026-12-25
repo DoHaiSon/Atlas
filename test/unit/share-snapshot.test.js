@@ -45,6 +45,10 @@ describe("share snapshot", () => {
     expect(back.username).toBe("DoHaiSon");
     expect(back.view).toEqual({ year: 2024, repo: "cfp", area: null });
     expect(back.play).toBe(true);
+    // A month on the timeline travels as YYYY-MM.
+    const march = 2024 - 9 / 12;
+    const monthBack = expandSnapshot(await decodeSnapshot(await encodeSnapshot(buildSnapshot(atlas, { view: { year: march } }))));
+    expect(monthBack.view.year).toBeCloseTo(march, 5);
     const { atlas: out } = back;
     expect(out.nodes.map((n) => n.repoName)).toEqual(atlas.nodes.map((n) => n.repoName));
     expect(out.clusters.map((c) => c.repoNames.length)).toEqual(atlas.clusters.map((c) => c.repoNames.length));

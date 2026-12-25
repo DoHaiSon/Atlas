@@ -12,7 +12,7 @@ import { VILLAGE_CELL, WATER_LEVEL, hash2, pickBiome, seededRandom } from "../la
 import { villageHouses } from "../land/chunk.js";
 import { builtBy, houseThreshold, villageStart } from "../land/grow.js";
 import { createGrowthField, tagGrowth } from "../growth-field.js";
-import { easeToward, railSegmentsOpen } from "../growth/infra.js";
+import { easeToward, layOrder, railSegmentsOpen } from "../growth/infra.js";
 import { circleHeading, createVillagers } from "../people/index.js";
 import {
   DAY_SECONDS,
@@ -32,6 +32,8 @@ import {
 } from "./plan.js";
 
 const RAIL_Y = 3.1;
+/** Pieces of ring track laid per second while the timeline moves. */
+const RING_PIECES_PER_SECOND = 30;
 const CAR_LEN = 1.5;
 const CAR_GAP = 0.12;
 const MAX_BOATS = 10;
@@ -214,7 +216,8 @@ export function createCityLife(options) {
       partBase = y;
       part(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, yaw, "#475569"));
       part(bakedBox(0.34, 0.06, 0.1, x - r.nx * 0.13 * side, y + 1.16, z - r.nz * 0.13 * side, yaw + Math.PI / 2, "#334155"));
-      lampSpots.push({ x: x - r.nx * 0.26 * side, y: y + 1.1, z: z - r.nz * 0.26 * side, slot: partSlot });
+      // Lamps light one by one from the road's start, as the road is laid.
+      lampSpots.push({ x: x - r.nx * 0.26 * side, y: y + 1.1, z: z - r.nz * 0.26 * side, slot: partSlot, at: 0.35 + 0.6 * t });
     }
   });
 
@@ -236,7 +239,7 @@ export function createCityLife(options) {
       else if ((u -= 2 * hd) < 2 * hw) [x, z] = [d.x + hw - u, d.z - hd];
       else [x, z] = [d.x - hw, d.z - hd + (u - 2 * hw)];
       part(bakedBox(0.08, 1.15, 0.08, x, y + 0.58, z, 0, "#475569"));
-      lampSpots.push({ x, y: y + 1.17, z, slot: partSlot });
+      lampSpots.push({ x, y: y + 1.17, z, slot: partSlot, at: 0.35 + 0.6 * (i / n) });
     }
   }
 
@@ -330,7 +333,7 @@ export function createCityLife(options) {
     litLamps = 0;
     lampSpots.forEach((s, k) => {
       const g = s.slot ? grow.current(s.slot) : { visible: true, scale: 1 };
-      if (!g.visible || g.scale < 0.6) {
+      if (!g.visible || g.scale < (s.at ?? 0.6)) {
         hide(lightMesh, lampStart + k);
         return;
       }
@@ -543,6 +546,10 @@ export function createCityLife(options) {
   let landGrowth = 1;
   let landTarget = 1;
   let lampsDirty = false;
+  // Ring track pieces open in order; ringStep counts pieces owed this frame.
+  const ringOpen = slots.ring.map(() => true);
+  let ringQueue = [];
+  let ringStep = 0;
 
   // ---------- Per frame ----------
   const placeTrains = () => {
@@ -762,6 +769,16 @@ export function createCityLife(options) {
       clock += dt;
       phase += dt / DAY_SECONDS;
     }
+    if (ringQueue.length) {
+      ringStep = ringStep === Infinity || !(dt > 0) ? Infinity : ringStep + dt * RING_PIECES_PER_SECOND;
+      while (ringQueue.length && ringStep >= 1) {
+        const i = ringQueue.shift();
+        ringOpen[i] = true;
+        grow.setTarget(slots.ring[i], 1, 1, true);
+        ringStep -= 1;
+      }
+      if (!ringQueue.length) ringStep = 0;
+    }
     if (grow.step(dt > 0 ? dt : 0, 3.2)) lampsDirty = true;
     if (lampsDirty) {
       lampsDirty = false;
@@ -797,10 +814,10 @@ export function createCityLife(options) {
    */
   const onYear = (prev, next) => {
     if (!shouldCelebrate(prev, next, reducedMotion())) return [];
-    const names = newReposIn(timeline, next, 8).filter((n) => placementOf.has(n));
+    const names = newReposIn(timeline, next, 8, prev).filter((n) => placementOf.has(n));
     names.forEach((name, k) => {
       const p = placementOf.get(name);
-      const r = seededRandom((hash2(next, k, seed) * 4294967296) >>> 0);
+      const r = seededRandom((hash2(Math.round(next * 12), k, seed) * 4294967296) >>> 0);
       const n = 24 + Math.floor(r() * 3);
       const dirs = [];
       for (let j = 0; j < n; j += 1) {
@@ -831,12 +848,31 @@ export function createCityLife(options) {
    * options
    *     { snap }: jump straight there (first frame, scrubbing back).
    */
-  const applyInfra = (infra, { snap = false } = {}) => {
+  const applyInfra = (infra, { snap = false, settle = false } = {}) => {
     if (!infra) return;
+    if (settle) grow.settle?.();
     roads.forEach((_, i) => grow.setTarget(slots.road[i], 1, 1, infra.routes?.[i] ?? true));
     for (const d of districts) grow.setTarget(slots.district.get(d.id), 1, 1, infra.districts?.get(d.id)?.exists ?? true);
     const open = railSegmentsOpen(ring, lines, infra.lines ?? []);
-    slots.ring.forEach((slot, i) => grow.setTarget(slot, 1, 1, Boolean(open[i])));
+    // New track is laid piece by piece from the end of what stands; closing goes at once.
+    ringQueue = ringQueue.filter((i) => open[i]);
+    const fresh = [];
+    slots.ring.forEach((slot, i) => {
+      if (!open[i]) {
+        ringOpen[i] = false;
+        grow.setTarget(slot, 1, 1, false);
+      } else if (!ringOpen[i] && !ringQueue.includes(i)) fresh.push(i);
+    });
+    if (snap) {
+      for (const i of [...ringQueue, ...fresh]) {
+        ringOpen[i] = true;
+        grow.setTarget(slots.ring[i], 1, 1, true);
+      }
+      ringQueue = [];
+    } else {
+      ringQueue.push(...layOrder(fresh, slots.ring.length));
+      if (settle) ringStep = Infinity;
+    }
     for (const d of districts) grow.setTarget(slots.station.get(d.id), 1, 1, Boolean(infra.stations?.has(d.id)));
     trains.forEach((tr, k) => {
       tr.open = Boolean(infra.lines?.[k]?.open);

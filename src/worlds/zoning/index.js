@@ -18,7 +18,7 @@ import { createEndlessLand } from "./land/index.js";
 import { createCityLife } from "./life/index.js";
 import { createAmbient } from "./ambient/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
-import { createCityHistory } from "./history.js";
+import { createCityHistory, moveMode } from "./history.js";
 import { districtLinks } from "./roads/links.js";
 import { bridgeDeckY, planRoutes } from "./roads/route.js";
 import { populateBridges } from "./roads/bridge.js";
@@ -1343,6 +1343,7 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
       detail: detailLevel(tier.id),
     });
     p.peakY = shape.peakY;
+    p.floorStep = shape.floorStep;
 
     addAnswerMarks(col, p, globalGlow);
     col.setSlot(p.growSlot ?? 0, p.y);
@@ -2749,6 +2750,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     timeline,
     relations,
     style: ZONING_STYLE,
+    reducedMotion: () => Boolean(renderer.reducedMotion),
   });
   if (requestedYear !== null) history.setYear(requestedYear, { snap: true });
 
@@ -2804,6 +2806,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     perRepoSlices,
     growth,
     history,
+    reducedMotion: () => Boolean(renderer.reducedMotion),
     followGrowth,
     focusGoal: null,
     onPointerDown,
@@ -2962,14 +2965,17 @@ function mount(sourceAtlas, seed, kit, answers) {
  *     Year on the timeline; null or out of range shows the latest year.
  */
 export function setYear(year) {
-  requestedYear = Number.isFinite(Number(year)) && year !== null ? Math.round(Number(year)) : null;
+  // A month is a fraction of a year (semantic/months.js); a whole year is its December.
+  requestedYear = Number.isFinite(Number(year)) && year !== null ? Number(year) : null;
   if (!state?.history) return;
-  const years = state.history.years();
+  const times = state.history.months();
   const shownBefore = state.history.year();
-  state.history.setYear(requestedYear ?? years[years.length - 1]);
-  if (shownBefore !== null && state.history.year() !== shownBefore) yearMovedAt = performance.now();
-  state.life?.onYear(shownBefore, state.history.year());
-  state.infra?.apply(state.history.year(), { snap: shownBefore !== null && state.history.year() < shownBefore - 1 });
+  state.history.setYear(requestedYear ?? times[times.length - 1]);
+  const shown = state.history.year();
+  if (shownBefore !== null && shown !== shownBefore) yearMovedAt = performance.now();
+  state.life?.onYear(shownBefore, shown);
+  const mode = moveMode(shownBefore, shown, Boolean(state.reducedMotion?.()));
+  state.infra?.apply(shown, { snap: mode === "snap" && shownBefore !== null, settle: mode === "settle" });
   if (state.selected) state.history.select(state.selected);
 }
 
