@@ -136,3 +136,55 @@ export function computeDependencySimilarity(repoNames, depLists) {
 
   return { matrix, edges };
 }
+
+// Build, lint, test and type tooling: shared by many repos, says nothing about what they do.
+const TOOLING = [
+  /^(pytest|pytest-.+|coverage|tox|nox|black|ruff|flake8|pylint|mypy|isort|pre-commit|setuptools|setuptools-scm|wheel|twine|build|hatchling|poetry-core|pip|cython)$/,
+  /^(eslint|eslint-.+|.+\/eslint-plugin|typescript-eslint\/.+|prettier|prettier-.+|typescript|types\/.+|ts-node|tsx|nodemon|husky|lint-staged|vitest|jest|mocha|chai|babel\/.+|babel-.+|webpack|webpack-.+|rollup|rollup-.+|vite|esbuild|playwright\/test|playwright|jsdom|rimraf|concurrently|cross-env|npm-run-all)$/,
+  /^(criterion|quickcheck-macros|pretty-assertions|cc|pkg-config|bindgen)$/,
+  /^github\.com\/stretchr\/testify/,
+];
+
+// Everyday packages: shared by unrelated repos, so they only count beside a rarer one.
+const GENERIC = new Set([
+  "numpy", "scipy", "pandas", "matplotlib", "requests", "httpx", "urllib3", "tqdm", "pyyaml", "python-dotenv",
+  "click", "rich", "typing-extensions", "six", "pydantic", "torch", "torchvision", "tensorflow", "jax", "scikit-learn",
+  "flask", "django", "fastapi", "uvicorn", "starlette", "jinja2", "pillow", "beautifulsoup4", "lxml", "openai",
+  "react", "react-dom", "vue", "lodash", "axios", "express", "dotenv", "chalk", "commander", "yargs", "uuid",
+  "log", "env-logger", "anyhow", "thiserror", "serde", "serde-json", "serde-derive", "rand", "lazy-static",
+  "once-cell", "libc", "tokio", "clap", "regex", "bytes", "futures", "cookiecutter",
+]);
+
+/**
+ * How much a shared dependency says about two repos belonging together.
+ *
+ * Parameters
+ * ----------
+ * depLists
+ *     Dependency arrays, one per repo of the profile.
+ *
+ * Returns
+ * -------
+ * rarity
+ *     { weight(dep), rare(dep) }. weight is 0 for tooling and for packages in
+ *     more than 40% of repos, smaller for everyday packages, larger when few
+ *     repos use it. rare is true for a package that alone is a reason.
+ */
+export function dependencyRarity(depLists) {
+  const n = depLists.length;
+  const df = new Map();
+  for (const list of depLists) for (const dep of new Set(list ?? [])) df.set(dep, (df.get(dep) ?? 0) + 1);
+  const tooling = (dep) => TOOLING.some((re) => re.test(dep));
+  const universal = (dep) => n >= 5 && (df.get(dep) ?? 0) > 0.4 * n;
+  function weight(dep) {
+    const count = df.get(dep) ?? 0;
+    if (count === 0 || tooling(dep) || universal(dep)) return 0;
+    const idf = Math.log(1 + n / count);
+    return GENERIC.has(dep) ? idf * 0.25 : idf;
+  }
+  function rare(dep) {
+    const count = df.get(dep) ?? 0;
+    return weight(dep) > 0 && !GENERIC.has(dep) && count <= Math.max(2, Math.ceil(0.25 * n));
+  }
+  return { weight, rare };
+}

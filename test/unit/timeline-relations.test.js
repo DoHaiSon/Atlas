@@ -10,7 +10,8 @@ import {
 import { normalizeGraphqlResult } from "../../src/semantic/graphql-input.js";
 
 const REF = "2026-12-24T00:00:00Z";
-const REASON = /^(shared topics: [a-z0-9 ,-]+|same dependency: .+|similar README|same language|fork of .+)$/;
+const REASON =
+  /^(fork of|uses|docs for|demo of|template for|tests for|copy of|plugin for|new version of|builds on|links to|shared rare deps:|shared topics:|same name family:|both about) .+$|^same language$/;
 
 function fixture(name) {
   return JSON.parse(readFileSync(new URL(`../../benchmarks/fixtures/${name}.json`, import.meta.url)));
@@ -160,7 +161,8 @@ describe("buildRelations", () => {
     const atlas = published("DoHaiSon");
     const rel = buildRelations(atlas, fixture("DoHaiSon").repos, { referenceDate: REF });
     const cfp = rel.neighbours("cfp", 10).find((n) => n.repo === "reachable");
-    expect(cfp.reasons).toContain("same dependency: playwright/test, resvg/resvg-js, vite and 1 more");
+    // Tooling (playwright, vite, vitest) is shared by many repos and says nothing.
+    expect(cfp.reasons).toContain("shared rare deps: resvg/resvg-js");
   });
 
   it("works from a bundled sample alone and keeps area edges inside the area", async () => {
@@ -195,6 +197,7 @@ describe("buildRelations", () => {
     ];
     const [rel] = buildRelations(atlas, raw).neighbours("a");
     expect(rel.reasons).toEqual(["fork of a", "shared topics: radar", "same language"]);
+    expect(rel.why.map((w) => w.kind)).toEqual(["fork", "topics", "language"]);
   });
 
   it("rebuilds similarity when the atlas has none (file mode)", async () => {
