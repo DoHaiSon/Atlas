@@ -292,6 +292,7 @@ export default {
   "tour.tidy": "{n} repo cần dọn dẹp.",
   "action.legend": "Ý nghĩa các dấu hiệu",
   "legend.district": "Khu: một mảng công việc",
+  "legend.lanes": "Đường rộng: repo liên quan · Đường nhỏ: chỉ là lối đi",
   "legend.height": "Nhà cao hơn: nhiều sao hơn",
   "legend.footprint": "Nền rộng hơn: repo lớn hơn",
   "legend.style": "Màu và kiểu nhà: ngôn ngữ chính",

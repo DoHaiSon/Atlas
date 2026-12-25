@@ -292,6 +292,7 @@ export default {
   "tour.tidy": "{n} repos need tidying.",
   "action.legend": "What the signs mean",
   "legend.district": "Block: one area of work",
+  "legend.lanes": "Wide road: linked repos · Thin lane: just a path",
   "legend.height": "Taller building: more stars",
   "legend.footprint": "Wider base: bigger repo",
   "legend.style": "Colour and style: main language",

@@ -13,6 +13,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  */
 export const LEGEND_ITEMS = Object.freeze([
   { key: "legend.district", paths: ["M3 7l9-4 9 4-9 4z", "M3 12l9 4 9-4", "M3 17l9 4 9-4"] },
+  { key: "legend.lanes", paths: ["M3 5h18", "M3 11h18", "M6 8h3M15 8h3", "M3 18h18"] },
   { key: "legend.height", paths: ["M5 21V11h4v10", "M10 21V4h4v17", "M15 21v-7h4v7", "M3 21h18"] },
   { key: "legend.footprint", paths: ["M3 15h7v6H3z", "M12 9h9v12h-9z"] },
   { key: "legend.style", paths: ["M4 21V9l4-4 4 4v12", "M12 21V7h8v14", "M7 13h2M7 17h2M15 11h2M15 15h2"] },
