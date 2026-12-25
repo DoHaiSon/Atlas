@@ -1,27 +1,24 @@
 {
-  "measuredAt": "2026-12-25T05:42:56.005Z",
+  "measuredAt": "2026-12-25T05:50:40.681Z",
   "metrics": [
     {
       "world": "zoning",
-      "loadMs": 274,
-      "drawCalls": 34,
-      "triangles": 101297,
-      "geometries": 29,
+      "loadMs": 262,
+      "drawCalls": 32,
+      "triangles": 98881,
+      "geometries": 26,
       "textures": 9,
       "repoCount": 26,
       "clusterCount": 3,
       "tier": "town",
       "land": {
-        "chunks": 112,
+        "chunks": 88,
         "near": 16,
-        "trees": 1967,
+        "trees": 1683,
         "houses": 17,
         "pending": 0
       },
       "life": {
-        "railLines": 0,
-        "trains": 0,
-        "trainPasses": 0,
         "buses": 0,
         "boats": 9,
         "flocks": 3,
@@ -29,10 +26,8 @@
         "villageWindows": 41,
         "lamps": 26,
         "litLamps": 26,
-        "trainsRunning": 0,
         "busesRunning": 0,
         "boatsShown": 9,
-        "railSegments": 0,
         "landGrowth": 1,
         "fireworks": 0,
         "night": 1
@@ -57,6 +52,30 @@
         "fish": 0,
         "surveyed": true
       }
+    },
+    {
+      "world": "zoning",
+      "profile": "metropolis-300",
+      "width": 390,
+      "frameMs": 219,
+      "drawCalls": 30,
+      "triangles": 261284,
+      "geometries": 25,
+      "repoCount": 300,
+      "clusterCount": 6,
+      "tier": "metropolis"
+    },
+    {
+      "world": "zoning",
+      "profile": "metropolis-300",
+      "width": 1280,
+      "frameMs": 420,
+      "drawCalls": 49,
+      "triangles": 331519,
+      "geometries": 40,
+      "repoCount": 300,
+      "clusterCount": 6,
+      "tier": "metropolis"
     }
   ]
 }
