@@ -205,6 +205,11 @@ export async function startAtlasApp(doc) {
   let interaction = null;
   let lastPointer = null;
   let mapDock = null;
+  // Info views from the legend: recolour the city and hand back its legend rows.
+  doc.addEventListener("atlas:view", (ev) => {
+    activeWorldMod?.setView?.(ev.detail?.view);
+    if (ev.detail) ev.detail.rows = activeWorldMod?.viewLegendRows?.(ev.detail.view) ?? [];
+  });
 
   const appState = {
     profile: DEFAULT_PROFILE,
