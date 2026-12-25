@@ -38,6 +38,7 @@ import {
   buildOutskirts,
   createDistrictLod,
   cloudBand,
+  cloudInView,
   districtLabelShown,
   getTier,
   convexHull,
@@ -1875,13 +1876,18 @@ function buildAmbientVehicles(network, rng) {
  *     Playable diorama half-extent controlling cloud drift wrap bounds.
  * rng
  *     Deterministic random generator.
+ * band
+ *     [low, high] cloud heights.
+ * view
+ *     Opening camera ({ camera, target, fov, aspect }) or null; clouds that
+ *     would sit in front of it move aside.
  *
  * Returns
  * -------
  * clouds
  *     Object containing group and update(dt) function respecting dt === 0.
  */
-function buildDriftingClouds(terrainHalf, rng, band = [16.5, 23]) {
+function buildDriftingClouds(terrainHalf, rng, band = [16.5, 23], view = null) {
   const group = new THREE.Group();
   group.name = "zoning-clouds";
   const cloudItems = [];
@@ -1920,6 +1926,7 @@ function buildDriftingClouds(terrainHalf, rng, band = [16.5, 23]) {
       band[0] + rng() * (band[1] - band[0]),
       (rng() * 2 - 1) * (terrainHalf + 8),
     );
+    if (view) clearOpeningView(mesh.position, view, wrapHalf);
     group.add(mesh);
     cloudItems.push({
       mesh,
@@ -1939,6 +1946,38 @@ function buildDriftingClouds(terrainHalf, rng, band = [16.5, 23]) {
   };
 
   return { group, update };
+}
+
+/**
+ * Move a cloud out of the opening camera's view (no random draws, so the
+ * rest of the city stays the same): other places along its row, then the
+ * mirrored row, else above the camera.
+ *
+ * Parameters
+ * ----------
+ * pos
+ *     THREE.Vector3 cloud position, changed in place.
+ * view
+ *     { camera, target, fov, aspect }.
+ * wrapHalf
+ *     Drift wrap half-extent.
+ */
+function clearOpeningView(pos, view, wrapHalf) {
+  // Also check where it drifts in the next few seconds.
+  const blocked = (x, z) => [0, 6, 12].some((dx) => cloudInView(view, { x: x + dx, y: pos.y, z }));
+  if (!blocked(pos.x, pos.z)) return;
+  const wrap = (x) => ((((x + wrapHalf) % (2 * wrapHalf)) + 2 * wrapHalf) % (2 * wrapHalf)) - wrapHalf;
+  for (const z of [pos.z, -pos.z]) {
+    for (let k = 1; k <= 7; k += 1) {
+      const x = wrap(pos.x + (k * wrapHalf) / 4);
+      if (!blocked(x, z)) {
+        pos.x = x;
+        pos.z = z;
+        return;
+      }
+    }
+  }
+  pos.y = view.camera.y + 6;
 }
 
 /**
@@ -2725,7 +2764,12 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(pedestrians.group);
 
   // Scale hook: small places open with a low camera; keep clouds out of its way.
-  const clouds = buildDriftingClouds(terrainHalf, rng, cloudBand(renderer.camera.position.y, tier));
+  const clouds = buildDriftingClouds(terrainHalf, rng, cloudBand(renderer.camera.position.y, tier), {
+    camera: renderer.camera.position.clone(),
+    target: renderer.controls?.target?.clone() ?? new THREE.Vector3(0, 1, 0),
+    fov: renderer.camera.fov,
+    aspect: renderer.camera.aspect,
+  });
   renderer.scene.add(clouds.group);
 
   // The city by year: timeline from creation and push dates, traffic from relations.

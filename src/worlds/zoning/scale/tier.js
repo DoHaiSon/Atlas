@@ -246,3 +246,51 @@ export function cloudBand(cameraY, tier = null) {
   if (!tier?.cloudsAboveCamera && !(cameraY < hi + 2)) return [lo, hi];
   return [cameraY + 5, cameraY + 11.5];
 }
+
+/**
+ * Whether a cloud would sit between the opening camera and the city, inside
+ * its view.
+ *
+ * Parameters
+ * ----------
+ * view
+ *     { camera: { x, y, z }, target: { x, y, z }, fov (degrees), aspect }.
+ * point
+ *     Cloud centre { x, y, z }.
+ * radius
+ *     Cloud size, added to the view edges.
+ *
+ * Returns
+ * -------
+ * inView
+ *     True when the cloud is nearer than the target and on screen.
+ */
+export function cloudInView(view, point, radius = 4) {
+  const { camera: c, target: t } = view;
+  let dx = t.x - c.x;
+  let dy = t.y - c.y;
+  let dz = t.z - c.z;
+  const dist = Math.hypot(dx, dy, dz) || 1;
+  dx /= dist;
+  dy /= dist;
+  dz /= dist;
+  const vx = point.x - c.x;
+  const vy = point.y - c.y;
+  const vz = point.z - c.z;
+  const along = vx * dx + vy * dy + vz * dz;
+  if (along <= 0 || along >= dist) return false;
+  // Right = dir x up, up' = right x dir.
+  let rx = -dz;
+  let rz = dx;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  const ux = rz * dy;
+  const uy = rx * dz - rz * dx;
+  const uz = -rx * dy;
+  const tanH = Math.tan(((view.fov ?? 50) * Math.PI) / 360);
+  const pad = radius / along;
+  const sx = Math.abs(vx * rx + vz * rz) / along;
+  const sy = Math.abs(vx * ux + vy * uy + vz * uz) / along;
+  return sx <= tanH * (view.aspect ?? 1) + pad && sy <= tanH + pad;
+}
