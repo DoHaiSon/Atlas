@@ -16,6 +16,7 @@ import { pageIsDark, watchPageTheme } from "../kit/scene-theme.js";
 import { buildRelations, buildTimeline, profileSeed } from "../../semantic/index.js";
 import { createEndlessLand } from "./land/index.js";
 import { createCityLife } from "./life/index.js";
+import { createAmbient } from "./ambient/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory } from "./history.js";
 
@@ -2711,6 +2712,7 @@ export function getStats() {
     tier: state.tier?.id ?? null,
     land: state.land?.stats() ?? null,
     life: state.life?.stats() ?? null,
+    ambient: state.ambient?.stats() ?? null,
   };
 }
 
@@ -2742,6 +2744,7 @@ export function dispose() {
   }
   state.history?.dispose();
   state.life?.dispose();
+  state.ambient?.dispose();
   state.land?.dispose();
   state.infra?.dispose();
   state.growth?.dispose();
@@ -3229,6 +3232,16 @@ function mount(sourceAtlas, seed, kit, answers) {
     reducedMotion: () => Boolean(renderer.reducedMotion),
   });
   state.life = life;
+  // Ambient life: birds, balloons, kites, grazers, fish (ambient/).
+  const ambient = createAmbient({
+    scene: renderer.scene,
+    field: land.field,
+    layout,
+    seed: profileSeed(sourceAtlas),
+    night: () => life.night(),
+    reducedMotion: () => Boolean(renderer.reducedMotion),
+  });
+  state.ambient = ambient;
   // Rails, lamps, buses, boats and the land around follow the year too (growth/infra.js).
   state.infra = createInfraHook({ timeline, relations, layout, routes, life, land, parts: [outskirts.userData.timeline] });
   state.infra.apply(history.year(), { snap: true });
@@ -3297,6 +3310,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     pedestrians.update(dt);
     clouds.update(dt);
     life.update(dt, renderer.controls?.target ?? ORIGIN);
+    ambient.update(dt, renderer.controls?.target ?? ORIGIN);
     skyGlass.update(renderer.scene);
     land.update(
       renderer.controls?.target ?? ORIGIN,
