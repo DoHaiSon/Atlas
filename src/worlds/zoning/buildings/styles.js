@@ -6,8 +6,8 @@
  */
 
 /**
- * Style families. Each lists the facades, roofs and body colours it may use;
- * a building picks one of each from its name hash.
+ * Style families. Each lists the facades, roofs and body colours it may use.
+ * A building picks one of each from its name hash.
  *
  * facade: "bands" (window ribbons), "grid" (single windows), "strips"
  * (floor-to-top glass), "arched" (tall narrow windows), "sparse" (few small
@@ -17,11 +17,11 @@
 export const STYLE_FAMILIES = Object.freeze({
   brick: Object.freeze({
     facades: ["grid", "grid", "arched"],
-    roofs: ["gable", "hip", "garden", "flat"],
-    bodies: ["#c8775a", "#e3cfa8", "#9c4a3a", "#d9a066", "#bdb6aa", "#efe8dc"],
-    glass: "#fde7b0",
-    trim: "#f4e4cf",
-    plinth: "#8b6f5c",
+    roofs: ["hip", "mansard", "gable", "garden"],
+    bodies: ["#a85d46", "#b87054", "#8e4434", "#c29268", "#9e533e", "#cbb89d"],
+    glass: "#4b5e70",
+    trim: "#e8dfd1",
+    plinth: "#7c7065",
     balconies: true,
     maxSetbacks: 1,
     footprint: 1.0,
@@ -29,11 +29,11 @@ export const STYLE_FAMILIES = Object.freeze({
   }),
   glass: Object.freeze({
     facades: ["strips", "strips", "bands"],
-    roofs: ["helipad", "flat", "spire", "garden"],
-    bodies: ["#9cc7dd", "#7fb2cf", "#b7d4e3", "#8fbcc9", "#a9b6c4", "#6f9fb3"],
-    glass: "#d9f4ff",
-    trim: "#e8f3f8",
-    plinth: "#64748b",
+    roofs: ["spire", "flat", "helipad", "garden"],
+    bodies: ["#334155", "#3b4c5e", "#2e4052", "#475569", "#3d5060", "#4f6072"],
+    glass: "#28455e",
+    trim: "#cbd5e1",
+    plinth: "#475569",
     balconies: false,
     maxSetbacks: 2,
     footprint: 0.9,
@@ -42,10 +42,10 @@ export const STYLE_FAMILIES = Object.freeze({
   industrial: Object.freeze({
     facades: ["bands", "sparse", "bands"],
     roofs: ["sawtooth", "sawtooth", "tanks", "flat"],
-    bodies: ["#9aa3ad", "#8a8f96", "#b0a89c", "#7d8794", "#a38b75", "#c2c6cc"],
-    glass: "#cfe3ec",
-    trim: "#d1d5db",
-    plinth: "#57534e",
+    bodies: ["#6d747d", "#7b6c61", "#656d76", "#846858", "#5d656e", "#8f857b"],
+    glass: "#3e5260",
+    trim: "#b8bec6",
+    plinth: "#44403c",
     balconies: false,
     maxSetbacks: 0,
     footprint: 1.12,
@@ -53,23 +53,23 @@ export const STYLE_FAMILIES = Object.freeze({
   }),
   stone: Object.freeze({
     facades: ["grid", "bands", "grid"],
-    roofs: ["flat", "mansard", "spire", "flat"],
-    bodies: ["#d6d0c4", "#c9c2b4", "#e2dccf", "#bdb5a6", "#a9a39a", "#d9c7b0"],
-    glass: "#dbeafe",
-    trim: "#f5f1ea",
-    plinth: "#78716c",
-    balconies: false,
+    roofs: ["garden", "flat", "mansard", "spire"],
+    bodies: ["#d2cdc2", "#c8c2b5", "#dad5ca", "#beb7aa", "#b6b0a5", "#cfc6b6"],
+    glass: "#3a5368",
+    trim: "#ede9e0",
+    plinth: "#6c675f",
+    balconies: true,
     maxSetbacks: 2,
     footprint: 1.0,
     round: false,
   }),
   academic: Object.freeze({
     facades: ["arched", "arched", "grid"],
-    roofs: ["dome", "clock", "hip", "gable"],
-    bodies: ["#e7d3a8", "#dcc595", "#ead9b8", "#c98f6b", "#d8bf8f", "#b9c2b0"],
-    glass: "#fff1c9",
-    trim: "#f8eedb",
-    plinth: "#9c8a6a",
+    roofs: ["dome", "clock", "hip", "mansard"],
+    bodies: ["#d4c29a", "#c9b386", "#c48462", "#d8cba8", "#bfa980", "#aab29e"],
+    glass: "#565e5e",
+    trim: "#ede4d3",
+    plinth: "#7d7260",
     balconies: false,
     maxSetbacks: 1,
     footprint: 1.04,
@@ -77,11 +77,11 @@ export const STYLE_FAMILIES = Object.freeze({
   }),
   utility: Object.freeze({
     facades: ["sparse", "sparse", "bands"],
-    roofs: ["tanks", "flat", "sawtooth"],
-    bodies: ["#9fb8a4", "#a9b39a", "#8fa79a", "#b5bfa8"],
-    glass: "#d1fae5",
-    trim: "#e5e7eb",
-    plinth: "#4b5563",
+    roofs: ["sawtooth", "tanks", "flat"],
+    bodies: ["#707e78", "#7c857d", "#66746f", "#8a928a"],
+    glass: "#3a5154",
+    trim: "#c6ccd2",
+    plinth: "#424a52",
     balconies: false,
     maxSetbacks: 0,
     footprint: 1.06,
@@ -89,11 +89,11 @@ export const STYLE_FAMILIES = Object.freeze({
   }),
   boutique: Object.freeze({
     facades: ["grid", "arched", "grid"],
-    roofs: ["mansard", "gable", "garden", "dome"],
-    bodies: ["#f2b5c4", "#f6d38a", "#b9dcc2", "#c7b8ea"],
-    glass: "#fff7ed",
-    trim: "#fffaf3",
-    plinth: "#9b8579",
+    roofs: ["mansard", "gable", "garden", "hip"],
+    bodies: ["#c98a7c", "#d4b483", "#8ba692", "#9e91a8"],
+    glass: "#4f5a68",
+    trim: "#efe7dc",
+    plinth: "#78685f",
     balconies: true,
     maxSetbacks: 1,
     footprint: 0.96,
@@ -101,23 +101,23 @@ export const STYLE_FAMILIES = Object.freeze({
   }),
   pavilion: Object.freeze({
     facades: ["bands", "strips"],
-    roofs: ["dome", "flat", "spire"],
-    bodies: ["#f1f5f9", "#e2e8f0", "#eef2ff", "#ecfeff"],
-    glass: "#cffafe",
-    trim: "#ffffff",
-    plinth: "#94a3b8",
-    balconies: false,
+    roofs: ["garden", "flat", "dome", "spire"],
+    bodies: ["#d9dde2", "#cfd5dc", "#dfe3e8", "#c8d0d8"],
+    glass: "#31536b",
+    trim: "#f1f5f9",
+    plinth: "#64748b",
+    balconies: true,
     maxSetbacks: 1,
     footprint: 0.98,
     round: true,
   }),
   plain: Object.freeze({
     facades: ["bands", "grid"],
-    roofs: ["flat", "hip", "gable"],
-    bodies: ["#cbd5e1", "#d4d4d8", "#e2e8f0", "#c7cdd6", "#d6cfc2", "#b8c4cf"],
-    glass: "#e0f2fe",
-    trim: "#f1f5f9",
-    plinth: "#94a3b8",
+    roofs: ["flat", "hip", "gable", "garden"],
+    bodies: ["#b6bec8", "#c2c7cc", "#a8b2be", "#c4beb3", "#9eaab8", "#b8c0c8"],
+    glass: "#43596d",
+    trim: "#e2e7ec",
+    plinth: "#6b737d",
     balconies: false,
     maxSetbacks: 1,
     footprint: 1.0,
@@ -193,7 +193,7 @@ const LANGUAGE_FAMILY = Object.freeze({
  * Returns
  * -------
  * family
- *     Key of STYLE_FAMILIES; "plain" for unknown or missing languages.
+ *     Key of STYLE_FAMILIES, "plain" for unknown or missing languages.
  */
 export function familyFor(language) {
   if (typeof language !== "string") return "plain";
@@ -280,7 +280,7 @@ export function variantFor(repoName, family, seedInt = 0) {
   const floorStep = +(0.62 + next() * 0.24).toFixed(3);
   const columns = +(1.3 + next() * 0.9).toFixed(3);
   const tint = +((next() - 0.5) * 0.12).toFixed(3);
-  const slateRoof = next() < 0.3;
+  const slateRoof = next() < 0.45;
   return { facade, roof, body, setbacks, balconies, floorStep, columns, tint, slateRoof };
 }
 
@@ -291,7 +291,7 @@ export function variantFor(repoName, family, seedInt = 0) {
  * Parameters
  * ----------
  * node
- *     Atlas node; reads stars and size (log of KB or commits).
+ *     Atlas node, reads stars and size (log of KB or commits).
  * family
  *     Key of STYLE_FAMILIES.
  * options

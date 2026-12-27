@@ -1,8 +1,8 @@
 /**
- * Draw one Zoning building into a batch collector: plinth, body tiers,
- * windows, door and roof, all from its style family and variant
- * (styles.js). Everything is baked into the collector's merged batches, so a
- * building adds no draw calls.
+ * Draw one Zoning building into a batch collector: podium plinth, tiered
+ * architectural body, family-specific facade framing, ground storey,
+ * landscaped setback terraces and detailed roof silhouette. Everything is
+ * baked into the collector's merged batches, so a building adds no draw calls.
  */
 import * as THREE from "three";
 import { STYLE_FAMILIES, hashString } from "./styles.js";
@@ -17,13 +17,34 @@ const QUAT = new THREE.Quaternion();
 const SCALE = new THREE.Vector3();
 const EULER = new THREE.Euler();
 
-const ROOF_TILE = "#9a4a3a";
-const ROOF_SLATE = "#56606d";
-const ROOF_COPPER = "#6fa69a";
-const ROOF_GOLD = "#c9a227";
+const ROOF_TILE = "#8c4a3c";
+const ROOF_SLATE = "#3f4854";
+const ROOF_ZINC = "#5f6973";
+const ROOF_COPPER = "#5d8f82";
+const ROOF_GOLD = "#b89635";
+const PLANTER_GREEN = "#4f7d4c";
+const HEDGE_GREEN = "#3f6940";
+const HEDGE_LIGHT = "#608c54";
+const STEEL_DARK = "#333c47";
+const CONCRETE_LIGHT = "#c8c4bc";
+const BRICK_CHIMNEY = "#7e4434";
 
 /**
  * Compose the shared matrix from a position, Y rotation and scale.
+ *
+ * Parameters
+ * ----------
+ * x, y, z
+ *     World translation coordinates.
+ * rotY
+ *     Rotation around the Y axis in radians.
+ * sx, sy, sz
+ *     Scale factors along each axis.
+ *
+ * Returns
+ * -------
+ * matrix
+ *     The shared Matrix4 updated in place.
  */
 function compose(x, y, z, rotY = 0, sx = 1, sy = 1, sz = 1) {
   EULER.set(0, rotY, 0);
@@ -35,6 +56,22 @@ function compose(x, y, z, rotY = 0, sx = 1, sy = 1, sz = 1) {
 
 /**
  * Colour as hex after a lightness shift and an optional grey-out.
+ *
+ * Parameters
+ * ----------
+ * hex
+ *     Base colour string.
+ * tint
+ *     Lightness offset applied via HSL.
+ * grey
+ *     Blend factor toward grey in [0, 1].
+ * archived
+ *     True to blend toward warm archive grey instead of cool grey.
+ *
+ * Returns
+ * -------
+ * color
+ *     Shaded hex colour string.
  */
 function shade(hex, tint = 0, grey = 0, archived = false) {
   const c = new THREE.Color(hex);
@@ -64,7 +101,21 @@ function trianglesGeometry(tris) {
 }
 
 /**
- * Gable roof: a prism with its ridge along the longer side.
+ * Gable roof prism with its ridge along the longer side.
+ *
+ * Parameters
+ * ----------
+ * w
+ *     Roof span along X.
+ * rh
+ *     Ridge height above the eave.
+ * d
+ *     Roof span along Z.
+ *
+ * Returns
+ * -------
+ * geo
+ *     Gable prism BufferGeometry.
  */
 function gableGeometry(w, rh, d) {
   const alongX = w >= d;
@@ -81,7 +132,22 @@ function gableGeometry(w, rh, d) {
 }
 
 /**
- * One sawtooth bay: vertical face toward +z, slope down to -z.
+ * One sawtooth skylight bay with vertical north-light face toward +z and
+ * slope down toward -z.
+ *
+ * Parameters
+ * ----------
+ * w
+ *     Bay width along X.
+ * rh
+ *     Peak height above deck.
+ * d
+ *     Bay depth along Z.
+ *
+ * Returns
+ * -------
+ * geo
+ *     Sawtooth wedge BufferGeometry.
  */
 function sawGeometry(w, rh, d) {
   const hw = w / 2;
@@ -92,8 +158,17 @@ function sawGeometry(w, rh, d) {
 }
 
 /**
- * Flat quads facing one side, for windows. Each quad is
- * { x, y, z, w, h, face } with face one of "+x", "-x", "+z", "-z".
+ * Flat quads facing one side, used for windows, reveals and thin framing.
+ *
+ * Parameters
+ * ----------
+ * quads
+ *     Array of { x, y, z, w, h, face } with face one of "+x", "-x", "+z", "-z".
+ *
+ * Returns
+ * -------
+ * geo
+ *     Merged quad BufferGeometry with outward normals.
  */
 function quadsGeometry(quads) {
   const pos = [];
@@ -134,7 +209,19 @@ function quadsGeometry(quads) {
 }
 
 /**
- * Split the body into tiers that step back as they rise.
+ * Split the building body into tiers that step back as they rise.
+ *
+ * Parameters
+ * ----------
+ * height
+ *     Total building height above ground.
+ * setbacks
+ *     Requested setback count from the variant.
+ *
+ * Returns
+ * -------
+ * tiers
+ *     Array of { share, scale } describing vertical proportion and plan scale.
  */
 function tierPlan(height, setbacks) {
   const body = Math.max(0.6, height - PLINTH);
@@ -143,12 +230,23 @@ function tierPlan(height, setbacks) {
   else if (body < 4.6) steps = Math.min(steps, 1);
   if (steps === 0) return [{ share: 1, scale: 1 }];
   if (steps === 1) return [{ share: 0.68, scale: 1 }, { share: 0.32, scale: 0.74 }];
-  return [{ share: 0.55, scale: 1 }, { share: 0.27, scale: 0.78 }, { share: 0.18, scale: 0.58 }];
+  return [{ share: 0.54, scale: 1 }, { share: 0.27, scale: 0.78 }, { share: 0.19, scale: 0.58 }];
 }
 
 /**
- * The two faces seen from the default view, +z (door side) and +x, with
- * helpers to place boxes and quads on them.
+ * Describe the two faces visible from the default isometric view (+z and +x).
+ *
+ * Parameters
+ * ----------
+ * cx, cz
+ *     Tier center on the XZ plane.
+ * tw, td
+ *     Tier width and depth.
+ *
+ * Returns
+ * -------
+ * faces
+ *     Face descriptors with length and local-to-world position mapper.
  */
 function frontFaces(cx, cz, tw, td) {
   return [
@@ -158,8 +256,30 @@ function frontFaces(cx, cz, tw, td) {
 }
 
 /**
- * Add a box lying flat against a front face: len runs along the face,
- * thick sticks out of it.
+ * Add a box oriented flat against a front face.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * target
+ *     Target batch array on the collector.
+ * f
+ *     Face descriptor from frontFaces().
+ * u
+ *     Horizontal offset along the face.
+ * y
+ *     Vertical center coordinate.
+ * out
+ *     Normal projection offset from the face.
+ * len
+ *     Dimension along the face.
+ * h
+ *     Box height.
+ * thick
+ *     Dimension perpendicular to the face.
+ * color
+ *     Hex colour string.
  */
 function faceBox(col, target, f, u, y, out, len, h, thick, color) {
   const at = f.out(u, y, out);
@@ -168,8 +288,25 @@ function faceBox(col, target, f, u, y, out, len, h, thick, color) {
 }
 
 /**
- * Window quads for one box tier, by facade pattern. Rows start at startY,
- * above the ground storey on the lowest tier.
+ * Build window quads for one rectangular tier based on facade pattern.
+ *
+ * Parameters
+ * ----------
+ * pattern
+ *     Facade pattern key ("bands", "grid", "strips", "arched", "sparse").
+ * cx, cz
+ *     Tier center in XZ.
+ * tw, td
+ *     Tier width and depth.
+ * startY, y1
+ *     Bottom and top heights of the windowed zone.
+ * variant
+ *     Building variant descriptor.
+ *
+ * Returns
+ * -------
+ * quads
+ *     Array of window quad objects.
  */
 function tierWindows(pattern, cx, cz, tw, td, startY, y1, variant) {
   const quads = [];
@@ -185,33 +322,32 @@ function tierWindows(pattern, cx, cz, tw, td, startY, y1, variant) {
   ];
   for (const f of faces) {
     if (pattern === "strips") {
-      const cols = Math.max(2, Math.round(f.len * variant.columns * 1.3));
+      const cols = Math.max(2, Math.round(f.len * variant.columns * 1.35));
       const cell = f.len / cols;
       const top = y1 - 0.14;
-      const bottom = startY + 0.08;
+      const bottom = startY + 0.06;
       if (top - bottom < 0.2) continue;
       for (let c = 0; c < cols; c += 1) {
         const u = -f.len / 2 + cell * (c + 0.5);
-        quads.push({ ...f.at(u, (top + bottom) / 2), w: cell * 0.5, h: top - bottom, face: f.face });
+        quads.push({ ...f.at(u, (top + bottom) / 2), w: cell * 0.62, h: top - bottom, face: f.face });
       }
       continue;
     }
     const cols = Math.max(1, Math.round(f.len * variant.columns * (pattern === "sparse" ? 0.5 : 1)));
     const cell = f.len / cols;
-    // Back faces, seldom seen from the default view, get one ribbon per floor.
     const back = f.face === "-z" || f.face === "-x";
     for (let r = 0; r < floors; r += 1) {
       if (pattern === "sparse" && r % 2 === 1) continue;
       const fy = startY + step * (r + 0.5);
       if (fy + step * 0.3 > y1 - 0.08) break;
       if (back) {
-        quads.push({ ...f.at(0, fy), w: f.len * 0.78, h: step * 0.3, face: f.face });
+        quads.push({ ...f.at(0, fy), w: f.len * 0.78, h: step * 0.32, face: f.face });
         continue;
       }
       for (let c = 0; c < cols; c += 1) {
         const u = -f.len / 2 + cell * (c + 0.5);
-        const wide = pattern === "arched" ? Math.min(0.17, cell * 0.42) : Math.min(0.28, cell * 0.52);
-        const tall = pattern === "arched" ? step * 0.62 : pattern === "sparse" ? step * 0.36 : step * 0.5;
+        const wide = pattern === "arched" ? Math.min(0.18, cell * 0.44) : Math.min(0.29, cell * 0.54);
+        const tall = pattern === "arched" ? step * 0.64 : pattern === "sparse" ? step * 0.34 : step * 0.52;
         quads.push({ ...f.at(u, fy), w: wide, h: tall, face: f.face, row: r, col: c });
       }
     }
@@ -220,8 +356,15 @@ function tierWindows(pattern, cx, cz, tw, td, startY, y1, variant) {
 }
 
 /**
- * Give each window pane its own shade (curtains, lights, sky) and a lighter
- * top, as glass catches the sky.
+ * Give each window pane a subtle reflectance shift and brighter upper half
+ * so glazing catches the sky naturally.
+ *
+ * Parameters
+ * ----------
+ * geo
+ *     Non-indexed window geometry with position and color attributes.
+ * seed
+ *     Building hash seed.
  */
 function varyGlass(geo, seed) {
   const pos = geo?.getAttribute?.("position");
@@ -234,10 +377,10 @@ function varyGlass(geo, seed) {
       minY = Math.min(minY, pos.getY(q + k));
       maxY = Math.max(maxY, pos.getY(q + k));
     }
-    const pane = 0.84 + hash3(seed, q, 3) * 0.26;
+    const pane = 0.8 + hash3(seed, q, 3) * 0.34;
     for (let k = 0; k < 6 && q + k < pos.count; k += 1) {
       const i = q + k;
-      const top = pos.getY(i) > (minY + maxY) / 2 ? 1.1 : 0.94;
+      const top = pos.getY(i) > (minY + maxY) / 2 ? 1.16 : 0.88;
       color.setXYZ(i, color.getX(i) * pane * top, color.getY(i) * pane * top, color.getZ(i) * pane * top);
     }
   }
@@ -245,12 +388,31 @@ function varyGlass(geo, seed) {
 }
 
 /**
- * Frames, sills, lintels and mullions around front windows.
+ * Add recessed window bays, projecting sills, stone lintels, mullions and
+ * transoms on front faces according to detail level.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * quads
+ *     Front-facing window quads.
+ * pattern
+ *     Facade pattern key.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
  */
 function addWindowDetail(col, quads, pattern, colors, level) {
   const reveal = [];
   for (const q of quads) {
-    reveal.push({ ...q, w: q.w + 0.05, h: q.h + 0.05, ...(q.face === "+z" ? { z: q.z - 0.008 } : { x: q.x - 0.008 }) });
+    reveal.push({
+      ...q,
+      w: q.w + 0.06,
+      h: q.h + 0.06,
+      ...(q.face === "+z" ? { z: q.z - 0.009 } : { x: q.x - 0.009 }),
+    });
   }
   if (reveal.length > 0) {
     const geo = quadsGeometry(reveal);
@@ -260,21 +422,41 @@ function addWindowDetail(col, quads, pattern, colors, level) {
   if (level === "low") return;
   const bars = [];
   const lintels = [];
+  const keystones = [];
   for (const q of quads) {
     const alongZ = q.face === "+x";
     const box = (w, h, t, dy, out, color, target = col.accent) => {
       if (alongZ) col.addBox(target, t, h, w, q.x + out, q.y + dy, q.z, color);
       else col.addBox(target, w, h, t, q.x, q.y + dy, q.z + out, color);
     };
-    box(q.w + 0.08, 0.03, 0.07, -q.h / 2 - 0.03, 0.025, colors.trim);
+    box(q.w + 0.09, 0.036, 0.08, -q.h / 2 - 0.032, 0.03, colors.trim);
     if (level !== "full") continue;
-    lintels.push({ ...q, ...(q.face === "+z" ? { z: q.z + 0.004 } : { x: q.x + 0.004 }), y: q.y + q.h / 2 + 0.03, w: q.w + 0.06, h: 0.04 });
-    // Mullion and transom as flat bars just in front of the glass.
-    const ahead = q.face === "+z" ? { z: q.z + 0.006 } : { x: q.x + 0.006 };
+    lintels.push({
+      ...q,
+      ...(q.face === "+z" ? { z: q.z + 0.006 } : { x: q.x + 0.006 }),
+      y: q.y + q.h / 2 + 0.034,
+      w: q.w + 0.07,
+      h: 0.048,
+    });
+    if (pattern === "arched") {
+      keystones.push({
+        ...q,
+        ...(q.face === "+z" ? { z: q.z + 0.011 } : { x: q.x + 0.011 }),
+        y: q.y + q.h / 2 + 0.045,
+        w: 0.046,
+        h: 0.068,
+      });
+    }
+    const ahead = q.face === "+z" ? { z: q.z + 0.007 } : { x: q.x + 0.007 };
     if (q.w > 0.13) bars.push({ ...q, ...ahead, w: 0.016 });
     if (q.h > 0.24) bars.push({ ...q, ...ahead, y: q.y + q.h * 0.18, h: 0.014 });
   }
-  for (const [list, color] of [[bars, colors.mullion], [lintels, pattern === "arched" ? colors.trim : colors.lintel]]) {
+  const sets = [
+    [bars, colors.mullion],
+    [lintels, pattern === "arched" ? colors.trim : colors.lintel],
+    [keystones, colors.trim],
+  ];
+  for (const [list, color] of sets) {
     if (list.length === 0) continue;
     const geo = quadsGeometry(list);
     col.addGeo(col.accent, geo, color, null);
@@ -283,232 +465,417 @@ function addWindowDetail(col, quads, pattern, colors, level) {
 }
 
 /**
- * Ground storey: a shop front, a glass lobby or a works door on the two
- * front faces, a string course above it and a recessed door with a step.
+ * Add horizontal metallic spandrel bands and vertical architectural fins
+ * across a glass high-rise tier.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * x, z
+ *     Tier center.
+ * tw, td
+ *     Tier width and depth.
+ * startY, y1
+ *     Vertical range of the curtain wall.
+ * variant
+ *     Building variant descriptor.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
+ */
+function addCurtainWallDetail(col, x, z, tw, td, startY, y1, variant, colors, level) {
+  if (level === "low") return;
+  const step = variant.floorStep;
+  for (let fy = startY + step; fy < y1 - 0.12; fy += step) {
+    col.addBox(col.accent, tw + 0.055, 0.075, td + 0.055, x, fy, z, colors.metal);
+  }
+  const midY = (startY + y1) / 2;
+  const finH = y1 - startY - 0.04;
+  if (finH < 0.2) return;
+  for (const f of frontFaces(x, z, tw, td)) {
+    const rawCols = Math.max(2, Math.round(f.len * variant.columns * 1.35));
+    const stepCol = level === "full" ? 1 : 2;
+    for (let k = 1; k < rawCols; k += stepCol) {
+      const u = -f.len / 2 + (f.len * k) / rawCols;
+      faceBox(col, col.accent, f, u, midY, 0.04, 0.024, finH, 0.072, colors.mullion);
+    }
+    if (level === "full") {
+      for (const side of [-1, 1]) {
+        faceBox(col, col.solid, f, side * (f.len / 2 - 0.015), midY, 0.028, 0.05, finH, 0.05, colors.metal);
+      }
+    }
+  }
+}
+
+/**
+ * Add cantilevered architectural concrete floor plates and vertical
+ * brise-soleil louvers for modern stone campus buildings.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * x, z
+ *     Tier center.
+ * tw, td
+ *     Tier width and depth.
+ * startY, y1
+ *     Vertical span of upper floors.
+ * variant
+ *     Building variant descriptor.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
+ */
+function addCampusPlatesAndLouvers(col, x, z, tw, td, startY, y1, variant, colors, level) {
+  if (level === "low") return;
+  const step = variant.floorStep;
+  for (let fy = startY; fy < y1 - 0.14; fy += step) {
+    col.addBox(col.solid, tw + 0.18, 0.068, td + 0.18, x, fy, z, colors.trim);
+  }
+  if (level !== "full") return;
+  const finH = y1 - startY - 0.16;
+  if (finH < 0.3) return;
+  for (const f of frontFaces(x, z, tw, td)) {
+    const count = Math.max(2, Math.round(f.len / 0.28));
+    for (let k = 1; k < count; k += 1) {
+      if ((k + Math.floor(colors.seed % 3)) % 2 !== 0) continue;
+      const u = -f.len / 2 + (f.len * k) / count;
+      faceBox(col, col.accent, f, u, (startY + y1) / 2, 0.055, 0.02, finH, 0.095, colors.metal);
+    }
+  }
+}
+
+/**
+ * Add structural steel pilaster bays and masonry dado band for industrial
+ * and utility buildings.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * x, z
+ *     Tier center.
+ * tw, td
+ *     Tier width and depth.
+ * startY, y1
+ *     Vertical span above the ground storey.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
+ */
+function addIndustrialBays(col, x, z, tw, td, startY, y1, colors, level) {
+  if (level === "low") return;
+  const h = y1 - startY;
+  const midY = (startY + y1) / 2;
+  if (h < 0.25) return;
+  for (const f of frontFaces(x, z, tw, td)) {
+    const bays = Math.max(2, Math.round(f.len / 0.52));
+    for (let k = 0; k <= bays; k += 1) {
+      const u = -f.len / 2 + (f.len * k) / bays;
+      faceBox(col, col.solid, f, u, midY, 0.026, 0.058, h, 0.052, colors.mullion);
+    }
+    if (level === "full") {
+      faceBox(col, col.accent, f, 0, startY + 0.08, 0.024, f.len, 0.05, 0.04, colors.steel);
+    }
+  }
+}
+
+/**
+ * Add a stone string course with optional dentil blocks along the top of a
+ * heritage tier.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * cx, y1, cz
+ *     Top center of the tier.
+ * tw, td
+ *     Tier width and depth.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
+ * heritage
+ *     True for brick, academic and boutique families.
+ */
+function addCornice(col, cx, y1, cz, tw, td, colors, level, heritage) {
+  if (level !== "low") {
+    col.addBox(col.solid, tw + 0.16, 0.05, td + 0.16, cx, y1 - 0.092, cz, colors.trim);
+  }
+  col.addBox(col.solid, tw + 0.08, 0.068, td + 0.08, cx, y1 - 0.034, cz, heritage ? colors.trim : colors.accent);
+  if (heritage && level === "full") {
+    for (const f of frontFaces(cx, cz, tw, td)) {
+      const count = Math.max(4, Math.round(f.len / 0.14));
+      for (let k = 0; k < count; k += 1) {
+        const u = -f.len / 2 + (f.len * (k + 0.5)) / count;
+        faceBox(col, col.solid, f, u, y1 - 0.135, 0.048, 0.048, 0.042, 0.055, colors.trim);
+      }
+    }
+  }
+}
+
+/**
+ * Add landscaped greenery planter strips and stone curbs along exposed
+ * setback terraces between tiers.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * cx, y, cz
+ *     Base height of the upper tier.
+ * tw, td
+ *     Upper tier width and depth.
+ * prevW, prevD
+ *     Lower tier width and depth.
+ * colors
+ *     Resolved building colour dictionary.
+ * grey
+ *     Grey-out factor for dormant or archived buildings.
+ * archived
+ *     True if archived.
+ * level
+ *     Detail level ("low", "medium", "full").
+ */
+function addPlanterStrip(col, cx, y, cz, tw, td, prevW, prevD, colors, grey, archived, level) {
+  if (level === "low") return;
+  const gapZ = (prevD - td) / 2;
+  const gapX = (prevW - tw) / 2;
+  const planterC = shade(PLANTER_GREEN, 0, grey, archived);
+  const shrubC = shade(HEDGE_GREEN, 0, grey, archived);
+  if (gapZ > 0.14) {
+    const stripD = Math.min(0.18, gapZ * 0.72);
+    const sz = cz + td / 2 + gapZ * 0.5;
+    col.addBox(col.solid, prevW - 0.08, 0.05, stripD + 0.04, cx, y + 0.025, sz, colors.trim);
+    col.addBox(col.solid, prevW - 0.14, 0.07, stripD, cx, y + 0.055, sz, planterC);
+    if (level === "full") {
+      const shrubs = Math.max(2, Math.round(prevW / 0.36));
+      for (let k = 0; k < shrubs; k += 1) {
+        const sx = cx - (prevW - 0.32) / 2 + ((prevW - 0.32) * (k + 0.5)) / shrubs;
+        col.addBox(col.solid, 0.12, 0.08, 0.1, sx, y + 0.12, sz, k % 2 ? shrubC : planterC);
+      }
+    }
+  }
+  if (gapX > 0.14) {
+    const stripW = Math.min(0.18, gapX * 0.72);
+    const sx = cx + tw / 2 + gapX * 0.5;
+    col.addBox(col.solid, stripW + 0.04, 0.05, prevD - 0.08, sx, y + 0.025, cz, colors.trim);
+    col.addBox(col.solid, stripW, 0.07, prevD - 0.14, sx, y + 0.055, cz, planterC);
+  }
+}
+
+/**
+ * Draw the ground storey matching the style family: double-height columned
+ * glass lobby, rusticated stone shopfront with awnings, recessed campus
+ * loggia, or industrial loading dock with steel canopy.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * familyKey
+ *     Style family key.
+ * x, z
+ *     Building center in XZ.
+ * tw, td
+ *     Ground tier width and depth.
+ * y0
+ *     Base height of the ground storey.
+ * gh
+ *     Ground storey height.
+ * colors
+ *     Resolved building colour dictionary.
+ * level
+ *     Detail level ("low", "medium", "full").
  *
  * Returns
  * -------
- * glass
- *     Window quads drawn for the shop front or lobby.
+ * result
+ *     { glass, kind } containing front glass quads and ground-floor archetype.
  */
 function addGroundFloor(col, familyKey, x, z, tw, td, y0, gh, colors, level) {
-  const kind = ["glass", "stone", "pavilion"].includes(familyKey)
+  const kind = familyKey === "glass"
     ? "lobby"
-    : ["industrial", "utility"].includes(familyKey)
-      ? "works"
-      : "shop";
+    : ["stone", "pavilion"].includes(familyKey)
+      ? "campus"
+      : ["industrial", "utility"].includes(familyKey)
+        ? "works"
+        : "shop";
   const glass = [];
   const faces = frontFaces(x, z, tw, td);
-  const mull = level === "low" ? 0 : level === "medium" ? 0.5 : 0.3;
+  const mull = level === "low" ? 0 : level === "medium" ? 0.48 : 0.28;
+
+  if (kind === "lobby" && level !== "low") {
+    // Stone and steel podium collar wrapping the double-height base.
+    col.addBox(col.solid, tw + 0.08, 0.12, td + 0.08, x, y0 + 0.06, z, colors.plinth);
+  }
+
   for (const f of faces) {
     const isDoorSide = f.face === "+z";
     const usable = f.len - 0.16;
     if (usable < 0.4) continue;
+
     if (kind === "works") {
       if (isDoorSide) {
-        const dw = Math.min(0.66, usable * 0.5);
-        const dh = Math.min(0.58, gh * 0.72);
-        const du = Math.min(usable / 2 - dw / 2, 0.42);
-        faceBox(col, col.solid, f, du, y0 + dh / 2, 0.012, dw, dh, 0.03, colors.shutter);
+        const dw = Math.min(0.68, usable * 0.5);
+        const dh = Math.min(0.6, gh * 0.72);
+        const du = Math.min(usable / 2 - dw / 2, 0.38);
+        faceBox(col, col.solid, f, du, y0 + dh / 2, 0.015, dw, dh, 0.036, colors.shutter);
         if (level !== "low") {
-          for (let k = 1; k < 5; k += 1) faceBox(col, col.accent, f, du, y0 + (dh * k) / 5, 0.03, dw, 0.012, 0.012, colors.mullion);
+          for (let k = 1; k < 5; k += 1) {
+            faceBox(col, col.accent, f, du, y0 + (dh * k) / 5, 0.034, dw, 0.013, 0.012, colors.mullion);
+          }
+          // Projecting steel loading dock canopy with slim brackets.
+          const canopyAt = f.out(du, y0 + dh + 0.05, 0.18);
+          col.addBox(col.accent, dw + 0.18, 0.032, 0.34, canopyAt.x, canopyAt.y, canopyAt.z, colors.steel, 0.14, 0, 0);
+          col.addBox(col.solid, dw + 0.12, 0.06, 0.22, x + du, y0 + 0.03, z + td / 2 + 0.11, colors.plinth);
+          if (level === "full") {
+            for (const side of [-1, 1]) {
+              faceBox(col, col.accent, f, du + side * (dw * 0.46), y0 + dh - 0.03, 0.14, 0.022, 0.12, 0.022, colors.steel);
+            }
+          }
         }
       }
-      const sy = y0 + gh * 0.76;
+      const sy = y0 + gh * 0.78;
       glass.push({ ...f.out(isDoorSide ? -usable * 0.22 : 0, sy, 0.02), w: usable * (isDoorSide ? 0.42 : 0.8), h: gh * 0.16, face: f.face });
       continue;
     }
-    const top = kind === "lobby" ? y0 + gh - 0.08 : y0 + gh * 0.72;
-    const bottom = kind === "lobby" ? y0 + 0.03 : y0 + 0.13;
+
+    if (kind === "shop" && level !== "low") {
+      // Rusticated stone courses along the ground-storey base.
+      const courses = level === "full" ? 3 : 2;
+      for (let k = 0; k < courses; k += 1) {
+        faceBox(col, col.solid, f, 0, y0 + 0.08 + k * 0.16, 0.008, f.len + 0.02, 0.035, 0.022, colors.plinth);
+      }
+    }
+
+    const top = kind === "lobby" || kind === "campus" ? y0 + gh - 0.08 : y0 + gh * 0.72;
+    const bottom = kind === "lobby" || kind === "campus" ? y0 + 0.04 : y0 + 0.14;
     const doorHalf = isDoorSide ? 0.24 : 0;
     const spans = doorHalf > 0
       ? [[-usable / 2, -doorHalf], [doorHalf, usable / 2]]
       : [[-usable / 2, usable / 2]];
+
     for (const [a, b] of spans) {
       if (b - a < 0.14) continue;
       const mid = (a + b) / 2;
       const len = b - a;
-      glass.push({ ...f.out(mid, (top + bottom) / 2, 0.02), w: len, h: top - bottom, face: f.face });
+      glass.push({ ...f.out(mid, (top + bottom) / 2, 0.018), w: len, h: top - bottom, face: f.face });
       if (level === "low") continue;
-      // Dark frame behind the glass reads as depth.
-      faceBox(col, col.solid, f, mid, (top + bottom) / 2, 0.006, len + 0.05, top - bottom + 0.05, 0.012, colors.reveal);
-      if (kind === "shop") faceBox(col, col.solid, f, mid, y0 + 0.065, 0.025, len + 0.04, 0.13, 0.04, colors.plinth);
+      faceBox(col, col.solid, f, mid, (top + bottom) / 2, 0.005, len + 0.06, top - bottom + 0.06, 0.014, colors.reveal);
+      if (kind === "shop") {
+        faceBox(col, col.solid, f, mid, y0 + 0.07, 0.026, len + 0.04, 0.14, 0.04, colors.plinth);
+      }
       if (mull > 0) {
         const n = Math.max(1, Math.round(len / mull));
-        for (let k = 1; k < n; k += 1) faceBox(col, col.accent, f, a + (len * k) / n, (top + bottom) / 2, 0.03, 0.018, top - bottom, 0.014, colors.mullion);
-        if (kind === "lobby") faceBox(col, col.accent, f, mid, bottom + (top - bottom) * 0.78, 0.03, len, 0.016, 0.014, colors.mullion);
+        for (let k = 1; k < n; k += 1) {
+          faceBox(col, col.accent, f, a + (len * k) / n, (top + bottom) / 2, 0.028, 0.018, top - bottom, 0.014, colors.mullion);
+        }
+        if (kind === "lobby" || kind === "campus") {
+          faceBox(col, col.accent, f, mid, bottom + (top - bottom) * 0.76, 0.03, len, 0.018, 0.016, colors.mullion);
+        }
       }
     }
+
+    if ((kind === "lobby" || kind === "campus") && level !== "low") {
+      // Slender perimeter structural columns framing the recessed glazing.
+      const colCount = Math.max(2, Math.round(f.len / 0.56));
+      for (let k = 0; k <= colCount; k += 1) {
+        const u = -f.len / 2 + 0.06 + ((f.len - 0.12) * k) / colCount;
+        faceBox(col, col.solid, f, u, y0 + gh * 0.5, 0.055, 0.055, gh, 0.065, kind === "lobby" ? colors.metal : colors.trim);
+      }
+    }
+
     if (kind === "shop" && level !== "low") {
-      // Fascia above the window, where a shop sign hangs, and an awning.
-      faceBox(col, col.solid, f, 0, y0 + gh * 0.86, 0.02, f.len - 0.06, gh * 0.16, 0.035, colors.fascia);
+      faceBox(col, col.solid, f, 0, y0 + gh * 0.86, 0.022, f.len - 0.04, gh * 0.16, 0.038, colors.fascia);
       if (level === "full") {
         const aw = usable * (isDoorSide ? 0.36 : 0.8);
         for (const [a, b] of spans) {
           const mid = (a + b) / 2;
           const len = Math.min(aw, b - a);
-          const at = f.out(mid, top + 0.03, 0.12);
-          if (f.face === "+z") col.addBox(col.accent, len, 0.025, 0.24, at.x, at.y, at.z, colors.awning, 0.42, 0, 0);
-          else col.addBox(col.accent, 0.24, 0.025, len, at.x, at.y, at.z, colors.awning, 0, 0, -0.42);
+          const at = f.out(mid, top + 0.035, 0.12);
+          if (f.face === "+z") {
+            col.addBox(col.accent, len, 0.026, 0.25, at.x, at.y, at.z, colors.awning, 0.42, 0, 0);
+            col.addBox(col.accent, len, 0.032, 0.014, at.x, at.y - 0.058, at.z + 0.11, colors.trim);
+          } else {
+            col.addBox(col.accent, 0.25, 0.026, len, at.x, at.y, at.z, colors.awning, 0, 0, -0.42);
+            col.addBox(col.accent, 0.014, 0.032, len, at.x + 0.11, at.y - 0.058, at.z, colors.trim);
+          }
         }
       }
     }
   }
-  // String course over the ground storey, all round.
-  col.addBox(col.solid, tw + 0.05, 0.045, td + 0.05, x, y0 + gh, z, colors.trim);
+
+  col.addBox(col.solid, tw + 0.08, 0.055, td + 0.08, x, y0 + gh, z, colors.trim);
   return { glass, kind };
 }
-/**
- * Add the roof on the top tier; returns the height of its highest point.
- */
-function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archived) {
-  const S = col.style;
-  // Flat roofs: a gravel deck inside a parapet with a coping.
-  const flatSlab = (color = "#8d8a84") => {
-    if (colors.level === "low") {
-      col.addBox(col.solid, tw * 0.94, 0.12, td * 0.94, x, topY + 0.06, z, shade(color, 0, grey, archived), 0, 0, 0, true);
-      return topY + 0.12;
-    }
-    const pt = 0.05;
-    const ph = 0.15;
-    col.addBox(col.solid, tw - pt, 0.04, td - pt, x, topY + 0.02, z, shade(color, 0, grey, archived));
-    for (const [sx, sz, lw, ld] of [[0, td / 2 - pt / 2, tw, pt], [0, -td / 2 + pt / 2, tw, pt], [tw / 2 - pt / 2, 0, pt, td - pt * 2], [-tw / 2 + pt / 2, 0, pt, td - pt * 2]]) {
-      col.addBox(col.solid, lw, ph, ld, x + sx, topY + ph / 2, z + sz, colors.body);
-      if (colors.level !== "low") col.addBox(col.solid, lw + 0.03, 0.025, ld + 0.03, x + sx, topY + ph + 0.012, z + sz, colors.trim);
-    }
-    return topY + 0.04;
-  };
-  const clutter = (deck, level) => addRoofClutter(col, rooftopPlan(colors.seed ?? 0, tw - 0.12, td - 0.12, familyKey, level), x, deck, z, colors);
-  const chimney = (rh) => {
-    if (!["brick", "boutique", "plain"].includes(familyKey) || hash3(colors.seed ?? 0, 9) < 0.35) return;
-    const side = hash3(colors.seed ?? 0, 10) < 0.5 ? -1 : 1;
-    const cx = x + side * tw * 0.27;
-    const cz = z - td * 0.12;
-    const ch = rh * 0.75 + 0.28;
-    col.addBox(col.solid, 0.13, ch, 0.13, cx, topY + ch / 2, cz, shade("#8a4b3a", 0, grey, archived), 0, 0, 0, true);
-    col.addBox(col.solid, 0.17, 0.035, 0.17, cx, topY + ch + 0.017, cz, shade("#5b4a42", 0, grey, archived));
-  };
-  const traditional = ["brick", "boutique", "academic", "plain"].includes(familyKey);
-  const tiled = traditional && !colors.slateRoof ? ROOF_TILE : ROOF_SLATE;
-  const roofColor = shade(tiled, 0, grey, archived);
-  const m = Math.min(tw, td);
 
-  switch (kind) {
-    case "gable": {
-      const rh = Math.min(0.85, m * 0.45);
-      const geo = gableGeometry(tw * 1.04, rh, td * 1.04);
-      col.addGeo(col.solid, geo, roofColor, compose(x, topY, z));
-      col.addEdges(geo, MAT, 20);
-      geo.dispose();
-      chimney(rh);
-      return topY + rh;
-    }
-    case "hip": {
-      const rh = Math.min(0.8, m * 0.42);
-      const geo = new THREE.ConeGeometry(Math.SQRT1_2, rh, 4);
-      const k = 1.04;
-      col.addGeo(col.solid, geo, roofColor, compose(x, topY + rh / 2, z, Math.PI / 4, tw * k, 1, td * k));
-      geo.dispose();
-      chimney(rh);
-      return topY + rh;
-    }
-    case "mansard": {
-      const rh = Math.min(0.62, m * 0.32);
-      const geo = new THREE.CylinderGeometry(0.62 * Math.SQRT1_2, Math.SQRT1_2, rh, 4);
-      col.addGeo(col.solid, geo, shade(ROOF_SLATE, 0, grey, archived), compose(x, topY + rh / 2, z, Math.PI / 4, tw * 1.02, 1, td * 1.02));
-      geo.dispose();
-      col.addBox(col.solid, tw * 0.6, 0.06, td * 0.6, x, topY + rh + 0.03, z, colors.trim);
-      return topY + rh + 0.06;
-    }
-    case "dome": {
-      const r = m * 0.36;
-      col.addCylinder(col.solid, r * 1.06, r * 1.06, 0.18, 12, x, topY + 0.09, z, colors.trim);
-      const geo = new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-      const domeColor = shade(familyKey === "academic" ? ROOF_GOLD : ROOF_COPPER, 0, grey, archived);
-      col.addGeo(col.accent, geo, domeColor, compose(x, topY + 0.18, z));
-      geo.dispose();
-      col.addCylinder(col.solid, 0.02, 0.03, 0.28, 5, x, topY + 0.18 + r + 0.14, z, S.roofDarkColor);
-      return topY + 0.18 + r + 0.28;
-    }
-    case "spire": {
-      const top = flatSlab();
-      const sh = Math.min(1.6, 0.7 + m * 0.4);
-      col.addCylinder(col.solid, m * 0.18, m * 0.2, 0.3, 8, x, top + 0.15, z, colors.trim);
-      col.addCone(col.solid, m * 0.17, sh, 8, x, top + 0.3 + sh / 2, z, shade(ROOF_SLATE, 0.05, grey, archived));
-      return top + 0.3 + sh;
-    }
-    case "garden": {
-      const top = flatSlab("#7c8a6a");
-      col.addBox(col.solid, tw * 0.8, 0.06, td * 0.8, x, top + 0.03, z, shade("#86b36b", 0, grey, archived));
-      col.addBox(col.solid, 0.22, 0.2, 0.22, x - tw * 0.22, top + 0.16, z - td * 0.2, shade("#4d915c", 0, grey, archived));
-      col.addBox(col.solid, 0.18, 0.16, 0.18, x + tw * 0.24, top + 0.14, z + td * 0.18, shade("#5c9e47", 0, grey, archived));
-      return top + 0.26;
-    }
-    case "helipad": {
-      const top = flatSlab(shade("#475569", 0, grey, archived));
-      col.addCylinder(col.solid, m * 0.34, m * 0.34, 0.03, 14, x, top + 0.015, z, "#e2e8f0");
-      col.addCylinder(col.accent, m * 0.24, m * 0.24, 0.035, 14, x, top + 0.02, z, shade("#f59e0b", 0, grey, archived));
-      return top + 0.04;
-    }
-    case "tanks": {
-      const top = flatSlab();
-      const tr = Math.min(0.24, m * 0.16);
-      const tx = x + tw * 0.2;
-      const tz = z - td * 0.18;
-      for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        col.addBox(col.solid, 0.03, 0.22, 0.03, tx + lx * tr * 0.6, top + 0.11, tz + lz * tr * 0.6, S.roofDarkColor);
-      }
-      col.addCylinder(col.solid, tr, tr, 0.36, 8, tx, top + 0.4, tz, shade("#8b5e3c", 0, grey, archived));
-      col.addCone(col.solid, tr * 1.08, 0.14, 8, tx, top + 0.65, tz, shade("#5b4636", 0, grey, archived));
-      col.addBox(col.solid, tw * 0.26, 0.2, td * 0.22, x - tw * 0.2, top + 0.1, z + td * 0.2, S.roofUnitColor);
-      return top + 0.72;
-    }
-    case "sawtooth": {
-      const bays = td >= 1.4 ? 3 : 2;
-      const bd = (td * 0.96) / bays;
-      const rh = Math.min(0.42, bd * 0.7);
-      const quads = [];
-      for (let i = 0; i < bays; i += 1) {
-        const bz = z - td * 0.48 + bd * (i + 0.5);
-        const geo = sawGeometry(tw * 0.96, rh, bd);
-        col.addGeo(col.solid, geo, roofColor, compose(x, topY, bz));
-        col.addEdges(geo, MAT, 20);
-        geo.dispose();
-        quads.push({ x, y: topY + rh * 0.5, z: bz + bd / 2 + 0.012, w: tw * 0.86, h: rh * 0.7, face: "+z" });
-      }
-      const glass = quadsGeometry(quads);
-      col.addGeo(colors.windowTarget, glass, colors.glass, null);
-      glass.dispose();
-      return topY + rh;
-    }
-    case "clock": {
-      const top = flatSlab();
-      const ts = Math.min(0.5, m * 0.34);
-      const th = 0.75;
-      col.addBox(col.solid, ts, th, ts, x, top + th / 2, z, colors.body, 0, 0, 0, true);
-      const face = quadsGeometry([
-        { x, y: top + th * 0.68, z: z + ts / 2 + 0.012, w: ts * 0.66, h: ts * 0.66, face: "+z" },
-        { x: x + ts / 2 + 0.012, y: top + th * 0.68, z, w: ts * 0.66, h: ts * 0.66, face: "+x" },
-      ]);
-      col.addGeo(col.accent, face, "#fffbeb", null);
-      face.dispose();
-      const capH = 0.34;
-      const cap = new THREE.ConeGeometry(Math.SQRT1_2, capH, 4);
-      col.addGeo(col.solid, cap, roofColor, compose(x, top + th + capH / 2, z, Math.PI / 4, ts * 1.1, 1, ts * 1.1));
-      cap.dispose();
-      return top + th + capH;
-    }
-    default: {
-      const top = flatSlab();
-      clutter(top, colors.level ?? "full");
-      return top + 0.34;
-    }
+/**
+ * Add dormer windows onto a pitched hip or mansard roof slope.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * x, topY, z
+ *     Roof base center.
+ * tw, td
+ *     Top tier width and depth.
+ * rh
+ *     Roof height.
+ * colors
+ *     Resolved building colour dictionary.
+ * roofColor
+ *     Hex colour for dormer caps.
+ */
+function addDormers(col, x, topY, z, tw, td, rh, colors, roofColor) {
+  if (tw < 1.1 || td < 1.1) return;
+  const dw = 0.2;
+  const dh = Math.min(0.24, rh * 0.54);
+  const dy = topY + dh * 0.55;
+  const countZ = Math.max(1, Math.min(3, Math.floor(tw / 0.62)));
+  const glass = [];
+  for (let i = 0; i < countZ; i += 1) {
+    const dx = x - ((countZ - 1) * 0.42) / 2 + i * 0.42;
+    const dz = z + td * 0.38;
+    col.addBox(col.solid, dw, dh, 0.2, dx, dy, dz, colors.body);
+    col.addBox(col.solid, dw + 0.05, 0.035, 0.24, dx, dy + dh / 2 + 0.016, dz, roofColor);
+    glass.push({ x: dx, y: dy, z: dz + 0.105, w: dw * 0.62, h: dh * 0.6, face: "+z" });
+  }
+  const countX = Math.max(1, Math.min(2, Math.floor(td / 0.68)));
+  for (let i = 0; i < countX; i += 1) {
+    const dz = z - ((countX - 1) * 0.42) / 2 + i * 0.42;
+    const dx = x + tw * 0.38;
+    col.addBox(col.solid, 0.2, dh, dw, dx, dy, dz, colors.body);
+    col.addBox(col.solid, 0.24, 0.035, dw + 0.05, dx, dy + dh / 2 + 0.016, dz, roofColor);
+    glass.push({ x: dx + 0.105, y: dy, z: dz, w: dw * 0.62, h: dh * 0.6, face: "+x" });
+  }
+  if (glass.length > 0) {
+    const geo = quadsGeometry(glass);
+    col.addGeo(colors.windowTarget, geo, colors.glass, null);
+    geo.dispose();
   }
 }
 
 /**
- * Clutter on a flat roof from rooftopPlan(): stair housing, air units,
- * water tank and vent pipes.
+ * Add realistic rooftop clutter from rooftopPlan() onto a flat deck.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * items
+ *     Item list returned by rooftopPlan().
+ * x, deckY, z
+ *     Deck center coordinates.
+ * colors
+ *     Resolved building colour dictionary.
  */
 function addRoofClutter(col, items, x, deckY, z, colors) {
   const S = col.style;
@@ -521,7 +888,10 @@ function addRoofClutter(col, items, x, deckY, z, colors) {
       col.addBox(col.solid, it.w * 0.42, it.h * 0.7, 0.012, ix, deckY + it.h * 0.35, iz + it.d / 2 + 0.006, colors.door);
     } else if (it.kind === "ac") {
       col.addBox(col.accent, it.w, it.h, it.d, ix, deckY + it.h / 2, iz, colors.metal);
-      if (colors.level !== "low") col.addCylinder(col.accent, it.d * 0.34, it.d * 0.34, 0.012, 8, ix + it.w * 0.18, deckY + it.h + 0.006, iz, colors.mullion);
+      if (colors.level !== "low") {
+        col.addCylinder(col.accent, it.d * 0.34, it.d * 0.34, 0.014, 8, ix + it.w * 0.16, deckY + it.h + 0.007, iz, colors.mullion);
+        col.addBox(col.solid, it.w * 0.4, 0.014, it.d * 0.6, ix - it.w * 0.22, deckY + it.h + 0.007, iz, colors.steel);
+      }
     } else if (it.kind === "tank") {
       const r = it.w / 2;
       for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -530,8 +900,253 @@ function addRoofClutter(col, items, x, deckY, z, colors) {
       col.addCylinder(col.solid, r, r, it.h * 0.6, 8, ix, deckY + 0.2 + it.h * 0.3, iz, colors.tank);
       col.addCone(col.solid, r * 1.08, it.h * 0.24, 8, ix, deckY + 0.2 + it.h * 0.6 + it.h * 0.12, iz, colors.tankTop);
     } else if (it.kind === "vent") {
-      col.addCylinder(col.accent, 0.025, 0.025, it.h, 6, ix, deckY + it.h / 2, iz, colors.metal);
-      col.addCylinder(col.accent, 0.04, 0.04, 0.02, 6, ix, deckY + it.h, iz, colors.mullion);
+      col.addCylinder(col.accent, 0.028, 0.028, it.h, 6, ix, deckY + it.h / 2, iz, colors.metal);
+      col.addCylinder(col.accent, 0.048, 0.048, 0.022, 6, ix, deckY + it.h, iz, colors.mullion);
+    }
+  }
+}
+
+/**
+ * Add the roof silhouette on top of the highest tier.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * kind
+ *     Roof kind key.
+ * familyKey
+ *     Style family key.
+ * x, topY, z
+ *     Base center of the roof.
+ * tw, td
+ *     Width and depth of the top tier.
+ * colors
+ *     Resolved building colour dictionary.
+ * grey
+ *     Grey-out factor.
+ * archived
+ *     True if building is archived.
+ *
+ * Returns
+ * -------
+ * peakY
+ *     World Y coordinate of the roof's highest point.
+ */
+function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archived) {
+  const S = col.style;
+  const level = colors.level ?? "full";
+  const flatSlab = (color = "#6e737a") => {
+    if (level === "low") {
+      col.addBox(col.solid, tw * 0.94, 0.12, td * 0.94, x, topY + 0.06, z, shade(color, 0, grey, archived), 0, 0, 0, true);
+      return topY + 0.12;
+    }
+    const pt = 0.055;
+    const ph = 0.16;
+    col.addBox(col.solid, tw - pt, 0.04, td - pt, x, topY + 0.02, z, shade(color, 0, grey, archived));
+    for (const [sx, sz, lw, ld] of [
+      [0, td / 2 - pt / 2, tw, pt],
+      [0, -td / 2 + pt / 2, tw, pt],
+      [tw / 2 - pt / 2, 0, pt, td - pt * 2],
+      [-tw / 2 + pt / 2, 0, pt, td - pt * 2],
+    ]) {
+      col.addBox(col.solid, lw, ph, ld, x + sx, topY + ph / 2, z + sz, colors.body);
+      col.addBox(col.solid, lw + 0.03, 0.028, ld + 0.03, x + sx, topY + ph + 0.014, z + sz, colors.trim);
+    }
+    return topY + 0.04;
+  };
+  const clutter = (deck) => addRoofClutter(col, rooftopPlan(colors.seed ?? 0, tw - 0.12, td - 0.12, familyKey, level), x, deck, z, colors);
+  const chimney = (rh) => {
+    if (!["brick", "boutique", "academic", "plain"].includes(familyKey) || hash3(colors.seed ?? 0, 9) < 0.25) return;
+    const side = hash3(colors.seed ?? 0, 10) < 0.5 ? -1 : 1;
+    const cx = x + side * tw * 0.28;
+    const cz = z - td * 0.14;
+    const ch = rh * 0.78 + 0.3;
+    col.addBox(col.solid, 0.15, ch, 0.15, cx, topY + ch / 2, cz, shade(BRICK_CHIMNEY, 0, grey, archived), 0, 0, 0, true);
+    col.addBox(col.solid, 0.19, 0.04, 0.19, cx, topY + ch + 0.02, cz, colors.trim);
+    if (level === "full") {
+      col.addCylinder(col.solid, 0.026, 0.032, 0.08, 6, cx - 0.035, topY + ch + 0.07, cz, shade("#5b4a42", 0, grey, archived));
+      col.addCylinder(col.solid, 0.026, 0.032, 0.08, 6, cx + 0.035, topY + ch + 0.07, cz, shade("#5b4a42", 0, grey, archived));
+    }
+  };
+
+  const traditional = ["brick", "boutique", "academic", "plain"].includes(familyKey);
+  const tiled = traditional && !colors.slateRoof ? ROOF_TILE : ROOF_SLATE;
+  const roofColor = shade(tiled, 0, grey, archived);
+  const m = Math.min(tw, td);
+
+  switch (kind) {
+    case "gable": {
+      const rh = Math.min(0.86, m * 0.45);
+      col.addBox(col.solid, tw * 1.07, 0.045, td * 1.07, x, topY + 0.022, z, colors.trim);
+      const geo = gableGeometry(tw * 1.05, rh, td * 1.05);
+      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.035, z));
+      col.addEdges(geo, MAT, 20);
+      geo.dispose();
+      chimney(rh);
+      return topY + 0.035 + rh;
+    }
+    case "hip": {
+      const rh = Math.min(0.82, m * 0.43);
+      col.addBox(col.solid, tw * 1.08, 0.045, td * 1.08, x, topY + 0.022, z, colors.trim);
+      const geo = new THREE.ConeGeometry(Math.SQRT1_2, rh, 4);
+      const k = 1.05;
+      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.035 + rh / 2, z, Math.PI / 4, tw * k, 1, td * k));
+      geo.dispose();
+      if (traditional && level === "full") addDormers(col, x, topY + 0.04, z, tw, td, rh, colors, roofColor);
+      chimney(rh);
+      return topY + 0.035 + rh;
+    }
+    case "mansard": {
+      const rh = Math.min(0.64, m * 0.34);
+      const slateC = shade(ROOF_SLATE, 0, grey, archived);
+      const geo = new THREE.CylinderGeometry(0.62 * Math.SQRT1_2, Math.SQRT1_2, rh, 4);
+      col.addGeo(col.solid, geo, slateC, compose(x, topY + rh / 2, z, Math.PI / 4, tw * 1.04, 1, td * 1.04));
+      geo.dispose();
+      col.addBox(col.solid, tw * 0.64, 0.055, td * 0.64, x, topY + rh + 0.027, z, colors.trim);
+      col.addBox(col.solid, tw * 0.58, 0.035, td * 0.58, x, topY + rh + 0.068, z, shade(ROOF_ZINC, 0, grey, archived));
+      if (level !== "low") addDormers(col, x, topY + 0.02, z, tw, td, rh, colors, slateC);
+      chimney(rh);
+      return topY + rh + 0.09;
+    }
+    case "dome": {
+      const r = m * 0.36;
+      col.addCylinder(col.solid, r * 1.08, r * 1.08, 0.22, 14, x, topY + 0.11, z, colors.trim);
+      if (level === "full") {
+        col.addCylinder(colors.windowTarget, r * 1.09, r * 1.09, 0.08, 12, x, topY + 0.12, z, colors.glass);
+      }
+      const geo = new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeColor = shade(familyKey === "academic" ? ROOF_GOLD : ROOF_COPPER, 0, grey, archived);
+      col.addGeo(col.accent, geo, domeColor, compose(x, topY + 0.22, z));
+      geo.dispose();
+      col.addCylinder(col.solid, r * 0.22, r * 0.24, 0.14, 8, x, topY + 0.22 + r + 0.04, z, colors.trim);
+      col.addCylinder(col.solid, 0.018, 0.028, 0.34, 6, x, topY + 0.22 + r + 0.26, z, S.roofDarkColor);
+      return topY + 0.22 + r + 0.43;
+    }
+    case "spire": {
+      const top = flatSlab("#545b64");
+      // Stepped mechanical penthouse crown with louvered accent panels.
+      const phW = tw * 0.62;
+      const phD = td * 0.62;
+      const phH = Math.min(0.42, m * 0.28);
+      col.addBox(col.solid, phW, phH, phD, x, top + phH / 2, z, colors.bodyDark, 0, 0, 0, true);
+      col.addBox(col.solid, phW + 0.06, 0.036, phD + 0.06, x, top + phH + 0.018, z, colors.metal);
+      if (level !== "low") {
+        col.addBox(col.accent, phW + 0.018, phH * 0.42, phD + 0.018, x, top + phH * 0.52, z, colors.steel);
+      }
+      const base = top + phH + 0.036;
+      const sh = Math.min(1.9, 0.85 + m * 0.48);
+      col.addCylinder(col.solid, m * 0.11, m * 0.15, 0.28, 8, x, base + 0.14, z, colors.metal);
+      col.addCone(col.accent, m * 0.09, sh * 0.62, 8, x, base + 0.28 + sh * 0.31, z, shade(ROOF_ZINC, 0.08, grey, archived));
+      col.addCylinder(col.solid, 0.012, 0.026, sh * 0.55, 6, x, base + 0.28 + sh * 0.62 + sh * 0.275, z, colors.metal);
+      return base + 0.28 + sh * 1.17;
+    }
+    case "garden": {
+      const top = flatSlab("#78766e");
+      // Landscaped terrace with concrete planters, layered foliage and glass skylight.
+      const deckW = tw * 0.84;
+      const deckD = td * 0.84;
+      col.addBox(col.solid, deckW, 0.05, deckD, x, top + 0.025, z, shade(PLANTER_GREEN, 0, grey, archived));
+      col.addBox(col.solid, deckW * 0.36, 0.07, deckD * 0.34, x, top + 0.06, z, shade(CONCRETE_LIGHT, 0, grey, archived));
+      if (level !== "low") {
+        col.addBox(colors.windowTarget, deckW * 0.3, 0.09, deckD * 0.28, x, top + 0.11, z, colors.glass);
+        col.addBox(col.solid, 0.24, 0.18, 0.24, x - tw * 0.26, top + 0.14, z - td * 0.22, shade(HEDGE_GREEN, 0, grey, archived));
+        col.addBox(col.solid, 0.2, 0.15, 0.2, x + tw * 0.26, top + 0.12, z + td * 0.2, shade(HEDGE_LIGHT, 0, grey, archived));
+      }
+      if (level === "full") {
+        col.addBox(col.solid, tw * 0.54, 0.1, 0.12, x, top + 0.1, z - td * 0.3, shade(HEDGE_GREEN, 0, grey, archived));
+        col.addBox(col.solid, 0.12, 0.1, td * 0.44, x - tw * 0.3, top + 0.1, z + td * 0.08, shade(HEDGE_LIGHT, 0, grey, archived));
+      }
+      return top + 0.24;
+    }
+    case "helipad": {
+      const top = flatSlab("#464d56");
+      col.addCylinder(col.solid, m * 0.35, m * 0.35, 0.032, 16, x, top + 0.016, z, "#cbd5e1");
+      col.addCylinder(col.accent, m * 0.28, m * 0.28, 0.036, 16, x, top + 0.019, z, shade("#475569", 0, grey, archived));
+      col.addCylinder(col.accent, m * 0.22, m * 0.22, 0.04, 16, x, top + 0.022, z, shade("#e2e8f0", 0, grey, archived));
+      col.addCylinder(col.solid, m * 0.18, m * 0.18, 0.043, 16, x, top + 0.023, z, shade("#334155", 0, grey, archived));
+      // Subtle H marking bars.
+      const hw = m * 0.08;
+      col.addBox(col.accent, 0.032, 0.048, m * 0.18, x - hw, top + 0.024, z, "#f8fafc");
+      col.addBox(col.accent, 0.032, 0.048, m * 0.18, x + hw, top + 0.024, z, "#f8fafc");
+      col.addBox(col.accent, hw * 2, 0.048, 0.032, x, top + 0.024, z, "#f8fafc");
+      return top + 0.055;
+    }
+    case "tanks": {
+      const top = flatSlab("#63676d");
+      const tr = Math.min(0.22, m * 0.15);
+      const tx = x + tw * 0.2;
+      const tz = z - td * 0.16;
+      for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        col.addBox(col.solid, 0.028, 0.22, 0.028, tx + lx * tr * 0.6, top + 0.11, tz + lz * tr * 0.6, colors.steel);
+      }
+      col.addCylinder(col.solid, tr, tr, 0.36, 10, tx, top + 0.4, tz, shade("#6b7480", 0, grey, archived));
+      col.addCylinder(col.accent, tr * 1.08, tr * 1.08, 0.03, 10, tx, top + 0.24, tz, colors.steel);
+      col.addCone(col.solid, tr * 1.08, 0.14, 10, tx, top + 0.65, tz, shade("#4b535e", 0, grey, archived));
+      // Cooling duct box and twin exhaust stacks.
+      col.addBox(col.solid, tw * 0.32, 0.22, td * 0.22, x - tw * 0.18, top + 0.11, z + td * 0.18, colors.metal);
+      col.addCylinder(col.accent, 0.036, 0.036, 0.32, 8, x - tw * 0.24, top + 0.34, z - td * 0.14, colors.steel);
+      col.addCylinder(col.accent, 0.036, 0.036, 0.24, 8, x - tw * 0.1, top + 0.3, z - td * 0.14, colors.metal);
+      return top + 0.72;
+    }
+    case "sawtooth": {
+      const bays = td >= 1.35 ? 3 : 2;
+      const bd = (td * 0.96) / bays;
+      const rh = Math.min(0.42, bd * 0.68);
+      const quads = [];
+      for (let i = 0; i < bays; i += 1) {
+        const bz = z - td * 0.48 + bd * (i + 0.5);
+        const geo = sawGeometry(tw * 0.96, rh, bd);
+        col.addGeo(col.solid, geo, roofColor, compose(x, topY, bz));
+        col.addEdges(geo, MAT, 20);
+        geo.dispose();
+        quads.push({ x, y: topY + rh * 0.5, z: bz + bd / 2 + 0.014, w: tw * 0.88, h: rh * 0.74, face: "+z" });
+        if (level !== "low") {
+          // Gutter divider beam between north-light bays.
+          col.addBox(col.accent, tw * 0.98, 0.03, 0.05, x, topY + 0.02, bz - bd / 2, colors.steel);
+        }
+      }
+      const glass = quadsGeometry(quads);
+      col.addGeo(colors.windowTarget, glass, colors.glass, null);
+      glass.dispose();
+      if (level !== "low") {
+        // Cylindrical factory exhaust vent beside the skylight bays.
+        col.addCylinder(col.solid, 0.06, 0.06, 0.26, 8, x + tw * 0.34, topY + rh * 0.65, z - td * 0.34, colors.steel);
+        col.addCylinder(col.accent, 0.082, 0.082, 0.035, 8, x + tw * 0.34, topY + rh * 0.65 + 0.13, z - td * 0.34, colors.metal);
+      }
+      return topY + rh + 0.04;
+    }
+    case "clock": {
+      const top = flatSlab();
+      const ts = Math.min(0.5, m * 0.34);
+      const th = 0.78;
+      col.addBox(col.solid, ts, th, ts, x, top + th / 2, z, colors.body, 0, 0, 0, true);
+      col.addBox(col.solid, ts + 0.08, 0.045, ts + 0.08, x, top + th + 0.022, z, colors.trim);
+      const face = quadsGeometry([
+        { x, y: top + th * 0.68, z: z + ts / 2 + 0.014, w: ts * 0.66, h: ts * 0.66, face: "+z" },
+        { x: x + ts / 2 + 0.014, y: top + th * 0.68, z, w: ts * 0.66, h: ts * 0.66, face: "+x" },
+      ]);
+      col.addGeo(col.accent, face, "#f5f1e6", null);
+      face.dispose();
+      const capH = 0.36;
+      const cap = new THREE.ConeGeometry(Math.SQRT1_2, capH, 4);
+      col.addGeo(col.solid, cap, roofColor, compose(x, top + th + 0.045 + capH / 2, z, Math.PI / 4, ts * 1.12, 1, ts * 1.12));
+      cap.dispose();
+      return top + th + 0.045 + capH;
+    }
+    default: {
+      const top = flatSlab();
+      if (["glass", "stone"].includes(familyKey) && level !== "low") {
+        // Architectural penthouse enclosure above standard flat roofs.
+        const pw = tw * 0.48;
+        const pd = td * 0.44;
+        const ph = 0.28;
+        col.addBox(col.solid, pw, ph, pd, x - tw * 0.12, top + ph / 2, z - td * 0.14, colors.bodyDark, 0, 0, 0, true);
+        col.addBox(col.solid, pw + 0.04, 0.028, pd + 0.04, x - tw * 0.12, top + ph + 0.014, z - td * 0.14, colors.metal);
+      } else {
+        clutter(top);
+      }
+      return top + 0.34;
     }
   }
 }
@@ -542,7 +1157,7 @@ function addRoofClutter(col, items, x, deckY, z, colors) {
  * Parameters
  * ----------
  * col
- *     Batch collector from index.js, with `style` set to ZONING_STYLE.
+ *     Batch collector from index.js, with style set to ZONING_STYLE.
  * p
  *     Placement { x, y, z, width, height, depth, isDormant, node }.
  * look
@@ -553,9 +1168,9 @@ function addRoofClutter(col, items, x, deckY, z, colors) {
  * Returns
  * -------
  * shape
- *     { bodyTopY, peakY, topW, topD, roofFlat, frontWindows, doorY } used by
- *     the data signs; frontWindows are window quads on the +z and +x faces of
- *     the lowest tier.
+ *     { bodyTopY, peakY, topW, topD, frontZ, doorY, roofFlat, frontWindows,
+ *     round, floorStep } used by data signs. frontWindows holds window quads
+ *     on the +z and +x faces of the lowest tier.
  */
 export function addStyledBuilding(col, p, look) {
   const fam = STYLE_FAMILIES[look.family] ?? STYLE_FAMILIES.plain;
@@ -567,22 +1182,27 @@ export function addStyledBuilding(col, p, look) {
   const archived = Boolean(look.archived);
   const grey = archived ? 0.78 : dormant ? 0.62 : 0;
   const body = shade(variant.body, variant.tint, grey, archived);
+  const heritage = ["brick", "academic", "boutique"].includes(look.family);
+  const campus = ["stone", "pavilion"].includes(look.family);
+  const industrial = ["industrial", "utility"].includes(look.family);
+
   const colors = {
     body,
-    bodyDark: shade(variant.body, variant.tint - 0.06, grey, archived),
-    reveal: shade(variant.body, variant.tint - 0.3, grey * 0.6, archived),
+    bodyDark: shade(variant.body, variant.tint - 0.08, grey, archived),
+    reveal: shade(variant.body, variant.tint - 0.32, grey * 0.6, archived),
     trim: shade(fam.trim, 0, grey * 0.7, archived),
     lintel: shade(fam.trim, -0.08, grey * 0.7, archived),
     plinth: shade(fam.plinth, 0, grey * 0.5, archived),
-    fascia: shade(fam.plinth, -0.08, grey * 0.5, archived),
+    fascia: shade(fam.plinth, -0.1, grey * 0.5, archived),
     accent: shade(look.accent ?? "#94a3b8", 0, grey, archived),
-    awning: shade(look.accent ?? "#94a3b8", 0.06, grey, archived),
-    mullion: shade("#3b4250", 0, grey * 0.4, archived),
-    metal: shade("#b9c0c8", 0, grey * 0.4, archived),
-    shutter: shade("#8a929c", 0, grey * 0.4, archived),
-    door: shade("#3f3a36", 0, grey * 0.5, archived),
-    tank: shade("#8b5e3c", 0, grey, archived),
-    tankTop: shade("#5b4636", 0, grey, archived),
+    awning: shade(look.accent ?? "#94a3b8", -0.06, grey, archived),
+    mullion: shade("#2f3744", 0, grey * 0.4, archived),
+    metal: shade("#9aa3ae", 0, grey * 0.4, archived),
+    steel: shade(STEEL_DARK, 0, grey * 0.4, archived),
+    shutter: shade("#6d7580", 0, grey * 0.4, archived),
+    door: shade("#2d2a28", 0, grey * 0.5, archived),
+    tank: shade("#6d7680", 0, grey, archived),
+    tankTop: shade("#495059", 0, grey, archived),
     glass: dormant ? col.style.windowDormantColor : look.lit ? col.style.landmarkWindow : fam.glass,
     windowTarget: dormant ? col.windowsDormant : col.windowsActive,
     slateRoof: Boolean(variant.slateRoof),
@@ -599,7 +1219,7 @@ export function addStyledBuilding(col, p, look) {
     varyGlass(colors.windowTarget[colors.windowTarget.length - 1], seed);
   };
 
-  col.addBox(col.solid, w + 0.2, PLINTH, d + 0.2, x, y + PLINTH / 2, z, colors.plinth, 0, 0, 0, true);
+  col.addBox(col.solid, w + 0.22, PLINTH, d + 0.22, x, y + PLINTH / 2, z, colors.plinth, 0, 0, 0, true);
 
   const plan = tierPlan(h, variant.setbacks);
   const bodyH = Math.max(0.6, h - PLINTH);
@@ -618,23 +1238,42 @@ export function addStyledBuilding(col, p, look) {
     const y0 = base;
     const y1 = base + th;
     const startY = i === 0 ? y0 + gh : y0;
+
+    if (i > 0 && !fam.round) {
+      addPlanterStrip(col, x, y0, z, tw, td, topW, topD, colors, grey, archived, level);
+    }
+
     if (fam.round) {
       const r = tw / 2;
-      const geo = new THREE.CylinderGeometry(r, r, th, 12, Math.max(1, Math.min(12, Math.round(th / variant.floorStep))));
+      const geo = new THREE.CylinderGeometry(r, r, th, 14, Math.max(1, Math.min(12, Math.round(th / variant.floorStep))));
       col.addGeo(col.solid, geo, colors.body, compose(x, y0 + th / 2, z));
       col.addEdges(geo, MAT, 40);
       geo.dispose();
       const step = variant.floorStep;
       for (let fy = (i === 0 ? startY : y0) + step * 0.55; fy + 0.12 < y1; fy += step) {
-        col.addCylinder(colors.windowTarget, r + 0.015, r + 0.015, 0.18, 12, x, fy, z, colors.glass);
-        if (level === "full") col.addCylinder(col.accent, r + 0.04, r + 0.04, 0.025, 12, x, fy - 0.11, z, colors.trim);
+        col.addCylinder(colors.windowTarget, r + 0.015, r + 0.015, step * 0.42, 14, x, fy, z, colors.glass);
+        if (level !== "low") {
+          // Cantilevered circular floor plate ring.
+          col.addCylinder(col.solid, r + 0.075, r + 0.075, 0.04, 14, x, fy - step * 0.28, z, colors.trim);
+        }
       }
       if (i === 0) {
-        col.addCylinder(colors.windowTarget, r + 0.012, r + 0.012, gh * 0.7, 12, x, y0 + gh * 0.42, z, colors.glass);
-        col.addCylinder(col.solid, r + 0.05, r + 0.05, 0.05, 14, x, y0 + gh, z, colors.trim);
+        col.addCylinder(colors.windowTarget, r + 0.012, r + 0.012, gh * 0.72, 14, x, y0 + gh * 0.44, z, colors.glass);
+        col.addCylinder(col.solid, r + 0.08, r + 0.08, 0.055, 14, x, y0 + gh, z, colors.trim);
       }
+      if (level === "full") {
+        // Vertical brise-soleil ribs around the round pavilion drum.
+        const ribs = 10;
+        for (let k = 0; k < ribs; k += 1) {
+          const ang = (Math.PI * 2 * k) / ribs;
+          const rx = x + Math.cos(ang) * (r + 0.032);
+          const rz = z + Math.sin(ang) * (r + 0.032);
+          col.addBox(col.accent, 0.025, th - 0.14, 0.025, rx, y0 + th / 2, rz, colors.metal, 0, -ang, 0);
+        }
+      }
+      col.addCylinder(col.solid, r + 0.1, r + 0.1, 0.045, 14, x, y1 - 0.085, z, colors.trim);
+      col.addCylinder(col.solid, r + 0.05, r + 0.05, 0.068, 14, x, y1 - 0.034, z, colors.accent);
     } else {
-      // Body with a vertex row at every floor line: storeys drift in colour.
       const segs = level === "low" ? 1 : Math.max(1, Math.min(16, Math.round(th / variant.floorStep)));
       const geo = new THREE.BoxGeometry(tw, th, td, 1, segs, 1);
       col.addGeo(col.solid, geo, colors.body, compose(x, y0 + th / 2, z));
@@ -651,17 +1290,19 @@ export function addStyledBuilding(col, p, look) {
         }
       }
       if (i === 0) ground = addGroundFloor(col, look.family, x, z, tw, td, y0, gh, colors, level);
+
       if (variant.facade === "bands") {
         const step = variant.floorStep;
         for (let fy = startY + step * 0.55; fy + 0.12 < y1; fy += step) {
-          col.addBox(colors.windowTarget, tw + 0.03, 0.2, td + 0.03, x, fy, z, colors.glass);
+          col.addBox(colors.windowTarget, tw + 0.032, step * 0.36, td + 0.032, x, fy, z, colors.glass);
           if (level !== "low") {
-            // Mullions on the two front faces, a spandrel ledge under the ribbon.
-            col.addBox(col.accent, tw + 0.05, 0.025, td + 0.05, x, fy - 0.11, z, colors.trim);
+            col.addBox(col.accent, tw + 0.06, 0.034, td + 0.06, x, fy - step * 0.21, z, look.family === "glass" ? colors.metal : colors.trim);
             if (level === "full") {
               for (const f of frontFaces(x, z, tw, td)) {
-                const n = Math.max(2, Math.round(f.len / 0.24));
-                for (let k = 1; k < n; k += 1) faceBox(col, col.accent, f, -f.len / 2 + (f.len * k) / n, fy, 0.022, 0.016, 0.2, 0.012, colors.mullion);
+                const n = Math.max(2, Math.round(f.len / 0.26));
+                for (let k = 1; k < n; k += 1) {
+                  faceBox(col, col.accent, f, -f.len / 2 + (f.len * k) / n, fy, 0.025, 0.018, step * 0.38, 0.018, colors.mullion);
+                }
               }
             }
           }
@@ -672,43 +1313,50 @@ export function addStyledBuilding(col, p, look) {
         const front = quads.filter((q) => q.face === "+z" || q.face === "+x");
         if (i === 0) frontWindows = front;
         if (variant.facade === "strips") {
-          if (level !== "low") {
-            for (const f of frontFaces(x, z, tw, td)) {
-              const cols = Math.max(2, Math.round(f.len * variant.columns * 1.3));
-              for (let k = 1; k < cols; k += 1) {
-                faceBox(col, col.accent, f, -f.len / 2 + (f.len * k) / cols, (startY + y1) / 2, 0.035, 0.03, y1 - startY - 0.1, 0.06, colors.mullion);
-              }
-            }
-          }
+          addCurtainWallDetail(col, x, z, tw, td, startY, y1, variant, colors, level);
         } else {
           addWindowDetail(col, front, variant.facade, colors, level);
         }
       }
-      if (variant.balconies && i === 0 && (variant.facade === "grid" || variant.facade === "arched")) {
+
+      if (heritage && level !== "low") {
+        // Projecting stone string courses every second floor on heritage facades.
+        const step = variant.floorStep;
+        for (let fy = startY + step * 2; fy < y1 - 0.32; fy += step * 2) {
+          col.addBox(col.solid, tw + 0.08, 0.038, td + 0.08, x, fy, z, colors.trim);
+        }
+      }
+
+      if (campus) {
+        addCampusPlatesAndLouvers(col, x, z, tw, td, startY, y1, variant, colors, level);
+      }
+
+      if (industrial) {
+        addIndustrialBays(col, x, z, tw, td, startY, y1, colors, level);
+      }
+
+      if (variant.balconies && i === 0 && (variant.facade === "grid" || variant.facade === "arched" || campus)) {
         const step = variant.floorStep;
         const posts = level === "full" ? 6 : 0;
         for (let fy = startY + step * 0.08; fy + step * 0.6 < y1; fy += step * 2) {
           for (const f of frontFaces(x, z, tw, td)) {
             const bl = f.len * 0.56;
-            faceBox(col, col.solid, f, 0, fy, 0.1, bl, 0.05, 0.2, colors.trim);
+            faceBox(col, col.solid, f, 0, fy, 0.1, bl, 0.048, 0.2, colors.trim);
             faceBox(col, col.accent, f, 0, fy + 0.17, 0.19, bl, 0.022, 0.022, colors.mullion);
             if (posts > 0) {
-              for (let k = 0; k <= posts; k += 1) faceBox(col, col.accent, f, -bl / 2 + (bl * k) / posts, fy + 0.09, 0.19, 0.014, 0.14, 0.014, colors.mullion);
-            } else {
-              faceBox(col, col.accent, f, 0, fy + 0.1, 0.19, bl, 0.12, 0.012, colors.accent);
+              for (let k = 0; k <= posts; k += 1) {
+                faceBox(col, col.accent, f, -bl / 2 + (bl * k) / posts, fy + 0.09, 0.19, 0.014, 0.14, 0.014, colors.mullion);
+              }
+            } else if (level !== "low") {
+              faceBox(col, col.accent, f, 0, fy + 0.1, 0.19, bl, 0.12, 0.012, campus ? colors.glass : colors.accent);
             }
           }
         }
       }
+
+      addCornice(col, x, y1, z, tw, td, colors, level, heritage);
     }
-    // Cornice: a trim ledge under a band in the language colour caps each tier.
-    if (fam.round) {
-      col.addCylinder(col.solid, tw / 2 + 0.08, tw / 2 + 0.08, 0.04, 14, x, y1 - 0.09, z, colors.trim);
-      col.addCylinder(col.solid, tw / 2 + 0.04, tw / 2 + 0.04, 0.07, 14, x, y1 - 0.035, z, colors.accent);
-    } else {
-      if (level !== "low") col.addBox(col.solid, tw + 0.14, 0.045, td + 0.14, x, y1 - 0.092, z, colors.trim);
-      col.addBox(col.solid, tw + 0.06, 0.07, td + 0.06, x, y1 - 0.035, z, colors.accent);
-    }
+
     base = y1;
     topW = tw;
     topD = td;
@@ -717,20 +1365,21 @@ export function addStyledBuilding(col, p, look) {
   addGlass(windows);
   if (ground?.glass.length) addGlass(ground.glass);
 
-  // Recessed door with a frame, a step and a canopy on the +z side.
+  // Recessed entrance door with stone frame, step and sleek canopy on +z.
   const frontZ = z + (fam.round ? w / 2 : d / 2);
   const doorY = y + PLINTH + 0.25;
-  const doorH = Math.min(0.5, gh * 0.72);
-  if (level !== "low") col.addBox(col.solid, 0.36, doorH + 0.04, 0.03, x, y + PLINTH + (doorH + 0.04) / 2, frontZ + 0.012, colors.reveal);
+  const doorH = Math.min(0.52, gh * 0.72);
+  if (level !== "low") {
+    col.addBox(col.solid, 0.38, doorH + 0.05, 0.032, x, y + PLINTH + (doorH + 0.05) / 2, frontZ + 0.012, colors.reveal);
+    col.addBox(col.solid, 0.48, 0.05, 0.18, x, y + PLINTH + 0.025, frontZ + 0.09, colors.plinth);
+  }
   col.addBox(col.solid, 0.28, doorH, 0.03, x, y + PLINTH + doorH / 2, frontZ + 0.02, colors.door);
-  if (level !== "low") col.addBox(col.solid, 0.44, 0.05, 0.16, x, y + PLINTH + 0.025, frontZ + 0.08, colors.plinth);
-  col.addBox(col.accent, 0.46, 0.04, 0.22, x, y + PLINTH + doorH + 0.06, frontZ + 0.11, ground?.kind === "lobby" ? colors.trim : colors.accent);
+  col.addBox(col.accent, 0.52, 0.036, 0.24, x, y + PLINTH + doorH + 0.06, frontZ + 0.12, look.family === "glass" || campus ? colors.metal : colors.accent);
 
   const bodyTopY = base;
-  const roofKind = fam.round && !["dome", "flat", "spire"].includes(variant.roof) ? "dome" : variant.roof;
+  const roofKind = fam.round && !["dome", "flat", "spire", "garden"].includes(variant.roof) ? "dome" : variant.roof;
   const peakY = addRoof(col, roofKind, look.family, x, bodyTopY, z, topW, topD, colors, grey, archived);
 
-  // Soft shade baked into the vertex colours: dirt near the ground, dark under ledges.
   for (const [list, from] of [[col.solid, solidStart], [col.accent, accentStart]]) {
     for (let k = from; k < list.length; k += 1) {
       const g = list[k];
