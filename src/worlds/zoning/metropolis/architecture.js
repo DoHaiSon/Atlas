@@ -1,44 +1,45 @@
 /**
- * Metropolis architectural builder with a procedural world-space PBR facade
- * shader, five sculptural typologies, merged draw calls, picking hitboxes,
- * and dynamic timeline, view, search, night, and selection controls.
+ * Metropolis architectural builder with photorealistic contemporary waterfront
+ * architecture, Poly Haven PBR concrete and brick textures, reflective physical
+ * curtain-wall glass, four distinct typologies, merged draw calls, picking
+ * hitboxes, and dynamic timeline, view, search, night, and selection controls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { getLanguageColor } from "../../kit/builders.js";
 import { viewColor, viewContext } from "../city/zones.js";
+import { getArchvizTextures } from "./assets.js";
 
-const FACADE_CACHE_KEY = "metro-facade-v1";
-const TYPOLOGIES = ["supertall", "cylinder", "pavilion", "heritage", "villa"];
+const TYPOLOGIES = ["tower", "research", "loft", "pavilion"];
 
 const HEIGHT_RANGES = Object.freeze({
-  supertall: Object.freeze([4.5, 10.5]),
-  cylinder: Object.freeze([3.4, 7.2]),
-  pavilion: Object.freeze([1.6, 3.2]),
-  heritage: Object.freeze([2.0, 4.4]),
-  villa: Object.freeze([1.1, 2.0]),
+  tower: Object.freeze([4.4, 10.6]),
+  research: Object.freeze([2.8, 6.4]),
+  loft: Object.freeze([2.0, 4.2]),
+  pavilion: Object.freeze([1.15, 2.55]),
 });
 
+const GLASS_DAY_COLOR = new THREE.Color(0x8ea9bd);
+const GLASS_NIGHT_COLOR = new THREE.Color(0x1e2c3a);
+const GLOW_DAY_COLOR = new THREE.Color(0x2b3642);
+const GLOW_NIGHT_COLOR = new THREE.Color(0xffe1b3);
+
 const PALETTE = Object.freeze({
-  limestone: "#dfd7c8",
-  warmStone: "#d2c5b0",
-  concrete: "#c9cdd2",
-  darkConcrete: "#8c949e",
-  slateRoof: "#46505c",
-  copperRoof: "#5c8073",
-  terracotta: "#b86b4f",
-  terracottaWall: "#d49a79",
-  sandstone: "#d6b892",
-  stucco: "#ebe3d5",
-  greenery: "#527a4d",
-  greeneryLight: "#6a9160",
-  glassBlue: "#7ea8c7",
-  glassTeal: "#6fa3b0",
-  glassSlate: "#75899e",
-  glassBronze: "#948578",
-  lobbyGlass: "#3a4d5f",
-  steelTrim: "#9aa5b1",
-  darkSteel: "#4f5966",
+  concreteWarm: "#cfc9be",
+  concreteCool: "#b8bec4",
+  concreteMid: "#9ea5ac",
+  concreteLight: "#d7d0c4",
+  brickWarm: "#a67563",
+  brickMuted: "#8f6d60",
+  darkMetal: "#242930",
+  darkMetalSoft: "#323842",
+  glassClear: "#e9f1f7",
+  glassTintBlue: "#d6e6f2",
+  glassTintSlate: "#cbd6df",
+  glassLobby: "#dce6ee",
+  glowWarm: "#ffd299",
+  glowSoft: "#ffe3b8",
+  glowAmber: "#ffc47d",
   beaconDay: "#d97706",
   beaconGlow: "#ffb454",
   dimColor: "#48515c",
@@ -47,7 +48,7 @@ const PALETTE = Object.freeze({
 });
 
 /**
- * Deterministic hash in [0, 1) from a string seed.
+ * Compute a deterministic float in [0, 1) from a string seed.
  *
  * Parameters
  * ----------
@@ -67,6 +68,26 @@ function hashString(text) {
     h = Math.imul(h, 16777619);
   }
   return ((h >>> 0) % 100000) / 100000;
+}
+
+/**
+ * Produce a deterministic float in [0, 1) from a seed and numeric index.
+ *
+ * Parameters
+ * ----------
+ * seed
+ *     Base float seed in [0, 1).
+ * index
+ *     Integer variation index.
+ *
+ * Returns
+ * -------
+ * value
+ *     Deterministic float in [0, 1).
+ */
+function seededNoise(seed, index) {
+  const x = Math.sin((seed + 0.13) * 127.1 + index * 311.7) * 43758.5453123;
+  return x - Math.floor(x);
 }
 
 /**
@@ -104,17 +125,71 @@ function mixHex(hexA, hexB, t) {
  * Returns
  * -------
  * color
- *     Refined THREE.Color suitable for roof trim, fins, or subtle glass tint.
+ *     Refined THREE.Color suitable for thin crown bands or lobby fascia trims.
  */
-function subtleLanguageAccent(language, fallback = PALETTE.steelTrim) {
+function subtleLanguageAccent(language, fallback = "#7d8894") {
   if (!language) return new THREE.Color(fallback);
   const raw = new THREE.Color(getLanguageColor(language));
   const neutral = new THREE.Color(fallback);
-  return neutral.lerp(raw, 0.42);
+  return neutral.lerp(raw, 0.36);
 }
 
 /**
- * Infer a sculptural architectural typology when a lot does not declare one.
+ * Map a night parameter that may be boolean or numeric into [0, 1].
+ *
+ * Parameters
+ * ----------
+ * night
+ *     Boolean flag or numeric blend factor between day (0) and night (1).
+ *
+ * Returns
+ * -------
+ * value
+ *     Clamped float in [0, 1].
+ */
+function normalizeNight(night) {
+  if (typeof night === "boolean") return night ? 1 : 0;
+  const num = Number(night ?? 0);
+  if (!Number.isFinite(num)) return 0;
+  return THREE.MathUtils.clamp(num, 0, 1);
+}
+
+/**
+ * Safely attach non-null PBR texture maps from a shared texture descriptor.
+ *
+ * Parameters
+ * ----------
+ * material
+ *     Three.js material receiving optional texture maps.
+ * texSet
+ *     Shared texture object containing optional map, normalMap, and roughnessMap.
+ */
+function applyOptionalMaps(material, texSet) {
+  if (!texSet || typeof texSet !== "object") return;
+  if (texSet.map) material.map = texSet.map;
+  if (texSet.normalMap) material.normalMap = texSet.normalMap;
+  if (texSet.roughnessMap) material.roughnessMap = texSet.roughnessMap;
+}
+
+/**
+ * Safely fetch shared archviz textures without failing in headless environments.
+ *
+ * Returns
+ * -------
+ * textures
+ *     Dictionary of shared texture descriptors or an empty object.
+ */
+function loadSharedTextures() {
+  try {
+    const tex = getArchvizTextures();
+    return tex && typeof tex === "object" ? tex : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Infer a contemporary waterfront architectural typology for a lot.
  *
  * Parameters
  * ----------
@@ -128,16 +203,32 @@ function subtleLanguageAccent(language, fallback = PALETTE.steelTrim) {
  * Returns
  * -------
  * typology
- *     One of "supertall", "cylinder", "pavilion", "heritage", or "villa".
+ *     One of "tower", "research", "loft", or "pavilion".
  */
 function resolveTypology(lot, rankT, seed) {
   const declared = String(lot?.typology ?? lot?.archetype ?? lot?.type ?? "").toLowerCase();
   if (TYPOLOGIES.includes(declared)) return declared;
-  if (rankT >= 0.82) return seed < 0.72 ? "supertall" : "cylinder";
-  if (rankT >= 0.62) return seed < 0.48 ? "cylinder" : "supertall";
-  if (rankT >= 0.38) return seed < 0.5 ? "pavilion" : "heritage";
-  if (rankT >= 0.18) return seed < 0.58 ? "heritage" : "pavilion";
-  return seed < 0.7 ? "villa" : "heritage";
+  if (declared === "supertall" || declared === "cylinder" || declared === "skyscraper") return "tower";
+  if (declared === "campus" || declared === "science" || declared === "library") return "research";
+  if (declared === "heritage" || declared === "warehouse" || declared === "tools" || declared === "cli") return "loft";
+  if (declared === "gallery" || declared === "villa" || declared === "docs" || declared === "profile") return "pavilion";
+
+  const lang = String(lot?.node?.language ?? lot?.language ?? "").toLowerCase();
+  const isWebOrDocs = /markdown|mdx|html|css|astro|svelte|vue|text/.test(lang);
+  const isSystemsOrCli = /rust|go|c\+\+|shell|bash|makefile|dockerfile|nix|zig/.test(lang);
+  const isScienceOrLib = /python|julia|r|jupyter|matlab|haskell|ocaml/.test(lang);
+
+  if (rankT >= 0.72) return "tower";
+  if (rankT >= 0.44) {
+    if (isScienceOrLib) return "research";
+    if (isSystemsOrCli) return seed < 0.5 ? "loft" : "research";
+    return seed < 0.45 ? "tower" : "research";
+  }
+  if (rankT >= 0.2) {
+    if (isWebOrDocs) return "pavilion";
+    return seed < 0.58 ? "loft" : "research";
+  }
+  return seed < 0.65 ? "pavilion" : "loft";
 }
 
 /**
@@ -175,7 +266,7 @@ function extractCreatedYear(lot) {
  * Returns
  * -------
  * lots
- *     Array of normalized lot descriptors sorted in deterministic order.
+ *     Array of normalized lot descriptors sorted in input order.
  */
 function normalizeLots(layout) {
   const rawList = layout?.lots ?? layout?.nodePlacements ?? layout?.buildings ?? [];
@@ -202,13 +293,15 @@ function normalizeLots(layout) {
       ? THREE.MathUtils.clamp(requestedH, minH * 0.85, maxH * 1.05)
       : THREE.MathUtils.lerp(minH, maxH, Math.pow(rankT, 0.85) * 0.78 + seed * 0.22);
 
-    const width = Math.max(0.7, Number(item?.width ?? item?.w ?? THREE.MathUtils.lerp(0.95, 1.95, rankT * 0.6 + seed * 0.4)));
-    const depth = Math.max(0.7, Number(item?.depth ?? item?.d ?? THREE.MathUtils.lerp(0.95, 1.95, rankT * 0.55 + (1 - seed) * 0.45)));
+    const width = Math.max(0.75, Number(item?.width ?? item?.w ?? THREE.MathUtils.lerp(1.0, 1.95, rankT * 0.6 + seed * 0.4)));
+    const depth = Math.max(0.75, Number(item?.depth ?? item?.d ?? THREE.MathUtils.lerp(1.0, 1.95, rankT * 0.55 + (1 - seed) * 0.45)));
     const x = Number(item?.x ?? 0);
     const y = Number(item?.y ?? item?.elevation ?? item?.baseY ?? 0);
     const z = Number(item?.z ?? 0);
     const rotation = Number(item?.rotation ?? item?.yaw ?? 0);
     const islandId = item?.islandId ?? item?.clusterId ?? item?.districtId ?? node?.clusterId ?? 0;
+    const clusterIdx = Number(item?.clusterIdx ?? node?.clusterIdx ?? islandId ?? 0);
+    const islandIdx = Number(item?.islandIdx ?? islandId ?? 0);
 
     return {
       repoName,
@@ -221,6 +314,8 @@ function normalizeLots(layout) {
       height,
       rotation,
       islandId,
+      clusterIdx: Number.isFinite(clusterIdx) ? clusterIdx : 0,
+      islandIdx: Number.isFinite(islandIdx) ? islandIdx : 0,
       typology,
       rankT,
       seed,
@@ -231,7 +326,8 @@ function normalizeLots(layout) {
 }
 
 /**
- * Prepare a BufferGeometry part for non-indexed merging with vertex colors.
+ * Prepare a BufferGeometry part for non-indexed merging with vertex colors
+ * and optional world-space UV scaling for tiled masonry textures.
  *
  * Parameters
  * ----------
@@ -241,20 +337,46 @@ function normalizeLots(layout) {
  *     Local-to-world transformation matrix for this part.
  * color
  *     THREE.Color applied uniformly to all vertices in this part.
+ * uvScale
+ *     Optional world-space UV tiling multiplier for textured surfaces.
  *
  * Returns
  * -------
  * geometry
  *     Transformed non-indexed BufferGeometry containing position, normal, uv, and color.
  */
-function preparePart(source, matrix, color) {
+function preparePart(source, matrix, color, uvScale = 0) {
   const geo = source.index ? source.toNonIndexed() : source.clone();
   source.dispose();
 
   geo.applyMatrix4(matrix);
   if (!geo.attributes.normal) geo.computeVertexNormals();
-  const count = geo.attributes.position.count;
-  if (!geo.attributes.uv) {
+  const posAttr = geo.attributes.position;
+  const normAttr = geo.attributes.normal;
+  const count = posAttr.count;
+
+  if (uvScale > 0) {
+    const uvs = new Float32Array(count * 2);
+    for (let i = 0; i < count; i += 1) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const z = posAttr.getZ(i);
+      const nx = Math.abs(normAttr.getX(i));
+      const ny = Math.abs(normAttr.getY(i));
+      const nz = Math.abs(normAttr.getZ(i));
+      if (ny >= nx && ny >= nz) {
+        uvs[i * 2] = x * uvScale;
+        uvs[i * 2 + 1] = z * uvScale;
+      } else if (nx >= nz) {
+        uvs[i * 2] = z * uvScale;
+        uvs[i * 2 + 1] = y * uvScale;
+      } else {
+        uvs[i * 2] = x * uvScale;
+        uvs[i * 2 + 1] = y * uvScale;
+      }
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  } else if (!geo.attributes.uv) {
     geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
   }
 
@@ -275,19 +397,20 @@ function preparePart(source, matrix, color) {
 }
 
 /**
- * Create a lightweight helper that appends transformed parts to a lot bucket.
+ * Create a lightweight helper that appends transformed parts to per-material
+ * lot geometry buckets.
  *
  * Parameters
  * ----------
  * lotMatrix
  *     Base world matrix positioned and rotated at the lot center.
  * lotLists
- *     Object holding solid, glass, accent, and beacon geometry arrays.
+ *     Object holding concrete, brick, glass, metal, glow, accent, and beacon arrays.
  *
  * Returns
  * -------
  * adder
- *     Object with addBox, addCylinder, addCone, addDome, addRoofHip, and addBeacon.
+ *     Object with addBox, addCylinder, and addBeacon helpers.
  */
 function createPartBuilder(lotMatrix, lotLists) {
   const tmpM = new THREE.Matrix4();
@@ -302,7 +425,7 @@ function createPartBuilder(lotMatrix, lotLists) {
    * Parameters
    * ----------
    * bucket
-   *     Target array name: "solid", "glass", "accent", or "beacon".
+   *     Target material bucket name.
    * rawGeo
    *     Unplaced Three.js geometry.
    * color
@@ -322,7 +445,8 @@ function createPartBuilder(lotMatrix, lotLists) {
     tmpQ.setFromEuler(tmpE);
     tmpM.compose(tmpP, tmpQ, tmpS);
     tmpM.premultiply(lotMatrix);
-    lotLists[bucket].push(preparePart(rawGeo, tmpM, color));
+    const uvScale = bucket === "concrete" ? 0.52 : bucket === "brick" ? 0.72 : 0;
+    lotLists[bucket].push(preparePart(rawGeo, tmpM, color, uvScale));
   }
 
   return {
@@ -332,20 +456,6 @@ function createPartBuilder(lotMatrix, lotLists) {
     addCylinder(bucket, rTop, rBottom, h, segments, yCenter, color, lx = 0, lz = 0) {
       push(bucket, new THREE.CylinderGeometry(rTop, rBottom, h, segments), color, lx, yCenter, lz);
     },
-    addCone(bucket, radius, h, segments, yCenter, color, lx = 0, lz = 0) {
-      push(bucket, new THREE.ConeGeometry(radius, h, segments), color, lx, yCenter, lz);
-    },
-    addDome(radius, yBase, color, scaleY = 0.72) {
-      const g = new THREE.SphereGeometry(radius, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
-      g.scale(1, scaleY, 1);
-      push("glass", g, color, 0, yBase, 0);
-    },
-    addRoofHip(bucket, w, h, d, yBase, color, lx = 0, lz = 0) {
-      const g = new THREE.ConeGeometry(1, h, 4);
-      g.rotateY(Math.PI * 0.25);
-      g.scale(w * Math.SQRT1_2, 1, d * Math.SQRT1_2);
-      push(bucket, g, color, lx, yBase + h * 0.5, lz);
-    },
     addBeacon(radius, lx, ly, lz, color) {
       push("beacon", new THREE.SphereGeometry(radius, 10, 8), color, lx, ly, lz);
     },
@@ -353,7 +463,144 @@ function createPartBuilder(lotMatrix, lotLists) {
 }
 
 /**
- * Build sculptural geometry parts for a supertall landmark tower.
+ * Add evenly spaced dark anodized vertical mullions around all four faces of a
+ * rectangular curtain-wall volume.
+ *
+ * Parameters
+ * ----------
+ * b
+ *     Lot part builder instance.
+ * w
+ *     Glass volume width.
+ * d
+ *     Glass volume depth.
+ * h
+ *     Glass volume height.
+ * yCenter
+ *     Vertical center coordinate of the glass volume.
+ * color
+ *     Dark metal vertex color.
+ * targetSpacing
+ *     Approximate spacing between vertical mullions.
+ * finThickness
+ *     Cross-sectional width of each mullion.
+ * finDepth
+ *     Outward projection depth of each mullion.
+ * bucket
+ *     Target bucket name, defaults to "metal".
+ */
+function addFacadeMullions(b, w, d, h, yCenter, color, targetSpacing, finThickness, finDepth, bucket = "metal") {
+  const countX = Math.max(2, Math.min(7, Math.round(w / targetSpacing)));
+  const countZ = Math.max(2, Math.min(7, Math.round(d / targetSpacing)));
+  const stepX = w / countX;
+  const stepZ = d / countZ;
+
+  for (let i = 0; i <= countX; i += 1) {
+    const lx = -w * 0.5 + i * stepX;
+    b.addBox(bucket, finThickness, h, finDepth, yCenter, color, lx, d * 0.5 + finDepth * 0.25);
+    b.addBox(bucket, finThickness, h, finDepth, yCenter, color, lx, -d * 0.5 - finDepth * 0.25);
+  }
+  for (let j = 1; j < countZ; j += 1) {
+    const lz = -d * 0.5 + j * stepZ;
+    b.addBox(bucket, finDepth, h, finThickness, yCenter, color, w * 0.5 + finDepth * 0.25, lz);
+    b.addBox(bucket, finDepth, h, finThickness, yCenter, color, -w * 0.5 - finDepth * 0.25, lz);
+  }
+}
+
+/**
+ * Add horizontal floor spandrels and selective warm interior glow strips along
+ * a rectangular glass tier.
+ *
+ * Parameters
+ * ----------
+ * b
+ *     Lot part builder instance.
+ * w
+ *     Glass volume width.
+ * d
+ *     Glass volume depth.
+ * baseY
+ *     Bottom elevation of the tier.
+ * tierH
+ *     Total height of the tier.
+ * floorH
+ *     Target floor-to-floor height.
+ * seed
+ *     Building deterministic seed.
+ * seedOffset
+ *     Numeric offset distinguishing tiers.
+ * spandrelBucket
+ *     Bucket for horizontal floor slabs ("metal" or "concrete").
+ * spandrelCol
+ *     Color for floor spandrel bands.
+ * spandrelThickness
+ *     Vertical height of each spandrel band.
+ * glowChance
+ *     Probability in [0, 1] that a given floor band emits warm light at night.
+ */
+function addFloorBandsAndGlow(
+  b,
+  w,
+  d,
+  baseY,
+  tierH,
+  floorH,
+  seed,
+  seedOffset,
+  spandrelBucket,
+  spandrelCol,
+  spandrelThickness,
+  glowChance,
+) {
+  const floors = Math.max(1, Math.floor(tierH / floorH));
+  const stepH = tierH / floors;
+  const glowColA = new THREE.Color(PALETTE.glowWarm);
+  const glowColB = new THREE.Color(PALETTE.glowSoft);
+
+  for (let f = 0; f < floors; f += 1) {
+    const fy = baseY + f * stepH;
+    if (f > 0) {
+      b.addBox(spandrelBucket, w + 0.036, spandrelThickness, d + 0.036, fy, spandrelCol);
+    }
+    const r = seededNoise(seed, seedOffset + f * 7 + 3);
+    if (r < glowChance) {
+      const stripH = Math.min(0.11, stepH * 0.24);
+      const stripY = fy + stepH * 0.42;
+      const gCol = r < glowChance * 0.5 ? glowColA : glowColB;
+      b.addBox("glow", w + 0.008, stripH, d + 0.008, stripY, gCol);
+    }
+  }
+}
+
+/**
+ * Pick a concrete tone from the four subtle architectural concrete swatches.
+ *
+ * Parameters
+ * ----------
+ * seed
+ *     Deterministic float in [0, 1).
+ * offset
+ *     Optional selection offset.
+ *
+ * Returns
+ * -------
+ * color
+ *     Architectural concrete THREE.Color.
+ */
+function pickConcreteColor(seed, offset = 0) {
+  const swatches = [
+    PALETTE.concreteWarm,
+    PALETTE.concreteCool,
+    PALETTE.concreteMid,
+    PALETTE.concreteLight,
+  ];
+  const idx = Math.floor(((seed + offset) % 1) * swatches.length) % swatches.length;
+  return new THREE.Color(swatches[idx]);
+}
+
+/**
+ * Build contemporary stepped glass curtain-wall high-rise geometry for tower
+ * and supertall flagship repositories.
  *
  * Parameters
  * ----------
@@ -364,74 +611,105 @@ function createPartBuilder(lotMatrix, lotLists) {
  * accent
  *     Subtle language-derived accent THREE.Color.
  */
-function buildSupertall(b, lot, accent) {
+function buildTower(b, lot, accent) {
   const { width: w, depth: d, height: H, seed } = lot;
-  const stone = mixHex(PALETTE.limestone, PALETTE.concrete, 0.35 + seed * 0.3);
-  const darkMetal = new THREE.Color(PALETTE.darkSteel);
-  const glassTint = mixHex(
-    seed < 0.5 ? PALETTE.glassBlue : PALETTE.glassTeal,
-    accent.getStyle ? `#${accent.getHexString()}` : PALETTE.glassBlue,
-    0.22,
-  );
-  const lobbyCol = new THREE.Color(PALETTE.lobbyGlass);
-  const greenCol = new THREE.Color(PALETTE.greenery);
+  const concrete = pickConcreteColor(seed, 0.0);
+  const concreteTrim = mixHex(PALETTE.concreteLight, PALETTE.concreteWarm, seed);
+  const metal = new THREE.Color(PALETTE.darkMetal);
+  const metalSoft = new THREE.Color(PALETTE.darkMetalSoft);
+  const glassCol = seed < 0.5 ? new THREE.Color(PALETTE.glassClear) : new THREE.Color(PALETTE.glassTintBlue);
+  const lobbyGlow = new THREE.Color(PALETTE.glowAmber);
   const beaconCol = new THREE.Color(PALETTE.beaconGlow);
 
-  const podiumH = THREE.MathUtils.clamp(H * 0.11, 0.42, 0.85);
-  const plinthH = 0.14;
-  b.addBox("solid", w * 1.0, plinthH, d * 1.0, plinthH * 0.5, stone);
-
-  // Recessed glazed lobby framed by four structural corner columns
+  // Grounded double-height stone podium with recessed warm lobby glazing
+  const plinthH = 0.12;
+  const podiumH = THREE.MathUtils.clamp(H * 0.12, 0.52, 0.96);
   const lobbyH = podiumH - plinthH;
   const lobbyY = plinthH + lobbyH * 0.5;
-  b.addBox("glass", w * 0.78, lobbyH, d * 0.78, lobbyY, lobbyCol);
-  const colW = Math.min(w, d) * 0.12;
-  const cx = w * 0.42;
-  const cz = d * 0.42;
-  b.addBox("solid", colW, lobbyH, colW, lobbyY, stone, -cx, -cz);
-  b.addBox("solid", colW, lobbyH, colW, lobbyY, stone, cx, -cz);
-  b.addBox("solid", colW, lobbyH, colW, lobbyY, stone, -cx, cz);
-  b.addBox("solid", colW, lobbyH, colW, lobbyY, stone, cx, cz);
 
-  // Podium cap slab and subtle language lobby fin
-  const capH = 0.14;
-  b.addBox("solid", w * 0.98, capH, d * 0.98, podiumH + capH * 0.5, stone);
-  b.addBox("accent", w * 0.99, 0.045, d * 0.99, podiumH + capH + 0.022, accent);
+  b.addBox("concrete", w * 1.0, plinthH, d * 1.0, plinthH * 0.5, concrete);
+  b.addBox("glass", w * 0.80, lobbyH, d * 0.80, lobbyY, glassCol);
+  b.addBox("glow", w * 0.72, lobbyH * 0.42, d * 0.72, plinthH + lobbyH * 0.36, lobbyGlow);
 
-  // Three setback reflective glass curtain-wall tiers
-  const baseShaftY = podiumH + capH;
-  const shaftTotal = H - baseShaftY - 1.05;
-  const t1H = Math.max(1.2, shaftTotal * 0.52);
-  const t2H = Math.max(0.85, shaftTotal * 0.30);
-  const t3H = Math.max(0.55, shaftTotal * 0.18);
+  const pierW = Math.min(w, d) * 0.12;
+  const px = w * 0.43;
+  const pz = d * 0.43;
+  b.addBox("concrete", pierW, lobbyH, pierW, lobbyY, concreteTrim, -px, -pz);
+  b.addBox("concrete", pierW, lobbyH, pierW, lobbyY, concreteTrim, px, -pz);
+  b.addBox("concrete", pierW, lobbyH, pierW, lobbyY, concreteTrim, -px, pz);
+  b.addBox("concrete", pierW, lobbyH, pierW, lobbyY, concreteTrim, px, pz);
 
-  b.addBox("glass", w * 0.80, t1H, d * 0.80, baseShaftY + t1H * 0.5, glassTint);
-  const y1 = baseShaftY + t1H;
-  // Sky-garden terrace rim between lower and mid shaft
-  b.addBox("solid", w * 0.84, 0.09, d * 0.84, y1 + 0.045, stone);
-  b.addBox("solid", w * 0.78, 0.05, d * 0.78, y1 + 0.115, greenCol);
+  // Cantilevered dark anodized entrance canopy
+  const canopyY = plinthH + Math.min(lobbyH * 0.62, 0.42);
+  b.addBox("metal", w * 0.56, 0.045, d * 0.24, canopyY, metal, 0, d * 0.54);
 
-  b.addBox("glass", w * 0.64, t2H, d * 0.64, y1 + 0.09 + t2H * 0.5, glassTint);
-  const y2 = y1 + 0.09 + t2H;
-  b.addBox("accent", w * 0.67, 0.055, d * 0.67, y2 + 0.027, accent);
+  // Podium roof slab with subtle semantic accent fascia line
+  const capH = 0.13;
+  b.addBox("concrete", w * 0.99, capH, d * 0.99, podiumH + capH * 0.5, concreteTrim);
+  b.addBox("accent", w * 1.0, 0.036, d * 1.0, podiumH + capH + 0.018, accent);
 
-  b.addBox("glass", w * 0.48, t3H, d * 0.48, y2 + 0.055 + t3H * 0.5, glassTint);
-  const y3 = y2 + 0.055 + t3H;
+  // Stepped curtain-wall shaft tiers with mullions, spandrels, and glow bands
+  const shaftBase = podiumH + capH + 0.036;
+  const penthouseH = THREE.MathUtils.clamp(H * 0.065, 0.28, 0.52);
+  const shaftTotal = Math.max(2.0, H - shaftBase - penthouseH);
 
-  // Mechanical penthouse crown
-  const crownH = 0.28;
-  b.addBox("solid", w * 0.40, crownH, d * 0.40, y3 + crownH * 0.5, darkMetal);
-  b.addBox("accent", w * 0.43, 0.05, d * 0.43, y3 + crownH + 0.025, accent);
+  const hasThreeTiers = H >= 6.8;
+  const t1H = shaftTotal * (hasThreeTiers ? 0.50 : 0.64);
+  const t2H = shaftTotal * (hasThreeTiers ? 0.30 : 0.36);
+  const t3H = hasThreeTiers ? shaftTotal * 0.20 : 0;
 
-  // Tapered architectural spire and glowing aviation beacon tip
-  const spireBase = y3 + crownH + 0.05;
-  const spireH = THREE.MathUtils.clamp(H * 0.13, 0.75, 1.35);
-  b.addCylinder("accent", 0.015, Math.min(w, d) * 0.055, spireH, 8, spireBase + spireH * 0.5, accent);
-  b.addBeacon(0.068, 0, spireBase + spireH + 0.03, 0, beaconCol);
+  const w1 = w * 0.80;
+  const d1 = d * 0.80;
+  b.addBox("glass", w1, t1H, d1, shaftBase + t1H * 0.5, glassCol);
+  addFacadeMullions(b, w1, d1, t1H, shaftBase + t1H * 0.5, metal, 0.34, 0.024, 0.036);
+  addFloorBandsAndGlow(b, w1, d1, shaftBase, t1H, 0.42, seed, 10, "metal", metal, 0.042, 0.44);
+
+  // Upper setback terrace slab with thin parapet coping
+  const y1 = shaftBase + t1H;
+  b.addBox("concrete", w1 + 0.08, 0.085, d1 + 0.08, y1 + 0.042, concreteTrim);
+
+  const w2 = w * 0.64;
+  const d2 = d * 0.64;
+  const t2Base = y1 + 0.085;
+  b.addBox("glass", w2, t2H, d2, t2Base + t2H * 0.5, glassCol);
+  addFacadeMullions(b, w2, d2, t2H, t2Base + t2H * 0.5, metal, 0.32, 0.022, 0.032);
+  addFloorBandsAndGlow(b, w2, d2, t2Base, t2H, 0.42, seed, 41, "metal", metal, 0.038, 0.40);
+
+  let topY = t2Base + t2H;
+  let topW = w2;
+  let topD = d2;
+
+  if (hasThreeTiers) {
+    b.addBox("concrete", w2 + 0.07, 0.075, d2 + 0.07, topY + 0.037, concreteTrim);
+    const t3Base = topY + 0.075;
+    const w3 = w * 0.48;
+    const d3 = d * 0.48;
+    b.addBox("glass", w3, t3H, d3, t3Base + t3H * 0.5, glassCol);
+    addFacadeMullions(b, w3, d3, t3H, t3Base + t3H * 0.5, metal, 0.30, 0.02, 0.03);
+    addFloorBandsAndGlow(b, w3, d3, t3Base, t3H, 0.40, seed, 73, "metal", metal, 0.036, 0.36);
+    topY = t3Base + t3H;
+    topW = w3;
+    topD = d3;
+  }
+
+  // Rooftop parapet and recessed mechanical penthouse
+  b.addBox("concrete", topW + 0.06, 0.09, topD + 0.06, topY + 0.045, concrete);
+  b.addBox("accent", topW + 0.075, 0.034, topD + 0.075, topY + 0.105, accent);
+  const phBase = topY + 0.09;
+  b.addBox("metal", topW * 0.68, penthouseH, topD * 0.68, phBase + penthouseH * 0.5, metalSoft);
+
+  // Subtle architectural spire mast and aviation beacon for flagship towers
+  if (H >= 5.6) {
+    const spireH = THREE.MathUtils.clamp(H * 0.11, 0.55, 1.1);
+    const spireBase = phBase + penthouseH;
+    b.addCylinder("metal", 0.012, 0.036, spireH, 8, spireBase + spireH * 0.5, metal);
+    b.addBeacon(0.056, 0, spireBase + spireH + 0.028, 0, beaconCol);
+  }
 }
 
 /**
- * Build sculptural geometry parts for a cylindrical glass-and-steel tower.
+ * Build contemporary concrete and limestone research tower geometry with deep
+ * vertical sun-shading fins framing recessed glass bays.
  *
  * Parameters
  * ----------
@@ -442,45 +720,128 @@ function buildSupertall(b, lot, accent) {
  * accent
  *     Subtle language-derived accent THREE.Color.
  */
-function buildCylinder(b, lot, accent) {
+function buildResearch(b, lot, accent) {
   const { width: w, depth: d, height: H, seed } = lot;
-  const radius = Math.min(w, d) * 0.46;
-  const concrete = mixHex(PALETTE.concrete, PALETTE.limestone, 0.35);
-  const glassTint = mixHex(
-    seed < 0.5 ? PALETTE.glassTeal : PALETTE.glassBlue,
-    accent.getStyle ? `#${accent.getHexString()}` : PALETTE.glassTeal,
-    0.2,
-  );
-  const beaconCol = new THREE.Color(PALETTE.beaconGlow);
+  const concrete = pickConcreteColor(seed, 0.28);
+  const limestone = mixHex(PALETTE.concreteLight, PALETTE.concreteWarm, 0.4 + seed * 0.4);
+  const metal = new THREE.Color(PALETTE.darkMetal);
+  const glassCol = seed < 0.5 ? new THREE.Color(PALETTE.glassTintSlate) : new THREE.Color(PALETTE.glassClear);
+  const lobbyGlow = new THREE.Color(PALETTE.glowSoft);
 
-  // Podium base
-  const plinthH = 0.24;
-  b.addCylinder("solid", radius * 1.06, radius * 1.12, plinthH, 20, plinthH * 0.5, concrete);
-  b.addCylinder("accent", radius * 1.08, radius * 1.08, 0.045, 20, plinthH + 0.022, accent);
+  // Base plinth and recessed glazed ground level
+  const plinthH = 0.12;
+  const lobbyH = THREE.MathUtils.clamp(H * 0.15, 0.44, 0.68);
+  b.addBox("concrete", w * 0.99, plinthH, d * 0.99, plinthH * 0.5, concrete);
+  b.addBox("glass", w * 0.84, lobbyH, d * 0.84, plinthH + lobbyH * 0.5, glassCol);
+  b.addBox("glow", w * 0.78, lobbyH * 0.45, d * 0.78, plinthH + lobbyH * 0.36, lobbyGlow);
 
-  // Main cylindrical glass shaft
-  const shaftBase = plinthH + 0.045;
-  const shaftH = H - shaftBase - radius * 0.65;
-  b.addCylinder("glass", radius * 0.88, radius * 0.94, shaftH, 22, shaftBase + shaftH * 0.5, glassTint);
+  // Corner concrete piers and subtle horizontal canopy
+  const pW = Math.min(w, d) * 0.13;
+  const cx = w * 0.43;
+  const cz = d * 0.43;
+  const pY = plinthH + lobbyH * 0.5;
+  b.addBox("concrete", pW, lobbyH, pW, pY, limestone, -cx, -cz);
+  b.addBox("concrete", pW, lobbyH, pW, pY, limestone, cx, -cz);
+  b.addBox("concrete", pW, lobbyH, pW, pY, limestone, -cx, cz);
+  b.addBox("concrete", pW, lobbyH, pW, pY, limestone, cx, cz);
+  b.addBox("metal", w * 0.52, 0.04, d * 0.20, plinthH + lobbyH * 0.72, metal, 0, d * 0.51);
 
-  // Cantilevered balcony ring slabs spaced along the shaft
-  const ringCount = Math.max(3, Math.floor(shaftH / 0.85));
-  for (let i = 1; i <= ringCount; i += 1) {
-    const t = i / (ringCount + 0.4);
-    const ry = shaftBase + shaftH * t;
-    const rAtY = THREE.MathUtils.lerp(radius * 0.94, radius * 0.88, t);
-    b.addCylinder("solid", rAtY + 0.09, rAtY + 0.06, 0.055, 22, ry, concrete);
-  }
+  const bodyBase = plinthH + lobbyH;
+  b.addBox("concrete", w * 0.96, 0.09, d * 0.96, bodyBase + 0.045, limestone);
 
-  // Crown collar and glass dome
-  const collarY = shaftBase + shaftH;
-  b.addCylinder("accent", radius * 0.92, radius * 0.92, 0.08, 22, collarY + 0.04, accent);
-  b.addDome(radius * 0.82, collarY + 0.06, glassTint, 0.68);
-  b.addBeacon(0.052, 0, collarY + 0.06 + radius * 0.82 * 0.68 + 0.03, 0, beaconCol);
+  // Main recessed glass bay volume wrapped by deep vertical concrete fins
+  const bodyY0 = bodyBase + 0.09;
+  const parapetH = 0.18;
+  const bodyH = Math.max(1.2, H - bodyY0 - parapetH);
+  const gW = w * 0.86;
+  const gD = d * 0.86;
+
+  b.addBox("glass", gW, bodyH, gD, bodyY0 + bodyH * 0.5, glassCol);
+  addFloorBandsAndGlow(b, gW, gD, bodyY0, bodyH, 0.46, seed, 19, "concrete", limestone, 0.068, 0.38);
+  addFacadeMullions(b, gW, gD, bodyH, bodyY0 + bodyH * 0.5, limestone, 0.28, 0.042, 0.11, "concrete");
+
+  // Rooftop concrete parapet, subtle semantic accent trim, and HVAC screen
+  const topY = bodyY0 + bodyH;
+  b.addBox("concrete", w * 0.96, parapetH, d * 0.96, topY + parapetH * 0.5, concrete);
+  b.addBox("accent", w * 0.97, 0.035, d * 0.97, topY + parapetH + 0.017, accent);
+  b.addBox("metal", w * 0.46, 0.22, d * 0.42, topY + parapetH + 0.11, metal, -w * 0.12, -d * 0.08);
 }
 
 /**
- * Build sculptural geometry parts for a cantilevered modern pavilion.
+ * Build photographed brick waterfront warehouse and loft geometry with crisp
+ * dark-steel window grids, concrete cornice, and rooftop skylight or HVAC box.
+ *
+ * Parameters
+ * ----------
+ * b
+ *     Lot part builder instance.
+ * lot
+ *     Normalized lot descriptor.
+ * accent
+ *     Subtle language-derived accent THREE.Color.
+ */
+function buildLoft(b, lot, accent) {
+  const { width: w, depth: d, height: H, seed } = lot;
+  const brick = mixHex(PALETTE.brickWarm, PALETTE.brickMuted, seed * 0.85);
+  const concrete = pickConcreteColor(seed, 0.55);
+  const metal = new THREE.Color(PALETTE.darkMetal);
+  const glassCol = new THREE.Color(PALETTE.glassTintSlate);
+  const glowCol = new THREE.Color(PALETTE.glowWarm);
+
+  // Ground concrete plinth and brick core
+  const plinthH = 0.16;
+  const corniceH = 0.14;
+  const bodyH = Math.max(1.2, H - plinthH - corniceH);
+  const bodyBase = plinthH;
+  const bodyY = bodyBase + bodyH * 0.5;
+
+  b.addBox("concrete", w * 0.98, plinthH, d * 0.98, plinthH * 0.5, concrete);
+  b.addBox("brick", w * 0.92, bodyH, d * 0.92, bodyY, brick);
+
+  // Crisp dark-steel window bay bands recessed along X and Z facades
+  const floors = Math.max(2, Math.floor(bodyH / 0.56));
+  const floorH = bodyH / floors;
+  const winH = floorH * 0.56;
+
+  for (let f = 0; f < floors; f += 1) {
+    const wy = bodyBase + f * floorH + floorH * 0.52;
+    const isLit = seededNoise(seed, 60 + f * 5) < 0.42;
+
+    // Glazing ribbon wrapping past brick slightly for clean shadow framing
+    b.addBox("glass", w * 0.94, winH, d * 0.72, wy, glassCol);
+    b.addBox("glass", w * 0.72, winH, d * 0.94, wy, glassCol);
+
+    if (isLit) {
+      b.addBox("glow", w * 0.945, winH * 0.34, d * 0.70, wy - winH * 0.12, glowCol);
+      b.addBox("glow", w * 0.70, winH * 0.34, d * 0.945, wy - winH * 0.12, glowCol);
+    }
+
+    // Dark-steel frame lintel and sill lines
+    b.addBox("metal", w * 0.955, 0.032, d * 0.74, wy + winH * 0.51, metal);
+    b.addBox("metal", w * 0.955, 0.032, d * 0.74, wy - winH * 0.51, metal);
+    b.addBox("metal", w * 0.74, 0.032, d * 0.955, wy + winH * 0.51, metal);
+    b.addBox("metal", w * 0.74, 0.032, d * 0.955, wy - winH * 0.51, metal);
+  }
+
+  // Vertical dark-steel window grid mullions
+  addFacadeMullions(b, w * 0.92, d * 0.72, bodyH * 0.92, bodyY, metal, 0.34, 0.028, 0.034);
+  addFacadeMullions(b, w * 0.72, d * 0.92, bodyH * 0.92, bodyY, metal, 0.34, 0.028, 0.034);
+
+  // Projecting concrete cornice and subtle language fascia trim
+  const corniceY = bodyBase + bodyH;
+  b.addBox("concrete", w * 1.01, corniceH, d * 1.01, corniceY + corniceH * 0.5, concrete);
+  b.addBox("accent", w * 1.02, 0.032, d * 1.02, corniceY + corniceH + 0.016, accent);
+
+  // Rooftop skylight monitor and dark-metal HVAC unit
+  const roofY = corniceY + corniceH;
+  b.addBox("metal", w * 0.44, 0.12, d * 0.34, roofY + 0.06, metal, -w * 0.14, 0.05);
+  b.addBox("glass", w * 0.38, 0.06, d * 0.28, roofY + 0.14, glassCol, -w * 0.14, 0.05);
+  b.addBox("metal", w * 0.24, 0.18, d * 0.24, roofY + 0.09, metal, w * 0.24, -d * 0.16);
+}
+
+/**
+ * Build sleek cantilevered concrete-and-glass waterfront pavilion geometry
+ * with wide overhanging roof slab and warm lobby glazing.
  *
  * Parameters
  * ----------
@@ -493,236 +854,54 @@ function buildCylinder(b, lot, accent) {
  */
 function buildPavilion(b, lot, accent) {
   const { width: w, depth: d, height: H, seed } = lot;
-  const concrete = mixHex(PALETTE.concrete, PALETTE.limestone, 0.25 + seed * 0.25);
-  const darkBase = new THREE.Color(PALETTE.darkConcrete);
-  const glassTint = mixHex(PALETTE.glassSlate, `#${accent.getHexString()}`, 0.16);
-  const greenCol = new THREE.Color(PALETTE.greeneryLight);
+  const concrete = pickConcreteColor(seed, 0.75);
+  const concreteLight = new THREE.Color(PALETTE.concreteLight);
+  const metal = new THREE.Color(PALETTE.darkMetal);
+  const glassCol = new THREE.Color(PALETTE.glassClear);
+  const lobbyGlow = new THREE.Color(PALETTE.glowSoft);
 
-  const plinthH = 0.16;
-  b.addBox("solid", w * 0.98, plinthH, d * 0.98, plinthH * 0.5, darkBase);
-
-  const floorCount = H > 2.3 ? 3 : 2;
-  const bodyH = H - plinthH - 0.26;
-  const floorH = bodyH / floorCount;
-
-  let curY = plinthH;
-  for (let i = 0; i < floorCount; i += 1) {
-    const recessed = i % 2 === 0;
-    const gScale = recessed ? 0.80 : 0.88;
-    const plateOffset = recessed ? 0.0 : (seed - 0.5) * 0.12;
-    b.addBox("glass", w * gScale, floorH * 0.86, d * gScale, curY + floorH * 0.43, glassTint, plateOffset * w * 0.4, 0);
-    // Cantilevered concrete floor plate
-    const plateW = recessed ? w * 0.96 : w * 1.02;
-    const plateD = recessed ? d * 0.96 : d * 0.92;
-    b.addBox("solid", plateW, floorH * 0.16, plateD, curY + floorH * 0.92, concrete, plateOffset * w * 0.5, 0);
-    curY += floorH;
-  }
-
-  // Thin language accent fascia on top cantilevered slab
-  b.addBox("accent", w * 0.98, 0.04, d * 0.94, curY + 0.02, accent);
-
-  // Rooftop greenery strip and glass skylight atrium
-  b.addBox("solid", w * 0.28, 0.07, d * 0.72, curY + 0.075, greenCol, -w * 0.26, 0);
-  b.addBox("glass", w * 0.44, 0.22, d * 0.54, curY + 0.15, glassTint, w * 0.14, 0);
-  b.addBox("accent", w * 0.46, 0.035, d * 0.56, curY + 0.27, accent, w * 0.14, 0);
-}
-
-/**
- * Build sculptural geometry parts for a heritage masonry building.
- *
- * Parameters
- * ----------
- * b
- *     Lot part builder instance.
- * lot
- *     Normalized lot descriptor.
- * accent
- *     Subtle language-derived accent THREE.Color.
- */
-function buildHeritage(b, lot, accent) {
-  const { width: w, depth: d, height: H, seed } = lot;
-  const limestone = new THREE.Color(PALETTE.limestone);
-  const wallCol = mixHex(PALETTE.sandstone, PALETTE.terracottaWall, 0.25 + seed * 0.5);
-  const roofCol = seed < 0.5 ? new THREE.Color(PALETTE.slateRoof) : new THREE.Color(PALETTE.copperRoof);
-  const glassCol = mixHex(PALETTE.glassBronze, PALETTE.lobbyGlass, 0.3);
-
-  const baseH = Math.min(0.68, H * 0.26);
-  const roofH = THREE.MathUtils.clamp(H * 0.22, 0.42, 0.78);
-  const upperH = Math.max(0.75, H - baseH - roofH);
-
-  // Rusticated limestone base with recessed entrance glazing
-  b.addBox("solid", w * 0.96, baseH, d * 0.96, baseH * 0.5, limestone);
-  b.addBox("glass", w * 0.52, baseH * 0.72, d * 0.985, baseH * 0.36, glassCol);
-  b.addBox("solid", w * 1.02, 0.08, d * 1.02, baseH + 0.04, limestone);
-
-  // Upper terracotta/sandstone storeys with subtle glazed window bays
-  const upperBase = baseH + 0.08;
-  b.addBox("solid", w * 0.90, upperH, d * 0.90, upperBase + upperH * 0.5, wallCol);
-  b.addBox("glass", w * 0.92, upperH * 0.72, d * 0.74, upperBase + upperH * 0.52, glassCol);
-  b.addBox("glass", w * 0.74, upperH * 0.72, d * 0.92, upperBase + upperH * 0.52, glassCol);
-
-  // Projecting stone cornice below the hipped roof
-  const corniceY = upperBase + upperH;
-  b.addBox("solid", w * 1.02, 0.1, d * 1.02, corniceY + 0.05, limestone);
-  b.addBox("accent", w * 1.03, 0.035, d * 1.03, corniceY + 0.115, accent);
-
-  // Hipped slate or copper roof
-  b.addRoofHip("solid", w * 1.04, roofH, d * 1.04, corniceY + 0.11, roofCol);
-}
-
-/**
- * Build sculptural geometry parts for a tiered coastal villa residence.
- *
- * Parameters
- * ----------
- * b
- *     Lot part builder instance.
- * lot
- *     Normalized lot descriptor.
- * accent
- *     Subtle language-derived accent THREE.Color.
- */
-function buildVilla(b, lot, accent) {
-  const { width: w, depth: d, height: H, seed } = lot;
-  const stucco = mixHex(PALETTE.stucco, PALETTE.warmStone, seed * 0.35);
-  const stoneBase = new THREE.Color(PALETTE.warmStone);
-  const terracotta = new THREE.Color(PALETTE.terracotta);
-  const glassCol = mixHex(PALETTE.glassBlue, PALETTE.glassBronze, 0.45);
-  const greenCol = new THREE.Color(PALETTE.greeneryLight);
-
+  // Elevated concrete deck plinth
   const plinthH = 0.14;
-  const roofH = THREE.MathUtils.clamp(H * 0.28, 0.28, 0.48);
-  const wallTotal = Math.max(0.62, H - plinthH - roofH);
-  const lowerH = wallTotal * 0.58;
-  const upperH = wallTotal * 0.42;
+  b.addBox("concrete", w * 1.0, plinthH, d * 1.0, plinthH * 0.5, concrete);
 
-  b.addBox("solid", w * 0.96, plinthH, d * 0.96, plinthH * 0.5, stoneBase);
-  b.addBox("solid", w * 0.88, lowerH, d * 0.86, plinthH + lowerH * 0.5, stucco);
-  b.addBox("glass", w * 0.90, lowerH * 0.52, d * 0.62, plinthH + lowerH * 0.48, glassCol);
+  const roofH = 0.13;
+  const hasClerestory = H >= 1.95;
+  const bodyH = hasClerestory ? (H - plinthH - roofH) * 0.68 : Math.max(0.75, H - plinthH - roofH);
+  const bodyY = plinthH + bodyH * 0.5;
 
-  // Upper tiered volume with small terrace garden patch
-  const tY = plinthH + lowerH;
-  b.addBox("solid", w * 0.62, upperH, d * 0.66, tY + upperH * 0.5, stucco, -w * 0.1, -d * 0.05);
-  b.addBox("glass", w * 0.64, upperH * 0.56, d * 0.44, tY + upperH * 0.52, glassCol, -w * 0.1, -d * 0.05);
-  b.addBox("solid", w * 0.22, 0.06, d * 0.54, tY + 0.03, greenCol, w * 0.30, 0);
+  // Recessed transparent lobby glass with subtle warm interior illumination
+  const gW = w * 0.78;
+  const gD = d * 0.76;
+  b.addBox("glass", gW, bodyH, gD, bodyY, glassCol);
+  b.addBox("glow", gW * 0.88, bodyH * 0.44, gD * 0.86, plinthH + bodyH * 0.38, lobbyGlow);
 
-  // Terracotta pitched roofs with overhanging eaves and subtle language ridge trim
-  b.addRoofHip("solid", w * 0.96, roofH * 0.58, d * 0.94, tY - 0.02, terracotta);
-  b.addBox("accent", w * 0.66, 0.035, d * 0.70, tY + upperH + 0.015, accent, -w * 0.1, -d * 0.05);
-  const upperRoofY = tY + upperH + 0.02;
-  b.addRoofHip("solid", w * 0.70, roofH * 0.76, d * 0.72, upperRoofY, terracotta, -w * 0.1, -d * 0.05);
-}
+  // Crisp perimeter dark-metal window mullions
+  addFacadeMullions(b, gW, gD, bodyH, bodyY, metal, 0.38, 0.02, 0.026);
 
-/**
- * Create the custom world-space PBR architectural facade glass material.
- *
- * Parameters
- * ----------
- * initialNight
- *     Initial night factor in [0, 1].
- *
- * Returns
- * -------
- * result
- *     Object containing the MeshStandardMaterial and uniforms handle.
- */
-function createFacadeGlassMaterial(initialNight = 0) {
-  const uniforms = {
-    uNight: { value: THREE.MathUtils.clamp(initialNight, 0, 1) },
-  };
+  // Slim corner structural columns supporting the cantilevered roof
+  const colW = 0.055;
+  const cx = w * 0.46;
+  const cz = d * 0.44;
+  b.addBox("metal", colW, bodyH, colW, bodyY, metal, -cx, -cz);
+  b.addBox("metal", colW, bodyH, colW, bodyY, metal, cx, -cz);
+  b.addBox("metal", colW, bodyH, colW, bodyY, metal, -cx, cz);
+  b.addBox("metal", colW, bodyH, colW, bodyY, metal, cx, cz);
 
-  const material = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 0.18,
-    metalness: 0.62,
-    envMapIntensity: 1.45,
-  });
+  // Wide overhanging cantilevered concrete roof slab and subtle fascia trim
+  const roofY = plinthH + bodyH;
+  b.addBox("concrete", w * 1.12, roofH, d * 1.10, roofY + roofH * 0.5, concreteLight);
+  b.addBox("metal", w * 1.13, 0.028, d * 1.11, roofY + 0.02, metal);
+  b.addBox("accent", w * 1.13, 0.028, d * 1.11, roofY + roofH + 0.014, accent);
 
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uNight = uniforms.uNight;
-
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-varying vec3 vWorldPos;
-varying vec3 vWorldNorm;`,
-      )
-      .replace(
-        "#include <worldpos_vertex>",
-        `#include <worldpos_vertex>
-vec4 metroWp = modelMatrix * vec4(transformed, 1.0);
-vWorldPos = metroWp.xyz;
-vWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`,
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-uniform float uNight;
-varying vec3 vWorldPos;
-varying vec3 vWorldNorm;
-
-float metroHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}`,
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `{
-  vec3 mN = normalize(vWorldNorm);
-  float isVertical = step(abs(mN.y), 0.5);
-  float horizCoord = abs(mN.x) > abs(mN.z) ? vWorldPos.z : vWorldPos.x;
-
-  float floorScale = 2.6;
-  float bayScale = 2.4;
-  float fy = vWorldPos.y * floorScale;
-  float fx = horizCoord * bayScale;
-
-  vec2 cell = vec2(floor(fx), floor(fy));
-  vec2 localUv = fract(vec2(fx, fy));
-
-  float h1 = metroHash(cell + vec2(3.1, 7.3));
-  float h2 = metroHash(cell * 1.37 + vec2(19.4, 5.2));
-  float hBand = metroHash(vec2(cell.y, floor(vWorldPos.x * 0.4 + vWorldPos.z * 0.4)));
-
-  // Crisp horizontal floor-slab spandrels and vertical metallic mullions
-  float spandrel = 1.0 - smoothstep(0.14, 0.21, localUv.y) * (1.0 - smoothstep(0.86, 0.93, localUv.y));
-  float mullion = 1.0 - smoothstep(0.06, 0.11, localUv.x) * (1.0 - smoothstep(0.89, 0.94, localUv.x));
-  float frameMask = max(spandrel, mullion * 0.92);
-
-  // Subtle recessed room depth and curtain variation
-  float blindDrop = smoothstep(0.45 + h2 * 0.45, 0.52 + h2 * 0.45, localUv.y);
-  vec3 skyTint = mix(vec3(0.46, 0.66, 0.86), vec3(0.76, 0.86, 0.96), smoothstep(0.0, 7.0, vWorldPos.y));
-  vec3 roomDark = mix(vec3(0.08, 0.12, 0.18), vec3(0.18, 0.24, 0.31), h1);
-  vec3 dayPane = mix(roomDark, skyTint, 0.36 + 0.22 * (1.0 - blindDrop));
-  vec3 spandrelCol = vec3(0.24, 0.27, 0.31) * (0.85 + 0.25 * hBand);
-
-  // Soft ground ambient occlusion darkening near street level
-  float groundAo = mix(0.62, 1.0, smoothstep(0.0, 1.65, vWorldPos.y));
-
-  // Warm golden illuminated office windows at dusk and night
-  float litChance = mix(0.15, 0.72, smoothstep(0.15, 0.85, uNight));
-  float isLit = step(1.0 - litChance, h1) * step(0.22, localUv.y);
-  float glowShape = (1.0 - frameMask) * (1.0 - blindDrop * 0.45);
-  vec3 warmColor = mix(vec3(1.0, 0.66, 0.28), vec3(1.0, 0.88, 0.64), h2);
-  vec3 nightGlow = warmColor * isLit * glowShape * uNight * (0.85 + 0.55 * h2);
-
-  vec3 facadeBase = mix(outgoingLight * 0.55 + dayPane * 0.65, spandrelCol, frameMask);
-  float nightDim = mix(1.0, 0.38, uNight);
-  vec3 finalVert = facadeBase * groundAo * nightDim + nightGlow;
-  outgoingLight = mix(outgoingLight * groundAo * mix(1.0, 0.52, uNight), finalVert, isVertical);
-}
-#include <opaque_fragment>`,
-      );
-  };
-
-  material.customProgramCacheKey = () => FACADE_CACHE_KEY;
-  material.needsUpdate = true;
-
-  return { material, uniforms };
+  // Optional upper clerestory gallery volume for taller pavilions
+  if (hasClerestory) {
+    const clBase = roofY + roofH;
+    const clH = Math.max(0.32, H - clBase - 0.09);
+    const shiftX = (seed - 0.5) * w * 0.14;
+    b.addBox("glass", w * 0.56, clH, d * 0.58, clBase + clH * 0.5, glassCol, shiftX, 0);
+    b.addBox("glow", w * 0.48, clH * 0.45, d * 0.50, clBase + clH * 0.42, lobbyGlow, shiftX, 0);
+    b.addBox("concrete", w * 0.68, 0.09, d * 0.68, clBase + clH + 0.045, concreteLight, shiftX, 0);
+  }
 }
 
 /**
@@ -774,7 +953,7 @@ function mergeBucket(parts) {
 }
 
 /**
- * Build an empty invisible hitbox geometry for picking and raycasting.
+ * Build an invisible hitbox mesh for picking and raycasting.
  *
  * Parameters
  * ----------
@@ -799,6 +978,10 @@ function createPickHitbox(lot) {
   mesh.rotation.y = lot.rotation;
   mesh.name = `lot-hitbox-${lot.repoName}`;
   mesh.userData = {
+    repoName: lot.repoName,
+    repo: lot.node,
+    clusterIdx: lot.clusterIdx,
+    islandIdx: lot.islandIdx,
     id: lot.repoName,
     kind: "repo",
     meta: {
@@ -844,7 +1027,7 @@ function clearGroup(target) {
  * layout
  *     City layout object containing lots, nodePlacements, or buildings.
  * options
- *     Optional settings including initial night level (0 to 1).
+ *     Optional settings including initial night level (0 to 1) or dark boolean.
  *
  * Returns
  * -------
@@ -853,8 +1036,12 @@ function clearGroup(target) {
  *     setSearchFilter, setNight, highlightRepo, getVisibleCount, getStats, and dispose.
  */
 export function createMetropolisBuildings(layout, options = {}) {
-  const initialNight = THREE.MathUtils.clamp(Number(options.night ?? 0), 0, 1);
+  const initialNight = options.night != null
+    ? normalizeNight(options.night)
+    : normalizeNight(options.dark ? 1 : 0);
+
   const lots = normalizeLots(layout);
+  const textures = loadSharedTextures();
 
   const group = new THREE.Group();
   group.name = "metropolis-buildings";
@@ -862,15 +1049,13 @@ export function createMetropolisBuildings(layout, options = {}) {
   const beaconsGroup = new THREE.Group();
   beaconsGroup.name = "zoning-landmark-beacons";
 
-  const solidParts = [];
-  const glassParts = [];
-  const accentParts = [];
-  const beaconParts = [];
-
-  let solidCursor = 0;
-  let glassCursor = 0;
-  let accentCursor = 0;
-  let beaconCursor = 0;
+  const bucketKeys = ["concrete", "brick", "glass", "metal", "glow", "accent", "beacon"];
+  const partArrays = {};
+  const cursors = {};
+  for (const key of bucketKeys) {
+    partArrays[key] = [];
+    cursors[key] = 0;
+  }
 
   const lotByName = new Map();
   const lotRecords = [];
@@ -881,12 +1066,20 @@ export function createMetropolisBuildings(layout, options = {}) {
   const tmpScale = new THREE.Vector3(1, 1, 1);
   const tmpEuler = new THREE.Euler();
 
-  const typologyCounts = { supertall: 0, cylinder: 0, pavilion: 0, heritage: 0, villa: 0 };
+  const typologyCounts = { tower: 0, research: 0, loft: 0, pavilion: 0 };
 
   for (const lot of lots) {
     typologyCounts[lot.typology] = (typologyCounts[lot.typology] ?? 0) + 1;
     const accent = subtleLanguageAccent(lot.language);
-    const localLists = { solid: [], glass: [], accent: [], beacon: [] };
+    const localLists = {
+      concrete: [],
+      brick: [],
+      glass: [],
+      metal: [],
+      glow: [],
+      accent: [],
+      beacon: [],
+    };
 
     tmpPos.set(lot.x, lot.y, lot.z);
     tmpEuler.set(0, lot.rotation, 0);
@@ -894,20 +1087,17 @@ export function createMetropolisBuildings(layout, options = {}) {
     tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
 
     const builder = createPartBuilder(tmpMatrix, localLists);
-    if (lot.typology === "supertall") buildSupertall(builder, lot, accent);
-    else if (lot.typology === "cylinder") buildCylinder(builder, lot, accent);
-    else if (lot.typology === "pavilion") buildPavilion(builder, lot, accent);
-    else if (lot.typology === "heritage") buildHeritage(builder, lot, accent);
-    else buildVilla(builder, lot, accent);
+    if (lot.typology === "tower") buildTower(builder, lot, accent);
+    else if (lot.typology === "research") buildResearch(builder, lot, accent);
+    else if (lot.typology === "loft") buildLoft(builder, lot, accent);
+    else buildPavilion(builder, lot, accent);
 
-    const solidRange = appendRange(solidParts, solidCursor, localLists.solid);
-    solidCursor = solidRange.nextCursor;
-    const glassRange = appendRange(glassParts, glassCursor, localLists.glass);
-    glassCursor = glassRange.nextCursor;
-    const accentRange = appendRange(accentParts, accentCursor, localLists.accent);
-    accentCursor = accentRange.nextCursor;
-    const beaconRange = appendRange(beaconParts, beaconCursor, localLists.beacon);
-    beaconCursor = beaconRange.nextCursor;
+    const ranges = {};
+    for (const key of bucketKeys) {
+      const r = appendRange(partArrays[key], cursors[key], localLists[key]);
+      cursors[key] = r.nextCursor;
+      ranges[key] = { start: r.start, count: r.count };
+    }
 
     const hitbox = createPickHitbox(lot);
     pickables.push(hitbox);
@@ -917,120 +1107,143 @@ export function createMetropolisBuildings(layout, options = {}) {
       ...lot,
       hitbox,
       visible: true,
-      ranges: {
-        solid: { start: solidRange.start, count: solidRange.count },
-        glass: { start: glassRange.start, count: glassRange.count },
-        accent: { start: accentRange.start, count: accentRange.count },
-        beacon: { start: beaconRange.start, count: beaconRange.count },
-      },
+      ranges,
     };
     lotRecords.push(record);
     lotByName.set(lot.repoName, record);
   }
 
   // Ensure beaconsGroup always contains exactly 1 merged Mesh for test invariants
-  if (beaconParts.length === 0) {
+  if (partArrays.beacon.length === 0) {
     const emptyGeo = new THREE.BoxGeometry(0.001, 0.001, 0.001);
     const m = new THREE.Matrix4().makeTranslation(0, -100, 0);
-    beaconParts.push(preparePart(emptyGeo, m, new THREE.Color(PALETTE.beaconDay)));
+    partArrays.beacon.push(preparePart(emptyGeo, m, new THREE.Color(PALETTE.beaconDay)));
   }
 
-  const solidGeo = mergeBucket(solidParts);
-  const glassGeo = mergeBucket(glassParts);
-  const accentGeo = mergeBucket(accentParts);
-  const beaconGeo = mergeBucket(beaconParts);
+  const geos = {};
+  for (const key of bucketKeys) {
+    geos[key] = mergeBucket(partArrays[key]);
+  }
 
-  const solidMat = new THREE.MeshStandardMaterial({
+  // Architectural PBR concrete material with optional Poly Haven maps
+  const concreteMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.72,
-    metalness: 0.08,
-    envMapIntensity: 0.9,
+    roughness: 0.85,
+    metalness: 0.05,
+    envMapIntensity: 0.95,
+  });
+  applyOptionalMaps(concreteMat, textures.concrete);
+
+  // Heritage brick loft material with optional Poly Haven maps
+  const brickMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.78,
+  });
+  applyOptionalMaps(brickMat, textures.brick);
+
+  // Reflective curtain-wall physical glass material picking up real HDRI sky and clouds
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: GLASS_DAY_COLOR.clone().lerp(GLASS_NIGHT_COLOR, initialNight),
+    vertexColors: true,
+    metalness: 0.22,
+    roughness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    reflectivity: 0.9,
+    envMapIntensity: 2.3,
   });
 
-  const facade = createFacadeGlassMaterial(initialNight);
-  const glassMat = facade.material;
+  // Dark anodized aluminum mullions, spandrels, canopies, and mechanical screens
+  const metalMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.34,
+    metalness: 0.72,
+    envMapIntensity: 1.35,
+  });
 
+  // Subtle warm interior window-band glow strips active at dusk and night
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: GLOW_DAY_COLOR.clone().lerp(GLOW_NIGHT_COLOR, initialNight),
+    vertexColors: true,
+    emissive: new THREE.Color(0xffd299),
+    emissiveIntensity: THREE.MathUtils.lerp(0.0, 1.35, initialNight),
+    roughness: 0.32,
+    metalness: 0.0,
+  });
+
+  // Subtle semantic language crown bands and lobby fascia trims
   const accentMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
     roughness: 0.34,
-    metalness: 0.65,
-    envMapIntensity: 1.25,
+    metalness: 0.62,
+    envMapIntensity: 1.2,
   });
 
   const beaconMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(PALETTE.beaconGlow),
     vertexColors: true,
     emissive: new THREE.Color(PALETTE.beaconGlow),
-    emissiveIntensity: THREE.MathUtils.lerp(0.65, 2.8, initialNight),
+    emissiveIntensity: THREE.MathUtils.lerp(0.55, 2.6, initialNight),
     roughness: 0.25,
     metalness: 0.1,
   });
 
-  const solidMesh = solidGeo ? new THREE.Mesh(solidGeo, solidMat) : null;
-  if (solidMesh) {
-    solidMesh.name = "metropolis-solid";
-    solidMesh.castShadow = true;
-    solidMesh.receiveShadow = true;
-    group.add(solidMesh);
+  const materials = {
+    concrete: concreteMat,
+    brick: brickMat,
+    glass: glassMat,
+    metal: metalMat,
+    glow: glowMat,
+    accent: accentMat,
+    beacon: beaconMat,
+  };
+
+  const meshes = {};
+  for (const key of ["concrete", "brick", "glass", "metal", "glow", "accent"]) {
+    if (!geos[key]) {
+      meshes[key] = null;
+      continue;
+    }
+    const mesh = new THREE.Mesh(geos[key], materials[key]);
+    mesh.name = `metropolis-${key}`;
+    mesh.castShadow = key !== "glow";
+    mesh.receiveShadow = key !== "glow";
+    group.add(mesh);
+    meshes[key] = mesh;
   }
 
-  const glassMesh = glassGeo ? new THREE.Mesh(glassGeo, glassMat) : null;
-  if (glassMesh) {
-    glassMesh.name = "metropolis-glass";
-    glassMesh.castShadow = true;
-    glassMesh.receiveShadow = true;
-    group.add(glassMesh);
-  }
-
-  const accentMesh = accentGeo ? new THREE.Mesh(accentGeo, accentMat) : null;
-  if (accentMesh) {
-    accentMesh.name = "metropolis-accent";
-    accentMesh.castShadow = true;
-    accentMesh.receiveShadow = true;
-    group.add(accentMesh);
-  }
-
-  const beaconsMesh = new THREE.Mesh(beaconGeo, beaconMat);
+  const beaconsMesh = new THREE.Mesh(geos.beacon, beaconMat);
   beaconsMesh.name = "zoning-landmark-beacons-mesh";
   beaconsGroup.add(beaconsMesh);
+  meshes.beacon = beaconsMesh;
 
-  // Cache base vertex arrays so dynamic year/view/search updates stay zero-allocation
-  const buckets = {
-    solid: solidGeo
-      ? {
-          geo: solidGeo,
-          basePos: new Float32Array(solidGeo.attributes.position.array),
-          baseCol: new Float32Array(solidGeo.attributes.color.array),
-          tintWeight: 0.72,
-        }
-      : null,
-    glass: glassGeo
-      ? {
-          geo: glassGeo,
-          basePos: new Float32Array(glassGeo.attributes.position.array),
-          baseCol: new Float32Array(glassGeo.attributes.color.array),
-          tintWeight: 0.42,
-        }
-      : null,
-    accent: accentGeo
-      ? {
-          geo: accentGeo,
-          basePos: new Float32Array(accentGeo.attributes.position.array),
-          baseCol: new Float32Array(accentGeo.attributes.color.array),
-          tintWeight: 0.82,
-        }
-      : null,
-    beacon: beaconGeo
-      ? {
-          geo: beaconGeo,
-          basePos: new Float32Array(beaconGeo.attributes.position.array),
-          baseCol: new Float32Array(beaconGeo.attributes.color.array),
-          tintWeight: 0,
-        }
-      : null,
+  // Cache base vertex arrays so dynamic year, view, and search updates stay zero-allocation
+  const tintWeights = {
+    concrete: 0.62,
+    brick: 0.56,
+    glass: 0.30,
+    metal: 0.35,
+    glow: 0.0,
+    accent: 0.85,
+    beacon: 0.0,
   };
+  const buckets = {};
+  for (const key of bucketKeys) {
+    buckets[key] = geos[key]
+      ? {
+          geo: geos[key],
+          basePos: new Float32Array(geos[key].attributes.position.array),
+          baseCol: new Float32Array(geos[key].attributes.color.array),
+          tintWeight: tintWeights[key],
+        }
+      : null;
+  }
 
   let activeView = "none";
   let activeAtlas = null;
@@ -1039,8 +1252,8 @@ export function createMetropolisBuildings(layout, options = {}) {
   let visibleCount = lotRecords.length;
 
   /**
-   * Recompute vertex colors across solid, glass, and accent meshes based on
-   * the current info view and search filter.
+   * Recompute vertex colors across architectural meshes based on the current
+   * info view and search filter.
    */
   function applyColors() {
     const query = activeQuery.trim().toLowerCase();
@@ -1049,8 +1262,8 @@ export function createMetropolisBuildings(layout, options = {}) {
     const ctx = activeView !== "none" ? viewContext(nodes) : {};
     const tmpCol = new THREE.Color();
     const dimCol = new THREE.Color(PALETTE.dimColor);
-
-    const touched = { solid: false, glass: false, accent: false };
+    const colorKeys = ["concrete", "brick", "glass", "metal", "accent"];
+    const touched = {};
 
     for (const rec of lotRecords) {
       const hex = activeView !== "none" ? viewColor(rec.node, activeView, ctx, getLanguageColor) : null;
@@ -1058,7 +1271,7 @@ export function createMetropolisBuildings(layout, options = {}) {
         || rec.repoName.toLowerCase().includes(query)
         || String(rec.language ?? "").toLowerCase().includes(query);
 
-      for (const key of ["solid", "glass", "accent"]) {
+      for (const key of colorKeys) {
         const b = buckets[key];
         const range = rec.ranges[key];
         if (!b || range.count === 0) continue;
@@ -1075,7 +1288,7 @@ export function createMetropolisBuildings(layout, options = {}) {
           let g = base[i3 + 1];
           let bl = base[i3 + 2];
 
-          if (hex) {
+          if (hex && b.tintWeight > 0) {
             const w = b.tintWeight;
             r = r + (tmpCol.r - r) * w;
             g = g + (tmpCol.g - g) * w;
@@ -1087,9 +1300,9 @@ export function createMetropolisBuildings(layout, options = {}) {
             g = g * 0.28 + dimCol.g * 0.45;
             bl = bl * 0.28 + dimCol.b * 0.45;
           } else if (hasQuery && matches) {
-            r = Math.min(1, r * 1.18 + 0.06);
-            g = Math.min(1, g * 1.18 + 0.06);
-            bl = Math.min(1, bl * 1.18 + 0.04);
+            r = Math.min(1, r * 1.18 + 0.05);
+            g = Math.min(1, g * 1.18 + 0.05);
+            bl = Math.min(1, bl * 1.18 + 0.03);
           }
 
           attr[i3] = r;
@@ -1100,7 +1313,7 @@ export function createMetropolisBuildings(layout, options = {}) {
       }
     }
 
-    for (const key of ["solid", "glass", "accent"]) {
+    for (const key of colorKeys) {
       if (touched[key] && buckets[key]) {
         buckets[key].geo.attributes.color.needsUpdate = true;
       }
@@ -1123,7 +1336,7 @@ export function createMetropolisBuildings(layout, options = {}) {
   function setYear(year) {
     const showAll = year == null || !Number.isFinite(Number(year));
     const cutoff = showAll ? Infinity : Number(year);
-    const touched = { solid: false, glass: false, accent: false, beacon: false };
+    const touched = {};
     let count = 0;
 
     for (const rec of lotRecords) {
@@ -1134,7 +1347,7 @@ export function createMetropolisBuildings(layout, options = {}) {
       rec.visible = shouldShow;
       rec.hitbox.visible = shouldShow;
 
-      for (const key of ["solid", "glass", "accent", "beacon"]) {
+      for (const key of bucketKeys) {
         const b = buckets[key];
         const range = rec.ranges[key];
         if (!b || range.count === 0) continue;
@@ -1159,7 +1372,7 @@ export function createMetropolisBuildings(layout, options = {}) {
       }
     }
 
-    for (const key of ["solid", "glass", "accent", "beacon"]) {
+    for (const key of bucketKeys) {
       if (touched[key] && buckets[key]) {
         buckets[key].geo.attributes.position.needsUpdate = true;
         buckets[key].geo.computeBoundingSphere();
@@ -1200,17 +1413,20 @@ export function createMetropolisBuildings(layout, options = {}) {
   }
 
   /**
-   * Update the day-to-night lighting factor for facade windows and beacons.
+   * Update the day-to-night lighting state for curtain-wall glass, warm
+   * interior glow strips, and rooftop aviation beacons.
    *
    * Parameters
    * ----------
    * night
-   *     Night blend factor in [0, 1].
+   *     Boolean night flag or numeric blend factor in [0, 1].
    */
   function setNight(night) {
-    currentNight = THREE.MathUtils.clamp(Number(night ?? 0), 0, 1);
-    facade.uniforms.uNight.value = currentNight;
-    beaconMat.emissiveIntensity = THREE.MathUtils.lerp(0.65, 2.8, currentNight);
+    currentNight = normalizeNight(night);
+    glassMat.color.copy(GLASS_DAY_COLOR).lerp(GLASS_NIGHT_COLOR, currentNight);
+    glowMat.color.copy(GLOW_DAY_COLOR).lerp(GLOW_NIGHT_COLOR, currentNight);
+    glowMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 1.35, currentNight);
+    beaconMat.emissiveIntensity = THREE.MathUtils.lerp(0.55, 2.6, currentNight);
   }
 
   /**
@@ -1295,7 +1511,10 @@ export function createMetropolisBuildings(layout, options = {}) {
    *     and typology breakdown.
    */
   function getStats() {
-    const drawCalls = (solidMesh ? 1 : 0) + (glassMesh ? 1 : 0) + (accentMesh ? 1 : 0) + 1;
+    let drawCalls = 0;
+    for (const key of bucketKeys) {
+      if (meshes[key]) drawCalls += 1;
+    }
     return {
       total: lotRecords.length,
       visible: visibleCount,
@@ -1306,17 +1525,14 @@ export function createMetropolisBuildings(layout, options = {}) {
   }
 
   /**
-   * Dispose every GPU geometry and material owned by this builder.
+   * Dispose every GPU geometry and material owned by this builder without
+   * disposing shared PBR textures.
    */
   function dispose() {
-    if (solidGeo) solidGeo.dispose();
-    if (glassGeo) glassGeo.dispose();
-    if (accentGeo) accentGeo.dispose();
-    if (beaconGeo) beaconGeo.dispose();
-    solidMat.dispose();
-    glassMat.dispose();
-    accentMat.dispose();
-    beaconMat.dispose();
+    for (const key of bucketKeys) {
+      if (geos[key]) geos[key].dispose();
+      materials[key].dispose();
+    }
     for (const p of pickables) {
       p.geometry.dispose();
       p.material.dispose();

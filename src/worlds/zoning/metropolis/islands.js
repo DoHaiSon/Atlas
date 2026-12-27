@@ -1,29 +1,46 @@
 /**
- * Archipelago layout solver and sculpted multi-tier island builder for the
- * Metropolis zoning world. Arranges repository clusters into organic harbor
- * islands separated by navigable water channels and builds their layered
- * basalt reef, limestone quay, boardwalk, marina pier, lawn, and skyline
- * terrace geometry in minimal merged draw calls.
+ * Archipelago layout solver and architectural harbor quay builder for the
+ * Metropolis zoning world. Arranges repository clusters into chamfered
+ * urban headlands separated by navigable water channels and builds their
+ * layered concrete seawall, granite coping, stone promenade, asphalt
+ * boulevard ring, planted park beds, and dark timber boardwalk piers in
+ * minimal merged draw calls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { zoneAtlasByArea } from "../answer-look.js";
+import { getArchvizTextures } from "./assets.js";
 
-const CONTOUR_SEGMENTS = 28;
-const LAWN_Y = 0.76;
-const TERRACE_Y = 0.96;
-const QUAY_TOP_Y = 0.52;
-const QUAY_BOT_Y = 0.06;
-const REEF_BOT_Y = -1.2;
-const BOARDWALK_HEIGHT = 0.06;
-const PIER_LENGTH = 3.2;
-const PIER_WIDTH = 0.92;
-const PIER_DECK_Y = 0.44;
-const TERRACE_SCALE = 0.52;
-const LAWN_SCALE = 0.92;
-const REEF_SCALE = 1.12;
-const MAX_CONTOUR_FACTOR = 1.14;
-const PLAZA_MIN_RADIUS = 7.0;
+const CONTOUR_SEGMENTS = 48;
+const FOOTING_BOT_Y = -1.4;
+const FOOTING_TOP_Y = -0.16;
+const SEAWALL_TOP_Y = 0.56;
+const PROMENADE_TOP_Y = 0.58;
+const BOULEVARD_TOP_Y = 0.61;
+const DECK_Y = 0.62;
+const COPING_TOP_Y = 0.64;
+const LAWN_TOP_Y = 0.68;
+const LAWN_Y = DECK_Y;
+const TERRACE_Y = DECK_Y;
+const QUAY_TOP_Y = PROMENADE_TOP_Y;
+
+const FOOTING_SCALE = 1.055;
+const COPING_OUTER_SCALE = 1.022;
+const COPING_INNER_SCALE = 0.968;
+const PROMENADE_SCALE = 0.985;
+const LAWN_BED_OUTER_SCALE = 0.935;
+const LAWN_BED_INNER_SCALE = 0.855;
+const BOULEVARD_OUTER_SCALE = 0.835;
+const BOULEVARD_INNER_SCALE = 0.705;
+const INNER_DECK_SCALE = 0.695;
+const BUILDING_PACK_SCALE = 0.665;
+const MAX_CONTOUR_FACTOR = 1.12;
+
+const PIER_LENGTH = 3.4;
+const PIER_WIDTH = 1.02;
+const PIER_DECK_Y = 0.52;
+const PIER_PILE_BOT_Y = -1.5;
+const PLAZA_MIN_RADIUS = 7.6;
 
 const CYLINDER_TYPES = new Set([
   "library",
@@ -251,7 +268,11 @@ function computeLotDimensions(typology, importance, maxImportance, isFlagship, r
 }
 
 /**
- * Generate a smooth organic radial contour around the local origin.
+ * Generate a chamfered architectural harbor quay contour around the origin.
+ *
+ * Produces straight quay walls along primary faces with crisp 45-degree
+ * chamfered corners so headlands read as engineered urban waterfronts while
+ * remaining radially indexed for fast contour lookups.
  *
  * Parameters
  * ----------
@@ -260,7 +281,7 @@ function computeLotDimensions(typology, importance, maxImportance, isFlagship, r
  * rng
  *     Seeded random generator.
  * segments
- *     Number of radial contour vertices.
+ *     Number of uniform polar contour samples.
  *
  * Returns
  * -------
@@ -268,22 +289,35 @@ function computeLotDimensions(typology, importance, maxImportance, isFlagship, r
  *     Array of [x, z] local coordinate pairs ordered counter-clockwise.
  */
 function generateContour(radius, rng, segments = CONTOUR_SEGMENTS) {
-  const amp2 = 0.045 + rng() * 0.032;
-  const amp3 = 0.03 + rng() * 0.026;
-  const amp4 = 0.016 + rng() * 0.016;
-  const p2 = rng() * Math.PI * 2;
-  const p3 = rng() * Math.PI * 2;
-  const p4 = rng() * Math.PI * 2;
+  const aspect = 1.0 + (rng() * 0.24 - 0.04);
+  const rotation = (Math.floor(rng() * 12) * Math.PI) / 12 + (rng() - 0.5) * 0.08;
+  const cosRot = Math.cos(-rotation);
+  const sinRot = Math.sin(-rotation);
+
+  const base = radius * 0.94;
+  const hx = Math.min(radius * 1.06, base * Math.sqrt(aspect));
+  const hz = Math.min(radius * 1.06, base / Math.sqrt(aspect));
+  const chamfer = Math.min(hx, hz) * (0.28 + rng() * 0.14);
+  const diagLimit = hx + hz - chamfer;
+  const maxR = radius * (MAX_CONTOUR_FACTOR - 0.02);
+
   const points = [];
   for (let i = 0; i < segments; i += 1) {
     const theta = (i / segments) * Math.PI * 2;
-    const harmonic =
-      1 +
-      amp2 * Math.sin(2 * theta + p2) +
-      amp3 * Math.sin(3 * theta + p3) +
-      amp4 * Math.sin(4 * theta + p4);
-    const r = radius * clamp(harmonic, 0.87, MAX_CONTOUR_FACTOR);
-    points.push([Math.cos(theta) * r, Math.sin(theta) * r]);
+    const dx = Math.cos(theta);
+    const dz = Math.sin(theta);
+
+    // Transform unit ray into the chamfered quay's local orthogonal frame
+    const ux = dx * cosRot - dz * sinRot;
+    const uz = dx * sinRot + dz * cosRot;
+    const ax = Math.abs(ux);
+    const az = Math.abs(uz);
+
+    const tx = ax > 1e-6 ? hx / ax : Infinity;
+    const tz = az > 1e-6 ? hz / az : Infinity;
+    const tc = ax + az > 1e-6 ? diagLimit / (ax + az) : Infinity;
+    const r = clamp(Math.min(tx, tz, tc), radius * 0.72, maxR);
+    points.push([dx * r, dz * r]);
   }
   return points;
 }
@@ -445,7 +479,7 @@ function arrangeIslands(islands, rng) {
       islands[i].z = Math.sin(a) * offset;
     }
   } else {
-    // Anchor the largest island near center, orbit others in a golden-angle harbor ring
+    // Anchor the largest quay near center, orbit others in a golden-angle harbor ring
     islands[0].x = 0;
     islands[0].z = 0;
     const golden = Math.PI * (3 - Math.sqrt(5));
@@ -464,7 +498,7 @@ function arrangeIslands(islands, rng) {
     }
   }
 
-  // Pairwise relaxation to enforce strict zero overlap and dramatic channel width
+  // Pairwise relaxation to enforce strict zero overlap and navigable channel width
   const iterations = 140;
   for (let iter = 0; iter < iterations; iter += 1) {
     let moved = false;
@@ -496,7 +530,6 @@ function arrangeIslands(islands, rng) {
         }
       }
     }
-    // Gentle centering pull so large archipelagos stay cohesive
     for (let i = 1; i < n; i += 1) {
       const pull = 0.008;
       islands[i].x *= 1 - pull;
@@ -505,7 +538,6 @@ function arrangeIslands(islands, rng) {
     if (!moved && iter > 20) break;
   }
 
-  // Re-center archipelago bounding box around origin
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
@@ -527,7 +559,7 @@ function arrangeIslands(islands, rng) {
 }
 
 /**
- * Choose marina pier angles pointing favorably toward the central harbor.
+ * Choose harbor pier angles pointing favorably toward the central channel.
  *
  * Parameters
  * ----------
@@ -550,7 +582,10 @@ function chooseMarinaAngles(island, rng) {
 }
 
 /**
- * Pack repository lots cleanly inside an island contour with zero overlap.
+ * Pack repository lots cleanly inside the flat urban core of a harbor quay.
+ *
+ * Keeps lots clear of the waterfront promenade, planted park beds, and
+ * internal asphalt boulevard ring so every building rests firmly at y = 0.62.
  *
  * Parameters
  * ----------
@@ -575,12 +610,6 @@ function packIslandLots(island, nodes, bridgeNames, rng) {
     .sort((a, b) => b.importance - a.importance || String(a.node.repoName ?? "").localeCompare(String(b.node.repoName ?? "")));
 
   const maxImportance = scored[0]?.importance ?? 1;
-  const hasPlaza = island.radius >= PLAZA_MIN_RADIUS;
-  const plazaAngle = island.marinaAngles[0] ?? 0;
-  const plazaR = contourRadiusAt(island.contour, plazaAngle) * 0.72;
-  const plazaX = Math.cos(plazaAngle) * plazaR;
-  const plazaZ = Math.sin(plazaAngle) * plazaR;
-  const plazaClearR = 1.95;
 
   const baseSpecs = scored.map((entry, rank) => {
     const { node, importance } = entry;
@@ -609,18 +638,17 @@ function packIslandLots(island, nodes, bridgeNames, rng) {
     };
   });
 
-  // Adapt lot footprint scale if the island is very crowded
-  let densityScale = 1.0;
-  if (scored.length > 24) {
-    densityScale = clamp(Math.sqrt((island.radius * island.radius * 0.56) / (scored.length * 1.45)), 0.42, 1.0);
-  }
+  // Scale lot footprints so buildings stay framed inside the boulevard ring
+  let densityScale = scored.length > 18
+    ? clamp(Math.sqrt((island.radius * island.radius * 0.44) / (scored.length * 1.45)), 0.38, 0.94)
+    : 0.96;
 
   let placed = [];
   const golden = Math.PI * (3 - Math.sqrt(5));
 
-  for (let attempt = 0; attempt < 6; attempt += 1) {
+  for (let attempt = 0; attempt < 7; attempt += 1) {
     placed = [];
-    const pad = clamp(0.42 * densityScale, 0.14, 0.48);
+    const pad = clamp(0.4 * densityScale, 0.14, 0.46);
     let allFit = true;
 
     for (let i = 0; i < baseSpecs.length; i += 1) {
@@ -640,19 +668,15 @@ function packIslandLots(island, nodes, bridgeNames, rng) {
         found = true;
       } else {
         const startStep = isTopTier ? 1 : Math.max(2, Math.floor(i * 0.6));
-        const maxSteps = 260 + baseSpecs.length * 8;
+        const maxSteps = 280 + baseSpecs.length * 8;
         for (let s = startStep; s < maxSteps; s += 1) {
           const theta = s * golden + island.seedOffset;
           const radialFrac = Math.sqrt(s / Math.max(10, baseSpecs.length * 1.25));
-          const maxR = contourRadiusAt(island.contour, theta) * LAWN_SCALE - lotR - 0.35;
-          if (maxR < 0.2) continue;
-          const dist = Math.min(maxR, (isTopTier ? 0.25 : 0.45) + radialFrac * (maxR * 0.96));
+          const maxR = contourRadiusAt(island.contour, theta) * BUILDING_PACK_SCALE - lotR - 0.18;
+          if (maxR < 0.18) continue;
+          const dist = Math.min(maxR, (isTopTier ? 0.2 : 0.38) + radialFrac * (maxR * 0.96));
           const cx = Math.cos(theta) * dist;
           const cz = Math.sin(theta) * dist;
-
-          if (hasPlaza && Math.hypot(cx - plazaX, cz - plazaZ) < plazaClearR + lotR) {
-            continue;
-          }
 
           let collides = false;
           for (let j = 0; j < placed.length; j += 1) {
@@ -681,16 +705,14 @@ function packIslandLots(island, nodes, bridgeNames, rng) {
 
       const localDist = Math.hypot(chosenX, chosenZ);
       const localAngle = Math.atan2(chosenZ, chosenX);
-      const terraceLimit = contourRadiusAt(island.contour, localAngle) * TERRACE_SCALE - lotR * 0.35;
-      const y = localDist <= terraceLimit ? TERRACE_Y : LAWN_Y;
-      const rotY = localDist > 0.35 ? -localAngle + Math.PI * 0.5 : (rng() - 0.5) * 0.4;
+      const rotY = localDist > 0.35 ? -localAngle + Math.PI * 0.5 : (rng() - 0.5) * 0.28;
 
       placed.push({
         repoName: spec.repoName,
         node: spec.node,
         x: island.x + chosenX,
         z: island.z + chosenZ,
-        y,
+        y: DECK_Y,
         width,
         depth,
         height: spec.height,
@@ -803,9 +825,6 @@ export function computeArchipelagoLayout(atlas, answers = null, seed = 42) {
 /**
  * Create a THREE.Shape in the XY plane matching a scaled local contour.
  *
- * When rotated by -Math.PI / 2 around X, shape (x, -z) maps directly to
- * world (x, z) and positive extrusion depth maps directly to world +Y.
- *
  * Parameters
  * ----------
  * contour
@@ -864,36 +883,119 @@ function contourRingShape(contour, outerScale, innerScale) {
 }
 
 /**
- * Normalize a BufferGeometry for safe merging with solid vertex colors.
+ * Assign world-space box-projected UV coordinates to a geometry so repeating
+ * architectural textures maintain crisp real-world texel density.
  *
  * Parameters
  * ----------
  * geometry
- *     Input Three.js BufferGeometry.
- * hexColor
- *     Hex color applied uniformly to all vertices.
+ *     BufferGeometry positioned in world space.
+ * scale
+ *     Texture repeats per world unit.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Input geometry updated with a world-scaled uv attribute.
+ */
+function applyWorldBoxUVs(geometry, scale) {
+  const pos = geometry.getAttribute("position");
+  let norm = geometry.getAttribute("normal");
+  if (!norm) {
+    geometry.computeVertexNormals();
+    norm = geometry.getAttribute("normal");
+  }
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const pz = pos.getZ(i);
+    const ax = Math.abs(norm.getX(i));
+    const ay = Math.abs(norm.getY(i));
+    const az = Math.abs(norm.getZ(i));
+    if (ay >= ax && ay >= az) {
+      uvs[i * 2] = px * scale;
+      uvs[i * 2 + 1] = pz * scale;
+    } else if (ax >= az) {
+      uvs[i * 2] = pz * scale;
+      uvs[i * 2 + 1] = py * scale;
+    } else {
+      uvs[i * 2] = px * scale;
+      uvs[i * 2 + 1] = py * scale;
+    }
+  }
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  return geometry;
+}
+
+/**
+ * Normalize a BufferGeometry for safe textured merging with consistent
+ * non-indexed position, normal, and world-space UV attributes.
+ *
+ * Parameters
+ * ----------
+ * geometry
+ *     Input Three.js BufferGeometry already transformed to world space.
+ * uvScale
+ *     Texture repeats per world unit.
  *
  * Returns
  * -------
  * normalized
- *     Non-indexed BufferGeometry containing position, normal, and color attributes.
+ *     Non-indexed BufferGeometry containing position, normal, and uv attributes.
  */
-function prepareColoredGeometry(geometry, hexColor) {
+function prepareTexturedGeometry(geometry, uvScale) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
-  if (g.attributes.uv) g.deleteAttribute("uv");
-  if (!g.attributes.normal) g.computeVertexNormals();
-  const count = g.attributes.position.count;
-  const color = new THREE.Color(hexColor);
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) {
-    const o = i * 3;
-    colors[o] = color.r;
-    colors[o + 1] = color.g;
-    colors[o + 2] = color.b;
+  for (const key of Object.keys(g.attributes)) {
+    if (key !== "position" && key !== "normal") g.deleteAttribute(key);
   }
-  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  if (!g.attributes.normal) g.computeVertexNormals();
+  applyWorldBoxUVs(g, uvScale);
   geometry.dispose();
   return g;
+}
+
+/**
+ * Extrude a closed shape into a horizontal world-space slab with optional bevel.
+ *
+ * Parameters
+ * ----------
+ * shape
+ *     THREE.Shape defined in the XY plane.
+ * x
+ *     World X translation.
+ * z
+ *     World Z translation.
+ * bottomY
+ *     Bottom world Y elevation of the extrusion.
+ * topY
+ *     Top world Y elevation of the extrusion.
+ * bevelSize
+ *     Horizontal bevel extent in world units.
+ * bevelThickness
+ *     Vertical bevel thickness in world units.
+ * bevelSegments
+ *     Number of bevel subdivisions.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Transformed ExtrudeGeometry ready for UV projection and merging.
+ */
+function extrudeSlab(shape, x, z, bottomY, topY, bevelSize = 0, bevelThickness = 0, bevelSegments = 1) {
+  const useBevel = bevelSize > 0 && bevelThickness > 0;
+  const depth = Math.max(0.01, topY - bottomY - (useBevel ? bevelThickness * 2 : 0));
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: useBevel,
+    bevelThickness,
+    bevelSize,
+    bevelSegments,
+    curveSegments: 1,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(x, bottomY + (useBevel ? bevelThickness : 0), z);
+  return geo;
 }
 
 /**
@@ -918,7 +1020,35 @@ function mergeParts(parts) {
 }
 
 /**
- * Build sculpted multi-tiered archipelago island meshes in <= 6 draw calls.
+ * Safely attach optional PBR texture maps to a material descriptor without
+ * failing when maps are null in headless environments.
+ *
+ * Parameters
+ * ----------
+ * params
+ *     Base MeshStandardMaterial parameter object.
+ * texSet
+ *     Texture bundle containing optional map, normalMap, and roughnessMap.
+ * includeRoughnessMap
+ *     Whether to bind texSet.roughnessMap when present.
+ *
+ * Returns
+ * -------
+ * material
+ *     Constructed THREE.MeshStandardMaterial instance.
+ */
+function createSafeStandardMaterial(params, texSet, includeRoughnessMap = true) {
+  const options = { ...params };
+  if (texSet?.map) options.map = texSet.map;
+  if (texSet?.normalMap) options.normalMap = texSet.normalMap;
+  if (includeRoughnessMap && texSet?.roughnessMap) options.roughnessMap = texSet.roughnessMap;
+  return new THREE.MeshStandardMaterial(options);
+}
+
+/**
+ * Build architectural waterfront harbor quays with concrete seawalls, granite
+ * coping rims, stone promenades, internal asphalt boulevard rings, raised park
+ * lawn beds, and dark timber boardwalk piers in minimal merged draw calls.
  *
  * Parameters
  * ----------
@@ -937,147 +1067,238 @@ export function createArchipelagoIslands(layout) {
   const islands = layout?.islands ?? [];
   const lots = layout?.lots ?? [];
   const cityRadius = layout?.cityRadius ?? 12;
+  const tex = getArchvizTextures() ?? {};
 
-  const stoneParts = [];
-  const lawnParts = [];
-  const woodParts = [];
-  const ironParts = [];
-  const lanternParts = [];
+  const concreteParts = [];
+  const copingParts = [];
+  const pavingParts = [];
+  const asphaltParts = [];
+  const grassParts = [];
+  const timberParts = [];
+  const steelParts = [];
   const poolParts = [];
 
   for (const island of islands) {
-    const { x, z, contour, isDormant, isForks, radius, marinaAngles } = island;
+    const { x, z, contour, radius, marinaAngles } = island;
 
-    // 1. Submerged dark basalt reef shelf (y = -1.2 .. 0.06)
-    const reefGeo = new THREE.ExtrudeGeometry(contourToShape(contour, REEF_SCALE), {
-      depth: QUAY_BOT_Y - REEF_BOT_Y,
-      bevelEnabled: true,
-      bevelThickness: 0.16,
-      bevelSize: 0.22,
-      bevelSegments: 2,
-      curveSegments: 1,
-    });
-    reefGeo.rotateX(-Math.PI / 2);
-    reefGeo.translate(x, REEF_BOT_Y, z);
-    stoneParts.push(prepareColoredGeometry(reefGeo, "#243842"));
+    // 1. Submerged-to-above-water stepped architectural concrete seawall
+    const footingGeo = extrudeSlab(
+      contourToShape(contour, FOOTING_SCALE),
+      x,
+      z,
+      FOOTING_BOT_Y,
+      FOOTING_TOP_Y,
+      0.06,
+      0.05,
+      1,
+    );
+    concreteParts.push(prepareTexturedGeometry(footingGeo, 0.22));
 
-    // 2. Warm limestone/granite quay sea-wall (y = 0.06 .. 0.52, beveled cap)
-    const quayGeo = new THREE.ExtrudeGeometry(contourToShape(contour, 1.0), {
-      depth: QUAY_TOP_Y - QUAY_BOT_Y - 0.06,
-      bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.09,
-      bevelSegments: 2,
-      curveSegments: 1,
-    });
-    quayGeo.rotateX(-Math.PI / 2);
-    quayGeo.translate(x, QUAY_BOT_Y, z);
-    stoneParts.push(prepareColoredGeometry(quayGeo, isDormant ? "#b8b1a6" : "#cfc6b6"));
+    const seawallGeo = extrudeSlab(
+      contourToShape(contour, 1.0),
+      x,
+      z,
+      FOOTING_TOP_Y,
+      SEAWALL_TOP_Y,
+      0.025,
+      0.02,
+      1,
+    );
+    concreteParts.push(prepareTexturedGeometry(seawallGeo, 0.22));
 
-    // 3. Waterfront wooden boardwalk rim around island perimeter
-    const boardwalkGeo = new THREE.ExtrudeGeometry(contourRingShape(contour, 0.99, LAWN_SCALE - 0.02), {
-      depth: BOARDWALK_HEIGHT,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.03,
-      bevelSegments: 1,
-      curveSegments: 1,
-    });
-    boardwalkGeo.rotateX(-Math.PI / 2);
-    boardwalkGeo.translate(x, QUAY_TOP_Y, z);
-    woodParts.push(prepareColoredGeometry(boardwalkGeo, "#8d6844"));
+    // 2. Overhanging granite coping rim (y = 0.56 .. 0.64)
+    const copingGeo = extrudeSlab(
+      contourRingShape(contour, COPING_OUTER_SCALE, COPING_INNER_SCALE),
+      x,
+      z,
+      SEAWALL_TOP_Y,
+      COPING_TOP_Y,
+      0.015,
+      0.01,
+      1,
+    );
+    copingParts.push(prepareTexturedGeometry(copingGeo, 0.28));
 
-    // 4. Lush coastal emerald lawn terrace (y = 0.52 .. 0.76)
-    const lawnGeo = new THREE.ExtrudeGeometry(contourToShape(contour, LAWN_SCALE), {
-      depth: LAWN_Y - QUAY_TOP_Y - 0.04,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.06,
-      bevelSegments: 2,
-      curveSegments: 1,
-    });
-    lawnGeo.rotateX(-Math.PI / 2);
-    lawnGeo.translate(x, QUAY_TOP_Y, z);
-    const lawnColor = isDormant ? "#627358" : isForks ? "#669458" : "#5c8a50";
-    lawnParts.push(prepareColoredGeometry(lawnGeo, lawnColor));
+    // 3. Granite waterfront promenade deck (y = 0.58)
+    const promenadeGeo = extrudeSlab(
+      contourToShape(contour, PROMENADE_SCALE),
+      x,
+      z,
+      SEAWALL_TOP_Y - 0.1,
+      PROMENADE_TOP_Y,
+      0,
+      0,
+      0,
+    );
+    pavingParts.push(prepareTexturedGeometry(promenadeGeo, 0.24));
 
-    // 5. Elevated pale limestone downtown skyline terrace (y = 0.76 .. 0.96)
-    const terraceGeo = new THREE.ExtrudeGeometry(contourToShape(contour, TERRACE_SCALE), {
-      depth: TERRACE_Y - LAWN_Y - 0.03,
-      bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.05,
-      bevelSegments: 2,
-      curveSegments: 1,
-    });
-    terraceGeo.rotateX(-Math.PI / 2);
-    terraceGeo.translate(x, LAWN_Y, z);
-    stoneParts.push(prepareColoredGeometry(terraceGeo, isDormant ? "#cac5bc" : "#dcd6ca"));
+    // 4. Low concrete planter walls framing waterfront park beds
+    const outerPlanterGeo = extrudeSlab(
+      contourRingShape(contour, LAWN_BED_OUTER_SCALE + 0.012, LAWN_BED_OUTER_SCALE),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      LAWN_TOP_Y + 0.008,
+      0.008,
+      0.006,
+      1,
+    );
+    concreteParts.push(prepareTexturedGeometry(outerPlanterGeo, 0.3));
 
-    // 6. Pocket waterfront plaza and reflecting pool on larger islands
+    const innerPlanterGeo = extrudeSlab(
+      contourRingShape(contour, LAWN_BED_INNER_SCALE, LAWN_BED_INNER_SCALE - 0.012),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      LAWN_TOP_Y + 0.008,
+      0.008,
+      0.006,
+      1,
+    );
+    concreteParts.push(prepareTexturedGeometry(innerPlanterGeo, 0.3));
+
+    // 5. Landscaped waterfront park lawn beds (y = 0.62 .. 0.68)
+    const lawnGeo = extrudeSlab(
+      contourRingShape(contour, LAWN_BED_OUTER_SCALE, LAWN_BED_INNER_SCALE),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      LAWN_TOP_Y,
+      0,
+      0,
+      0,
+    );
+    grassParts.push(prepareTexturedGeometry(lawnGeo, 0.26));
+
+    // 6. Internal asphalt boulevard ring (y = 0.61) with stone curb borders
+    const outerCurbGeo = extrudeSlab(
+      contourRingShape(contour, BOULEVARD_OUTER_SCALE + 0.016, BOULEVARD_OUTER_SCALE),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      DECK_Y + 0.015,
+      0.008,
+      0.006,
+      1,
+    );
+    copingParts.push(prepareTexturedGeometry(outerCurbGeo, 0.3));
+
+    const boulevardGeo = extrudeSlab(
+      contourRingShape(contour, BOULEVARD_OUTER_SCALE, BOULEVARD_INNER_SCALE),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      BOULEVARD_TOP_Y,
+      0,
+      0,
+      0,
+    );
+    asphaltParts.push(prepareTexturedGeometry(boulevardGeo, 0.25));
+
+    const innerCurbGeo = extrudeSlab(
+      contourRingShape(contour, BOULEVARD_INNER_SCALE, BOULEVARD_INNER_SCALE - 0.015),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      DECK_Y + 0.015,
+      0.008,
+      0.006,
+      1,
+    );
+    copingParts.push(prepareTexturedGeometry(innerCurbGeo, 0.3));
+
+    // 7. Flat architectural inner plaza deck for building lots (y = 0.62)
+    const innerDeckGeo = extrudeSlab(
+      contourToShape(contour, INNER_DECK_SCALE),
+      x,
+      z,
+      PROMENADE_TOP_Y,
+      DECK_Y,
+      0,
+      0,
+      0,
+    );
+    pavingParts.push(prepareTexturedGeometry(innerDeckGeo, 0.22));
+
+    // 8. Architectural rectangular reflecting basin on larger quays
     if (radius >= PLAZA_MIN_RADIUS) {
       const pAngle = marinaAngles[0] ?? 0;
-      const pDist = contourRadiusAt(contour, pAngle) * 0.72;
+      const pDist = contourRadiusAt(contour, pAngle) * 0.895;
       const px = x + Math.cos(pAngle) * pDist;
       const pz = z + Math.sin(pAngle) * pDist;
+      const basinAngle = -pAngle + Math.PI * 0.5;
 
-      const rimGeo = new THREE.CylinderGeometry(1.42, 1.52, 0.14, 20);
-      rimGeo.translate(px, LAWN_Y + 0.07, pz);
-      stoneParts.push(prepareColoredGeometry(rimGeo, "#dcd6ca"));
+      const rimGeo = new THREE.BoxGeometry(2.6, 0.14, 1.35);
+      rimGeo.rotateY(basinAngle);
+      rimGeo.translate(px, PROMENADE_TOP_Y + 0.07, pz);
+      concreteParts.push(prepareTexturedGeometry(rimGeo, 0.35));
 
-      const poolGeo = new THREE.CylinderGeometry(1.14, 1.14, 0.05, 20);
-      poolGeo.translate(px, LAWN_Y + 0.13, pz);
-      poolParts.push(prepareColoredGeometry(poolGeo, "#3ba6d8"));
+      const waterGeo = new THREE.BoxGeometry(2.26, 0.06, 1.02);
+      waterGeo.rotateY(basinAngle);
+      waterGeo.translate(px, PROMENADE_TOP_Y + 0.12, pz);
+      poolParts.push(prepareTexturedGeometry(waterGeo, 0.5));
     }
 
-    // 7. Wooden marina piers jutting into the bay with iron bollards and lanterns
+    // 9. Dark timber boardwalk piers with steel pilings and matte bollards
     for (const angle of marinaAngles) {
       const shoreR = contourRadiusAt(contour, angle);
-      const startR = shoreR * 0.94;
+      const startR = shoreR * 0.96;
       const centerR = startR + PIER_LENGTH * 0.5;
       const dx = Math.cos(angle);
       const dz = Math.sin(angle);
       const perpX = -dz;
       const perpZ = dx;
 
-      // Planked wooden pier deck
-      const deckGeo = new THREE.BoxGeometry(PIER_LENGTH, 0.14, PIER_WIDTH);
+      const deckGeo = new THREE.BoxGeometry(PIER_LENGTH, 0.12, PIER_WIDTH);
       deckGeo.rotateY(-angle);
       deckGeo.translate(x + dx * centerR, PIER_DECK_Y, z + dz * centerR);
-      woodParts.push(prepareColoredGeometry(deckGeo, "#855f3c"));
+      timberParts.push(prepareTexturedGeometry(deckGeo, 0.45));
 
-      // Support pilings extending into seabed
-      for (const along of [0.35, 0.85]) {
+      // Side fascia stringer beams for crisp architectural edge thickness
+      for (const side of [-1, 1]) {
+        const beamGeo = new THREE.BoxGeometry(PIER_LENGTH + 0.04, 0.18, 0.07);
+        beamGeo.rotateY(-angle);
+        beamGeo.translate(
+          x + dx * centerR + perpX * (side * (PIER_WIDTH * 0.5 - 0.025)),
+          PIER_DECK_Y - 0.02,
+          z + dz * centerR + perpZ * (side * (PIER_WIDTH * 0.5 - 0.025)),
+        );
+        timberParts.push(prepareTexturedGeometry(beamGeo, 0.45));
+      }
+
+      // Vertical dark steel pilings extending into harbor seabed
+      for (const along of [0.22, 0.56, 0.9]) {
         const pr = startR + PIER_LENGTH * along;
         for (const side of [-1, 1]) {
-          const px = x + dx * pr + perpX * (side * PIER_WIDTH * 0.42);
-          const pz = z + dz * pr + perpZ * (side * PIER_WIDTH * 0.42);
-          const pileGeo = new THREE.CylinderGeometry(0.08, 0.095, PIER_DECK_Y + 1.15, 8);
-          pileGeo.translate(px, (PIER_DECK_Y - 1.15) * 0.5, pz);
-          woodParts.push(prepareColoredGeometry(pileGeo, "#5d432c"));
+          const px = x + dx * pr + perpX * (side * (PIER_WIDTH * 0.44));
+          const pz = z + dz * pr + perpZ * (side * (PIER_WIDTH * 0.44));
+          const pileH = PIER_DECK_Y - PIER_PILE_BOT_Y + 0.16;
+          const pileGeo = new THREE.CylinderGeometry(0.07, 0.08, pileH, 8);
+          pileGeo.translate(px, PIER_PILE_BOT_Y + pileH * 0.5, pz);
+          steelParts.push(prepareTexturedGeometry(pileGeo, 0.6));
         }
       }
 
-      // Dark iron bollards near the pier flanks
-      const endR = startR + PIER_LENGTH - 0.28;
-      for (const side of [-1, 1]) {
-        const bx = x + dx * endR + perpX * (side * (PIER_WIDTH * 0.36));
-        const bz = z + dz * endR + perpZ * (side * (PIER_WIDTH * 0.36));
-        const bollardGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.28, 8);
-        bollardGeo.translate(bx, PIER_DECK_Y + 0.18, bz);
-        ironParts.push(prepareColoredGeometry(bollardGeo, "#2d333a"));
+      // Dark matte mooring bollards and cleats near pier edges
+      for (const along of [0.46, 0.92]) {
+        const br = startR + PIER_LENGTH * along;
+        for (const side of [-1, 1]) {
+          const bx = x + dx * br + perpX * (side * (PIER_WIDTH * 0.36));
+          const bz = z + dz * br + perpZ * (side * (PIER_WIDTH * 0.36));
+          const baseGeo = new THREE.BoxGeometry(0.18, 0.04, 0.18);
+          baseGeo.rotateY(-angle);
+          baseGeo.translate(bx, PIER_DECK_Y + 0.08, bz);
+          steelParts.push(prepareTexturedGeometry(baseGeo, 1.0));
+
+          const bollardGeo = new THREE.CylinderGeometry(0.06, 0.075, 0.24, 10);
+          bollardGeo.translate(bx, PIER_DECK_Y + 0.2, bz);
+          steelParts.push(prepareTexturedGeometry(bollardGeo, 1.0));
+
+          const capGeo = new THREE.CylinderGeometry(0.085, 0.065, 0.045, 10);
+          capGeo.translate(bx, PIER_DECK_Y + 0.33, bz);
+          steelParts.push(prepareTexturedGeometry(capGeo, 1.0));
+        }
       }
-
-      // Dock lantern post and warm glowing lantern tip
-      const lx = x + dx * (startR + PIER_LENGTH - 0.22);
-      const lz = z + dz * (startR + PIER_LENGTH - 0.22);
-      const postGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.92, 6);
-      postGeo.translate(lx, PIER_DECK_Y + 0.5, lz);
-      ironParts.push(prepareColoredGeometry(postGeo, "#2a3038"));
-
-      const tipGeo = new THREE.SphereGeometry(0.12, 10, 8);
-      tipGeo.translate(lx, PIER_DECK_Y + 1.0, lz);
-      lanternParts.push(prepareColoredGeometry(tipGeo, "#ffd480"));
     }
   }
 
@@ -1100,62 +1321,96 @@ export function createArchipelagoIslands(layout) {
   };
 
   addMergedMesh(
-    "islands-stone-reef-terrace",
-    stoneParts,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04 }),
+    "islands-concrete-seawalls",
+    concreteParts,
+    createSafeStandardMaterial(
+      { color: 0xb7b3ac, roughness: 0.88, metalness: 0.04 },
+      tex.concrete,
+      true,
+    ),
     true,
     true,
   );
   addMergedMesh(
-    "islands-lawn",
-    lawnParts,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0.0 }),
+    "islands-granite-coping",
+    copingParts,
+    createSafeStandardMaterial(
+      { color: 0xd4d0c7, roughness: 0.78, metalness: 0.05 },
+      tex.paving,
+      false,
+    ),
     true,
     true,
   );
   addMergedMesh(
-    "islands-boardwalk-piers",
-    woodParts,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.02 }),
+    "islands-granite-promenade",
+    pavingParts,
+    createSafeStandardMaterial(
+      { color: 0xc8c4bc, roughness: 0.82, metalness: 0.05 },
+      tex.paving,
+      false,
+    ),
     true,
     true,
   );
   addMergedMesh(
-    "islands-iron-hardware",
-    ironParts,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.72 }),
+    "islands-asphalt-boulevard",
+    asphaltParts,
+    createSafeStandardMaterial(
+      { color: 0x6c7075, roughness: 0.90, metalness: 0.02 },
+      tex.asphalt,
+      true,
+    ),
+    false,
+    true,
+  );
+  addMergedMesh(
+    "islands-park-lawns",
+    grassParts,
+    createSafeStandardMaterial(
+      { color: 0x8a9a76, roughness: 0.94, metalness: 0.0 },
+      tex.grass,
+      true,
+    ),
     true,
     true,
   );
   addMergedMesh(
-    "islands-dock-lanterns",
-    lanternParts,
+    "islands-timber-piers",
+    timberParts,
+    createSafeStandardMaterial(
+      { color: 0x4e4238, roughness: 0.88, metalness: 0.02 },
+      tex.bark,
+      false,
+    ),
+    true,
+    true,
+  );
+  addMergedMesh(
+    "islands-steel-hardware",
+    steelParts,
     new THREE.MeshStandardMaterial({
-      color: 0xffd27d,
-      emissive: 0xffb347,
-      emissiveIntensity: 1.4,
-      roughness: 0.25,
-      metalness: 0.05,
+      color: 0x2b3038,
+      roughness: 0.42,
+      metalness: 0.72,
     }),
-    false,
-    false,
+    true,
+    true,
   );
   addMergedMesh(
-    "islands-reflecting-pools",
+    "islands-reflecting-basins",
     poolParts,
     new THREE.MeshStandardMaterial({
-      color: 0x3ba6d8,
-      emissive: 0x104c75,
-      emissiveIntensity: 0.25,
-      roughness: 0.14,
-      metalness: 0.2,
+      color: 0x2a5c72,
+      roughness: 0.12,
+      metalness: 0.25,
     }),
     false,
     true,
   );
 
   /**
-   * Sample the sculpted island ground elevation at a world-space point.
+   * Sample the architectural harbor quay elevation at a world-space point.
    *
    * Parameters
    * ----------
@@ -1177,15 +1432,17 @@ export function createArchipelagoIslands(layout) {
       const r = Math.hypot(lx, lz);
       if (r > isl.radius * MAX_CONTOUR_FACTOR * 1.05) continue;
       const shoreR = contourRadiusAt(isl.contour, Math.atan2(lz, lx));
-      if (r <= shoreR * TERRACE_SCALE) return isl.terraceY;
-      if (r <= shoreR * LAWN_SCALE) return isl.lawnY;
-      if (r <= shoreR * 1.03) return QUAY_TOP_Y;
+      if (r <= shoreR * INNER_DECK_SCALE) return DECK_Y;
+      if (r <= shoreR * BOULEVARD_OUTER_SCALE) return BOULEVARD_TOP_Y;
+      if (r <= shoreR * LAWN_BED_OUTER_SCALE && r >= shoreR * LAWN_BED_INNER_SCALE) return LAWN_TOP_Y;
+      if (r <= shoreR * COPING_OUTER_SCALE) return PROMENADE_TOP_Y;
     }
     return 0.0;
   };
 
   /**
-   * Release GPU geometries and materials created for the archipelago.
+   * Release GPU geometries and materials created for the archipelago while
+   * keeping shared archviz textures intact.
    *
    * Returns
    * -------

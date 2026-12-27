@@ -1,23 +1,33 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { getArchvizTextures } from "./assets.js";
 
-const PALM_FROND_COUNT = 6;
-const BUILDING_MARGIN = 0.8;
+const QUAY_TOP_Y = 0.52;
+const LAWN_Y = 0.76;
+const TERRACE_Y = 0.96;
+const PIER_DECK_Y = 0.44;
+const TERRACE_SCALE = 0.52;
+const LAWN_SCALE = 0.92;
+const BUILDING_MARGIN = 0.95;
 
-const OAK_GREENS = [
-  new THREE.Color("#2f6b3a"),
-  new THREE.Color("#3f7d42"),
-  new THREE.Color("#529448"),
+const BOTANICAL_TINTS = [
+  new THREE.Color("#5a6e4a"),
+  new THREE.Color("#4c613e"),
+  new THREE.Color("#687854"),
+  new THREE.Color("#3f5437"),
 ];
-const SAKURA_PINKS = [
-  new THREE.Color("#d07498"),
-  new THREE.Color("#e892b2"),
-  new THREE.Color("#f2a8c2"),
+
+const CYPRESS_TINTS = [
+  new THREE.Color("#3f5437"),
+  new THREE.Color("#4c613e"),
+  new THREE.Color("#5a6e4a"),
 ];
-const PALM_GREENS = [
-  new THREE.Color("#377c3e"),
-  new THREE.Color("#4f9e46"),
-  new THREE.Color("#73b94e"),
+
+const BOULDER_TINTS = [
+  new THREE.Color("#565856"),
+  new THREE.Color("#686a65"),
+  new THREE.Color("#75736c"),
+  new THREE.Color("#4b4e4c"),
 ];
 
 /**
@@ -44,42 +54,42 @@ function createRng(seedInt) {
 }
 
 /**
- * Convert a geometry to non-indexed form carrying position, normal, and color.
+ * Convert a geometry to non-indexed form carrying position, normal, and uv.
  *
  * Parameters
  * ----------
  * sourceGeo
  *     Input BufferGeometry.
- * colorFn
- *     Callback receiving (x, y, z, ny) and returning a THREE.Color.
  * matrix
  *     Optional matrix baked into vertex positions and normals.
+ * uvScaleU
+ *     Horizontal UV repeat multiplier.
+ * uvScaleV
+ *     Vertical UV repeat multiplier.
  *
  * Returns
  * -------
  * normalized
  *     Non-indexed BufferGeometry ready for merging.
  */
-function normalizeColoredGeo(sourceGeo, colorFn, matrix = null) {
+function normalizeTexturedGeo(sourceGeo, matrix = null, uvScaleU = 1, uvScaleV = 1) {
   const geo = sourceGeo.index ? sourceGeo.toNonIndexed() : sourceGeo.clone();
   if (matrix) {
     geo.applyMatrix4(matrix);
   }
-  geo.deleteAttribute("uv");
   geo.deleteAttribute("uv1");
   geo.deleteAttribute("tangent");
-  geo.computeVertexNormals();
-
-  const pos = geo.getAttribute("position");
-  const norm = geo.getAttribute("normal");
-  const colors = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i += 1) {
-    const col = colorFn(pos.getX(i), pos.getY(i), pos.getZ(i), norm.getY(i));
-    colors[i * 3] = col.r;
-    colors[i * 3 + 1] = col.g;
-    colors[i * 3 + 2] = col.b;
+  geo.deleteAttribute("color");
+  if (!geo.getAttribute("normal")) {
+    geo.computeVertexNormals();
   }
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const uv = geo.getAttribute("uv");
+  if (uv && (uvScaleU !== 1 || uvScaleV !== 1)) {
+    for (let i = 0; i < uv.count; i += 1) {
+      uv.setXY(i, uv.getX(i) * uvScaleU, uv.getY(i) * uvScaleV);
+    }
+    uv.needsUpdate = true;
+  }
   return geo;
 }
 
@@ -89,7 +99,7 @@ function normalizeColoredGeo(sourceGeo, colorFn, matrix = null) {
  * Parameters
  * ----------
  * parts
- *     Array of non-indexed colored BufferGeometries.
+ *     Array of non-indexed BufferGeometries with matching attributes.
  *
  * Returns
  * -------
@@ -106,375 +116,347 @@ function mergeAndDispose(parts) {
 }
 
 /**
- * Interpolate linearly across a three-stop color palette.
+ * Build a curved tapered cylinder segment aligned between two points.
  *
  * Parameters
  * ----------
- * palette
- *     Array of three THREE.Color values ordered from shade to highlight.
- * t
- *     Normalized blend factor clamped to [0, 1].
- * target
- *     Output THREE.Color instance mutated in place.
+ * p0
+ *     Start point in local tree space.
+ * p1
+ *     End point in local tree space.
+ * rBot
+ *     Radius at p0.
+ * rTop
+ *     Radius at p1.
+ * radialSegments
+ *     Number of cylindrical faces around the circumference.
+ * uvScaleV
+ *     Vertical texture repeat scale.
  *
  * Returns
  * -------
- * target
- *     The mutated THREE.Color.
+ * segment
+ *     Normalized non-indexed cylinder BufferGeometry.
  */
-function samplePalette(palette, t, target) {
-  const u = Math.max(0, Math.min(1, t));
-  if (u < 0.5) {
-    return target.copy(palette[0]).lerp(palette[1], u * 2);
-  }
-  return target.copy(palette[1]).lerp(palette[2], (u - 0.5) * 2);
+function buildLimbSegment(p0, p1, rBot, rTop, radialSegments, uvScaleV = 1) {
+  const dir = p1.clone().sub(p0);
+  const len = Math.max(0.05, dir.length());
+  const mid = p0.clone().add(p1).multiplyScalar(0.5);
+  const raw = new THREE.CylinderGeometry(rTop, rBot, len, radialSegments, 1);
+  const quat = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    dir.normalize(),
+  );
+  const mat = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
+  const normalized = normalizeTexturedGeo(raw, mat, 1, uvScaleV);
+  raw.dispose();
+  return normalized;
 }
 
 /**
- * Build a curved tapered waterfront palm trunk geometry with bark ring shading.
+ * Build a multi-branching waterfront plane / oak trunk with root flare and limbs.
  *
  * Returns
  * -------
  * geometry
- *     Merged BufferGeometry rooted at y = 0 and rising to y = 2.65.
- */
-function buildPalmTrunkGeo() {
-  const parts = [];
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.08, 0.85, 0.02),
-    new THREE.Vector3(0.24, 1.78, 0.04),
-    new THREE.Vector3(0.32, 2.65, 0.05),
-  ]);
-  const segments = 9;
-  const darkBark = new THREE.Color("#6e533c");
-  const lightBark = new THREE.Color("#9e7f5c");
-  const tmpColor = new THREE.Color();
-  const mat = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const scale = new THREE.Vector3(1, 1, 1);
-
-  for (let i = 0; i < segments; i += 1) {
-    const t0 = i / segments;
-    const t1 = (i + 1) / segments;
-    const p0 = curve.getPoint(t0);
-    const p1 = curve.getPoint(t1);
-    const mid = p0.clone().add(p1).multiplyScalar(0.5);
-    const dir = p1.clone().sub(p0);
-    const len = dir.length() * 1.16;
-    const rBot = 0.21 * (1 - t0 * 0.48) * (i === 0 ? 1.25 : 1);
-    const rTop = 0.19 * (1 - t1 * 0.48);
-    const segGeo = new THREE.CylinderGeometry(rTop, rBot, len, 7, 1);
-    quat.setFromUnitVectors(up, dir.normalize());
-    mat.compose(mid, quat, scale);
-    const ringBoost = i % 2 === 0 ? 0.08 : -0.05;
-    parts.push(
-      normalizeColoredGeo(
-        segGeo,
-        (_x, y) => {
-          const h = Math.max(0, Math.min(1, y / 2.65 + ringBoost));
-          return tmpColor.copy(darkBark).lerp(lightBark, 0.25 + h * 0.72);
-        },
-        mat,
-      ),
-    );
-    segGeo.dispose();
-  }
-  return mergeAndDispose(parts);
-}
-
-/**
- * Build a fanning crown of six arched coastal palm fronds at the trunk apex.
- *
- * Returns
- * -------
- * geometry
- *     Merged BufferGeometry centered at the palm apex (0.32, 2.62, 0.05).
- */
-function buildPalmCrownGeo() {
-  const parts = [];
-  const tmpColor = new THREE.Color();
-  const apexX = 0.32;
-  const apexY = 2.62;
-  const apexZ = 0.05;
-
-  for (let f = 0; f < PALM_FROND_COUNT; f += 1) {
-    const yaw = (f / PALM_FROND_COUNT) * Math.PI * 2 + (f % 2) * 0.14;
-    const droop = f % 2 === 0 ? 0.22 : -0.04;
-    const bladeLen = 1.68 + (f % 3) * 0.1;
-    const bladeSegs = 6;
-    const positions = [];
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-
-    const pushPoint = (lx, ly, lz) => {
-      positions.push(
-        apexX + lx * cosY - lz * sinY,
-        apexY + ly,
-        apexZ + lx * sinY + lz * cosY,
-      );
-    };
-
-    for (let s = 0; s < bladeSegs; s += 1) {
-      const t0 = s / bladeSegs;
-      const t1 = (s + 1) / bladeSegs;
-      const x0 = t0 * bladeLen;
-      const x1 = t1 * bladeLen;
-      const y0 = Math.sin(t0 * Math.PI * 0.85) * 0.44 - t0 * t0 * (0.78 + droop);
-      const y1 = Math.sin(t1 * Math.PI * 0.85) * 0.44 - t1 * t1 * (0.78 + droop);
-      const w0 = Math.sin(Math.min(1, t0 * 1.05) * Math.PI) * 0.34 + 0.03;
-      const w1 = Math.sin(Math.min(1, t1 * 1.05) * Math.PI) * 0.34 + 0.015;
-      const drop0 = w0 * 0.32;
-      const drop1 = w1 * 0.32;
-
-      // Left leaflet half
-      pushPoint(x0, y0, 0);
-      pushPoint(x1, y1, 0);
-      pushPoint(x1, y1 - drop1, w1);
-
-      pushPoint(x0, y0, 0);
-      pushPoint(x1, y1 - drop1, w1);
-      pushPoint(x0, y0 - drop0, w0);
-
-      // Right leaflet half
-      pushPoint(x0, y0, 0);
-      pushPoint(x1, y1 - drop1, -w1);
-      pushPoint(x1, y1, 0);
-
-      pushPoint(x0, y0, 0);
-      pushPoint(x0, y0 - drop0, -w0);
-      pushPoint(x1, y1 - drop1, -w1);
-    }
-
-    const frondGeo = new THREE.BufferGeometry();
-    frondGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    parts.push(
-      normalizeColoredGeo(frondGeo, (x, y, z, ny) => {
-        const dist = Math.hypot(x - apexX, z - apexZ) / bladeLen;
-        const sun = Math.max(0, Math.min(1, 0.35 + ny * 0.45 + (y - apexY) * 0.35 + dist * 0.18));
-        return samplePalette(PALM_GREENS, sun, tmpColor);
-      }),
-    );
-    frondGeo.dispose();
-  }
-
-  return mergeAndDispose(parts);
-}
-
-/**
- * Build a sturdy tapered Mediterranean oak or umbrella pine trunk with root flare.
- *
- * Returns
- * -------
- * geometry
- *     Merged BufferGeometry rooted at y = 0.
+ *     Merged BufferGeometry with UVs rooted slightly below y = 0.
  */
 function buildOakTrunkGeo() {
   const parts = [];
-  const barkDark = new THREE.Color("#4f3827");
-  const barkWarm = new THREE.Color("#73533a");
-  const tmpColor = new THREE.Color();
-  const mat = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const pos = new THREE.Vector3();
-  const scale = new THREE.Vector3(1, 1, 1);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.14, 0),
+    new THREE.Vector3(0.04, 0.52, 0.02),
+    new THREE.Vector3(-0.03, 1.08, 0.04),
+    new THREE.Vector3(0.02, 1.56, -0.02),
+  ]);
 
-  const mainTrunk = new THREE.CylinderGeometry(0.18, 0.32, 1.48, 8, 1);
-  pos.set(0, 0.72, 0);
-  quat.identity();
-  mat.compose(pos, quat, scale);
-  parts.push(
-    normalizeColoredGeo(
-      mainTrunk,
-      (_x, y) => tmpColor.copy(barkDark).lerp(barkWarm, Math.max(0, Math.min(1, y / 1.5))),
-      mat,
-    ),
-  );
-  mainTrunk.dispose();
+  const segCount = 5;
+  for (let i = 0; i < segCount; i += 1) {
+    const t0 = i / segCount;
+    const t1 = (i + 1) / segCount;
+    const p0 = curve.getPoint(t0);
+    const p1 = curve.getPoint(t1);
+    const flare = i === 0 ? 1.28 : 1.0;
+    const rBot = (0.21 - t0 * 0.085) * flare;
+    const rTop = 0.21 - t1 * 0.085;
+    parts.push(buildLimbSegment(p0, p1, rBot, rTop, 8, 0.7));
+  }
 
-  const branches = [
-    { rx: 0.48, rz: -0.35, x: 0.2, y: 1.38, z: 0.16, len: 0.76 },
-    { rx: -0.42, rz: 0.44, x: -0.22, y: 1.42, z: -0.14, len: 0.72 },
-    { rx: 0.12, rz: 0.52, x: -0.24, y: 1.34, z: 0.08, len: 0.65 },
+  // Four angled primary limbs radiating upward and outward
+  const limbs = [
+    { start: new THREE.Vector3(0.0, 1.24, 0.02), end: new THREE.Vector3(0.68, 2.02, 0.34), r0: 0.11, r1: 0.048 },
+    { start: new THREE.Vector3(-0.02, 1.32, 0.01), end: new THREE.Vector3(-0.72, 2.08, -0.28), r0: 0.105, r1: 0.045 },
+    { start: new THREE.Vector3(0.01, 1.38, -0.02), end: new THREE.Vector3(0.24, 2.18, -0.68), r0: 0.1, r1: 0.042 },
+    { start: new THREE.Vector3(0.0, 1.28, 0.03), end: new THREE.Vector3(-0.28, 2.02, 0.64), r0: 0.095, r1: 0.042 },
   ];
-  for (const br of branches) {
-    const raw = new THREE.CylinderGeometry(0.08, 0.14, br.len, 6, 1);
-    euler.set(br.rx, 0, br.rz);
-    quat.setFromEuler(euler);
-    pos.set(br.x, br.y, br.z);
-    mat.compose(pos, quat, scale);
-    parts.push(
-      normalizeColoredGeo(
-        raw,
-        (_x, y) => tmpColor.copy(barkDark).lerp(barkWarm, Math.max(0, Math.min(1, (y - 0.6) / 1.2))),
-        mat,
-      ),
-    );
-    raw.dispose();
+
+  // Secondary forks for believable silhouette inside the crown
+  const twigs = [
+    { start: new THREE.Vector3(0.42, 1.72, 0.22), end: new THREE.Vector3(0.92, 2.28, -0.08), r0: 0.052, r1: 0.022 },
+    { start: new THREE.Vector3(-0.44, 1.76, -0.16), end: new THREE.Vector3(-0.88, 2.38, 0.22), r0: 0.05, r1: 0.022 },
+    { start: new THREE.Vector3(0.14, 1.84, -0.4), end: new THREE.Vector3(-0.22, 2.48, -0.78), r0: 0.048, r1: 0.02 },
+    { start: new THREE.Vector3(-0.16, 1.74, 0.38), end: new THREE.Vector3(0.26, 2.36, 0.78), r0: 0.048, r1: 0.02 },
+  ];
+
+  for (const limb of limbs) {
+    parts.push(buildLimbSegment(limb.start, limb.end, limb.r0, limb.r1, 6, 1.1));
+  }
+  for (const twig of twigs) {
+    parts.push(buildLimbSegment(twig.start, twig.end, twig.r0, twig.r1, 5, 1.0));
   }
 
   return mergeAndDispose(parts);
 }
 
 /**
- * Build a voluminous layered canopy from overlapping smooth foliage clusters.
+ * Create a gently arched subdivided botanical sprig card with full UVs.
  *
  * Parameters
  * ----------
- * palette
- *     Three-color shading ramp from shaded underside to sunlit top.
- * puffs
- *     Array of cluster descriptors carrying position and axis scales.
- * baseY
- *     Minimum Y coordinate used for vertical sunlight gradient.
- * topY
- *     Maximum Y coordinate used for vertical sunlight gradient.
+ * width
+ *     Card width in world units.
+ * height
+ *     Card height in world units.
+ * bend
+ *     Outward curvature amplitude along local Z.
+ * twist
+ *     Subtle longitudinal twist angle in radians.
  *
  * Returns
  * -------
- * geometry
- *     Merged BufferGeometry with sunlit top and shaded bottom vertex colors.
+ * card
+ *     Non-indexed curved quad BufferGeometry centered at origin.
  */
-function buildLayeredCrownGeo(palette, puffs, baseY, topY) {
-  const parts = [];
-  const tmpColor = new THREE.Color();
-  const mat = new THREE.Matrix4();
-  const quat = new THREE.Quaternion();
-  const pos = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const span = Math.max(0.1, topY - baseY);
-
-  for (const puff of puffs) {
-    const raw = new THREE.IcosahedronGeometry(1, 2);
-    pos.set(puff.x, puff.y, puff.z);
-    scale.set(puff.sx, puff.sy, puff.sz);
-    quat.identity();
-    mat.compose(pos, quat, scale);
-    parts.push(
-      normalizeColoredGeo(
-        raw,
-        (x, y, z, ny) => {
-          const h = (y - baseY) / span;
-          const radial = Math.hypot(x, z) * 0.08;
-          const sun = Math.max(0, Math.min(1, h * 0.62 + ny * 0.34 + 0.14 - radial * 0.25));
-          return samplePalette(palette, sun, tmpColor);
-        },
-        mat,
-      ),
-    );
-    raw.dispose();
+function createSprigCard(width, height, bend = 0.22, twist = 0.14) {
+  const geo = new THREE.PlaneGeometry(width, height, 3, 3);
+  const pos = geo.getAttribute("position");
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const nx = x / (width * 0.5);
+    const ny = y / (height * 0.5);
+    const archZ = (1 - nx * nx * 0.65 - ny * ny * 0.55) * bend;
+    const angle = ny * twist;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    pos.setXYZ(i, x * cosA - archZ * sinA, y, x * sinA + archZ * cosA);
   }
-  return mergeAndDispose(parts);
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return normalizeTexturedGeo(geo);
 }
 
 /**
- * Build the Mediterranean oak and umbrella pine canopy geometry.
+ * Apply outward-bent spherical vertex normals and subtle crown AO colors.
+ *
+ * Parameters
+ * ----------
+ * geo
+ *     Merged crown BufferGeometry.
+ * centerY
+ *     Vertical center of the foliage crown.
+ * upBias
+ *     Fraction of upward hemisphere bias blended into each normal.
+ * minY
+ *     Bottom Y coordinate of the crown for AO gradient.
+ * maxY
+ *     Top Y coordinate of the crown for AO gradient.
+ *
+ * Returns
+ * -------
+ * geo
+ *     The mutated BufferGeometry with smooth normals and AO vertex colors.
+ */
+function bendCrownNormalsAndAO(geo, centerY, upBias, minY, maxY) {
+  const pos = geo.getAttribute("position");
+  const norm = geo.getAttribute("normal");
+  const colors = new Float32Array(pos.count * 3);
+  const v = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const span = Math.max(0.2, maxY - minY);
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const pz = pos.getZ(i);
+    v.set(px, py - centerY, pz);
+    if (v.lengthSq() < 1e-6) {
+      v.set(0, 1, 0);
+    } else {
+      v.normalize();
+    }
+    v.lerp(up, upBias).normalize();
+    norm.setXYZ(i, v.x, v.y, v.z);
+
+    const h = Math.max(0, Math.min(1, (py - minY) / span));
+    const radial = Math.min(1, Math.hypot(px, pz) / 1.35);
+    const ao = 0.78 + h * 0.14 + radial * 0.08;
+    colors[i * 3] = Math.min(1, ao);
+    colors[i * 3 + 1] = Math.min(1, ao);
+    colors[i * 3 + 2] = Math.min(1, ao);
+  }
+  norm.needsUpdate = true;
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/**
+ * Build a waterfront plane / oak canopy from 13 crossed curved botanical sprig cards.
  *
  * Returns
  * -------
  * geometry
- *     Merged voluminous foliage BufferGeometry.
+ *     Merged BufferGeometry with outward-bent spherical vertex normals.
  */
 function buildOakCrownGeo() {
-  return buildLayeredCrownGeo(
-    OAK_GREENS,
-    [
-      { x: 0.0, y: 1.98, z: 0.0, sx: 1.08, sy: 0.62, sz: 1.02 },
-      { x: 0.66, y: 1.72, z: 0.26, sx: 0.72, sy: 0.52, sz: 0.7 },
-      { x: -0.62, y: 1.76, z: -0.22, sx: 0.76, sy: 0.54, sz: 0.68 },
-      { x: 0.12, y: 1.68, z: -0.64, sx: 0.7, sy: 0.48, sz: 0.66 },
-      { x: -0.22, y: 1.7, z: 0.62, sx: 0.68, sy: 0.48, sz: 0.66 },
-      { x: 0.24, y: 2.34, z: -0.1, sx: 0.78, sy: 0.44, sz: 0.72 },
-      { x: -0.28, y: 2.26, z: 0.2, sx: 0.68, sy: 0.4, sz: 0.64 },
-    ],
-    1.22,
-    2.78,
-  );
-}
+  const rng = createRng(9013);
+  const cards = [
+    // Lower spreading skirt framing the four primary limbs
+    { x: 0.72, y: 2.04, z: 0.32, w: 1.38, h: 1.18, rx: -0.32, ry: 0.48, rz: 0.18 },
+    { x: -0.74, y: 2.08, z: -0.26, w: 1.42, h: 1.2, rx: 0.28, ry: 2.65, rz: -0.22 },
+    { x: 0.24, y: 2.18, z: -0.72, w: 1.34, h: 1.14, rx: 0.34, ry: -1.18, rz: 0.15 },
+    { x: -0.28, y: 2.06, z: 0.68, w: 1.32, h: 1.14, rx: -0.36, ry: 1.92, rz: -0.14 },
+    // Mid-crown crossed diagonal cards filling silhouette from all angles
+    { x: 0.38, y: 2.42, z: -0.12, w: 1.56, h: 1.28, rx: -0.18, ry: 0.12, rz: 0.24 },
+    { x: -0.36, y: 2.46, z: 0.14, w: 1.52, h: 1.26, rx: 0.16, ry: 1.68, rz: -0.2 },
+    { x: 0.08, y: 2.4, z: 0.28, w: 1.48, h: 1.24, rx: -0.24, ry: 2.38, rz: 0.12 },
+    { x: -0.14, y: 2.44, z: -0.32, w: 1.46, h: 1.22, rx: 0.22, ry: -0.64, rz: -0.16 },
+    // Horizontal-tilted upper umbrella cards catching zenith sunlight
+    { x: 0.0, y: 2.78, z: 0.0, w: 1.72, h: 1.56, rx: -1.18, ry: 0.3, rz: 0.08 },
+    { x: 0.44, y: 2.68, z: 0.22, w: 1.36, h: 1.24, rx: -1.02, ry: 1.42, rz: -0.12 },
+    { x: -0.46, y: 2.72, z: -0.18, w: 1.38, h: 1.26, rx: -1.06, ry: -1.55, rz: 0.14 },
+    // Interior core crossed pair to block bare sky holes through the center
+    { x: 0.02, y: 2.36, z: 0.0, w: 1.58, h: 1.28, rx: 0.08, ry: 0.85, rz: 0.06 },
+    { x: -0.02, y: 2.38, z: 0.0, w: 1.58, h: 1.28, rx: -0.08, ry: -0.72, rz: -0.06 },
+  ];
 
-/**
- * Build a graceful ornamental trunk geometry for sakura and bougainvillea trees.
- *
- * Returns
- * -------
- * geometry
- *     Merged BufferGeometry rooted at y = 0.
- */
-function buildSakuraTrunkGeo() {
   const parts = [];
-  const barkDark = new THREE.Color("#493832");
-  const barkLight = new THREE.Color("#6d554b");
-  const tmpColor = new THREE.Color();
   const mat = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const pos = new THREE.Vector3();
   const scale = new THREE.Vector3(1, 1, 1);
 
-  const lower = new THREE.CylinderGeometry(0.14, 0.24, 1.05, 7, 1);
-  pos.set(0, 0.52, 0);
-  euler.set(0.06, 0, -0.08);
-  quat.setFromEuler(euler);
-  mat.compose(pos, quat, scale);
-  parts.push(
-    normalizeColoredGeo(
-      lower,
-      (_x, y) => tmpColor.copy(barkDark).lerp(barkLight, Math.max(0, Math.min(1, y / 1.4))),
-      mat,
-    ),
-  );
-  lower.dispose();
-
-  const forks = [
-    { rx: 0.34, rz: -0.42, x: 0.22, y: 1.18, z: 0.12, len: 0.68 },
-    { rx: -0.28, rz: 0.38, x: -0.16, y: 1.22, z: -0.1, len: 0.64 },
-  ];
-  for (const fk of forks) {
-    const raw = new THREE.CylinderGeometry(0.06, 0.11, fk.len, 6, 1);
-    euler.set(fk.rx, 0, fk.rz);
+  for (const c of cards) {
+    const raw = createSprigCard(c.w, c.h, 0.2 + rng() * 0.1, (rng() - 0.5) * 0.28);
+    pos.set(c.x, c.y, c.z);
+    euler.set(c.rx, c.ry, c.rz);
     quat.setFromEuler(euler);
-    pos.set(fk.x, fk.y, fk.z);
     mat.compose(pos, quat, scale);
-    parts.push(
-      normalizeColoredGeo(
-        raw,
-        (_x, y) => tmpColor.copy(barkDark).lerp(barkLight, Math.max(0, Math.min(1, y / 1.6))),
-        mat,
-      ),
-    );
-    raw.dispose();
+    raw.applyMatrix4(mat);
+    parts.push(raw);
   }
 
-  return mergeAndDispose(parts);
+  const merged = mergeAndDispose(parts);
+  return bendCrownNormalsAndAO(merged, 2.28, 0.34, 1.45, 3.18);
 }
 
 /**
- * Build a billowing sakura and bougainvillea blossom crown geometry.
+ * Build a slender vertical trunk for architectural cypress / poplar trees.
  *
  * Returns
  * -------
  * geometry
- *     Merged blossom foliage BufferGeometry.
+ *     Merged BufferGeometry rooted slightly below y = 0.
  */
-function buildSakuraCrownGeo() {
-  return buildLayeredCrownGeo(
-    SAKURA_PINKS,
-    [
-      { x: 0.06, y: 1.78, z: 0.0, sx: 0.96, sy: 0.56, sz: 0.88 },
-      { x: 0.58, y: 1.56, z: 0.24, sx: 0.64, sy: 0.44, sz: 0.62 },
-      { x: -0.54, y: 1.62, z: -0.18, sx: 0.68, sy: 0.46, sz: 0.62 },
-      { x: 0.02, y: 2.08, z: -0.06, sx: 0.68, sy: 0.38, sz: 0.62 },
-      { x: -0.16, y: 1.54, z: 0.52, sx: 0.58, sy: 0.4, sz: 0.56 },
-    ],
-    1.16,
-    2.48,
+function buildCypressTrunkGeo() {
+  const parts = [];
+  parts.push(
+    buildLimbSegment(
+      new THREE.Vector3(0, -0.14, 0),
+      new THREE.Vector3(0.01, 1.85, 0),
+      0.13,
+      0.08,
+      7,
+      0.9,
+    ),
   );
+  parts.push(
+    buildLimbSegment(
+      new THREE.Vector3(0.01, 1.82, 0),
+      new THREE.Vector3(0, 3.35, 0),
+      0.08,
+      0.025,
+      6,
+      0.9,
+    ),
+  );
+  return mergeAndDispose(parts);
 }
 
 /**
- * Patch a foliage material so instanced crowns sway gently in a coastal breeze.
+ * Build a tiered upright architectural cypress / poplar canopy from sprig cards.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged BufferGeometry with outward-bent smooth vertex normals.
+ */
+function buildCypressCrownGeo() {
+  const tiers = [
+    { y: 1.25, w: 1.12, h: 1.22, tilt: 0.18 },
+    { y: 2.02, w: 1.02, h: 1.26, tilt: 0.14 },
+    { y: 2.82, w: 0.84, h: 1.22, tilt: 0.11 },
+    { y: 3.55, w: 0.56, h: 1.04, tilt: 0.08 },
+  ];
+
+  const parts = [];
+  const mat = new THREE.Matrix4();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3(1, 1, 1);
+
+  for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+    const tier = tiers[tIdx];
+    const baseYaw = tIdx * 0.52;
+    for (let k = 0; k < 3; k += 1) {
+      const yaw = baseYaw + (k / 3) * Math.PI * 2;
+      const raw = createSprigCard(tier.w, tier.h, 0.14, 0.12);
+      pos.set(Math.cos(yaw) * 0.08, tier.y, Math.sin(yaw) * 0.08);
+      euler.set(tier.tilt * (k % 2 === 0 ? 1 : -1), yaw, 0);
+      quat.setFromEuler(euler);
+      mat.compose(pos, quat, scale);
+      raw.applyMatrix4(mat);
+      parts.push(raw);
+    }
+  }
+
+  const merged = mergeAndDispose(parts);
+  return bendCrownNormalsAndAO(merged, 2.35, 0.28, 0.72, 4.12);
+}
+
+/**
+ * Build a weathered angular coastal basalt / granite boulder geometry.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Faceted rock BufferGeometry with a flattened seated base.
+ */
+function buildBoulderGeo() {
+  const raw = new THREE.DodecahedronGeometry(0.68, 1);
+  const pos = raw.getAttribute("position");
+  for (let i = 0; i < pos.count; i += 1) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const n1 = Math.sin(x * 3.1 + z * 2.7) * 0.14;
+    const n2 = Math.cos(y * 4.2 - x * 2.1) * 0.09;
+    const factor = 1 + n1 + n2;
+    x *= factor * 1.18;
+    z *= factor * 0.96;
+    y *= factor * 0.58;
+    if (y < -0.14) y = -0.14;
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  raw.computeVertexNormals();
+  return normalizeTexturedGeo(raw);
+}
+
+/**
+ * Patch a foliage material so instanced crowns sway softly in the harbor breeze.
  *
  * Parameters
  * ----------
@@ -504,22 +486,59 @@ uniform float uSwayStrength;`,
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-float swayH = smoothstep(0.9, 2.7, transformed.y);
+float swayH = smoothstep(0.9, 3.2, transformed.y);
 #ifdef USE_INSTANCING
-float swayPhase = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.27;
+float swayPhase = instanceMatrix[3][0] * 0.29 + instanceMatrix[3][2] * 0.23;
 #else
 float swayPhase = 0.0;
 #endif
-transformed.x += sin(uSwayTime * 1.45 + swayPhase) * swayH * uSwayStrength;
-transformed.z += cos(uSwayTime * 1.15 + swayPhase * 1.3) * swayH * uSwayStrength * 0.65;`,
+transformed.x += sin(uSwayTime * 1.15 + swayPhase) * swayH * uSwayStrength;
+transformed.z += cos(uSwayTime * 0.92 + swayPhase * 1.25) * swayH * uSwayStrength * 0.65;`,
       );
   };
-  material.customProgramCacheKey = () => `metropolis-foliage-sway-${strength.toFixed(3)}`;
+  material.customProgramCacheKey = () => `metropolis-botanical-sway-${strength.toFixed(3)}`;
   return material;
 }
 
 /**
- * Collect building footprints from an island record or global layout list.
+ * Interpolate an island contour radius at an arbitrary polar angle.
+ *
+ * Parameters
+ * ----------
+ * island
+ *     Island descriptor carrying optional contour points and fallback extents.
+ * angle
+ *     Polar angle in radians.
+ *
+ * Returns
+ * -------
+ * radius
+ *     Shoreline distance from island center at the requested angle.
+ */
+function islandRadiusAt(island, angle) {
+  const contour = island?.contour;
+  if (Array.isArray(contour) && contour.length >= 4) {
+    const normA = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const f = (normA / (Math.PI * 2)) * contour.length;
+    const i0 = Math.floor(f) % contour.length;
+    const i1 = (i0 + 1) % contour.length;
+    const frac = f - Math.floor(f);
+    const r0 = Math.hypot(contour[i0][0], contour[i0][1]);
+    const r1 = Math.hypot(contour[i1][0], contour[i1][1]);
+    return r0 + (r1 - r0) * frac;
+  }
+  const hw = Number(island?.width ?? island?.padWidth ?? 0) * 0.5;
+  const hd = Number(island?.depth ?? island?.padDepth ?? 0) * 0.5;
+  if (hw > 0 && hd > 0) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return (hw * hd) / Math.max(1e-3, Math.hypot(hd * c, hw * s));
+  }
+  return Math.max(4, Number(island?.radius ?? 8));
+}
+
+/**
+ * Collect building footprints from repoPlacements, lots, and island records.
  *
  * Parameters
  * ----------
@@ -535,13 +554,13 @@ function collectFootprints(layout) {
   const footprints = [];
   const pushFootprint = (item) => {
     if (!item || !Number.isFinite(item.x) || !Number.isFinite(item.z)) return;
-    const width = Number(item.width ?? item.w ?? 1.8);
-    const depth = Number(item.depth ?? item.d ?? 1.8);
+    const width = Number(item.width ?? item.baseWidth ?? item.w ?? 2.0);
+    const depth = Number(item.depth ?? item.baseDepth ?? item.d ?? 2.0);
     footprints.push({
       x: item.x,
       z: item.z,
-      hw: Math.max(0.5, width * 0.5) + BUILDING_MARGIN,
-      hd: Math.max(0.5, depth * 0.5) + BUILDING_MARGIN,
+      hw: Math.max(0.55, width * 0.5) + BUILDING_MARGIN,
+      hd: Math.max(0.55, depth * 0.5) + BUILDING_MARGIN,
     });
   };
 
@@ -550,14 +569,45 @@ function collectFootprints(layout) {
       pushFootprint(lot);
     }
   }
-  for (const lot of layout?.nodePlacements ?? layout?.buildings ?? []) {
-    pushFootprint(lot);
+  for (const list of [layout?.repoPlacements, layout?.nodePlacements, layout?.lots, layout?.buildings]) {
+    if (!Array.isArray(list)) continue;
+    for (const lot of list) {
+      pushFootprint(lot);
+    }
   }
   return footprints;
 }
 
 /**
- * Check whether a candidate tree point overlaps any building footprint or prior tree.
+ * Collect bridge endpoint clearance zones so trees never block bridge decks.
+ *
+ * Parameters
+ * ----------
+ * layout
+ *     Archipelago layout object.
+ *
+ * Returns
+ * -------
+ * zones
+ *     Array of circular clearance records { x, z, r }.
+ */
+function collectBridgeZones(layout) {
+  const zones = [];
+  for (const br of layout?.bridges ?? layout?.connections ?? []) {
+    if (!br) continue;
+    for (const pt of [br.start, br.end, br.fromPt, br.toPt]) {
+      if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.z)) {
+        zones.push({ x: pt.x, z: pt.z, r: 2.3 });
+      }
+    }
+    if (Number.isFinite(br.x0) && Number.isFinite(br.z0)) zones.push({ x: br.x0, z: br.z0, r: 2.3 });
+    if (Number.isFinite(br.x1) && Number.isFinite(br.z1)) zones.push({ x: br.x1, z: br.z1, r: 2.3 });
+  }
+  return zones;
+}
+
+/**
+ * Check whether a candidate point overlaps buildings, bridges, or prior trees.
  *
  * Parameters
  * ----------
@@ -566,27 +616,36 @@ function collectFootprints(layout) {
  * z
  *     World Z coordinate.
  * footprints
- *     Building footprint list with margin already applied.
+ *     Building footprint list with margin applied.
+ * bridgeZones
+ *     Circular bridge clearance zones.
  * placed
- *     Existing tree placements for minimum spacing checks.
+ *     Existing placements for minimum spacing checks.
  * minSpacing
- *     Minimum center-to-center spacing against prior trees.
+ *     Minimum center-to-center spacing against prior placements.
  *
  * Returns
  * -------
  * blocked
  *     True when the spot cannot hold a tree safely.
  */
-function isSpotBlocked(x, z, footprints, placed, minSpacing) {
+function isSpotBlocked(x, z, footprints, bridgeZones, placed, minSpacing) {
   for (const fp of footprints) {
     if (Math.abs(x - fp.x) < fp.hw && Math.abs(z - fp.z) < fp.hd) {
       return true;
     }
   }
+  for (const bz of bridgeZones) {
+    const dx = x - bz.x;
+    const dz = z - bz.z;
+    if (dx * dx + dz * dz < bz.r * bz.r) {
+      return true;
+    }
+  }
   const minSq = minSpacing * minSpacing;
-  for (const tree of placed) {
-    const dx = x - tree.x;
-    const dz = z - tree.z;
+  for (const item of placed) {
+    const dx = x - item.x;
+    const dz = z - item.z;
     if (dx * dx + dz * dz < minSq) {
       return true;
     }
@@ -595,7 +654,36 @@ function isSpotBlocked(x, z, footprints, placed, minSpacing) {
 }
 
 /**
- * Populate an InstancedMesh pair (trunk and crown) from placement transforms.
+ * Estimate the resting ground elevation at a point inside an island.
+ *
+ * Parameters
+ * ----------
+ * island
+ *     Island descriptor.
+ * distRatio
+ *     Normalized distance from island center relative to shoreline radius.
+ *
+ * Returns
+ * -------
+ * elevation
+ *     World Y coordinate where a trunk base should rest.
+ */
+function groundElevationFor(island, distRatio) {
+  if (Number.isFinite(island?.terraceY) && distRatio < TERRACE_SCALE) {
+    return island.terraceY;
+  }
+  if (Number.isFinite(island?.lawnY) && distRatio < LAWN_SCALE) {
+    return island.lawnY;
+  }
+  if (Number.isFinite(island?.elevation)) return island.elevation;
+  if (Number.isFinite(island?.topY)) return island.topY;
+  if (distRatio < TERRACE_SCALE) return TERRACE_Y;
+  if (distRatio < LAWN_SCALE) return LAWN_Y;
+  return QUAY_TOP_Y;
+}
+
+/**
+ * Populate an InstancedMesh pair (trunk and crown) with per-instance botanical tints.
  *
  * Parameters
  * ----------
@@ -606,18 +694,22 @@ function isSpotBlocked(x, z, footprints, placed, minSpacing) {
  * crownGeo
  *     Shared crown BufferGeometry.
  * trunkMat
- *     Shared trunk Material.
+ *     Shared bark Material.
  * crownMat
- *     Shared crown Material.
+ *     Shared foliage Material.
  * placements
  *     Array of { x, y, z, scale, yaw }.
+ * tintPalette
+ *     Array of THREE.Color values sampled deterministically per instance.
+ * rng
+ *     Seeded pseudo-random generator.
  *
  * Returns
  * -------
  * meshes
  *     Pair object containing { trunkMesh, crownMesh }.
  */
-function buildTreePair(name, trunkGeo, crownGeo, trunkMat, crownMat, placements) {
+function buildTreePair(name, trunkGeo, crownGeo, trunkMat, crownMat, placements, tintPalette, rng) {
   const count = Math.max(0, placements.length);
   const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
   const crownMesh = new THREE.InstancedMesh(crownGeo, crownMat, count);
@@ -633,31 +725,89 @@ function buildTreePair(name, trunkGeo, crownGeo, trunkMat, crownMat, placements)
   const quat = new THREE.Quaternion();
   const euler = new THREE.Euler();
   const scale = new THREE.Vector3();
+  const tint = new THREE.Color();
 
   for (let i = 0; i < count; i += 1) {
     const p = placements[i];
     pos.set(p.x, p.y, p.z);
-    euler.set(0, p.yaw, 0);
+    euler.set(p.leanX ?? 0, p.yaw, p.leanZ ?? 0);
     quat.setFromEuler(euler);
-    scale.setScalar(p.scale);
+    scale.set(p.scale * (0.94 + rng() * 0.12), p.scale * (0.92 + rng() * 0.18), p.scale * (0.94 + rng() * 0.12));
     mat.compose(pos, quat, scale);
     trunkMesh.setMatrixAt(i, mat);
     crownMesh.setMatrixAt(i, mat);
+
+    const baseTint = tintPalette[Math.floor(rng() * tintPalette.length)];
+    tint.copy(baseTint).offsetHSL((rng() - 0.5) * 0.025, (rng() - 0.5) * 0.04, (rng() - 0.5) * 0.045);
+    crownMesh.setColorAt(i, tint);
   }
   trunkMesh.instanceMatrix.needsUpdate = true;
   crownMesh.instanceMatrix.needsUpdate = true;
+  if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
   trunkMesh.frustumCulled = false;
   crownMesh.frustumCulled = false;
   return { trunkMesh, crownMesh };
 }
 
 /**
- * Build lush sunlit coastal foliage across the archipelago using at most six draw calls.
+ * Populate an InstancedMesh of weathered coastal basalt and granite boulders.
+ *
+ * Parameters
+ * ----------
+ * geo
+ *     Shared boulder BufferGeometry.
+ * mat
+ *     Shared mineral rock Material.
+ * placements
+ *     Array of { x, y, z, sx, sy, sz, yaw }.
+ * rng
+ *     Seeded pseudo-random generator.
+ *
+ * Returns
+ * -------
+ * mesh
+ *     Configured THREE.InstancedMesh.
+ */
+function buildBoulderMesh(geo, mat, placements, rng) {
+  const count = Math.max(0, placements.length);
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  mesh.name = "metropolis-boulders";
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  const matrix = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const scale = new THREE.Vector3();
+  const tint = new THREE.Color();
+
+  for (let i = 0; i < count; i += 1) {
+    const p = placements[i];
+    pos.set(p.x, p.y, p.z);
+    euler.set((rng() - 0.5) * 0.14, p.yaw, (rng() - 0.5) * 0.14);
+    quat.setFromEuler(euler);
+    scale.set(p.sx, p.sy, p.sz);
+    matrix.compose(pos, quat, scale);
+    mesh.setMatrixAt(i, matrix);
+
+    const baseTint = BOULDER_TINTS[Math.floor(rng() * BOULDER_TINTS.length)];
+    tint.copy(baseTint).offsetHSL(0, 0, (rng() - 0.5) * 0.04);
+    mesh.setColorAt(i, tint);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/**
+ * Build realistic botanical urban trees and coastal boulders in up to 5 draw calls.
  *
  * Parameters
  * ----------
  * layout
- *     Archipelago layout containing islands, elevations, and building lots.
+ *     Archipelago layout containing islands, contours, elevations, and building lots.
  *
  * Returns
  * -------
@@ -668,167 +818,204 @@ export function createCoastalFoliage(layout) {
   const group = new THREE.Group();
   group.name = "metropolis-foliage";
 
+  const tex = getArchvizTextures?.() ?? {};
   const islands = Array.isArray(layout?.islands) ? layout.islands : [];
   const footprints = collectFootprints(layout);
+  const bridgeZones = collectBridgeZones(layout);
   const rng = createRng(layout?.seed ?? 7331);
   const placed = [];
 
-  const palmPlacements = [];
   const oakPlacements = [];
-  const sakuraPlacements = [];
+  const cypressPlacements = [];
+  const boulderPlacements = [];
 
   for (const island of islands) {
     const cx = Number(island.x ?? 0);
     const cz = Number(island.z ?? 0);
-    const hw = Math.max(4, Number(island.width ?? island.padWidth ?? (island.radius ? island.radius * 2 : 12)) * 0.5);
-    const hd = Math.max(4, Number(island.depth ?? island.padDepth ?? (island.radius ? island.radius * 2 : 12)) * 0.5);
-    const elevation = Number(island.terraceY ?? island.lawnY ?? island.elevation ?? island.topY ?? 1.2);
+    const nomR = Math.max(4, Number(island.radius ?? (island.width ? island.width * 0.5 : 10)));
 
-    // 1. Waterfront palm trees lining boardwalk edges and near marina piers
-    const perimeter = 2 * (hw + hd) * 2;
-    const palmCount = Math.max(4, Math.min(18, Math.round(perimeter / 9.5)));
-    for (let i = 0; i < palmCount; i += 1) {
-      const angle = (i / palmCount) * Math.PI * 2 + (rng() - 0.5) * 0.16;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-      const edgeScale = 0.78 + rng() * 0.11;
-      const px = cx + cosA * hw * edgeScale;
-      const pz = cz + sinA * hd * edgeScale;
-      if (isSpotBlocked(px, pz, footprints, placed, 2.0)) continue;
-      const p = { x: px, y: elevation, z: pz, scale: 0.85 + rng() * 0.36, yaw: rng() * Math.PI * 2 };
-      palmPlacements.push(p);
+    // 1. Waterfront plane / oak trees framing lawns and plaza edges
+    const oakAttempts = Math.max(14, Math.min(44, Math.round((nomR * nomR) / 2.9)));
+    for (let i = 0; i < oakAttempts; i += 1) {
+      const angle = rng() * Math.PI * 2;
+      const shoreR = islandRadiusAt(island, angle);
+      const distRatio = 0.24 + rng() * 0.58;
+      const ox = cx + Math.cos(angle) * shoreR * distRatio;
+      const oz = cz + Math.sin(angle) * shoreR * distRatio;
+      if (isSpotBlocked(ox, oz, footprints, bridgeZones, placed, 2.75)) continue;
+      const elev = groundElevationFor(island, distRatio);
+      const p = {
+        x: ox,
+        y: elev,
+        z: oz,
+        scale: 0.72 + rng() * 0.42,
+        yaw: rng() * Math.PI * 2,
+        leanX: (rng() - 0.5) * 0.05,
+        leanZ: (rng() - 0.5) * 0.05,
+      };
+      oakPlacements.push(p);
       placed.push(p);
     }
 
-    // Extra palms flanking marina piers when marina angles or coordinates are supplied
-    for (const angle of island.marinaAngles ?? []) {
-      const rEdge = Math.max(hw, hd) * 0.86;
-      for (const side of [-0.22, 0.22]) {
-        const a = angle + side;
-        const px = cx + Math.cos(a) * rEdge;
-        const pz = cz + Math.sin(a) * rEdge;
-        if (isSpotBlocked(px, pz, footprints, placed, 1.8)) continue;
-        const p = { x: px, y: elevation, z: pz, scale: 0.92 + rng() * 0.28, yaw: rng() * Math.PI * 2 };
-        palmPlacements.push(p);
-        placed.push(p);
-      }
+    // 2. Slender architectural cypress / poplar rhythm along promenade rim
+    const rimCount = Math.max(4, Math.min(12, Math.round(nomR * 0.85)));
+    for (let i = 0; i < rimCount; i += 1) {
+      const angle = (i / rimCount) * Math.PI * 2 + (rng() - 0.5) * 0.2;
+      const shoreR = islandRadiusAt(island, angle);
+      const distRatio = 0.74 + rng() * 0.1;
+      const sx = cx + Math.cos(angle) * shoreR * distRatio;
+      const sz = cz + Math.sin(angle) * shoreR * distRatio;
+      if (isSpotBlocked(sx, sz, footprints, bridgeZones, placed, 2.15)) continue;
+      const elev = groundElevationFor(island, distRatio);
+      const p = {
+        x: sx,
+        y: elev,
+        z: sz,
+        scale: 0.76 + rng() * 0.36,
+        yaw: rng() * Math.PI * 2,
+        leanX: (rng() - 0.5) * 0.03,
+        leanZ: (rng() - 0.5) * 0.03,
+      };
+      cypressPlacements.push(p);
+      placed.push(p);
+    }
+
+    // 3. Weathered coastal boulders tucked along seawall corners and pier edges
+    const boulderCount = Math.max(5, Math.min(14, Math.round(nomR * 0.9)));
+    for (let i = 0; i < boulderCount; i += 1) {
+      const angle = rng() * Math.PI * 2;
+      const shoreR = islandRadiusAt(island, angle);
+      const rEdge = shoreR * (0.98 + rng() * 0.08);
+      const bx = cx + Math.cos(angle) * rEdge;
+      const bz = cz + Math.sin(angle) * rEdge;
+      if (isSpotBlocked(bx, bz, [], bridgeZones, boulderPlacements, 1.4)) continue;
+      boulderPlacements.push({
+        x: bx,
+        y: QUAY_TOP_Y - 0.36 + rng() * 0.08,
+        z: bz,
+        sx: 0.58 + rng() * 0.82,
+        sy: 0.48 + rng() * 0.56,
+        sz: 0.54 + rng() * 0.78,
+        yaw: rng() * Math.PI * 2,
+      });
     }
     for (const pier of island.piers ?? []) {
       const ox = Number(pier.x ?? cx);
       const oz = Number(pier.z ?? cz);
       for (const side of [-1, 1]) {
-        const px = cx + Math.max(-hw * 0.88, Math.min(hw * 0.88, ox - cx + side * 1.4));
-        const pz = cz + Math.max(-hd * 0.88, Math.min(hd * 0.88, oz - cz));
-        if (isSpotBlocked(px, pz, footprints, placed, 1.8)) continue;
-        const p = { x: px, y: elevation, z: pz, scale: 0.92 + rng() * 0.28, yaw: rng() * Math.PI * 2 };
-        palmPlacements.push(p);
-        placed.push(p);
+        const px = ox + side * 0.72;
+        const pz = oz + (rng() - 0.5) * 0.4;
+        boulderPlacements.push({
+          x: px,
+          y: PIER_DECK_Y - 0.34,
+          z: pz,
+          sx: 0.48 + rng() * 0.45,
+          sy: 0.38 + rng() * 0.34,
+          sz: 0.48 + rng() * 0.42,
+          yaw: rng() * Math.PI * 2,
+        });
       }
-    }
-
-    // 2. Blooming sakura and bougainvillea trees flanking fountains and overlooks
-    const anchors = Array.isArray(island.fountains) && island.fountains.length > 0
-      ? island.fountains
-      : [{ x: cx, z: cz }, { x: cx + hw * 0.52, z: cz + hd * 0.48 }, { x: cx - hw * 0.52, z: cz - hd * 0.48 }];
-    let sakuraAdded = 0;
-    for (const anchor of anchors) {
-      if (sakuraAdded >= 4) break;
-      for (let k = 0; k < 3; k += 1) {
-        const a = rng() * Math.PI * 2;
-        const r = 1.6 + rng() * 2.2;
-        const sx = Math.max(cx - hw * 0.82, Math.min(cx + hw * 0.82, Number(anchor.x ?? cx) + Math.cos(a) * r));
-        const sz = Math.max(cz - hd * 0.82, Math.min(cz + hd * 0.82, Number(anchor.z ?? cz) + Math.sin(a) * r));
-        if (isSpotBlocked(sx, sz, footprints, placed, 2.2)) continue;
-        const p = { x: sx, y: elevation, z: sz, scale: 0.78 + rng() * 0.34, yaw: rng() * Math.PI * 2 };
-        sakuraPlacements.push(p);
-        placed.push(p);
-        sakuraAdded += 1;
-        break;
-      }
-    }
-
-    // 3. Lush Mediterranean oaks and umbrella pines filling terrace and plaza pockets
-    const oakAttempts = Math.max(12, Math.min(48, Math.round((hw * hd) / 4.2)));
-    for (let i = 0; i < oakAttempts; i += 1) {
-      const rx = (rng() * 2 - 1) * hw * 0.74;
-      const rz = (rng() * 2 - 1) * hd * 0.74;
-      const ox = cx + rx;
-      const oz = cz + rz;
-      if (isSpotBlocked(ox, oz, footprints, placed, 2.35)) continue;
-      const p = { x: ox, y: elevation, z: oz, scale: 0.76 + rng() * 0.48, yaw: rng() * Math.PI * 2 };
-      oakPlacements.push(p);
-      placed.push(p);
     }
   }
 
   const swayUniform = { value: 0 };
 
   const barkMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.02,
+    color: 0x6b5d4f,
+    map: tex?.bark?.map ?? null,
+    normalMap: tex?.bark?.normalMap ?? null,
+    roughness: 0.94,
+    metalness: 0.0,
   });
-  const palmCrownMat = applyBreezeSway(
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.62,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    }),
-    swayUniform,
-    0.16,
-  );
+
   const oakCrownMat = applyBreezeSway(
     new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex?.leaves?.map ?? null,
+      normalMap: tex?.leaves?.normalMap ?? null,
+      alphaTest: tex?.leaves?.map ? 0.38 : 0.0,
+      side: THREE.DoubleSide,
+      roughness: 0.82,
+      metalness: 0.0,
       vertexColors: true,
-      roughness: 0.7,
-      metalness: 0.02,
     }),
     swayUniform,
-    0.09,
-  );
-  const sakuraCrownMat = applyBreezeSway(
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.64,
-      metalness: 0.02,
-    }),
-    swayUniform,
-    0.11,
+    0.055,
   );
 
-  const palmTrunkGeo = buildPalmTrunkGeo();
-  const palmCrownGeo = buildPalmCrownGeo();
+  const cypressCrownMat = applyBreezeSway(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex?.leaves?.map ?? null,
+      normalMap: tex?.leaves?.normalMap ?? null,
+      alphaTest: tex?.leaves?.map ? 0.38 : 0.0,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+      metalness: 0.0,
+      vertexColors: true,
+    }),
+    swayUniform,
+    0.042,
+  );
+
+  const boulderMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    normalMap: tex?.concrete?.normalMap ?? null,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+
   const oakTrunkGeo = buildOakTrunkGeo();
   const oakCrownGeo = buildOakCrownGeo();
-  const sakuraTrunkGeo = buildSakuraTrunkGeo();
-  const sakuraCrownGeo = buildSakuraCrownGeo();
+  const cypressTrunkGeo = buildCypressTrunkGeo();
+  const cypressCrownGeo = buildCypressCrownGeo();
+  const boulderGeo = buildBoulderGeo();
 
   const meshes = [];
-  if (palmPlacements.length > 0) {
-    const pair = buildTreePair("metropolis-palms", palmTrunkGeo, palmCrownGeo, barkMat, palmCrownMat, palmPlacements);
-    group.add(pair.trunkMesh, pair.crownMesh);
-    meshes.push(pair.trunkMesh, pair.crownMesh);
-  }
   if (oakPlacements.length > 0) {
-    const pair = buildTreePair("metropolis-oaks", oakTrunkGeo, oakCrownGeo, barkMat, oakCrownMat, oakPlacements);
+    const pair = buildTreePair(
+      "metropolis-oaks",
+      oakTrunkGeo,
+      oakCrownGeo,
+      barkMat,
+      oakCrownMat,
+      oakPlacements,
+      BOTANICAL_TINTS,
+      rng,
+    );
     group.add(pair.trunkMesh, pair.crownMesh);
     meshes.push(pair.trunkMesh, pair.crownMesh);
   }
-  if (sakuraPlacements.length > 0) {
-    const pair = buildTreePair("metropolis-sakura", sakuraTrunkGeo, sakuraCrownGeo, barkMat, sakuraCrownMat, sakuraPlacements);
+  if (cypressPlacements.length > 0) {
+    const pair = buildTreePair(
+      "metropolis-cypresses",
+      cypressTrunkGeo,
+      cypressCrownGeo,
+      barkMat,
+      cypressCrownMat,
+      cypressPlacements,
+      CYPRESS_TINTS,
+      rng,
+    );
     group.add(pair.trunkMesh, pair.crownMesh);
     meshes.push(pair.trunkMesh, pair.crownMesh);
+  }
+  if (boulderPlacements.length > 0) {
+    const boulderMesh = buildBoulderMesh(boulderGeo, boulderMat, boulderPlacements, rng);
+    group.add(boulderMesh);
+    meshes.push(boulderMesh);
   }
 
   group.userData.treeCounts = {
-    palms: palmPlacements.length,
     oaks: oakPlacements.length,
-    sakura: sakuraPlacements.length,
+    cypresses: cypressPlacements.length,
+    boulders: boulderPlacements.length,
+    palms: 0,
+    sakura: 0,
   };
 
   /**
-   * Advance the coastal breeze sway animation when motion is enabled.
+   * Advance the gentle coastal breeze sway animation when motion is enabled.
    *
    * Parameters
    * ----------
@@ -844,21 +1031,21 @@ export function createCoastalFoliage(layout) {
 
   /**
    * Dispose all geometries, materials, and instanced buffers owned by this layer.
+   * Shared archviz textures are intentionally preserved.
    */
   const dispose = () => {
     for (const mesh of meshes) {
       mesh.dispose?.();
     }
-    palmTrunkGeo.dispose();
-    palmCrownGeo.dispose();
     oakTrunkGeo.dispose();
     oakCrownGeo.dispose();
-    sakuraTrunkGeo.dispose();
-    sakuraCrownGeo.dispose();
+    cypressTrunkGeo.dispose();
+    cypressCrownGeo.dispose();
+    boulderGeo.dispose();
     barkMat.dispose();
-    palmCrownMat.dispose();
     oakCrownMat.dispose();
-    sakuraCrownMat.dispose();
+    cypressCrownMat.dispose();
+    boulderMat.dispose();
     group.clear();
   };
 

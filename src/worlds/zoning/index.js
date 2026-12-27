@@ -12,16 +12,16 @@ import { viewLegend, VIEW_IDS } from "./city/index.js";
 
 const DEFAULT_MAX_DISTANCE = 85;
 const SIGN_COLORS_LIGHT = Object.freeze({
-  bg: "rgba(255, 255, 255, 0.88)",
-  border: "rgba(21, 56, 84, 0.22)",
-  title: "#102a43",
-  subtitle: "#3f627d",
+  bg: "rgba(15, 23, 36, 0.72)",
+  border: "rgba(255, 255, 255, 0.18)",
+  title: "#f1f5f9",
+  subtitle: "#cbd5e1",
 });
 const SIGN_COLORS_DARK = Object.freeze({
-  bg: "rgba(12, 22, 38, 0.88)",
-  border: "rgba(148, 197, 255, 0.28)",
-  title: "#e8f1fb",
-  subtitle: "#9ec0e0",
+  bg: "rgba(10, 16, 28, 0.78)",
+  border: "rgba(148, 197, 255, 0.22)",
+  title: "#f1f5f9",
+  subtitle: "#94a3b8",
 });
 
 let state = null;
@@ -94,13 +94,12 @@ function computeHeroCamera(radius, aspect, fovDeg = 48) {
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
   const tanV = Math.tan(((fovDeg * Math.PI) / 180) * 0.5);
   const tanH = tanV * safeAspect;
-  // Pull back further on narrow portrait screens so every island and sign fits
   const needed = safeAspect < 1
-    ? Math.max((r * 1.28) / tanH, (r * 0.88) / tanV)
-    : Math.max((r * 0.92) / tanH, (r * 0.68) / tanV);
-  const distance = safeAspect < 1 ? needed + r * 0.4 : needed + r * 0.16;
-  const dir = new THREE.Vector3(0.58, safeAspect < 1 ? 0.5 : 0.38, 0.72).normalize();
-  const target = new THREE.Vector3(0, 1.8, 0);
+    ? Math.max((r * 1.48) / tanH, (r * 0.96) / tanV)
+    : Math.max((r * 0.88) / tanH, (r * 0.64) / tanV);
+  const distance = safeAspect < 1 ? needed + r * 0.55 : needed + r * 0.14;
+  const dir = new THREE.Vector3(0.56, safeAspect < 1 ? 0.46 : 0.30, 0.76).normalize();
+  const target = new THREE.Vector3(0, 2.0, 0);
   const position = target.clone().addScaledVector(dir, distance);
   return { distance, position, target };
 }
@@ -424,10 +423,16 @@ function mountNow(atlas, seed, kit, answers) {
       islandsList.reduce((maxR, isl) => Math.max(maxR, Math.hypot(isl.x ?? 0, isl.z ?? 0) + Number(isl.radius ?? 8) * 1.4), 18),
   );
 
-  const oceanSky = createOceanAndSky({
+  const oceanSky = createOceanAndSky(scene, layout, {
+    renderer: renderer.renderer,
     islands: islandsList,
     radius,
+    isNight: dark,
     reducedMotion: Boolean(renderer.reducedMotion),
+    onReady: () => {
+      renderer.requestShadowUpdate?.();
+      renderer.needsRender = true;
+    },
   });
   const islands = createArchipelagoIslands(layout);
   const arch = createMetropolisBuildings(layout, { atlas, answers, tier, dark });
@@ -550,6 +555,8 @@ function mountNow(atlas, seed, kit, answers) {
   oceanSky.setTheme?.(dark, scene, renderer.renderer);
   arch?.setNight?.(dark);
   bridges?.setNight?.(dark);
+  harborLife?.setNight?.(dark);
+  renderer.requestShadowUpdate?.();
 
   // Frame the entire archipelago cleanly on desktop 16:9 and phone 9:16
   const prevMaxDistance = renderer.controls?.maxDistance ?? DEFAULT_MAX_DISTANCE;
@@ -568,6 +575,8 @@ function mountNow(atlas, seed, kit, answers) {
     oceanSky.setTheme?.(isDarkNow, scene, renderer.renderer);
     arch?.setNight?.(isDarkNow);
     bridges?.setNight?.(isDarkNow);
+    harborLife?.setNight?.(isDarkNow);
+    renderer.requestShadowUpdate?.();
     renderer.needsRender = true;
   });
 

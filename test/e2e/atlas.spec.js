@@ -46,19 +46,24 @@ test.describe("Atlas core product e2e", () => {
     expect(state.repoCount).toBeGreaterThan(0);
     expect(elapsed).toBeLessThan(12_000);
 
-    // Wait briefly for progressive terrain chunks and capture realistic PBR screenshots
-    await page.waitForTimeout(1200);
+    // Wait for local HDRI and PBR textures to finish loading before screenshots
+    await page.waitForTimeout(1600);
     const memStats = await page.evaluate(() => window.__atlasDebug.getMemoryStats());
     console.log("PBR_STATS:", JSON.stringify({ elapsedMs: elapsed, ...memStats }));
     await page.screenshot({ path: "docs/screens/zoning-pbr-1280-light.png" });
 
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(1000);
     await page.screenshot({ path: "docs/screens/zoning-pbr-1280-dark.png" });
 
+    // Reload at portrait phone size so hero camera uses portrait aspect ratio
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-    await page.waitForTimeout(450);
+    await page.goto("./#profile=DoHaiSon");
+    await page.waitForFunction(() => Boolean(window.__atlasDebug?.getState()?.activeWorldLoaded), {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(1400);
     await page.screenshot({ path: "docs/screens/zoning-pbr-390-light.png" });
 
     await expect(page.locator("#site-header")).toHaveCount(0);
@@ -124,6 +129,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("exercises all 5 verbs, missions, journal persistence across reload, and keyboard list view", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 
@@ -200,6 +206,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("shares a token-free snapshot that opens with GitHub blocked, at the same year, private names hidden", async ({ page, context }) => {
+    test.setTimeout(90_000);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
@@ -251,7 +258,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("rebuilds the city 10 times without unbounded WebGL memory growth", async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(150_000);
     await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 

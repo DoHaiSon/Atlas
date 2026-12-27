@@ -123,6 +123,24 @@ Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE Sw
 - Unit tests: `48/48` files, `410/410` tests passed
 - Screenshots verified in `docs/screens/`: `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
 
+## Photorealistic Harborfront ArchViz upgrade (2026-12-27)
+
+Upgraded `src/worlds/zoning/metropolis/` to a real-asset Harborfront ArchViz renderer backed by locally bundled CC0 Poly Haven HDRIs/PBR maps and Three.js `Water.js` (`3.8 MB` total in `dist/assets/archviz/`, zero third-party runtime requests):
+- `assets.js` & `ocean-sky.js`: async `RGBELoader` + `PMREMGenerator` IBL/sky (`sky-day.hdr`, `sky-dusk.hdr`), planar reflective `Water.js` (`384x384` reflection target), subtle distant coastal headland, and `2048x2048` directional sun shadows.
+- `islands.js` & `bridges.js`: chamfered architectural concrete-and-granite seawall quays with photographed `paving`, `asphalt`, `grass`, and timber boardwalk piers, joined by low-profile concrete box-girder and dark-steel/glass harbor bridges.
+- `architecture.js`: `MeshPhysicalMaterial` curtain-wall glass reflecting the HDRI sky, photographed `concrete` and `brick` PBR maps, 4 contemporary typologies (`tower`, `research`, `loft`, `pavilion`), mullions, canopies, and warm dusk interior glow strips in 7 merged draw calls.
+- `foliage.js` & `harbor-life.js`: multi-branching urban oaks and cypresses with photographed bark and alpha-cutout botanical sprig cards (outward-bent normals), coastal boulders, modern harbor ferries/cruisers, urban vehicles, architectural streetlamps, and small gulls.
+- `src/worlds/zoning/index.js`: translucent dark-glass district sign pills, lowered 3/4 desktop hero camera framing the bay reflections, and synced night lighting.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Build size: `zoning` chunk `103.06 kB` (`37.15 kB` gzip), `dist/assets/archviz/` `3.8 MB`
+- Cold choice-to-world load: `5420 ms` (SwiftShader software rendering)
+- Draw calls: `166`, triangles: `262624`, geometries: `65`, textures: `18`
+- Unit tests: `48/48` files, `410/410` tests passed
+- Playwright E2E: `11/11` passed (including 5 verbs, journal persistence, token-free snapshot sharing, and 10x rebuild memory stability)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-390-light.png`
+
+
 
 
 
