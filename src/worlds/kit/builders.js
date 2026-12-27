@@ -538,7 +538,7 @@ export function buildBuilding(
 }
 
 /**
- * Build a low-poly street or park tree grounded at y = 0.
+ * Build a multi-branch organic street or park tree grounded at y = 0.
  *
  * Parameters
  * ----------
@@ -550,47 +550,74 @@ export function buildBuilding(
  * Returns
  * -------
  * group
- *     Three.js Group containing tapered trunk and layered canopy shapes.
+ *     Three.js Group containing tapered trunk, two angled branch limbs, and
+ *     six overlapping smooth-shaded foliage clusters.
  */
 export function buildTree(scale = 1, palette = {}) {
   const colors = {
-    trunk: palette.trunk ?? "#6b4f3a",
-    foliage: palette.foliage ?? "#4d915c",
-    foliageHighlight: palette.foliageHighlight ?? "#6cb871",
+    trunk: palette.trunk ?? "#4f3a2a",
+    foliage: palette.foliage ?? "#2d5a34",
+    foliageHighlight: palette.foliageHighlight ?? "#497d4b",
   };
 
   const group = new THREE.Group();
   group.name = "tree";
 
+  const trunkMat = new THREE.MeshStandardMaterial({ color: colors.trunk, roughness: 0.94 });
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.18, 1.0, 7),
-    new THREE.MeshStandardMaterial({ color: colors.trunk, roughness: 0.92 }),
+    new THREE.CylinderGeometry(0.085, 0.19, 1.24, 8),
+    trunkMat,
   );
-  trunk.position.y = 0.5;
+  trunk.position.y = 0.62;
   trunk.castShadow = true;
   trunk.receiveShadow = true;
   group.add(trunk);
 
-  const lowerCanopy = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.68, 0),
-    new THREE.MeshStandardMaterial({ color: colors.foliage, roughness: 0.82 }),
-  );
-  lowerCanopy.position.set(0, 1.25, 0);
-  lowerCanopy.scale.set(1.05, 0.92, 1.05);
-  lowerCanopy.castShadow = true;
-  lowerCanopy.receiveShadow = true;
-  group.add(lowerCanopy);
+  const branches = [
+    { x: 0.18, y: 1.12, z: 0.08, rotZ: -0.58, rotX: 0.22, len: 0.62, rTop: 0.04, rBot: 0.075 },
+    { x: -0.17, y: 1.04, z: -0.09, rotZ: 0.64, rotX: -0.26, len: 0.54, rTop: 0.036, rBot: 0.068 },
+  ];
+  for (const b of branches) {
+    const limb = new THREE.Mesh(
+      new THREE.CylinderGeometry(b.rTop, b.rBot, b.len, 6),
+      trunkMat,
+    );
+    limb.position.set(b.x, b.y, b.z);
+    limb.rotation.set(b.rotX, 0, b.rotZ);
+    limb.castShadow = true;
+    limb.receiveShadow = true;
+    group.add(limb);
+  }
 
-  const upperCanopy = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.46, 0),
-    new THREE.MeshStandardMaterial({
-      color: colors.foliageHighlight,
-      roughness: 0.78,
-    }),
-  );
-  upperCanopy.position.set(0.16, 1.72, 0.08);
-  upperCanopy.castShadow = true;
-  group.add(upperCanopy);
+  const baseColor = new THREE.Color(colors.foliage);
+  const crownColor = new THREE.Color(colors.foliageHighlight);
+  const clusters = [
+    { x: 0.0, y: 1.48, z: 0.0, r: 0.54, sx: 1.14, sy: 0.88, sz: 1.08, shade: 0.08 },
+    { x: -0.38, y: 1.32, z: -0.14, r: 0.42, sx: 1.06, sy: 0.84, sz: 1.0, shade: 0.0 },
+    { x: 0.4, y: 1.36, z: 0.18, r: 0.44, sx: 1.08, sy: 0.86, sz: 1.02, shade: 0.22 },
+    { x: 0.1, y: 1.42, z: -0.36, r: 0.4, sx: 1.04, sy: 0.85, sz: 0.96, shade: 0.14 },
+    { x: -0.14, y: 1.66, z: 0.26, r: 0.43, sx: 1.06, sy: 0.9, sz: 1.02, shade: 0.55 },
+    { x: 0.14, y: 1.88, z: -0.02, r: 0.39, sx: 1.1, sy: 0.86, sz: 1.06, shade: 0.88 },
+  ];
+
+  for (const c of clusters) {
+    const leafColor = baseColor.clone().lerp(crownColor, c.shade);
+    if (c.shade < 0.1) {
+      leafColor.multiplyScalar(0.88);
+    }
+    const lobe = new THREE.Mesh(
+      new THREE.SphereGeometry(c.r, 10, 8),
+      new THREE.MeshStandardMaterial({
+        color: leafColor,
+        roughness: 0.82 - c.shade * 0.08,
+      }),
+    );
+    lobe.position.set(c.x, c.y, c.z);
+    lobe.scale.set(c.sx, c.sy, c.sz);
+    lobe.castShadow = true;
+    lobe.receiveShadow = true;
+    group.add(lobe);
+  }
 
   group.scale.setScalar(Math.max(0.2, scale));
   group.userData = { builder: "tree" };

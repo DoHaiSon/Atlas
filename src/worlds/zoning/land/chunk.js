@@ -124,20 +124,47 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 
 /**
  * Ground colour of one cell from its land sample.
+ *
+ * Parameters
+ * ----------
+ * field
+ *     Land field generator providing patch and seed data.
+ * s
+ *     Sample object with height and biome values.
+ * x, z
+ *     World horizontal coordinates of the cell centre.
+ * slope
+ *     Local terrain slope ratio.
+ *
+ * Returns
+ * -------
+ * color
+ *     Normalized RGB triplet in [0, 1].
  */
 function groundColor(field, s, x, z, slope) {
   const biome = pickBiome(s);
   let c;
-  if (biome === "water") c = s.height < WATER_LEVEL - 2 ? COLORS.seabed : COLORS.beach;
-  else if (biome === "beach") c = COLORS.beach;
-  else if (biome === "peak") c = slope > 0.9 ? COLORS.rock : COLORS.snow;
-  else if (biome === "hills") c = slope > 0.75 ? COLORS.rock : mix(COLORS.hills, COLORS.hillsHigh, smoothstep(6, 24, s.height));
-  else if (biome === "forest") c = COLORS.forestFloor;
-  else if (biome === "farm") {
+  if (biome === "water") {
+    const depth = smoothstep(WATER_LEVEL - 2.4, WATER_LEVEL - 0.15, s.height);
+    c = mix(COLORS.seabed, COLORS.beach, depth);
+  } else if (biome === "beach") {
+    const inland = smoothstep(WATER_LEVEL + 0.35, WATER_LEVEL + 1.35, s.height);
+    c = mix(COLORS.beach, COLORS.meadow, inland * 0.55);
+  } else if (biome === "peak") {
+    c = mix(COLORS.snow, COLORS.rock, smoothstep(0.65, 1.0, slope));
+  } else if (biome === "hills") {
+    const ridge = mix(COLORS.hills, COLORS.hillsHigh, smoothstep(6, 24, s.height));
+    c = mix(ridge, COLORS.rock, smoothstep(0.55, 0.92, slope));
+  } else if (biome === "forest") {
+    c = COLORS.forestFloor;
+  } else if (biome === "farm") {
     const { pu, pv } = field.fieldPatch(x, z);
     const pick = Math.floor(hash2(pu, pv, field.seed) * COLORS.fields.length);
     c = COLORS.fields[pick];
-  } else c = hash2(Math.floor(x / 9), Math.floor(z / 9), field.seed ^ 0x2f) < 0.5 ? COLORS.meadow : COLORS.meadowAlt;
+  } else {
+    const patch = hash2(Math.floor(x / 9), Math.floor(z / 9), field.seed ^ 0x2f);
+    c = mix(COLORS.meadow, COLORS.meadowAlt, smoothstep(0.25, 0.75, patch));
+  }
   return c;
 }
 

@@ -31,15 +31,29 @@ export function viewRange(camDist, minNear = 60, minFar = 148) {
   return { near, far, load: Math.min(MAX_LOAD_RADIUS, far + 12) };
 }
 
+const LAND_SUN_DIR = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
+
 /**
- * Sky dome: horizon in the fog colour, top in the background colour.
+ * Sky dome with Rayleigh/Mie atmospheric scattering, golden sun disc, and
+ * soft procedural fBM cumulus cloud wisps rendered in a single pass.
+ *
+ * Parameters
+ * ----------
+ * timeUniform
+ *     Shared THREE uniform object holding elapsed seconds for cloud drift.
+ *
+ * Returns
+ * -------
+ * sky
+ *     THREE.Mesh sky dome drawn behind the land chunks.
  */
-function buildSky() {
+function buildSky(timeUniform) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      top: { value: new THREE.Color("#9ccfff") },
-      horizon: { value: new THREE.Color("#dceeff") },
-      sunDir: { value: new THREE.Vector3(0.55, 0.42, 0.72).normalize() },
+      top: { value: new THREE.Color("#4e84c4") },
+      horizon: { value: new THREE.Color("#cddde8") },
+      sunDir: { value: LAND_SUN_DIR.clone() },
+      uSkyTime: timeUniform,
     },
     vertexShader: `
       varying vec3 vDir;
@@ -51,15 +65,76 @@ function buildSky() {
       uniform vec3 top;
       uniform vec3 horizon;
       uniform vec3 sunDir;
+      uniform float uSkyTime;
       varying vec3 vDir;
+
+      float skyHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float skyNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = skyHash(i);
+        float b = skyHash(i + vec2(1.0, 0.0));
+        float c = skyHash(i + vec2(0.0, 1.0));
+        float d = skyHash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float skyFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          v += a * skyNoise(p);
+          p = rot * p * 2.03 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
-        float h = clamp(vDir.y, 0.0, 1.0);
-        float t = pow(h, 0.55);
-        vec3 sky = mix(horizon, top, t);
-        float sunAmt = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
-        float halo = pow(sunAmt, 12.0) * 0.22 + pow(sunAmt, 180.0) * 0.65;
-        vec3 warm = vec3(1.0, 0.96, 0.88);
-        sky += warm * halo * smoothstep(-0.08, 0.12, vDir.y);
+        vec3 dir = normalize(vDir);
+        vec3 sun = normalize(sunDir);
+        float h = clamp(dir.y, 0.0, 1.0);
+        float mu = max(dot(dir, sun), 0.0);
+
+        // Rayleigh vertical scatter from horizon haze to deep zenith
+        float rayleighT = pow(h, 0.48);
+        vec3 zenithTint = mix(top, vec3(0.18, 0.39, 0.68), 0.35);
+        vec3 sky = mix(horizon, zenithTint, rayleighT);
+
+        // Warm horizon atmospheric band intensified toward the sun azimuth
+        float hazeBand = exp(-h * 5.2) * smoothstep(-0.12, 0.08, dir.y);
+        vec3 hazeColor = mix(horizon, vec3(0.96, 0.86, 0.72), 0.35 + 0.45 * pow(mu, 3.0));
+        sky = mix(sky, hazeColor, hazeBand * 0.52);
+
+        // Mie forward scattering aureole and soft golden solar disc
+        float miePhase = (1.0 - 0.76 * 0.76) / pow(max(1.0 + 0.76 * 0.76 - 1.52 * mu, 0.04), 1.5);
+        float sunGlow = clamp(miePhase * 0.032, 0.0, 0.65) + pow(mu, 18.0) * 0.16;
+        float sunDisc = smoothstep(0.9986, 0.9996, mu);
+        vec3 sunColor = vec3(1.0, 0.95, 0.84);
+        float aboveHorizon = smoothstep(-0.06, 0.08, dir.y);
+        sky += sunColor * (sunGlow * 0.55 + sunDisc * 1.35) * aboveHorizon;
+
+        // Soft procedural fBM cumulus cloud wisps projected onto the sky dome
+        if (dir.y > 0.025) {
+          vec2 cloudUv = dir.xz / (dir.y + 0.18) * 1.55;
+          vec2 drift = vec2(uSkyTime * 0.009, uSkyTime * 0.004);
+          float base = skyFbm(cloudUv + drift);
+          float detail = skyFbm(cloudUv * 2.1 - drift * 0.6);
+          float density = smoothstep(0.50, 0.82, base * 0.78 + detail * 0.22);
+          float horizonFade = smoothstep(0.025, 0.24, dir.y);
+          float cloudAlpha = density * horizonFade * 0.48;
+          vec3 cloudShadow = mix(horizon * 0.92, vec3(0.68, 0.74, 0.82), 0.4);
+          vec3 cloudLit = vec3(0.99, 0.97, 0.93) + sunColor * pow(mu, 6.0) * 0.22;
+          float litFactor = clamp(0.45 + 0.55 * detail + 0.25 * mu, 0.0, 1.0);
+          vec3 cloudColor = mix(cloudShadow, cloudLit, litFactor);
+          sky = mix(sky, cloudColor, cloudAlpha);
+        }
+
         gl_FragColor = vec4(sky, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -76,8 +151,21 @@ function buildSky() {
 }
 
 /**
- * Ground material: smooth-shaded organic terrain with procedural grain and
- * Fresnel sky-reflecting water ripples where y is the water level.
+ * Ground material with multi-octave procedural grass/soil micro-detail on land
+ * and dual-wave normal perturbation, Fresnel sky reflection, and sunlit sparkle
+ * on water vertices.
+ *
+ * Parameters
+ * ----------
+ * timeUniform
+ *     Shared THREE uniform object holding elapsed seconds.
+ * growUniforms
+ *     Uniform bundle driving city growth clearing and farmland transitions.
+ *
+ * Returns
+ * -------
+ * material
+ *     THREE.MeshLambertMaterial patched with custom world-space shaders.
  */
 function buildMaterial(timeUniform, growUniforms) {
   const mat = new THREE.MeshLambertMaterial({
@@ -90,6 +178,7 @@ function buildMaterial(timeUniform, growUniforms) {
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLandTime = timeUniform;
+    shader.uniforms.uLandSunDir = { value: LAND_SUN_DIR.clone() };
     Object.assign(shader.uniforms, growUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -102,6 +191,7 @@ function buildMaterial(timeUniform, growUniforms) {
         varying float vLandWater;
         varying float vLandWild;
         varying vec2 vLandXZ;
+        varying vec3 vLandWorldPos;
         float landHidden;`,
       )
       .replace(
@@ -124,9 +214,10 @@ function buildMaterial(timeUniform, growUniforms) {
         vLandXZ = transformed.xz;
         if (abs(transformed.y - (${WATER_LEVEL.toFixed(2)})) < 0.002) {
           vLandWater = 1.0;
-          transformed.y += 0.07 * sin(transformed.x * 0.35 + uLandTime * 1.3)
-            + 0.05 * sin(transformed.z * 0.42 - uLandTime * 1.1);
-        }`,
+          transformed.y += 0.065 * sin(transformed.x * 0.34 + uLandTime * 1.25)
+            + 0.045 * sin(transformed.z * 0.44 - uLandTime * 1.05);
+        }
+        vLandWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       )
       .replace(
         "#include <project_vertex>",
@@ -138,28 +229,84 @@ function buildMaterial(timeUniform, growUniforms) {
         "#include <common>",
         `#include <common>
         uniform float uLandTime;
+        uniform vec3 uLandSunDir;
         uniform vec3 uLandWildColor;
         varying float vLandWater;
         varying float vLandWild;
-        varying vec2 vLandXZ;`,
+        varying vec2 vLandXZ;
+        varying vec3 vLandWorldPos;
+
+        float landHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float landNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(landHash(i), landHash(i + vec2(1.0, 0.0)), u.x),
+            mix(landHash(i + vec2(0.0, 1.0)), landHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float landFbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 3; i++) {
+            v += a * landNoise(p);
+            p = rot * p * 2.07 + vec2(3.1, 5.7);
+            a *= 0.5;
+          }
+          return v;
+        }`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, uLandWildColor, vLandWild);
         if (vLandWater > 0.5) {
-          float waveA = sin(vLandXZ.x * 0.9 + uLandTime * 1.7) * sin(vLandXZ.y * 0.8 - uLandTime * 1.3);
-          float waveB = sin(vLandXZ.x * 2.1 - uLandTime * 2.3 + vLandXZ.y * 1.4);
-          float glint = smoothstep(0.45, 1.0, waveA * 0.65 + waveB * 0.35);
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.94, vec3(0.86, 0.95, 1.0), glint * 0.28);
+          vec2 p = vLandXZ;
+          float t = uLandTime;
+          // Dual scrolling wave trains plus fine capillary ripple for normal perturbation
+          float dHx = 0.22 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.85
+            + 0.14 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.65
+            + 0.045 * cos(p.x * 3.8 + p.y * 2.4 + t * 2.75) * 3.8;
+          float dHz = 0.22 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.42
+            - 0.14 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.15
+            + 0.045 * cos(p.x * 3.8 + p.y * 2.4 + t * 2.75) * 2.4;
+          vec3 wn = normalize(vec3(-dHx * 0.26, 1.0, -dHz * 0.26));
+          vec3 viewDir = normalize(cameraPosition - vLandWorldPos);
+          vec3 sun = normalize(uLandSunDir);
+
+          float ndv = clamp(dot(wn, viewDir), 0.0, 1.0);
+          float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);
+          vec3 reflSky = mix(vec3(0.56, 0.72, 0.84), vec3(0.24, 0.48, 0.74), clamp(reflect(-viewDir, wn).y, 0.0, 1.0));
+
+          vec3 halfVec = normalize(sun + viewDir);
+          float ndh = max(dot(wn, halfVec), 0.0);
+          float sheen = pow(ndh, 28.0) * 0.26;
+          float sparkle = pow(ndh, 190.0) * 0.95;
+
+          float waveCrest = smoothstep(0.62, 1.0, sin(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.5 + sin(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 0.5);
+          vec3 baseWater = diffuseColor.rgb * (0.90 + 0.16 * waveCrest);
+          vec3 waterCol = mix(baseWater, reflSky, clamp(fresnel * 0.68, 0.0, 0.75));
+          waterCol += vec3(1.0, 0.96, 0.86) * (sheen + sparkle);
+          diffuseColor.rgb = waterCol;
         } else {
-          float gA = sin(vLandXZ.x * 0.42) * cos(vLandXZ.y * 0.38);
-          float gB = sin(vLandXZ.x * 1.73 + vLandXZ.y * 1.29);
-          diffuseColor.rgb *= 0.95 + 0.05 * gA + 0.025 * gB;
+          // Multi-octave organic grass and soil micro-detail noise
+          float macro = landFbm(vLandXZ * 0.09);
+          float med = landNoise(vLandXZ * 0.48);
+          float fine = landNoise(vLandXZ * 2.15);
+          float shade = 0.89 + 0.14 * macro + 0.06 * med + 0.04 * fine;
+          vec3 warmShift = mix(vec3(0.96, 0.98, 0.94), vec3(1.03, 1.01, 0.96), macro);
+          diffuseColor.rgb *= shade * warmShift;
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v3";
+  mat.customProgramCacheKey = () => "zoning-land-v4";
   return mat;
 }
 
@@ -229,7 +376,7 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
   mesh.sortObjects = false;
   group.add(mesh);
 
-  const sky = buildSky();
+  const sky = buildSky(time);
   group.add(sky);
 
   // Horizon skirt fills distant corners smoothly while outer terrain chunks stream in.

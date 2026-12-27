@@ -1455,12 +1455,13 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   const pbr = getZoningPbrTextures();
   const defaultSolidMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.68,
-    metalness: 0.1,
-    envMapIntensity: 0.9,
-    bumpMap: pbr.bumpMap,
-    bumpScale: 0.035,
-    roughnessMap: pbr.roughnessMap,
+    map: pbr.facadeMap || null,
+    normalMap: pbr.facadeNormal || null,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: pbr.facadeRoughness || pbr.roughnessMap || null,
+    roughness: 0.72,
+    metalness: 0.08,
+    envMapIntensity: 0.95,
     flatShading: false,
     polygonOffset: true,
     polygonOffsetFactor: 1,
@@ -1469,10 +1470,10 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   const defaultWinActiveMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     emissive: ZONING_STYLE.windowActiveEmissive,
-    emissiveIntensity: 0.24,
-    roughness: 0.12,
-    metalness: 0.34,
-    envMapIntensity: 1.5,
+    emissiveIntensity: 0.2,
+    roughness: 0.08,
+    metalness: 0.55,
+    envMapIntensity: 1.85,
   });
   const defaultWinDormantMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -1481,9 +1482,9 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   });
   const defaultAccentMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.36,
-    metalness: 0.22,
-    envMapIntensity: 1.1,
+    roughness: 0.28,
+    metalness: 0.32,
+    envMapIntensity: 1.35,
   });
   const defaultEdgeMat = new THREE.LineBasicMaterial({
     color: ZONING_STYLE.edgeColor,
@@ -1523,9 +1524,11 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
       mesh.castShadow = true;
       target.add(mesh);
     }
-    const mergedEdges = mergeWithoutDispose(bucket.edges);
-    if (mergedEdges) {
-      target.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
+    if (ZONING_STYLE.edgeOpacity > 0) {
+      const mergedEdges = mergeWithoutDispose(bucket.edges);
+      if (mergedEdges) {
+        target.add(new THREE.LineSegments(mergedEdges, defaultEdgeMat));
+      }
     }
     if (target !== buildingGroup) {
       target.name = `zoning-detail-${bucket.key}`;
@@ -1728,6 +1731,7 @@ function buildCityTrees(layout, network, buildTree, rng) {
 
   const group = new THREE.Group();
   group.name = "zoning-trees";
+  const pbr = getZoningPbrTextures();
 
   const mergedTrunks = safeMergeGeometries(trunkGeos);
   if (mergedTrunks) {
@@ -1736,6 +1740,8 @@ function buildCityTrees(layout, network, buildTree, rng) {
       new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.92,
+        normalMap: pbr.barkNormal || null,
+        normalScale: new THREE.Vector2(0.6, 0.6),
       }),
     );
     mesh.castShadow = true;
@@ -1749,8 +1755,11 @@ function buildCityTrees(layout, network, buildTree, rng) {
       mergedCanopies,
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.82,
-        flatShading: true,
+        map: pbr.foliageMap || null,
+        normalMap: pbr.foliageNormal || null,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughness: 0.78,
+        flatShading: false,
       }),
     );
     mesh.castShadow = true;
@@ -1822,22 +1831,66 @@ function buildAmbientVehicles(network, rng) {
     return { group, update: () => {}, setCounts: () => {}, setRush: () => {} };
   }
 
-  const bodyGeo = new THREE.BoxGeometry(0.56, 0.28, 1.05);
-  const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.14 });
-  const cabinGeo = new THREE.BoxGeometry(0.46, 0.22, 0.58);
-  const cabinMat = new THREE.MeshStandardMaterial({
-    color: "#e0f2fe",
-    roughness: 0.25,
-    metalness: 0.35,
+  // Lower sculpted sedan body with tapered hood and trunk silhouette.
+  const bodyGeo = new THREE.BoxGeometry(0.54, 0.21, 1.12);
+  const bodyPos = bodyGeo.attributes.position;
+  for (let i = 0; i < bodyPos.count; i += 1) {
+    if (bodyPos.getY(i) > 0) {
+      const z = bodyPos.getZ(i);
+      bodyPos.setX(i, bodyPos.getX(i) * 0.94);
+      if (z > 0) bodyPos.setY(i, bodyPos.getY(i) - 0.025);
+    }
+  }
+  bodyGeo.computeVertexNormals();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    roughness: 0.28,
+    metalness: 0.38,
+    envMapIntensity: 1.25,
   });
-  const wheelGeo = new THREE.BoxGeometry(0.62, 0.14, 0.76);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.85 });
+
+  // Inset dark-tinted cabin greenhouse with raked windshield and rear glass.
+  const cabinGeo = new THREE.BoxGeometry(0.44, 0.17, 0.56);
+  const cabinPos = cabinGeo.attributes.position;
+  for (let i = 0; i < cabinPos.count; i += 1) {
+    if (cabinPos.getY(i) > 0) {
+      cabinPos.setX(i, cabinPos.getX(i) * 0.84);
+      const z = cabinPos.getZ(i);
+      cabinPos.setZ(i, z > 0 ? z - 0.11 : z + 0.07);
+    }
+  }
+  cabinGeo.translate(0, 0, -0.05);
+  cabinGeo.computeVertexNormals();
+  const cabinMat = new THREE.MeshStandardMaterial({
+    color: "#1e293b",
+    roughness: 0.1,
+    metalness: 0.72,
+    envMapIntensity: 1.65,
+  });
+
+  // Combined dark underbody sill and four cylindrical wheels in one draw call.
+  const chassisParts = [];
+  const sillGeo = new THREE.BoxGeometry(0.46, 0.08, 0.92);
+  sillGeo.translate(0, 0.01, 0);
+  chassisParts.push(sillGeo.toNonIndexed());
+  sillGeo.dispose();
+  for (const wx of [-0.26, 0.26]) {
+    for (const wz of [-0.33, 0.33]) {
+      const wheel = new THREE.CylinderGeometry(0.105, 0.105, 0.07, 8);
+      wheel.rotateZ(Math.PI / 2);
+      wheel.translate(wx, 0, wz);
+      chassisParts.push(wheel.toNonIndexed());
+      wheel.dispose();
+    }
+  }
+  const wheelGeo = safeMergeGeometries(chassisParts);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.88, metalness: 0.05 });
 
   const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, agents.length);
   const cabins = new THREE.InstancedMesh(cabinGeo, cabinMat, agents.length);
   const chassis = new THREE.InstancedMesh(wheelGeo, wheelMat, agents.length);
   bodies.castShadow = true;
-  // Cars move every frame; a bounds check from the first frame would hide them at the screen edge.
+  cabins.castShadow = true;
+  // Cars move every frame, a bounds check from the first frame would hide them at the screen edge.
   for (const mesh of [bodies, cabins, chassis]) mesh.frustumCulled = false;
 
   agents.forEach((a, i) => {
@@ -1871,15 +1924,15 @@ function buildAmbientVehicles(network, rng) {
       REUSABLE_QUAT.setFromEuler(CAR_EULER);
       REUSABLE_SCALE.setScalar(a.rank < rushCount(counts[a.routeIndex], rush, perRoute) ? 1 : 0);
 
-      REUSABLE_POS.set(px, baseY + 0.24, pz);
+      REUSABLE_POS.set(px, baseY + 0.21, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
       bodies.setMatrixAt(i, REUSABLE_MAT4);
 
-      REUSABLE_POS.set(px, baseY + 0.44, pz);
+      REUSABLE_POS.set(px, baseY + 0.37, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
       cabins.setMatrixAt(i, REUSABLE_MAT4);
 
-      REUSABLE_POS.set(px, baseY + 0.1, pz);
+      REUSABLE_POS.set(px, baseY + 0.105, pz);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
       chassis.setMatrixAt(i, REUSABLE_MAT4);
     }
@@ -2146,18 +2199,20 @@ function applySearchBatches(query) {
     );
   }
 
-  const mEdge = mergeWithoutDispose(matchedEdges);
-  if (mEdge) {
-    searchGroup.add(
-      new THREE.LineSegments(
-        mEdge,
-        new THREE.LineBasicMaterial({
-          color: ZONING_STYLE.edgeColor,
-          transparent: true,
-          opacity: 0.62,
-        }),
-      ),
-    );
+  if (ZONING_STYLE.edgeOpacity > 0) {
+    const mEdge = mergeWithoutDispose(matchedEdges);
+    if (mEdge) {
+      searchGroup.add(
+        new THREE.LineSegments(
+          mEdge,
+          new THREE.LineBasicMaterial({
+            color: ZONING_STYLE.edgeColor,
+            transparent: true,
+            opacity: 0.62,
+          }),
+        ),
+      );
+    }
   }
 
   const dSolid = mergeWithoutDispose(dimmedSolid);
@@ -2177,18 +2232,20 @@ function applySearchBatches(query) {
     );
   }
 
-  const dEdge = mergeWithoutDispose(dimmedEdges);
-  if (dEdge) {
-    searchGroup.add(
-      new THREE.LineSegments(
-        dEdge,
-        new THREE.LineBasicMaterial({
-          color: ZONING_STYLE.edgeColor,
-          transparent: true,
-          opacity: 0.14,
-        }),
-      ),
-    );
+  if (ZONING_STYLE.edgeOpacity > 0) {
+    const dEdge = mergeWithoutDispose(dimmedEdges);
+    if (dEdge) {
+      searchGroup.add(
+        new THREE.LineSegments(
+          dEdge,
+          new THREE.LineBasicMaterial({
+            color: ZONING_STYLE.edgeColor,
+            transparent: true,
+            opacity: 0.14,
+          }),
+        ),
+      );
+    }
   }
 
   state.followGrowth?.(searchGroup);
@@ -2604,12 +2661,14 @@ function mount(sourceAtlas, seed, kit, answers) {
   sun.position.set(terrainHalf * 0.95, terrainHalf * 1.45, terrainHalf * 0.85);
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = terrainHalf * 5.2;
-  const shadowBound = terrainHalf + 6;
+  const shadowBound = terrainHalf + 4;
   sun.shadow.camera.left = -shadowBound;
   sun.shadow.camera.right = shadowBound;
   sun.shadow.camera.top = shadowBound;
   sun.shadow.camera.bottom = -shadowBound;
-  sun.shadow.bias = -0.0006;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.035;
   renderer.registerShadowLight(sun);
   renderer.scene.add(sun);
 
@@ -2684,18 +2743,22 @@ function mount(sourceAtlas, seed, kit, answers) {
     mesh.receiveShadow = true;
     infraGroup.add(mesh);
   }
-  const infraEdgesGeo = safeMergeGeometries(infraCollector.edges);
-  if (infraEdgesGeo) {
-    infraGroup.add(
-      new THREE.LineSegments(
-        infraEdgesGeo,
-        new THREE.LineBasicMaterial({
-          color: ZONING_STYLE.edgeColor,
-          transparent: true,
-          opacity: 0.28,
-        }),
-      ),
-    );
+  if (ZONING_STYLE.edgeOpacity > 0) {
+    const infraEdgesGeo = safeMergeGeometries(infraCollector.edges);
+    if (infraEdgesGeo) {
+      infraGroup.add(
+        new THREE.LineSegments(
+          infraEdgesGeo,
+          new THREE.LineBasicMaterial({
+            color: ZONING_STYLE.edgeColor,
+            transparent: true,
+            opacity: 0.28,
+          }),
+        ),
+      );
+    }
+  } else {
+    for (const geo of infraCollector.edges) geo.dispose();
   }
   renderer.scene.add(infraGroup);
   followGrowth(infraGroup);
