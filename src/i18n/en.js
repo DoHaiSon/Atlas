@@ -83,6 +83,11 @@ export default {
   "loader.try_file": "Drop a file",
   "loader.try_sample": "Open sample",
   "loader.retry": "Try again",
+  "loader.choose.title": "Choose how to load a profile",
+  "loader.choose.lead": "Pick one of the three input modes below to build your 3D world.",
+  "loader.choose.public_hint": "Enter any public GitHub username to explore right away.",
+  "loader.choose.token_hint": "Read private repos and higher limits using a temporary read-only token.",
+  "loader.choose.file_hint": "Drop an offline swarm.json file exported with GitHub CLI.",
 
   // Load profile drawer (3 tabs + sample chips)
   "load.title": "Load a profile",

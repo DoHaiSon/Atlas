@@ -468,6 +468,56 @@ a { color: var(--accent); }
 /* Loader animation: spinning globe of repos, orbit, README and grouping cards */
 .loader-art { display: grid; place-items: center; width: 100%; max-width: 260px; }
 .atlas-loader[data-state="error"] .loader-art { display: none; }
+.atlas-loader[data-state="choose"] .loader-card { width: min(480px, 100%); }
+.atlas-loader[data-state="choose"] .loader-art,
+.atlas-loader[data-state="choose"] .loader-stages,
+.atlas-loader[data-state="choose"] .loader-progress-wrap,
+.atlas-loader[data-state="choose"] .loader-actions,
+.atlas-loader[data-state="choose"] .loader-rate { display: none; }
+.loader-choose {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  text-align: start;
+}
+.loader-choose-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.loader-choose-tabs .tab-btn {
+  justify-content: center;
+  padding: 8px 6px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loader-choose-panel {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+.loader-choose-form {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+.loader-choose-samples {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.loader-choose-samples .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.loader-choose .export-cmd {
+  display: block;
+  overflow-x: auto;
+  white-space: pre;
+}
 .loader-art-svg {
   --al-globe-in: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --al-globe-mid: color-mix(in srgb, var(--accent) 6%, var(--surface));

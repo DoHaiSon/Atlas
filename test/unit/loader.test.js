@@ -98,4 +98,57 @@ describe("LoaderController stage wiring", () => {
     expect(onDropFile).toHaveBeenCalledOnce();
     expect(onUseToken).toHaveBeenCalledOnce();
   });
+
+  it("renders the mandatory 3-mode selector in showChoose and switches tabs cleanly", () => {
+    const { root, loader } = mount();
+    const onSubmitPublic = vi.fn();
+    const onSelectSample = vi.fn();
+    loader.showChoose({
+      defaultTab: "public",
+      onTokenPage: false,
+      samples: ["DoHaiSon", "karpathy"],
+      onSubmitPublic,
+      onSelectSample,
+    });
+
+    expect(root.dataset.state).toBe("choose");
+    expect(root.hidden).toBe(false);
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+
+    const input = root.querySelector('input[type="text"]');
+    input.value = "simonw";
+    root.querySelector("form.loader-choose-form").dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(onSubmitPublic).toHaveBeenCalledWith({ username: "simonw", includeForks: false });
+
+    const chip = [...root.querySelectorAll(".loader-choose-samples .chip")].find((b) => b.textContent === "@DoHaiSon");
+    expect(chip).toBeTruthy();
+    chip.click();
+    expect(onSelectSample).toHaveBeenCalledWith("DoHaiSon");
+
+    // Token tab on public page links to private.html instead of showing a password box.
+    tabs[1].click();
+    expect(root.querySelector('a[href="private.html"]')).toBeTruthy();
+    expect(root.querySelector('input[type="password"]')).toBeNull();
+
+    // File tab exposes dropzone and export command copy button.
+    tabs[2].click();
+    expect(root.querySelector('input[type="file"]')).toBeTruthy();
+    expect(root.querySelector(".export-cmd")).toBeTruthy();
+  });
+
+  it("exposes password token input in showChoose when on private token page", () => {
+    const { root, loader } = mount();
+    const onSubmitToken = vi.fn();
+    loader.showChoose({
+      defaultTab: "token",
+      onTokenPage: true,
+      samples: [],
+      onSubmitToken,
+    });
+    const tokInput = root.querySelector('input[type="password"]');
+    expect(tokInput).toBeTruthy();
+    expect(root.querySelector(".loader-choose-samples")).toBeNull();
+  });
 });

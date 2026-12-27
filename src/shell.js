@@ -266,6 +266,7 @@ export function loaderHtml() {
     + text("p", "atlas.lead", 'class="loader-sub"')
     + "</div>"
     + `<ol class="loader-stages">${stages}</ol>`
+    + '<div class="loader-choose" data-role="choose" hidden></div>'
     + '<div class="loader-progress-wrap">'
     + '<progress class="loader-progress" max="100" value="8" data-role="progress"></progress>'
     + '<span class="loader-pct" data-role="pct">8%</span>'

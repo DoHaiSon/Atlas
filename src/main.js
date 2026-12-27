@@ -222,6 +222,7 @@ export async function startAtlasApp(doc) {
     selectedArea: null,
     year: null,
     loading: true,
+    waitingForInput: false,
     compareA: null,
     compareB: null,
     snapshot: null,
@@ -533,6 +534,7 @@ export async function startAtlasApp(doc) {
         ? (request.snapshotData?.u || "snapshot")
         : (request.username || appState.profile);
 
+    appState.waitingForInput = false;
     appState.loading = true;
     loader.show({
       username: displayName,
@@ -1082,6 +1084,8 @@ export async function startAtlasApp(doc) {
         clusterCount: appState.atlas?.clusters?.length || 0,
         selectedRepo: appState.selectedRepo,
         loading: appState.loading,
+        waitingForInput: appState.waitingForInput,
+        loaderState: loaderEl.dataset.state || "",
         activeWorldLoaded: Boolean(activeWorldMod),
       }),
       getMemoryStats: () => {
@@ -1101,11 +1105,13 @@ export async function startAtlasApp(doc) {
     };
   }
 
-  // Pick initial profile/view immediately and paint themed loader before heavy imports
+  // Pick initial profile/view metadata without eagerly loading Three.js
+  const rawHash = globalThis.location?.hash || "";
+  const parsedHash = parseAtlasHash(rawHash);
   const selection = pickInitialSelection({
     samples: SAMPLE_PROFILES,
     lastProfile: getLastProfile(),
-    hash: globalThis.location?.hash || "",
+    hash: rawHash,
   });
   appState.profile = selection.profile || DEFAULT_PROFILE;
   appState.compareA = selection.compareA;
@@ -1115,13 +1121,48 @@ export async function startAtlasApp(doc) {
   // Sync language in the background without delaying the loader paint
   void setLang(detectLang());
 
-  // The token page blocks public-mode hosts, so it starts on a sample and asks for a token.
   const onTokenPage = doc.documentElement?.dataset?.access === "private";
-  const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
-  // A shared snapshot (#s=... or ?snapshot=<file>) opens on the public page only.
-  const snapText = onTokenPage ? null : snapshotFromHash(globalThis.location?.hash || "");
+  const snapText = onTokenPage ? null : snapshotFromHash(rawHash);
   const snapUrl = onTokenPage || snapText ? null : snapshotUrlFromSearch(globalThis.location?.search || "");
-  if (snapText) lastWrittenHash = globalThis.location.hash;
+  if (snapText) lastWrittenHash = rawHash;
+
+  const hasExplicitTarget = Boolean(
+    snapText
+    || snapUrl
+    || parsedHash.profile
+    || (parsedHash.compareA && parsedHash.compareB),
+  );
+
+  // Gate cold loads behind the mandatory 3-mode profile selector before loading Three.js
+  if (!hasExplicitTarget) {
+    appState.waitingForInput = true;
+    appState.loading = false;
+    loader.showChoose({
+      defaultTab: onTokenPage ? "token" : "public",
+      onTokenPage,
+      samples: onTokenPage ? [] : SAMPLE_PROFILES,
+      onSubmitPublic: ({ username, includeForks }) => {
+        const sampleName = matchSample(username);
+        void runLoad({
+          mode: sampleName && !includeForks ? "sample" : "public",
+          username: sampleName && !includeForks ? sampleName : username,
+          includeForks: Boolean(includeForks),
+        });
+      },
+      onSubmitToken: ({ includeForks }) => {
+        void runLoad({ mode: "token", includeForks: Boolean(includeForks) });
+      },
+      onSubmitFile: ({ fileData, includeForks }) => {
+        void runLoad({ mode: "file", fileData, includeForks: Boolean(includeForks) });
+      },
+      onSelectSample: (username) => {
+        void runLoad({ mode: "sample", username });
+      },
+    });
+    return overlay;
+  }
+
+  const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
   const firstLoad = snapText || snapUrl
     ? runLoad({ mode: "snapshot", snapshotText: snapText, snapshotUrl: snapUrl })
     : runLoad({
@@ -1129,8 +1170,6 @@ export async function startAtlasApp(doc) {
       username: initialSample || appState.profile,
       view: { year: selection.year, repo: selection.repo, area: selection.area },
     });
-  // Ask for the token right away; the sample world keeps loading behind the drawer.
-  if (onTokenPage) overlay.openLoadDrawer("token");
   await firstLoad;
 
   if (selection.compareA && selection.compareB) {

@@ -83,6 +83,11 @@ export default {
   "loader.try_file": "Thả tệp",
   "loader.try_sample": "Mở hồ sơ mẫu",
   "loader.retry": "Thử lại",
+  "loader.choose.title": "Chọn cách nhập hồ sơ",
+  "loader.choose.lead": "Chọn một trong ba cách dưới đây để dựng thế giới 3D của bạn.",
+  "loader.choose.public_hint": "Nhập tên người dùng GitHub công khai bất kỳ để khám phá ngay.",
+  "loader.choose.token_hint": "Đọc kho mã riêng tư và hạn mức cao hơn bằng token chỉ đọc tạm thời.",
+  "loader.choose.file_hint": "Thả tệp swarm.json ngoại tuyến đã xuất bằng GitHub CLI.",
 
   // Load profile drawer (3 tabs + sample chips)
   "load.title": "Tải hồ sơ",
