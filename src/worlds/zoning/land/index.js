@@ -39,6 +39,7 @@ function buildSky() {
     uniforms: {
       top: { value: new THREE.Color("#9ccfff") },
       horizon: { value: new THREE.Color("#dceeff") },
+      sunDir: { value: new THREE.Vector3(0.55, 0.42, 0.72).normalize() },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -49,10 +50,17 @@ function buildSky() {
     fragmentShader: `
       uniform vec3 top;
       uniform vec3 horizon;
+      uniform vec3 sunDir;
       varying vec3 vDir;
       void main() {
-        float t = smoothstep(0.0, 0.55, vDir.y);
-        gl_FragColor = vec4(mix(horizon, top, t), 1.0);
+        float h = clamp(vDir.y, 0.0, 1.0);
+        float t = pow(h, 0.55);
+        vec3 sky = mix(horizon, top, t);
+        float sunAmt = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
+        float halo = pow(sunAmt, 12.0) * 0.22 + pow(sunAmt, 180.0) * 0.65;
+        vec3 warm = vec3(1.0, 0.96, 0.88);
+        sky += warm * halo * smoothstep(-0.08, 0.12, vDir.y);
+        gl_FragColor = vec4(sky, 1.0);
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide,
@@ -68,13 +76,13 @@ function buildSky() {
 }
 
 /**
- * Ground material: flat low-poly colours, water rippling where y is the water level.
+ * Ground material: smooth-shaded organic terrain with procedural grain and
+ * Fresnel sky-reflecting water ripples where y is the water level.
  */
 function buildMaterial(timeUniform, growUniforms) {
-  // Lambert: matte like the city ground, and cheaper per pixel over a whole screen of land.
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
-    flatShading: true,
+    flatShading: false,
     // Stay behind the city slab and roads where they overlap.
     polygonOffset: true,
     polygonOffsetFactor: 2,
@@ -140,12 +148,18 @@ function buildMaterial(timeUniform, growUniforms) {
         `#include <color_fragment>
         diffuseColor.rgb = mix(diffuseColor.rgb, uLandWildColor, vLandWild);
         if (vLandWater > 0.5) {
-          float glint = sin(vLandXZ.x * 0.9 + uLandTime * 1.7) * sin(vLandXZ.y * 0.8 - uLandTime * 1.3);
-          diffuseColor.rgb *= 0.97 + 0.1 * smoothstep(0.55, 1.0, glint);
+          float waveA = sin(vLandXZ.x * 0.9 + uLandTime * 1.7) * sin(vLandXZ.y * 0.8 - uLandTime * 1.3);
+          float waveB = sin(vLandXZ.x * 2.1 - uLandTime * 2.3 + vLandXZ.y * 1.4);
+          float glint = smoothstep(0.45, 1.0, waveA * 0.65 + waveB * 0.35);
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.94, vec3(0.86, 0.95, 1.0), glint * 0.28);
+        } else {
+          float gA = sin(vLandXZ.x * 0.42) * cos(vLandXZ.y * 0.38);
+          float gB = sin(vLandXZ.x * 1.73 + vLandXZ.y * 1.29);
+          diffuseColor.rgb *= 0.95 + 0.05 * gA + 0.025 * gB;
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v2";
+  mat.customProgramCacheKey = () => "zoning-land-v3";
   return mat;
 }
 
@@ -217,6 +231,18 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
 
   const sky = buildSky();
   group.add(sky);
+
+  // Horizon skirt fills distant corners smoothly while outer terrain chunks stream in.
+  const skirtMat = new THREE.MeshBasicMaterial({
+    color: LAND_STYLE.meadow,
+    depthWrite: false,
+  });
+  const skirt = new THREE.Mesh(new THREE.CircleGeometry(360, 24), skirtMat);
+  skirt.rotation.x = -Math.PI / 2;
+  skirt.position.y = WATER_LEVEL - 0.18;
+  skirt.name = "zoning-land-skirt";
+  skirt.renderOrder = -2;
+  group.add(skirt);
 
   // Slots are geometry ids with room for a near or a far chunk, made when first needed.
   const free = [[], []];
@@ -304,9 +330,9 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
     mesh,
     waterLevel: WATER_LEVEL,
 
-    /** Build every chunk around a point now (first frame). */
-    fill(x, z, radius) {
-      pending = stream(x, z, Math.min(radius, MAX_LOAD_RADIUS), Infinity);
+    /** Build chunks around a point, optionally bounded by a millisecond budget. */
+    fill(x, z, radius, budgetMs = Infinity) {
+      pending = stream(x, z, Math.min(radius, MAX_LOAD_RADIUS), budgetMs);
     },
 
     /**
@@ -340,7 +366,7 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
       growUniforms.uLandGrow.value = ease(growUniforms.uLandGrow.value, growTarget.city);
       const shares = growUniforms.uDistrictGrow.value;
       for (let i = 0; i < shares.length; i += 1) shares[i] = ease(shares[i], growTarget.districts[i]);
-      pending = stream(center.x, center.z, range.load, 5);
+      pending = stream(center.x, center.z, range.load, 4);
     },
 
     /**
@@ -403,6 +429,8 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
       loaded.clear();
       mesh.dispose();
       release(material);
+      skirt.geometry.dispose();
+      skirtMat.dispose();
       sky.geometry.dispose();
       release(sky.material);
       group.removeFromParent();

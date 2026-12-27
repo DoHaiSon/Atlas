@@ -34,8 +34,9 @@ export function applySkyGlass(group, amount = 0.5) {
     if (!o.isMesh || !o.userData.growLit || !o.material || done.has(o.material)) return;
     const mat = o.material;
     done.add(mat);
-    mat.roughness = 0.16;
-    mat.metalness = 0.18;
+    mat.roughness = 0.08;
+    mat.metalness = 0.3;
+    mat.envMapIntensity = 1.55;
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, renderer) => {
       if (typeof prev === "function") prev(shader, renderer);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ZONING_STYLE } from "./style.js";
+import { getZoningPbrTextures } from "./pbr-textures.js";
 import { disposeObject3D } from "../kit/renderer.js";
 import {
   ISO_DIRECTION,
@@ -212,14 +213,34 @@ function bakeColoredGeometry(sourceGeo, colorInput, matrix = null) {
   if (matrix) {
     geo.applyMatrix4(matrix);
   }
-  geo.deleteAttribute("uv");
   geo.deleteAttribute("uv1");
   geo.deleteAttribute("tangent");
   if (!geo.getAttribute("normal")) {
     geo.computeVertexNormals();
   }
   const posAttr = geo.getAttribute("position");
+  const normAttr = geo.getAttribute("normal");
   const count = posAttr.count;
+  const uvScale = 0.45;
+  const uvs = new Float32Array(count * 2);
+  for (let i = 0; i < count; i += 1) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    const nx = Math.abs(normAttr.getX(i));
+    const ny = Math.abs(normAttr.getY(i));
+    if (ny > 0.6) {
+      uvs[i * 2] = x * uvScale;
+      uvs[i * 2 + 1] = z * uvScale;
+    } else if (nx > 0.6) {
+      uvs[i * 2] = z * uvScale;
+      uvs[i * 2 + 1] = y * uvScale;
+    } else {
+      uvs[i * 2] = x * uvScale;
+      uvs[i * 2 + 1] = y * uvScale;
+    }
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   const col = colorInput instanceof THREE.Color ? colorInput : REUSABLE_COLOR.set(colorInput);
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i += 1) {
@@ -1431,11 +1452,16 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   const buildingGroup = new THREE.Group();
   buildingGroup.name = "zoning-buildings";
 
+  const pbr = getZoningPbrTextures();
   const defaultSolidMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.72,
-    metalness: 0.08,
-    flatShading: true,
+    roughness: 0.68,
+    metalness: 0.1,
+    envMapIntensity: 0.9,
+    bumpMap: pbr.bumpMap,
+    bumpScale: 0.035,
+    roughnessMap: pbr.roughnessMap,
+    flatShading: false,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
@@ -1443,9 +1469,10 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   const defaultWinActiveMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     emissive: ZONING_STYLE.windowActiveEmissive,
-    emissiveIntensity: 0.22,
-    roughness: 0.25,
-    metalness: 0.28,
+    emissiveIntensity: 0.24,
+    roughness: 0.12,
+    metalness: 0.34,
+    envMapIntensity: 1.5,
   });
   const defaultWinDormantMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -1454,8 +1481,9 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
   });
   const defaultAccentMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.42,
-    metalness: 0.14,
+    roughness: 0.36,
+    metalness: 0.22,
+    envMapIntensity: 1.1,
   });
   const defaultEdgeMat = new THREE.LineBasicMaterial({
     color: ZONING_STYLE.edgeColor,
@@ -1509,7 +1537,15 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
 
   // Shop signs and billboards share one texture with the lights: one draw call.
   const signMesh = signBoard.build(globalGlow);
-  const mergedGlow = signMesh ? null : mergeWithoutDispose(globalGlow);
+  const mergedGlow = signMesh
+    ? null
+    : mergeWithoutDispose(
+      globalGlow.map((g) => {
+        const copy = g.clone();
+        copy.deleteAttribute("uv");
+        return copy;
+      }),
+    );
   for (const geo of globalGlow) geo.dispose();
   const glowGroup = new THREE.Group();
   glowGroup.name = "zoning-landmark-beacons";
@@ -2788,7 +2824,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     renderer.needsRender = true;
   };
   frameCity();
-  land.fill(0, 0, 150);
+  land.fill(0, 0, 70, 28);
 
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
@@ -2953,9 +2989,11 @@ function mount(sourceAtlas, seed, kit, answers) {
   state.infra.apply(history.year(), { snap: true });
   const applyTheme = (dark) => {
     life.setTheme(dark);
+    renderer.setEnvironmentIntensity?.(dark ? 0.35 : 0.65);
     renderer.needsRender = true;
   };
   applyTheme(pageIsDark());
+  renderer.requestShadowUpdate?.();
   state.stopThemeWatch = watchPageTheme(applyTheme);
 
   // Screen boxes of every district's buildings, refreshed when the camera moves.

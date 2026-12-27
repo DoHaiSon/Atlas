@@ -5,6 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 /** Speed of world motion while the system asks for reduced motion. */
 export const REDUCED_MOTION_SCALE = 0.2;
@@ -133,7 +134,7 @@ function disposeMaterial(material, retired = null) {
   }
   for (const key of TEXTURE_KEYS) {
     const tex = material[key];
-    if (tex && typeof tex.dispose === "function") {
+    if (tex && !tex.userData?.shared && typeof tex.dispose === "function") {
       tex.dispose();
     }
   }
@@ -391,9 +392,26 @@ export class SharedRenderer {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      // Only re-render shadow maps when the scene or timeline changes.
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
       // Count every pass of a frame; renderOnce resets the totals per frame.
       this.renderer.info.autoReset = false;
       this.renderer.setSize(this.width, this.height, false);
+
+      // Lightweight procedural IBL so glass, roofs, and walls catch realistic reflections.
+      try {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        pmrem.compileEquirectangularShader();
+        const envScene = new RoomEnvironment();
+        this.envTarget = pmrem.fromScene(envScene, 0.04);
+        this.scene.environment = this.envTarget.texture;
+        this.scene.environmentIntensity = 0.65;
+        envScene.dispose();
+        pmrem.dispose();
+      } catch {
+        this.envTarget = null;
+      }
 
       const canvas = this.renderer.domElement;
       canvas.style.width = "100%";
@@ -411,30 +429,64 @@ export class SharedRenderer {
       this.controls.maxDistance = 85;
       this.controls.maxPolarAngle = Math.PI * 0.49;
       this.controls.addEventListener("change", this.handleControlsChange);
-
-      // Multisampled targets; applyPreset sets the sample count.
-      this.composer = new EffectComposer(
-        this.renderer,
-        new THREE.WebGLRenderTarget(this.width, this.height, {
-          type: THREE.HalfFloatType,
-          samples: 4,
-        }),
-      );
-      this.renderPass = new RenderPass(this.scene, this.camera);
-      this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(this.width, this.height),
-        0.3,
-        0.4,
-        0.55,
-      );
-      this.outputPass = new OutputPass();
-      this.composer.addPass(this.renderPass);
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(this.outputPass);
     } catch {
       this.fallback = true;
       this.renderer = null;
       this.setupFallbackCanvas();
+    }
+  }
+
+  /**
+   * Lazily allocate the EffectComposer and bloom passes only when bloom > 0.
+   */
+  ensureComposer() {
+    if (this.composer || this.fallback || !this.renderer) return;
+    const preset = renderPreset();
+    const samples = composerSamplesFor(preset);
+    this.composer = new EffectComposer(
+      this.renderer,
+      new THREE.WebGLRenderTarget(this.width, this.height, {
+        type: THREE.HalfFloatType,
+        samples,
+      }),
+    );
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(this.width, this.height),
+      preset.bloomStrength,
+      0.4,
+      0.55,
+    );
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.outputPass);
+    this.composer.setPixelRatio(preset.pixelRatio);
+    this.composer.setSize(this.width, this.height);
+  }
+
+  /**
+   * Request a one-shot shadow map update on the next rendered frame.
+   */
+  requestShadowUpdate() {
+    if (this.renderer?.shadowMap) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.needsRender = true;
+  }
+
+  /**
+   * Adjust procedural environment lighting strength for day or night moods.
+   *
+   * Parameters
+   * ----------
+   * intensity
+   *     Non-negative environment intensity scalar.
+   */
+  setEnvironmentIntensity(intensity) {
+    if (this.scene && typeof intensity === "number") {
+      this.scene.environmentIntensity = Math.max(0, intensity);
+      this.needsRender = true;
     }
   }
 
@@ -707,6 +759,9 @@ export class SharedRenderer {
           }
         }
       }
+      if (this.renderer.shadowMap) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
     }
     this.needsRender = true;
   }
@@ -722,6 +777,9 @@ export class SharedRenderer {
   setBloomOptions({ strength, radius, threshold } = {}) {
     if (typeof strength === "number") {
       this.bloomStrengthOverride = Math.max(0, strength);
+    }
+    if ((this.bloomStrengthOverride ?? 0) > 0 && this.bloomEnabled) {
+      this.ensureComposer();
     }
     if (this.bloomPass) {
       if (typeof radius === "number") {
@@ -1013,6 +1071,12 @@ export class SharedRenderer {
 
     this.clearScene();
     this.flushRetiredMaterials();
+
+    if (this.envTarget) {
+      this.scene.environment = null;
+      this.envTarget.dispose();
+      this.envTarget = null;
+    }
 
     if (this.composer) {
       if (typeof this.composer.dispose === "function") {
