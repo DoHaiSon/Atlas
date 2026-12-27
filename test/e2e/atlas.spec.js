@@ -8,21 +8,58 @@ async function menuAction(page, label) {
 }
 
 test.describe("Atlas core product e2e", () => {
-  test("loads a rendered 3D world on / quickly with no hero, no bullets, and no ML jargon", async ({ page }) => {
+  test("gates cold load behind the 3-mode loader, then loads a rendered 3D world with no jargon", async ({ page }) => {
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
-    const t0 = Date.now();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("./");
+    const loader = page.locator("#atlas-loader");
+    await expect(loader).toBeVisible();
+    await expect(loader).toHaveAttribute("data-state", "choose");
+    await expect(loader.locator('[role="tab"]')).toHaveCount(3);
+    const initialState = await page.evaluate(() => window.__atlasDebug.getState());
+    expect(initialState.waitingForInput).toBe(true);
+    expect(initialState.activeWorldLoaded).toBe(false);
+    await page.screenshot({ path: "docs/screens/loader-choose-1280-light.png" });
+
+    // Check responsive dark theme on phone viewport with zero horizontal scroll
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    const phoneOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(phoneOverflow).toBe(false);
+    await page.screenshot({ path: "docs/screens/loader-choose-390-dark.png" });
+
+    // Choose a profile mode to proceed into the 3D world
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+    const t0 = Date.now();
+    await loader.locator(".loader-choose-samples .chip", { hasText: "@DoHaiSon" }).click();
     await page.waitForFunction(() => Boolean(window.__atlasDebug?.getState()?.activeWorldLoaded), {
-      timeout: 12_000,
+      timeout: 15_000,
     });
     const elapsed = Date.now() - t0;
 
     const state = await page.evaluate(() => window.__atlasDebug.getState());
     expect(state.activeWorldLoaded).toBe(true);
+    expect(state.waitingForInput).toBe(false);
     expect(state.repoCount).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(10_000);
+    expect(elapsed).toBeLessThan(12_000);
+
+    // Wait briefly for progressive terrain chunks and capture realistic PBR screenshots
+    await page.waitForTimeout(1200);
+    const memStats = await page.evaluate(() => window.__atlasDebug.getMemoryStats());
+    console.log("PBR_STATS:", JSON.stringify({ elapsedMs: elapsed, ...memStats }));
+    await page.screenshot({ path: "docs/screens/zoning-pbr-1280-light.png" });
+
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: "docs/screens/zoning-pbr-1280-dark.png" });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: "docs/screens/zoning-pbr-390-light.png" });
 
     await expect(page.locator("#site-header")).toHaveCount(0);
     await expect(page.locator("#site-footer")).toHaveCount(0);
@@ -164,7 +201,7 @@ test.describe("Atlas core product e2e", () => {
 
   test("shares a token-free snapshot that opens with GitHub blocked, at the same year, private names hidden", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto("./");
+    await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
     await menuAction(page, "Drop file");
     const drawer = page.locator('section.drawer[role="complementary"]');

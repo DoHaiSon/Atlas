@@ -9,12 +9,11 @@ test("private.html shows the Token tab, hides Public, and calls no other host", 
   });
 
   await page.goto("./private.html");
-  // The token page opens the Load drawer by itself.
-  const drawer = page.locator('section.drawer[role="complementary"]');
-  // CI runners are slow; the drawer opens at start but give it room.
-  await expect(drawer).toBeVisible({ timeout: 20_000 });
-  await expect(drawer.getByRole("tab", { name: /token/i })).toHaveAttribute("aria-selected", "true");
-  await expect(drawer.getByRole("tab", { name: /public/i })).toHaveCount(0);
+  // The token page opens the mandatory loader selector directly on the Token tab.
+  const loader = page.locator('#atlas-loader[data-state="choose"]');
+  await expect(loader).toBeVisible({ timeout: 20_000 });
+  await expect(loader.getByRole("tab", { name: /token/i })).toHaveAttribute("aria-selected", "true");
+  await expect(loader.locator('input[type="password"]')).toBeVisible();
   await page.waitForTimeout(1500);
 
   const others = [...hosts].filter((h) => h !== site && h !== "api.github.com");

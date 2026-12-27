@@ -64,3 +64,17 @@ Chrome for Testing 161, headless, SwiftShader, built `dist/`, `DoHaiSon`, `#seed
 - `atlas.spec.js`: 8/8 pass. `gallery.spec.js`: 3/3 pass (no overflow, no page errors). `private.spec.js`: pass (Token tab only, no request to other hosts).
 - 1280 dark load to world frame: observatory 264 ms (49 geometries, 19 textures), library 263 ms (92, 27), zoning 265 ms (49, 19).
 - Draw calls and triangles now read 1 and 1: the counter only sees the last post pass.
+
+## Mandatory 3-mode loading gate and realistic PBR upgrade (2026-12-27)
+
+Synced to `origin/master` (`118340e`) and added:
+- Mandatory 3-mode profile selector inside `#atlas-loader` (`data-state="choose"`) on cold `/` loads without an explicit URL target, keeping Three.js deferred until the user chooses Public username (or sample chip), Token (`private.html` safe flow), or Drop file (`swarm.json`).
+- Procedural `RoomEnvironment` PMREM image-based lighting (`scene.environment`), cached procedural PBR architectural bump/roughness textures (`src/worlds/zoning/pbr-textures.js`) with world-space box-projected UVs in `bakeColoredGeometry`, enhanced window glazing reflectance (`roughness: 0.08`, `metalness: 0.3`, `envMapIntensity: 1.55`), Rayleigh/Mie atmospheric sky with sun halo, smooth-shaded terrain and dual-wave water ripples, and a horizon ground skirt below water level.
+- Load and runtime optimizations: lazy `EffectComposer` allocation only when `bloomStrength > 0`, on-demand shadow maps (`shadowMap.autoUpdate = false` with `requestShadowUpdate()`), and bounded initial `land.fill(0, 0, 70, 28)` with progressive chunk streaming (`10 ms` while pending, `4 ms` steady state).
+
+Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE SwiftShader):
+- Cold choice-to-world load: `4761 ms` (SwiftShader software rendering)
+- Draw calls: `27`, triangles: `59738`, geometries: `26`, textures: `12`
+- Playwright e2e (`atlas.spec.js` + `private.spec.js`): `11/11` passed
+- Screenshots verified in `docs/screens/`: `loader-choose-1280-light.png`, `loader-choose-390-dark.png`, `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
+
