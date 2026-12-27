@@ -106,5 +106,23 @@ Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE Sw
 - Unit tests: `48/48` files, `410/410` tests passed
 - Screenshots verified in `docs/screens/`: `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
 
+## Ground-up Archipelago Harbor Metropolis rebuild (2026-12-27)
+
+Replaced the old flat square-pad city completely with a brand-new Three.js engine under `src/worlds/zoning/metropolis/`, built in parallel across 5 independent subagents:
+- `ocean-sky.js`: animated GLSL bay ocean with depth gradient, Fresnel reflection, sun-path sparkle, white shoreline foam rings around each island, Rayleigh/Mie golden-hour/twilight sky dome with procedural fBM clouds, distant misty coastal mountains (`zoning-outskirts`), and lighting rig.
+- `islands.js`: organic beveled multi-tier islands (`ExtrudeGeometry`) with basalt reef shelf, limestone sea-walls, wooden marina piers with dock lanterns, emerald lawns, elevated skyline terraces, and pocket reflecting pools.
+- `architecture.js`: custom world-space PBR architectural facade shader (`uNight` warm golden office windows at dusk/night) and 5 sculptural typologies (`supertall`, `cylinder`, `pavilion`, `heritage`, `villa`) merged into 4 draw calls including `zoning-landmark-beacons`.
+- `bridges.js` & `harbor-life.js`: parabolic cable-stayed sea bridges with A-frame pylons, stay cables, deck lamps, and cross-island relation arcs (`zoning-relation-links`), plus instanced sailboats, bridge/boulevard cars with headlights/taillights, and soaring seabirds.
+- `foliage.js` & `src/worlds/zoning/index.js`: instanced waterfront palms, Mediterranean oaks/umbrella pines, and sakura/bougainvillea accents mounted cleanly with all required WorldModule exports and updated `test/unit/zoning-scale.test.js`.
+
+Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE SwiftShader):
+- `zoning` JS chunk size dropped 62%: `236.12 kB` (`90.30 kB` gzip) -> `94.14 kB` (`33.73 kB` gzip)
+- Build time: `6.82 s` (`110` modules)
+- Cold choice-to-world load: `5467 ms` (SwiftShader software rendering)
+- Draw calls: `70`, triangles: `91896`, geometries: `57`, textures: `17`, sailboats: `6`, cars: `5`
+- Unit tests: `48/48` files, `410/410` tests passed
+- Screenshots verified in `docs/screens/`: `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
+
+
 
 
