@@ -55,6 +55,74 @@ async function safeFetch(urlString, init, fetchImpl) {
   return fetchImpl(urlString, init);
 }
 
+const REQUEST_TIMEOUT_MS = 6000;
+
+/**
+ * Issue a safe fetch request bounded by a per-request timeout.
+ *
+ * Combines an internal AbortController timeout with an optional parent
+ * AbortSignal so caller cancellation aborts immediately while slow individual
+ * requests time out without stalling the whole load.
+ *
+ * Parameters
+ * ----------
+ * urlString
+ *     Target HTTPS URL to request.
+ * init
+ *     Optional request options forwarded to the fetch implementation.
+ * fetchImpl
+ *     Fetch function used to perform the request.
+ * timeoutMs
+ *     Maximum duration in milliseconds before aborting this request.
+ *
+ * Returns
+ * -------
+ * response
+ *     Promise resolving to the fetch response.
+ */
+async function safeFetchWithTimeout(
+  urlString,
+  init,
+  fetchImpl,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+) {
+  const parentSignal = init?.signal;
+  const controller = new AbortController();
+  let timedOut = false;
+  const onParentAbort = () => controller.abort(parentSignal.reason);
+
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      controller.abort(parentSignal.reason);
+    } else {
+      parentSignal.addEventListener("abort", onParentAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    const err = new Error(`Request timed out after ${timeoutMs}ms`);
+    err.name = "TimeoutError";
+    controller.abort(err);
+  }, timeoutMs);
+
+  try {
+    return await safeFetch(urlString, { ...init, signal: controller.signal }, fetchImpl);
+  } catch (err) {
+    if (timedOut && !parentSignal?.aborted) {
+      const timeoutErr = new Error(`Request timed out after ${timeoutMs}ms`);
+      timeoutErr.name = "TimeoutError";
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (parentSignal) {
+      parentSignal.removeEventListener("abort", onParentAbort);
+    }
+  }
+}
+
 /**
  * Parse GitHub rate limit headers from an API response.
  *
@@ -157,7 +225,7 @@ async function fetchReadme(username, repoName, branch, fetchImpl, signal) {
   for (const filename of ["README.md", "readme.md", "README.rst"]) {
     const url = `https://raw.githubusercontent.com/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}/${encodeURIComponent(branch)}/${filename}`;
     try {
-      const res = await safeFetch(url, { signal }, fetchImpl);
+      const res = await safeFetchWithTimeout(url, { signal }, fetchImpl);
       if (res.ok) {
         return await res.text();
       }
@@ -192,7 +260,7 @@ async function fetchReadme(username, repoName, branch, fetchImpl, signal) {
 async function fetchFileTree(username, repoName, branch, fetchImpl, signal) {
   const url = `https://data.jsdelivr.com/v1/packages/gh/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}@${encodeURIComponent(branch)}?structure=flat`;
   try {
-    const res = await safeFetch(url, { signal }, fetchImpl);
+    const res = await safeFetchWithTimeout(url, { signal }, fetchImpl);
     if (!res.ok) {
       return { files: [], treeAvailable: false };
     }
@@ -257,7 +325,7 @@ async function fetchManifests(
     const encodedPath = matchedPath.split("/").map(encodeURIComponent).join("/");
     const url = `https://raw.githubusercontent.com/${encodeURIComponent(username)}/${encodeURIComponent(repoName)}/${encodeURIComponent(branch)}/${encodedPath}`;
     try {
-      const res = await safeFetch(url, { signal }, fetchImpl);
+      const res = await safeFetchWithTimeout(url, { signal }, fetchImpl);
       if (res.ok) {
         manifests[manifest] = await res.text();
       }
@@ -434,9 +502,10 @@ export async function fetchProfileData(username, options = {}) {
   const detailed = new Set(ranked.slice(0, Math.max(0, readmeRepos)).map((r) => r.name));
 
   onProgress?.("repos", "done", { count: filtered.length, rateLimit });
-  onProgress?.("readmes", "running", { count: filtered.length });
+  onProgress?.("readmes", "running", { count: filtered.length, done: 0, progress: 0.05 });
 
-  // No per-repo /languages calls; stats fall back to the primary language.
+  let completed = 0;
+  // No per-repo /languages calls, stats fall back to the primary language.
   const repos = await mapWithConcurrency(filtered, concurrency, async (item) => {
     const branch = item.default_branch || "main";
     const deep = detailed.has(item.name);
@@ -455,6 +524,13 @@ export async function fetchProfileData(username, options = {}) {
       fetchImpl,
       signal,
     );
+
+    completed += 1;
+    onProgress?.("readmes", "running", {
+      count: filtered.length,
+      done: completed,
+      progress: completed / Math.max(1, filtered.length),
+    });
 
     return {
       name: item.name,

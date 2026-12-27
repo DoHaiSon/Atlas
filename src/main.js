@@ -175,6 +175,23 @@ function syncDocumentMeta() {
 }
 
 /**
+ * Yield until the next browser paint frame so intermediate loader states render.
+ *
+ * Returns
+ * -------
+ * Promise resolving after the next animation frame, or on a zero-delay timer outside browsers.
+ */
+function nextPaint() {
+  return new Promise((resolve) => {
+    if (typeof globalThis.requestAnimationFrame === "function") {
+      globalThis.requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
+
+/**
  * Boot the full-bleed Atlas 3D world application inside a document.
  *
  * Parameters
@@ -558,6 +575,7 @@ export async function startAtlasApp(doc) {
         lastRequest = { ...request };
         loader.show({ username: request.snapshotData?.u || displayName, world: targetWorld, onCancel: () => abortController.abort() });
       }
+      await nextPaint();
       const result = await loadProfileInput(
         {
           mode: request.mode,
@@ -595,10 +613,12 @@ export async function startAtlasApp(doc) {
       if (appState.rateLimit) loader.setRateLimit(appState.rateLimit);
 
       loader.setStage("world", "running");
+      await nextPaint();
       const mounted = await mountWorld(targetWorld, appState.atlas, seq);
       if (!mounted || seq !== runSeq) return;
 
       loader.setStage("world", "done");
+      await nextPaint();
       appState.loading = false;
       rememberLastProfile(appState.profile, appState.source, appState.world);
       syncHash();

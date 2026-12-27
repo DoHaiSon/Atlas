@@ -224,7 +224,7 @@ export function LoaderController(root) {
    * status
    *     Stage state (``pending``, ``running``, ``done``, or ``failed``).
    * detail
-   *     Optional metadata object with ``count``, ``clusters``, ``progress``, or ``rateLimit``.
+   *     Optional metadata object with ``done``, ``count``, ``clusters``, ``progress``, or ``rateLimit``.
    */
   function setStage(stage, status, detail = {}) {
     if (!stageEls.has(stage)) return;
@@ -240,9 +240,15 @@ export function LoaderController(root) {
 
     const detailEl = node.querySelector('[data-role="detail"]');
     if (detailEl) {
-      if (typeof detail?.count === "number") detailEl.textContent = String(detail.count);
-      else if (typeof detail?.clusters === "number") detailEl.textContent = String(detail.clusters);
-      else detailEl.textContent = "";
+      if (typeof detail?.done === "number" && typeof detail?.count === "number") {
+        detailEl.textContent = `${detail.done}/${detail.count}`;
+      } else if (typeof detail?.count === "number") {
+        detailEl.textContent = String(detail.count);
+      } else if (typeof detail?.clusters === "number") {
+        detailEl.textContent = String(detail.clusters);
+      } else {
+        detailEl.textContent = "";
+      }
     }
 
     if (detail?.rateLimit) setRateLimit(detail.rateLimit);
