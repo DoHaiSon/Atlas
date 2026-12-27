@@ -538,46 +538,210 @@ export function buildBuilding(
 }
 
 /**
- * Build a multi-branch organic street or park tree grounded at y = 0.
+ * Build a multi-branch botanical tree with root-flared trunk, three forked
+ * branch limbs, and crossed leaf-cluster cards whose normals bend radially
+ * outward from the crown center for soft sunlight shading.
  *
  * Parameters
  * ----------
  * scale
  *     Uniform scale multiplier applied to the tree group.
  * palette
- *     Optional color overrides for trunk, foliage, and foliageHighlight.
+ *     Optional color and species overrides: trunk, foliage, foliageHighlight,
+ *     and species ("oak", "cypress", "pine", or "blossom").
  *
  * Returns
  * -------
  * group
- *     Three.js Group containing tapered trunk, two angled branch limbs, and
- *     six overlapping smooth-shaded foliage clusters.
+ *     Three.js Group containing tapered bark cylinders and leaf-card planes.
  */
 export function buildTree(scale = 1, palette = {}) {
+  const species = ["oak", "cypress", "pine", "blossom"].includes(palette.species)
+    ? palette.species
+    : "oak";
+
+  const speciesDefaults = {
+    oak: {
+      trunk: "#4f3a2a",
+      foliage: "#2d5a34",
+      foliageHighlight: "#4f8a4e",
+      trunkTop: 0.08,
+      trunkBot: 0.17,
+      trunkH: 1.24,
+      flareTop: 0.16,
+      flareBot: 0.28,
+      flareH: 0.28,
+      crownCenter: [0, 1.56, 0],
+      branches: [
+        { x: 0.21, y: 1.12, z: 0.08, rotZ: -0.62, rotX: 0.24, len: 0.66, rTop: 0.036, rBot: 0.072 },
+        { x: -0.2, y: 1.06, z: -0.1, rotZ: 0.66, rotX: -0.28, len: 0.6, rTop: 0.034, rBot: 0.068 },
+        { x: 0.02, y: 1.16, z: -0.2, rotZ: 0.1, rotX: -0.62, len: 0.54, rTop: 0.032, rBot: 0.062 },
+      ],
+      cards: [
+        // Lower outer ring around branch tips
+        { x: 0.44, y: 1.38, z: 0.18, s: 0.88, rx: 0.34, ry: 0.4, rz: -0.12, shade: 0.12 },
+        { x: 0.44, y: 1.38, z: 0.18, s: 0.86, rx: -0.26, ry: 1.98, rz: 0.1, shade: 0.22 },
+        { x: -0.44, y: 1.32, z: -0.14, s: 0.86, rx: 0.28, ry: -0.5, rz: 0.16, shade: 0.06 },
+        { x: -0.44, y: 1.32, z: -0.14, s: 0.84, rx: -0.32, ry: 1.08, rz: -0.14, shade: 0.18 },
+        { x: 0.06, y: 1.36, z: -0.42, s: 0.84, rx: -0.35, ry: 0.15, rz: 0.08, shade: 0.1 },
+        { x: 0.06, y: 1.36, z: -0.42, s: 0.82, rx: 0.24, ry: 1.72, rz: -0.1, shade: 0.24 },
+        { x: -0.08, y: 1.36, z: 0.4, s: 0.84, rx: 0.3, ry: -0.2, rz: 0.12, shade: 0.16 },
+        { x: -0.08, y: 1.36, z: 0.4, s: 0.82, rx: -0.22, ry: 1.38, rz: -0.08, shade: 0.3 },
+        // Mid crown volume
+        { x: 0.0, y: 1.58, z: 0.0, s: 1.0, rx: 0.18, ry: 0.78, rz: 0.05, shade: 0.4 },
+        { x: 0.0, y: 1.58, z: 0.0, s: 0.96, rx: -0.2, ry: 2.34, rz: -0.06, shade: 0.48 },
+        { x: 0.28, y: 1.66, z: -0.22, s: 0.8, rx: 0.24, ry: 0.92, rz: 0.14, shade: 0.56 },
+        { x: -0.26, y: 1.68, z: 0.22, s: 0.82, rx: -0.26, ry: -0.75, rz: -0.12, shade: 0.62 },
+        // Upper dome cap
+        { x: 0.14, y: 1.9, z: 0.04, s: 0.84, rx: 0.48, ry: 0.32, rz: -0.08, shade: 0.78 },
+        { x: 0.14, y: 1.9, z: 0.04, s: 0.8, rx: -0.44, ry: 1.9, rz: 0.1, shade: 0.86 },
+        { x: -0.1, y: 1.96, z: -0.06, s: 0.78, rx: 0.92, ry: 0.55, rz: 0.12, shade: 0.94 },
+        { x: 0.0, y: 2.04, z: 0.02, s: 0.72, rx: -1.18, ry: 0.22, rz: -0.08, shade: 1.0 },
+      ],
+    },
+    cypress: {
+      trunk: "#4b3828",
+      foliage: "#254d38",
+      foliageHighlight: "#3f7556",
+      trunkTop: 0.055,
+      trunkBot: 0.125,
+      trunkH: 1.9,
+      flareTop: 0.12,
+      flareBot: 0.2,
+      flareH: 0.24,
+      crownCenter: [0, 1.85, 0],
+      branches: [
+        { x: 0.08, y: 1.15, z: 0.03, rotZ: -0.26, rotX: 0.1, len: 0.55, rTop: 0.024, rBot: 0.046 },
+        { x: -0.08, y: 1.38, z: -0.04, rotZ: 0.28, rotX: -0.12, len: 0.52, rTop: 0.022, rBot: 0.042 },
+        { x: 0.01, y: 1.62, z: -0.07, rotZ: 0.06, rotX: -0.24, len: 0.48, rTop: 0.02, rBot: 0.038 },
+      ],
+      cards: [
+        { x: 0.0, y: 1.05, z: 0.0, s: 0.64, rx: 0.12, ry: 0.1, rz: 0.0, shade: 0.08 },
+        { x: 0.0, y: 1.05, z: 0.0, s: 0.64, rx: -0.12, ry: 1.67, rz: 0.0, shade: 0.14 },
+        { x: 0.06, y: 1.34, z: 0.04, s: 0.68, rx: 0.14, ry: 0.62, rz: -0.05, shade: 0.22 },
+        { x: -0.06, y: 1.34, z: -0.04, s: 0.68, rx: -0.1, ry: 2.2, rz: 0.06, shade: 0.28 },
+        { x: 0.0, y: 1.64, z: 0.0, s: 0.66, rx: 0.1, ry: 1.05, rz: 0.04, shade: 0.38 },
+        { x: 0.0, y: 1.64, z: 0.0, s: 0.66, rx: -0.14, ry: 2.62, rz: -0.04, shade: 0.46 },
+        { x: 0.04, y: 1.94, z: -0.03, s: 0.6, rx: 0.16, ry: 0.34, rz: 0.05, shade: 0.56 },
+        { x: -0.04, y: 1.94, z: 0.03, s: 0.6, rx: -0.12, ry: 1.9, rz: -0.05, shade: 0.62 },
+        { x: 0.0, y: 2.22, z: 0.0, s: 0.54, rx: 0.18, ry: 0.88, rz: 0.0, shade: 0.72 },
+        { x: 0.0, y: 2.22, z: 0.0, s: 0.54, rx: -0.18, ry: 2.45, rz: 0.0, shade: 0.78 },
+        { x: 0.02, y: 2.48, z: -0.02, s: 0.46, rx: 0.22, ry: 0.18, rz: 0.0, shade: 0.86 },
+        { x: -0.02, y: 2.48, z: 0.02, s: 0.46, rx: -0.22, ry: 1.75, rz: 0.0, shade: 0.9 },
+        { x: 0.0, y: 2.72, z: 0.0, s: 0.38, rx: 0.26, ry: 0.72, rz: 0.0, shade: 0.94 },
+        { x: 0.0, y: 2.72, z: 0.0, s: 0.38, rx: -0.26, ry: 2.3, rz: 0.0, shade: 0.98 },
+        { x: 0.0, y: 2.9, z: 0.0, s: 0.3, rx: 0.08, ry: 0.4, rz: 0.0, shade: 1.0 },
+      ],
+    },
+    pine: {
+      trunk: "#4b3424",
+      foliage: "#22462e",
+      foliageHighlight: "#3a6e44",
+      trunkTop: 0.06,
+      trunkBot: 0.15,
+      trunkH: 1.72,
+      flareTop: 0.14,
+      flareBot: 0.24,
+      flareH: 0.26,
+      crownCenter: [0, 1.78, 0],
+      branches: [
+        { x: 0.24, y: 1.06, z: 0.08, rotZ: -0.92, rotX: 0.26, len: 0.62, rTop: 0.028, rBot: 0.056 },
+        { x: -0.22, y: 1.18, z: -0.1, rotZ: 0.88, rotX: -0.28, len: 0.56, rTop: 0.026, rBot: 0.052 },
+        { x: 0.02, y: 1.38, z: -0.2, rotZ: 0.1, rotX: -0.86, len: 0.48, rTop: 0.024, rBot: 0.046 },
+      ],
+      cards: [
+        // Wide lower tier
+        { x: 0.42, y: 1.08, z: 0.14, s: 0.78, rx: 0.96, ry: 0.3, rz: -0.18, shade: 0.06 },
+        { x: -0.4, y: 1.08, z: -0.14, s: 0.78, rx: -0.92, ry: 0.5, rz: 0.16, shade: 0.12 },
+        { x: 0.06, y: 1.1, z: -0.42, s: 0.76, rx: 0.98, ry: 1.62, rz: 0.08, shade: 0.16 },
+        { x: -0.06, y: 1.1, z: 0.42, s: 0.76, rx: -0.96, ry: 1.48, rz: -0.08, shade: 0.2 },
+        { x: 0.0, y: 1.16, z: 0.0, s: 0.92, rx: 0.26, ry: 0.78, rz: 0.0, shade: 0.24 },
+        // Middle tier
+        { x: 0.3, y: 1.5, z: 0.16, s: 0.72, rx: 0.82, ry: 0.65, rz: -0.14, shade: 0.36 },
+        { x: -0.3, y: 1.52, z: -0.16, s: 0.72, rx: -0.8, ry: 0.82, rz: 0.14, shade: 0.42 },
+        { x: 0.1, y: 1.54, z: -0.3, s: 0.7, rx: 0.76, ry: 2.1, rz: 0.08, shade: 0.48 },
+        { x: -0.1, y: 1.54, z: 0.3, s: 0.7, rx: -0.78, ry: 2.0, rz: -0.08, shade: 0.52 },
+        { x: 0.0, y: 1.62, z: 0.0, s: 0.76, rx: -0.22, ry: 2.34, rz: 0.0, shade: 0.58 },
+        // Upper tier
+        { x: 0.16, y: 1.92, z: 0.06, s: 0.62, rx: 0.62, ry: 0.22, rz: -0.08, shade: 0.7 },
+        { x: -0.16, y: 1.94, z: -0.06, s: 0.62, rx: -0.62, ry: 1.8, rz: 0.08, shade: 0.76 },
+        { x: 0.0, y: 2.02, z: 0.0, s: 0.58, rx: 0.35, ry: 0.92, rz: 0.0, shade: 0.82 },
+        { x: 0.0, y: 2.02, z: 0.0, s: 0.58, rx: -0.35, ry: 2.48, rz: 0.0, shade: 0.88 },
+        // Leader spire
+        { x: 0.0, y: 2.3, z: 0.0, s: 0.44, rx: 0.18, ry: 0.4, rz: 0.0, shade: 0.94 },
+        { x: 0.0, y: 2.34, z: 0.0, s: 0.42, rx: -0.18, ry: 1.98, rz: 0.0, shade: 1.0 },
+      ],
+    },
+    blossom: {
+      trunk: "#523a32",
+      foliage: "#d97ca3",
+      foliageHighlight: "#f6c2d6",
+      trunkTop: 0.075,
+      trunkBot: 0.16,
+      trunkH: 1.18,
+      flareTop: 0.15,
+      flareBot: 0.26,
+      flareH: 0.26,
+      crownCenter: [0, 1.54, 0],
+      branches: [
+        { x: 0.24, y: 1.08, z: 0.1, rotZ: -0.74, rotX: 0.28, len: 0.68, rTop: 0.032, rBot: 0.066 },
+        { x: -0.22, y: 1.04, z: -0.12, rotZ: 0.76, rotX: -0.32, len: 0.62, rTop: 0.03, rBot: 0.062 },
+        { x: 0.04, y: 1.14, z: -0.22, rotZ: 0.14, rotX: -0.68, len: 0.56, rTop: 0.028, rBot: 0.056 },
+      ],
+      cards: [
+        { x: 0.48, y: 1.38, z: 0.22, s: 0.9, rx: 0.36, ry: 0.32, rz: -0.14, shade: 0.18 },
+        { x: 0.48, y: 1.38, z: 0.22, s: 0.88, rx: -0.28, ry: 1.88, rz: 0.12, shade: 0.3 },
+        { x: -0.46, y: 1.32, z: -0.18, s: 0.88, rx: 0.3, ry: -0.58, rz: 0.16, shade: 0.1 },
+        { x: -0.46, y: 1.32, z: -0.18, s: 0.86, rx: -0.34, ry: 1.02, rz: -0.14, shade: 0.24 },
+        { x: 0.1, y: 1.36, z: -0.44, s: 0.86, rx: -0.38, ry: 0.22, rz: 0.08, shade: 0.16 },
+        { x: 0.1, y: 1.36, z: -0.44, s: 0.84, rx: 0.28, ry: 1.78, rz: -0.12, shade: 0.32 },
+        { x: -0.1, y: 1.38, z: 0.42, s: 0.86, rx: 0.34, ry: -0.24, rz: 0.1, shade: 0.26 },
+        { x: -0.1, y: 1.38, z: 0.42, s: 0.84, rx: -0.26, ry: 1.32, rz: -0.1, shade: 0.4 },
+        { x: 0.0, y: 1.56, z: 0.0, s: 0.98, rx: 0.2, ry: 0.72, rz: 0.06, shade: 0.48 },
+        { x: 0.0, y: 1.56, z: 0.0, s: 0.96, rx: -0.22, ry: 2.28, rz: -0.06, shade: 0.56 },
+        { x: 0.3, y: 1.66, z: -0.22, s: 0.84, rx: 0.26, ry: 0.88, rz: 0.14, shade: 0.64 },
+        { x: -0.28, y: 1.68, z: 0.24, s: 0.84, rx: -0.28, ry: -0.7, rz: -0.14, shade: 0.72 },
+        { x: 0.16, y: 1.88, z: 0.04, s: 0.82, rx: 0.5, ry: 0.38, rz: -0.08, shade: 0.82 },
+        { x: 0.16, y: 1.88, z: 0.04, s: 0.8, rx: -0.46, ry: 1.94, rz: 0.1, shade: 0.88 },
+        { x: -0.1, y: 1.94, z: -0.06, s: 0.78, rx: 0.98, ry: 0.52, rz: 0.1, shade: 0.95 },
+        { x: 0.0, y: 2.0, z: 0.02, s: 0.74, rx: -1.16, ry: 0.18, rz: -0.08, shade: 1.0 },
+      ],
+    },
+  };
+
+  const spec = speciesDefaults[species];
   const colors = {
-    trunk: palette.trunk ?? "#4f3a2a",
-    foliage: palette.foliage ?? "#2d5a34",
-    foliageHighlight: palette.foliageHighlight ?? "#497d4b",
+    trunk: palette.trunk ?? spec.trunk,
+    foliage: palette.foliage ?? spec.foliage,
+    foliageHighlight: palette.foliageHighlight ?? spec.foliageHighlight,
   };
 
   const group = new THREE.Group();
   group.name = "tree";
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: colors.trunk, roughness: 0.94 });
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.085, 0.19, 1.24, 8),
+
+  // Root-flared base collar (non-zero radiusBottom for bark separation)
+  const flare = new THREE.Mesh(
+    new THREE.CylinderGeometry(spec.flareTop, spec.flareBot, spec.flareH, 8),
     trunkMat,
   );
-  trunk.position.y = 0.62;
+  flare.position.y = spec.flareH * 0.5;
+  flare.castShadow = true;
+  flare.receiveShadow = true;
+  group.add(flare);
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(spec.trunkTop, spec.trunkBot, spec.trunkH, 8),
+    trunkMat,
+  );
+  trunk.position.y = spec.trunkH * 0.5;
   trunk.castShadow = true;
   trunk.receiveShadow = true;
   group.add(trunk);
 
-  const branches = [
-    { x: 0.18, y: 1.12, z: 0.08, rotZ: -0.58, rotX: 0.22, len: 0.62, rTop: 0.04, rBot: 0.075 },
-    { x: -0.17, y: 1.04, z: -0.09, rotZ: 0.64, rotX: -0.26, len: 0.54, rTop: 0.036, rBot: 0.068 },
-  ];
-  for (const b of branches) {
+  // Three forked branch limbs
+  for (const b of spec.branches) {
     const limb = new THREE.Mesh(
       new THREE.CylinderGeometry(b.rTop, b.rBot, b.len, 6),
       trunkMat,
@@ -589,38 +753,59 @@ export function buildTree(scale = 1, palette = {}) {
     group.add(limb);
   }
 
+  // Crossed leaf-cluster cards with vertex normals bent radially outward
   const baseColor = new THREE.Color(colors.foliage);
   const crownColor = new THREE.Color(colors.foliageHighlight);
-  const clusters = [
-    { x: 0.0, y: 1.48, z: 0.0, r: 0.54, sx: 1.14, sy: 0.88, sz: 1.08, shade: 0.08 },
-    { x: -0.38, y: 1.32, z: -0.14, r: 0.42, sx: 1.06, sy: 0.84, sz: 1.0, shade: 0.0 },
-    { x: 0.4, y: 1.36, z: 0.18, r: 0.44, sx: 1.08, sy: 0.86, sz: 1.02, shade: 0.22 },
-    { x: 0.1, y: 1.42, z: -0.36, r: 0.4, sx: 1.04, sy: 0.85, sz: 0.96, shade: 0.14 },
-    { x: -0.14, y: 1.66, z: 0.26, r: 0.43, sx: 1.06, sy: 0.9, sz: 1.02, shade: 0.55 },
-    { x: 0.14, y: 1.88, z: -0.02, r: 0.39, sx: 1.1, sy: 0.86, sz: 1.06, shade: 0.88 },
-  ];
+  const crownCenter = new THREE.Vector3(...spec.crownCenter);
+  const cardMatrix = new THREE.Matrix4();
+  const invQuat = new THREE.Quaternion();
+  const vPos = new THREE.Vector3();
+  const outNormal = new THREE.Vector3();
 
-  for (const c of clusters) {
+  for (const c of spec.cards) {
     const leafColor = baseColor.clone().lerp(crownColor, c.shade);
-    if (c.shade < 0.1) {
-      leafColor.multiplyScalar(0.88);
+    if (c.shade < 0.14) {
+      leafColor.multiplyScalar(0.86);
     }
-    const lobe = new THREE.Mesh(
-      new THREE.SphereGeometry(c.r, 10, 8),
+
+    const geo = new THREE.PlaneGeometry(c.s, c.s, 1, 1);
+    const card = new THREE.Mesh(
+      geo,
       new THREE.MeshStandardMaterial({
         color: leafColor,
-        roughness: 0.82 - c.shade * 0.08,
+        roughness: 0.8 - c.shade * 0.08,
+        side: THREE.DoubleSide,
       }),
     );
-    lobe.position.set(c.x, c.y, c.z);
-    lobe.scale.set(c.sx, c.sy, c.sz);
-    lobe.castShadow = true;
-    lobe.receiveShadow = true;
-    group.add(lobe);
+    card.position.set(c.x, c.y, c.z);
+    card.rotation.set(c.rx, c.ry, c.rz);
+    card.updateMatrix();
+    cardMatrix.copy(card.matrix);
+    invQuat.copy(card.quaternion).invert();
+
+    // Bend vertex normals radially outward from crownCenter in local card space
+    const posAttr = geo.attributes.position;
+    const normAttr = geo.attributes.normal;
+    for (let i = 0; i < posAttr.count; i += 1) {
+      vPos.fromBufferAttribute(posAttr, i).applyMatrix4(cardMatrix);
+      outNormal.copy(vPos).sub(crownCenter);
+      outNormal.y += 0.35;
+      if (outNormal.lengthSq() < 1e-6) {
+        outNormal.set(0, 1, 0);
+      }
+      outNormal.normalize().applyQuaternion(invQuat);
+      normAttr.setXYZ(i, outNormal.x, outNormal.y, outNormal.z);
+    }
+    normAttr.needsUpdate = true;
+
+    card.userData.isLeafCard = true;
+    card.castShadow = true;
+    card.receiveShadow = true;
+    group.add(card);
   }
 
   group.scale.setScalar(Math.max(0.2, scale));
-  group.userData = { builder: "tree" };
+  group.userData = { builder: "tree", species };
   return group;
 }
 

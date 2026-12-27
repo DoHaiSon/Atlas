@@ -242,11 +242,14 @@ function writeGrayscaleCanvas(canvasInfo, height, size) {
  * texture
  *     Configured THREE.CanvasTexture marked as shared.
  */
-function finishTexture(canvas, repeat = 1, colorSpace = THREE.NoColorSpace) {
+function finishTexture(canvas, repeat = 1, colorSpace = THREE.NoColorSpace, clamp = false) {
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeat, repeat);
+  const wrap = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  tex.wrapS = wrap;
+  tex.wrapT = wrap;
+  if (!clamp) {
+    tex.repeat.set(repeat, repeat);
+  }
   tex.colorSpace = colorSpace;
   tex.userData = { shared: true };
   tex.needsUpdate = true;
@@ -508,15 +511,161 @@ function buildFoliageCanvases(size) {
 }
 
 /**
+ * Generate a 256x256 RGBA alpha-cutout leaf cluster card canvas with crisp
+ * overlapping organic leaf silhouettes, midrib veins, and subtle tonal shifts.
+ *
+ * Parameters
+ * ----------
+ * size
+ *     Square texture dimension in pixels.
+ *
+ * Returns
+ * -------
+ * canvasInfo
+ *     Canvas and 2D context bundle for leafCardMap, or null if unavailable.
+ */
+function buildLeafCardCanvas(size = 256) {
+  const info = makeCanvas(size);
+  if (!info) return null;
+  const { ctx } = info;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+  const leafCount = 41;
+
+  for (let i = 0; i < leafCount; i += 1) {
+    const t = i / leafCount;
+    const goldenAngle = i * 2.3999632;
+    const radial = Math.sqrt(0.08 + t * 0.88) * size * 0.34;
+    const jitterX = (hash1(i * 19.7 + 1.3) - 0.5) * size * 0.08;
+    const jitterY = (hash1(i * 31.1 + 4.7) - 0.5) * size * 0.08;
+    const lx = cx + Math.cos(goldenAngle) * radial + jitterX;
+    const ly = cy + Math.sin(goldenAngle) * radial + jitterY;
+    const angle = goldenAngle + (hash1(i * 13.3 + 2.9) - 0.5) * 1.1;
+    const len = size * (0.11 + hash1(i * 23.9 + 5.1) * 0.075);
+    const wid = len * (0.42 + hash1(i * 41.7 + 7.4) * 0.2);
+
+    // Bright neutral-tinted leaf values so species vertex colors stay crisp
+    const shade = 0.72 + t * 0.24 + (hash1(i * 53.3 + 8.2) - 0.5) * 0.14;
+    const r = clampByte(Math.min(252, shade * 236));
+    const g = clampByte(Math.min(255, shade * 252));
+    const b = clampByte(Math.min(242, shade * 226));
+    const vr = clampByte(Math.min(255, r + 18));
+    const vg = clampByte(Math.min(255, g + 16));
+    const vb = clampByte(Math.min(255, b + 14));
+
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.5, 0);
+    ctx.bezierCurveTo(-len * 0.22, -wid * 0.62, len * 0.22, -wid * 0.54, len * 0.52, 0);
+    ctx.bezierCurveTo(len * 0.22, wid * 0.54, -len * 0.22, wid * 0.62, -len * 0.5, 0);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(-len * 0.5, 0, len * 0.5, 0);
+    grad.addColorStop(0, `rgba(${clampByte(r * 0.84)}, ${clampByte(g * 0.86)}, ${clampByte(b * 0.82)}, 1)`);
+    grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 1)`);
+    grad.addColorStop(1, `rgba(${vr}, ${vg}, ${vb}, 1)`);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Crisp midrib vein and lateral pair
+    ctx.strokeStyle = `rgba(${clampByte(r * 0.76)}, ${clampByte(g * 0.8)}, ${clampByte(b * 0.74)}, 0.72)`;
+    ctx.lineWidth = Math.max(1, size * 0.006);
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.44, 0);
+    ctx.lineTo(len * 0.4, 0);
+    ctx.stroke();
+
+    ctx.lineWidth = Math.max(0.7, size * 0.004);
+    for (const s of [-0.14, 0.08]) {
+      ctx.beginPath();
+      ctx.moveTo(len * s, 0);
+      ctx.lineTo(len * (s + 0.14), -wid * 0.26);
+      ctx.moveTo(len * s, 0);
+      ctx.lineTo(len * (s + 0.14), wid * 0.26);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  return info;
+}
+
+/**
+ * Generate a 128x128 RGBA alpha-cutout grass tuft canvas with slender curved
+ * blades and soft root darkening for instanced meadow and park undergrowth.
+ *
+ * Parameters
+ * ----------
+ * size
+ *     Square texture dimension in pixels.
+ *
+ * Returns
+ * -------
+ * canvasInfo
+ *     Canvas and 2D context bundle for grassTuftMap, or null if unavailable.
+ */
+function buildGrassTuftCanvas(size = 128) {
+  const info = makeCanvas(size);
+  if (!info) return null;
+  const { ctx } = info;
+  ctx.clearRect(0, 0, size, size);
+
+  const bladeCount = 13;
+  const baseY = size - 1;
+
+  for (let i = 0; i < bladeCount; i += 1) {
+    const spread = (i / (bladeCount - 1) - 0.5) * 2;
+    const baseX = size * 0.5 + spread * size * 0.24 + (hash1(i * 17.3 + 2.1) - 0.5) * size * 0.04;
+    const height = size * (0.48 + hash1(i * 29.7 + 4.3) * 0.42 - Math.abs(spread) * 0.12);
+    const lean = spread * size * 0.26 + (hash1(i * 43.1 + 6.5) - 0.5) * size * 0.1;
+    const halfW = size * (0.022 + hash1(i * 11.9 + 3.7) * 0.014);
+    const tipX = baseX + lean;
+    const tipY = Math.max(4, baseY - height);
+    const ctrlX = baseX + lean * 0.34;
+    const ctrlY = baseY - height * 0.58;
+
+    const shade = 0.84 + hash1(i * 59.3 + 1.9) * 0.18;
+    const rootR = clampByte(118 * shade);
+    const rootG = clampByte(132 * shade);
+    const rootB = clampByte(108 * shade);
+    const tipR = clampByte(Math.min(250, 232 * shade));
+    const tipG = clampByte(Math.min(255, 248 * shade));
+    const tipB = clampByte(Math.min(235, 218 * shade));
+
+    const grad = ctx.createLinearGradient(baseX, baseY, tipX, tipY);
+    grad.addColorStop(0, `rgba(${rootR}, ${rootG}, ${rootB}, 1)`);
+    grad.addColorStop(0.35, `rgba(${clampByte((rootR + tipR) * 0.5)}, ${clampByte((rootG + tipG) * 0.5)}, ${clampByte((rootB + tipB) * 0.5)}, 1)`);
+    grad.addColorStop(1, `rgba(${tipR}, ${tipG}, ${tipB}, 1)`);
+
+    ctx.beginPath();
+    ctx.moveTo(baseX - halfW, baseY);
+    ctx.quadraticCurveTo(ctrlX - halfW * 0.42, ctrlY, tipX, tipY);
+    ctx.quadraticCurveTo(ctrlX + halfW * 0.42, ctrlY, baseX + halfW, baseY);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  return info;
+}
+
+/**
  * Build paired 512x512 procedural PBR maps for Zoning architecture, asphalt
- * roads, tree bark, and foliage canopies.
+ * roads, tree bark, foliage canopies, and RGBA alpha-cutout botanical cards.
  *
  * Returns
  * -------
  * bundle
  *     Object containing facadeMap, facadeNormal, facadeRoughness, asphaltMap,
- *     asphaltNormal, barkNormal, foliageMap, foliageNormal, backward-compatible
- *     aliases bumpMap, roughnessMap, asphaltBump, and dispose().
+ *     asphaltNormal, barkNormal, foliageMap, foliageNormal, leafCardMap,
+ *     grassTuftMap, backward-compatible aliases bumpMap, roughnessMap,
+ *     asphaltBump, and dispose().
  */
 export function getZoningPbrTextures() {
   if (cached) return cached;
@@ -526,8 +675,10 @@ export function getZoningPbrTextures() {
   const asphaltCanvases = facadeCanvases ? buildAsphaltCanvases(size) : null;
   const barkCanvas = asphaltCanvases ? buildBarkNormalCanvas(size) : null;
   const foliageCanvases = barkCanvas ? buildFoliageCanvases(size) : null;
+  const leafCardCanvas = foliageCanvases ? buildLeafCardCanvas(256) : null;
+  const grassTuftCanvas = leafCardCanvas ? buildGrassTuftCanvas(128) : null;
 
-  if (!facadeCanvases || !asphaltCanvases || !barkCanvas || !foliageCanvases) {
+  if (!facadeCanvases || !asphaltCanvases || !barkCanvas || !foliageCanvases || !leafCardCanvas || !grassTuftCanvas) {
     cached = {
       facadeMap: null,
       facadeNormal: null,
@@ -537,6 +688,8 @@ export function getZoningPbrTextures() {
       barkNormal: null,
       foliageMap: null,
       foliageNormal: null,
+      leafCardMap: null,
+      grassTuftMap: null,
       bumpMap: null,
       roughnessMap: null,
       asphaltBump: null,
@@ -554,6 +707,8 @@ export function getZoningPbrTextures() {
   const barkNormal = finishTexture(barkCanvas.canvas, 1, THREE.NoColorSpace);
   const foliageMap = finishTexture(foliageCanvases.albedoInfo.canvas, 1, THREE.SRGBColorSpace);
   const foliageNormal = finishTexture(foliageCanvases.normalInfo.canvas, 1, THREE.NoColorSpace);
+  const leafCardMap = finishTexture(leafCardCanvas.canvas, 1, THREE.SRGBColorSpace, true);
+  const grassTuftMap = finishTexture(grassTuftCanvas.canvas, 1, THREE.SRGBColorSpace, true);
 
   const uniqueTextures = [
     facadeMap,
@@ -565,6 +720,8 @@ export function getZoningPbrTextures() {
     barkNormal,
     foliageMap,
     foliageNormal,
+    leafCardMap,
+    grassTuftMap,
   ];
 
   cached = {
@@ -576,6 +733,8 @@ export function getZoningPbrTextures() {
     barkNormal,
     foliageMap,
     foliageNormal,
+    leafCardMap,
+    grassTuftMap,
     // Backward-compatible aliases for existing callers
     bumpMap,
     roughnessMap: facadeRoughness,

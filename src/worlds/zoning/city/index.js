@@ -14,7 +14,8 @@ export { rushAt, rushCount, viewLegend, VIEW_IDS } from "./zones.js";
 const ROW = 256;
 
 /**
- * Soft coloured lot under a building, in its zone's colour.
+ * Granite-curbed urban sidewalk apron under a building, with a subtle tint
+ * nodding to its zone rather than a bright pastel square.
  *
  * Parameters
  * ----------
@@ -27,13 +28,29 @@ export function addZoneLot(col, p) {
   const zone = zoneOf(p.node);
   const color = ZONE_COLORS[zone];
   if (!color) return;
-  // Each zone sits a hair higher than the last, so touching lots never flicker.
-  const top = p.y + 0.03 + ZONE_IDS.indexOf(zone) * 0.003;
-  col.addBox(col.solid, p.width + 0.8, top - p.y - 0.01, p.depth + 0.8, p.x, (top + p.y + 0.01) * 0.5, p.z, color);
+  // Each zone sits a hair higher than the last, so touching lots never flicker
+  const top = p.y + 0.036 + ZONE_IDS.indexOf(zone) * 0.003;
+  const apronW = p.width + 0.84;
+  const apronD = p.depth + 0.84;
+  const apronH = Math.max(0.018, top - p.y - 0.008);
+  const apronY = p.y + 0.008 + apronH * 0.5;
+  const sidewalkColor = `#${new THREE.Color("#cfd5dc").lerp(new THREE.Color(color), 0.14).getHexString()}`;
+  const curbColor = "#a8b1bc";
+  col.addBox(col.solid, apronW, apronH, apronD, p.x, apronY, p.z, sidewalkColor);
+
+  // Raised granite curb strips around the sidewalk perimeter
+  const curbH = apronH + 0.012;
+  const curbY = p.y + 0.008 + curbH * 0.5;
+  const curbT = 0.08;
+  col.addBox(col.solid, apronW + curbT, curbH, curbT, p.x, curbY, p.z - apronD * 0.5, curbColor);
+  col.addBox(col.solid, apronW + curbT, curbH, curbT, p.x, curbY, p.z + apronD * 0.5, curbColor);
+  col.addBox(col.solid, curbT, curbH, apronD - curbT, p.x - apronW * 0.5, curbY, p.z, curbColor);
+  col.addBox(col.solid, curbT, curbH, apronD - curbT, p.x + apronW * 0.5, curbY, p.z, curbColor);
 }
 
 /**
- * Pad inlay colour of a district, leaning toward its main zone.
+ * Pad inlay colour of a district, leaning toward architectural granite with
+ * a muted whisper of its main zone.
  *
  * Parameters
  * ----------
@@ -49,8 +66,9 @@ export function addZoneLot(col, p) {
  */
 export function districtGround(d, base) {
   const zone = mainZone((d?.buildings ?? []).map((b) => b.node));
-  if (!zone) return base;
-  return `#${new THREE.Color(base).lerp(new THREE.Color(ZONE_COLORS[zone]), 0.5).getHexString()}`;
+  const granite = new THREE.Color(base).lerp(new THREE.Color("#c5ccd3"), 0.55);
+  if (!zone) return `#${granite.getHexString()}`;
+  return `#${granite.lerp(new THREE.Color(ZONE_COLORS[zone]), 0.12).getHexString()}`;
 }
 
 /**
@@ -281,27 +299,100 @@ export function addServices(batch, items) {
       batch.addCone(batch.solid, r, h, seg, px, y, pz, color);
     };
     if (it.kind === "park") {
-      box(batch.solid, 2.7, 0.06, 2.4, 0, 0.03, 0, "#7fbf6a");
-      box(batch.accent, 2.7, 0.012, 0.32, 0, 0.066, 0, "#e9dfc6");
-      box(batch.accent, 0.32, 0.012, 2.4, 0, 0.066, 0, "#e9dfc6");
-      for (const [u, v, r] of [[-0.8, -0.7, 0.42], [0.85, 0.65, 0.5], [-0.75, 0.7, 0.36]]) {
-        cyl(0.05, 0.07, 0.45, 4, u, 0.28, v, "#7a5537");
-        cone(r, r * 2.1, 5, u, 0.5 + r, v, "#3f8f4a");
+      // Manicured lawn framed by raised granite curbing
+      box(batch.solid, 2.74, 0.06, 2.44, 0, 0.03, 0, "#5c8c4c");
+      box(batch.solid, 2.86, 0.09, 0.12, 0, 0.045, -1.22, "#b8c0c8");
+      box(batch.solid, 2.86, 0.09, 0.12, 0, 0.045, 1.22, "#b8c0c8");
+      box(batch.solid, 0.12, 0.09, 2.32, -1.37, 0.045, 0, "#b8c0c8");
+      box(batch.solid, 0.12, 0.09, 2.32, 1.37, 0.045, 0, "#b8c0c8");
+
+      // Intersecting gravel walkways meeting at the plaza ring
+      box(batch.accent, 2.66, 0.016, 0.36, 0, 0.068, 0, "#ddd4c2");
+      box(batch.accent, 0.36, 0.016, 2.36, 0, 0.068, 0, "#ddd4c2");
+      cyl(0.62, 0.64, 0.02, 16, 0, 0.069, 0, "#d8d1c4");
+
+      // Central circular stone fountain with reflective blue water basin
+      cyl(0.46, 0.5, 0.16, 16, 0, 0.14, 0, "#c8cfd6");
+      cyl(0.39, 0.39, 0.09, 16, 0, 0.19, 0, "#3b82b6");
+      cyl(0.08, 0.12, 0.32, 10, 0, 0.28, 0, "#d9dfe5");
+      cyl(0.18, 0.08, 0.08, 12, 0, 0.42, 0, "#cbd3db");
+      cone(0.11, 0.18, 10, 0, 0.52, 0, "#a8d8f0");
+
+      // Trimmed hedge borders tucked along the four lawn quadrants
+      for (const [hu, hv] of [[-0.86, -1.0], [0.86, -1.0], [-0.86, 1.0], [0.86, 1.0]]) {
+        box(batch.solid, 0.72, 0.24, 0.18, hu, 0.18, hv, "#365f32");
       }
-      cyl(0.3, 0.34, 0.14, 6, 0, 0.12, 0, "#7cc4e6");
+      for (const [hu, hv] of [[-1.16, -0.68], [1.16, -0.68], [-1.16, 0.68], [1.16, 0.68]]) {
+        box(batch.solid, 0.18, 0.24, 0.58, hu, 0.18, hv, "#3c6936");
+      }
+
+      // Wooden park benches facing the central fountain
+      for (const [bu, bv] of [[0, -0.78], [0, 0.78]]) {
+        box(batch.solid, 0.58, 0.045, 0.18, bu, 0.16, bv, "#8a5a36");
+        box(batch.solid, 0.58, 0.14, 0.04, bu, 0.25, bv + (bv < 0 ? -0.07 : 0.07), "#7a4e2f");
+        for (const lu of [-0.22, 0.22]) {
+          box(batch.solid, 0.04, 0.12, 0.16, bu + lu, 0.1, bv, "#495058");
+        }
+      }
     } else if (it.kind === "school") {
-      box(batch.solid, 2.6, 0.04, 2.2, 0, 0.02, 0, "#d9cfb8");
-      box(batch.solid, 2.0, 1.05, 1.1, 0, 0.56, 0.35, "#c9785a", true);
-      box(batch.solid, 2.1, 0.12, 1.2, 0, 1.12, 0.35, "#7b4a3a");
-      box(batch.solid, 0.5, 0.5, 0.5, 0, 1.4, 0.35, "#e8ddc8", true);
-      for (const u of [-0.6, 0, 0.6]) box(batch.accent, 0.32, 0.36, 0.02, u, 0.62, -0.21, "#cfe8f6");
-      cyl(0.03, 0.03, 1.5, 4, 1.05, 0.75, -0.75, "#e2e8f0");
-      box(batch.accent, 0.44, 0.26, 0.02, 1.27, 1.36, -0.75, "#2f6fb6");
+      // Campus stone court and stepped entrance plinth
+      box(batch.solid, 2.7, 0.05, 2.34, 0, 0.025, 0, "#d2d6dc");
+      box(batch.solid, 2.34, 0.08, 1.46, 0, 0.09, 0.26, "#bfc6ce");
+      box(batch.solid, 1.56, 0.06, 0.42, 0, 0.1, -0.62, "#d8dde3");
+      box(batch.solid, 1.38, 0.05, 0.24, 0, 0.075, -0.78, "#cbd1d8");
+
+      // Architectural pavilion massing and glazed wall bays
+      box(batch.solid, 2.1, 0.96, 1.06, 0, 0.61, 0.36, "#c9856b", true);
+      box(batch.solid, 2.26, 0.1, 1.32, 0, 1.14, 0.26, "#e3e7ec");
+      for (const u of [-0.66, 0, 0.66]) {
+        box(batch.accent, 0.36, 0.42, 0.03, u, 0.64, -0.17, "#9fc4df");
+      }
+
+      // Colonnade columns supporting the entrance portico
+      for (const u of [-0.82, -0.41, 0.41, 0.82]) {
+        cyl(0.06, 0.068, 0.94, 8, u, 0.6, -0.34, "#e6eaef");
+      }
+      box(batch.solid, 0.28, 0.56, 0.04, 0, 0.41, -0.17, "#5b4a3e");
+
+      // Stepped pitched roof crowned by a glazed skylight lantern
+      box(batch.solid, 2.3, 0.1, 1.3, 0, 1.24, 0.26, "#566370");
+      box(batch.solid, 2.18, 0.1, 0.96, 0, 1.34, 0.26, "#4d5966");
+      box(batch.accent, 1.56, 0.14, 0.48, 0, 1.44, 0.26, "#b6d8ee");
+      box(batch.solid, 1.66, 0.05, 0.12, 0, 1.52, 0.26, "#45505c");
+
+      // Courtyard bench and flagpole
+      box(batch.solid, 0.62, 0.045, 0.18, -0.82, 0.17, -0.82, "#8a5a36");
+      for (const lu of [-0.24, 0.24]) {
+        box(batch.solid, 0.04, 0.12, 0.15, -0.82 + lu, 0.1, -0.82, "#495058");
+      }
+      cyl(0.025, 0.032, 1.62, 6, 1.08, 0.82, -0.82, "#dfe5ec");
+      box(batch.accent, 0.44, 0.24, 0.02, 1.3, 1.48, -0.82, "#2f6fb6");
     } else if (it.kind === "tower") {
-      box(batch.solid, 1.6, 0.04, 1.6, 0, 0.02, 0, "#c9c3b6");
-      for (const [u, v] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) cyl(0.045, 0.06, 2.0, 4, u, 1.0, v, "#5f6b78");
-      cyl(0.72, 0.72, 0.85, 8, 0, 2.4, 0, "#a9c1d3");
-      cone(0.78, 0.45, 8, 0, 3.05, 0, "#6f8698");
+      // Stepped stone plaza plinth
+      box(batch.solid, 1.96, 0.06, 1.96, 0, 0.03, 0, "#c8cfd6");
+      box(batch.solid, 1.54, 0.1, 1.54, 0, 0.11, 0, "#d7dde3");
+
+      // Double-height glass atrium base with steel corner piers
+      cyl(0.54, 0.58, 0.58, 8, 0, 0.45, 0, "#9ec2da");
+      for (const [u, v] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+        box(batch.solid, 0.08, 0.62, 0.08, u, 0.47, v, "#525e6b");
+      }
+      cyl(0.64, 0.64, 0.09, 8, 0, 0.78, 0, "#64717f");
+
+      // Slender steel-and-glass clock and observation shaft
+      box(batch.solid, 0.5, 1.72, 0.5, 0, 1.68, 0, "#637282");
+      box(batch.accent, 0.53, 1.56, 0.28, 0, 1.68, 0, "#a8cce4");
+      box(batch.accent, 0.28, 1.56, 0.53, 0, 1.68, 0, "#a8cce4");
+      for (const [u, v] of [[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]]) {
+        box(batch.solid, 0.06, 1.82, 0.06, u, 1.72, v, "#45515e");
+      }
+
+      // Observation collar and illuminated lantern crown
+      cyl(0.54, 0.46, 0.14, 8, 0, 2.6, 0, "#5b6876");
+      cyl(0.4, 0.4, 0.42, 8, 0, 2.88, 0, "#f5e3a4");
+      cyl(0.48, 0.48, 0.08, 8, 0, 3.12, 0, "#4f5b68");
+      cone(0.32, 0.62, 8, 0, 3.46, 0, "#607080");
+      cyl(0.025, 0.04, 0.48, 6, 0, 3.92, 0, "#cbd5e1");
     } else if (it.kind === "depot") {
       box(batch.solid, 2.8, 0.04, 2.3, 0, 0.02, 0, "#a3a9b1");
       box(batch.solid, 2.4, 0.8, 1.3, 0, 0.42, 0.35, "#8d99a6", true);
