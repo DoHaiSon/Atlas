@@ -91,4 +91,20 @@ Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE Sw
 - Draw calls: `25`, triangles: `92572`, geometries: `24`, textures: `16`
 - Unit tests: `48/48` files, `410/410` tests passed
 
+## Ground-up showcase-inspired city redesign (2026-12-27)
+
+Completed in parallel across 5 independent subagents:
+- Redesigned building silhouettes (`glass`, `brick`, `stone`/`pavilion`, `industrial`/`utility`) with rooftop solar panels, compact HVAC units, tapered spires, and glass-mounted plaques (`src/worlds/zoning/buildings/*`).
+- Procedural RGBA alpha-cutout `leafCardMap` (`256x256`) and `grassTuftMap` (`128x128`), outward-bent leaf-card `buildTree` supporting `oak`, `cypress`, `pine`, and `blossom`, plus redesigned pocket parks, colonnade campus pavilions, and modern observation towers (`src/worlds/zoning/pbr-textures.js`, `src/worlds/kit/builders.js`, `src/worlds/zoning/city/index.js`).
+- Realistic urban boulevards (charcoal asphalt, granite curbs, dashed lines, zebra crosswalks, iron streetlamps), arch and cable-stayed bridges, and golden-hour/dusk lighting palette (`src/worlds/zoning/roads/*`, `src/worlds/zoning/style.js`).
+- Seamless continuous multi-octave noise terrain (eliminating the square checkerboard completely), layered countryside trees within `CHUNK_VERTEX_BUDGET`, shoreline shallow turquoise water with Fresnel/Blinn-Phong waves, and Rayleigh/Mie sky dome with drifting fBM cumulus clouds (`src/worlds/zoning/land/*`).
+- Granite city blocks, central civic fountain plaza when clear, structured avenue/grove tree placement preserving leaf-card UVs and outward-bent normals, and single-draw-call swaying `InstancedMesh` grass tufts (`src/worlds/zoning/index.js`).
+
+Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE SwiftShader):
+- Cold choice-to-world load: `7032 ms` (SwiftShader software rendering)
+- Draw calls: `26`, triangles: `75070`, geometries: `25`, textures: `16`
+- Unit tests: `48/48` files, `410/410` tests passed
+- Screenshots verified in `docs/screens/`: `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
+
+
 

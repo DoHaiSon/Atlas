@@ -253,6 +253,49 @@ function bakeColoredGeometry(sourceGeo, colorInput, matrix = null) {
 }
 
 /**
+ * Construct a non-indexed leaf-card geometry preserving original UVs and outward normals.
+ *
+ * Parameters
+ * ----------
+ * sourceGeo
+ *     Input BufferGeometry tagged as a leaf card.
+ * colorInput
+ *     Hex string, integer, or THREE.Color applied uniformly to vertices.
+ * matrix
+ *     Optional THREE.Matrix4 baked into vertex positions and normals.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Normalized non-indexed BufferGeometry keeping [0, 1] UVs and outward-bent normals.
+ */
+function bakeLeafCardGeometry(sourceGeo, colorInput, matrix = null) {
+  const geo = sourceGeo.index ? sourceGeo.toNonIndexed() : sourceGeo.clone();
+  if (matrix) {
+    geo.applyMatrix4(matrix);
+  }
+  geo.deleteAttribute("uv1");
+  geo.deleteAttribute("tangent");
+  if (!geo.getAttribute("normal")) {
+    geo.computeVertexNormals();
+  }
+  const posAttr = geo.getAttribute("position");
+  const count = posAttr.count;
+  if (!geo.getAttribute("uv")) {
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
+  const col = colorInput instanceof THREE.Color ? colorInput : REUSABLE_COLOR.set(colorInput);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return tagGrowth(geo);
+}
+
+/**
  * Merge a list of normalized colored BufferGeometries and dispose intermediates.
  *
  * Parameters
@@ -1048,21 +1091,25 @@ function populateDistrictGeometry(districts, batch, rng) {
     const { x, z, padWidth, padDepth, elevation, theme, archetype } = d;
 
     const tops = districtSlabTops(elevation);
+    const graniteCurb = d.isDormant ? "#5e5850" : "#47515c";
+    const sidewalkColor = d.isDormant ? "#d8d1c5" : "#e3e7ed";
+    // Outer dark granite curb border grounding the city block
     batch.addBox(
       batch.solid,
-      padWidth + 0.55,
+      padWidth + 0.68,
       tops.curb + 0.04,
-      padDepth + 0.55,
+      padDepth + 0.68,
       x,
       (tops.curb - 0.04) * 0.5,
       z,
-      theme.curb,
+      graniteCurb,
       0,
       0,
       0,
       true,
     );
 
+    // Crisp paver sidewalk apron resting flush on the granite curb
     batch.addBox(
       batch.solid,
       padWidth,
@@ -1071,20 +1118,56 @@ function populateDistrictGeometry(districts, batch, rng) {
       x,
       tops.pad - 0.03,
       z,
-      theme.pad,
+      sidewalkColor,
     );
 
+    // Subtle stone coping frame outlining the inner plaza inlay
+    const innerW = padWidth - 0.96;
+    const innerD = padDepth - 0.96;
+    const trimColor = d.isDormant ? "#b8b0a1" : "#bcc5d0";
     batch.addBox(
       batch.solid,
-      padWidth - 0.9,
+      innerW + 0.22,
+      0.012,
+      innerD + 0.22,
+      x,
+      tops.inlay - 0.015,
+      z,
+      trimColor,
+    );
+
+    // Inner plaza inlay tinted gently toward the district zone colour
+    batch.addBox(
+      batch.solid,
+      innerW,
       0.018,
-      padDepth - 0.9,
+      innerD,
       x,
       tops.inlay - 0.009,
       z,
-      // City hook: the pad leans toward its main zone's colour (city/).
+      // City hook: the pad leans toward its main zone's colour (city/)
       districtGround(d, theme.inlay),
     );
+
+    // Landscaped corner planter beds framing each block
+    if (archetype !== "museum" && padWidth > 4.5 && padDepth > 4.5) {
+      const soilCol = d.isDormant ? "#5e6d57" : "#4b7f46";
+      const shrubCol = d.isDormant ? "#6b7b63" : "#5e9754";
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          // Leave the front center-right corner lamp clear of tight overhang
+          const cx = x + sx * (padWidth * 0.5 - 0.85);
+          const cz = z + sz * (padDepth * 0.5 - 0.85);
+          const hitsBuilding = (d.buildings ?? []).some(
+            (b) => Math.abs(cx - b.x) < b.width * 0.5 + 0.55 && Math.abs(cz - b.z) < b.depth * 0.5 + 0.55,
+          );
+          if (hitsBuilding) continue;
+          batch.addBox(batch.solid, 0.78, 0.14, 0.78, cx, tops.inlay + 0.06, cz, graniteCurb);
+          batch.addBox(batch.solid, 0.62, 0.1, 0.62, cx, tops.inlay + 0.13, cz, soilCol);
+          batch.addCylinder(batch.solid, 0.2, 0.26, 0.22, 6, cx, tops.inlay + 0.24, cz, shrubCol);
+        }
+      }
+    }
 
     if (archetype === "museum") {
       const stepH = elevation * 0.5;
@@ -1181,6 +1264,74 @@ function populateDistrictGeometry(districts, batch, rng) {
     const signAnchorZ = z + padDepth * 0.5 - 0.42;
     batch.addCylinder(batch.solid, 0.05, 0.06, 1.1, 6, signAnchorX, elevation + 0.55, signAnchorZ, "#334155");
     batch.addBox(batch.accent, 0.28, 0.08, 0.14, signAnchorX, elevation + 1.1, signAnchorZ, theme.accent);
+  }
+}
+
+/**
+ * Determine whether the origin (0, 0) is clear of district pads for a central plaza.
+ *
+ * Parameters
+ * ----------
+ * districts
+ *     District layout descriptors.
+ * clearance
+ *     Radial half-box clearance required around the origin.
+ *
+ * Returns
+ * -------
+ * clear
+ *     True when no district pad overlaps the central plaza footprint.
+ */
+function isOriginClearForPlaza(districts, clearance = 3.6) {
+  if (!Array.isArray(districts) || districts.length === 0) return false;
+  for (const d of districts) {
+    if (
+      Math.abs(d.x) < d.padWidth * 0.5 + clearance &&
+      Math.abs(d.z) < d.padDepth * 0.5 + clearance
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Append a central civic roundabout plaza with stone ring, grass island, and fountain.
+ *
+ * Parameters
+ * ----------
+ * batch
+ *     Shared geometry batch collector.
+ */
+function populateCentralPlaza(batch) {
+  batch.setSlot?.(0, 0);
+  // Outer dark granite curb ring
+  batch.addCylinder(batch.solid, 3.45, 3.55, 0.06, 24, 0, 0.03, 0, "#47515c");
+  // Crisp pale stone walkway ring
+  batch.addCylinder(batch.solid, 3.22, 3.26, 0.075, 24, 0, 0.038, 0, "#dfe5ec");
+  // Inner granite rim surrounding the manicured lawn
+  batch.addCylinder(batch.solid, 2.38, 2.44, 0.11, 20, 0, 0.055, 0, "#5b6673");
+  // Manicured grass island
+  batch.addCylinder(batch.solid, 2.22, 2.24, 0.125, 20, 0, 0.063, 0, "#5f8d4e");
+  // Low carved stone fountain basin
+  batch.addCylinder(batch.solid, 1.26, 1.35, 0.28, 16, 0, 0.2, 0, "#cbd4de");
+  // Reflective blue water pool inside the basin
+  batch.addCylinder(batch.accent, 1.08, 1.08, 0.16, 16, 0, 0.26, 0, ZONING_STYLE.waterColor);
+  // Central stone fountain pedestal and overflow tier
+  batch.addCylinder(batch.solid, 0.16, 0.25, 0.52, 10, 0, 0.44, 0, "#e5ebf2");
+  batch.addCylinder(batch.solid, 0.54, 0.28, 0.12, 12, 0, 0.66, 0, "#d6dee8");
+  batch.addCylinder(batch.accent, 0.44, 0.44, 0.05, 12, 0, 0.71, 0, "#7dd3fc");
+  batch.addCone(batch.accent, 0.12, 0.34, 8, 0, 0.91, 0, "#bae6fd");
+
+  // Cardinal ornamental shrubs and outer plaza benches
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i * Math.PI) / 2;
+    const bx = Math.cos(angle) * 2.8;
+    const bz = Math.sin(angle) * 2.8;
+    batch.addBox(batch.solid, 0.64, 0.12, 0.24, bx, 0.14, bz, "#85583a", 0, -angle + Math.PI * 0.5);
+    const sx = Math.cos(angle + Math.PI * 0.25) * 1.76;
+    const sz = Math.sin(angle + Math.PI * 0.25) * 1.76;
+    batch.addCylinder(batch.solid, 0.18, 0.24, 0.22, 6, sx, 0.22, sz, i % 2 === 0 ? "#4e8446" : "#6ea055");
   }
 }
 
@@ -1570,7 +1721,26 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
 }
 
 /**
- * Sample potential tree coordinates framing parks, avenues, and districts without collisions.
+ * Return a copy of a tree palette tagged with a botanical species identifier.
+ *
+ * Parameters
+ * ----------
+ * palette
+ *     Base tree palette with trunk, foliage, and foliageHighlight colors.
+ * species
+ *     One of "oak", "cypress", "pine", or "blossom".
+ *
+ * Returns
+ * -------
+ * taggedPalette
+ *     Shallow palette copy containing the requested species field.
+ */
+function withSpecies(palette, species) {
+  return { ...palette, species };
+}
+
+/**
+ * Place architectural tree avenues, plaza groves, and hillside woods using leaf cards.
  *
  * Parameters
  * ----------
@@ -1582,17 +1752,22 @@ function buildCityBuildings(placements, kit, rng, seedInt = 0, tier = DEFAULT_TI
  *     Procedural tree builder from WorldKit.
  * rng
  *     Deterministic random generator.
+ * hasCentralPlaza
+ *     True when a central civic roundabout plaza stands at the origin.
  *
  * Returns
  * -------
  * treeGroup
- *     Three.js Group containing merged trunks and canopies (2 draw calls total).
+ *     Three.js Group containing merged trunks and leaf-card canopies (2 draw calls).
  */
-function buildCityTrees(layout, network, buildTree, rng) {
+function buildCityTrees(layout, network, buildTree, rng, hasCentralPlaza = false) {
   const { districts, nodePlacements, terrainHalf } = layout;
   const { roadSegments, bridgeSpans } = network;
 
   const isBlocked = (tx, tz, clearance = 1.25) => {
+    if (hasCentralPlaza && Math.hypot(tx, tz) < 3.85) {
+      return true;
+    }
     for (const d of districts) {
       if (
         Math.abs(tx - d.x) < d.padWidth * 0.5 + clearance &&
@@ -1625,37 +1800,40 @@ function buildCityTrees(layout, network, buildTree, rng) {
   };
 
   const treeSpots = [];
-  const registerSpot = (tx, tz, scale, palette, minSpace = 1.75) => {
-    if (Math.abs(tx) > terrainHalf - 2.0 || Math.abs(tz) > terrainHalf - 2.0) return;
+  const registerSpot = (tx, tz, scale, palette, minSpace = 1.85, y = 0) => {
+    if (Math.abs(tx) > terrainHalf - 1.8 || Math.abs(tz) > terrainHalf - 1.8) return;
     for (const existing of treeSpots) {
       if (Math.hypot(tx - existing.x, tz - existing.z) < minSpace) return;
     }
-    treeSpots.push({ x: tx, z: tz, scale, palette, y: 0 });
+    treeSpots.push({ x: tx, z: tz, scale, palette, y });
   };
 
-  for (const seg of roadSegments) {
-    const steps = Math.max(1, Math.floor(seg.length / 4.2));
+  // Rhythmic symmetrical tree avenues framing roads
+  roadSegments.forEach((seg, idx) => {
+    const steps = Math.max(1, Math.floor(seg.length / 4.4));
+    const isBlossomAve = idx % 4 === 1;
+    const roadPalette = isBlossomAve
+      ? withSpecies(ZONING_STYLE.blossomTreePalette, "blossom")
+      : withSpecies(ZONING_STYLE.treePalettes[idx % ZONING_STYLE.treePalettes.length], "oak");
     for (let i = 1; i <= steps; i += 1) {
       const t = i / (steps + 1);
       for (const side of [-1, 1]) {
         const offset = seg.width * 0.5 + 1.85;
         const tx = seg.startX + (seg.endX - seg.startX) * t + seg.nx * side * offset;
         const tz = seg.startZ + (seg.endZ - seg.startZ) * t + seg.nz * side * offset;
-        if (!isBlocked(tx, tz, 0.7)) {
-          const palette =
-            rng() < 0.14
-              ? ZONING_STYLE.blossomTreePalette
-              : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
-          registerSpot(tx, tz, 0.8 + rng() * 0.38, palette, 2.1);
+        if (!isBlocked(tx, tz, 0.72)) {
+          registerSpot(tx, tz, 0.84 + (i % 2) * 0.14 + rng() * 0.12, roadPalette, 2.15);
         }
       }
     }
-  }
+  });
 
+  // Framing corner cypress sentinels and boulevard edges around each district
   for (const d of districts) {
-    const palette = d.isDormant
+    const basePalette = d.isDormant
       ? ZONING_STYLE.dormantTreePalette
       : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
+    const cornerSpecies = d.isDormant || d.archetype === "archive" ? "cypress" : "oak";
     const cornerOffsets = [
       [-1, -1],
       [1, -1],
@@ -1663,54 +1841,99 @@ function buildCityTrees(layout, network, buildTree, rng) {
       [1, 1],
     ];
     for (const [sx, sz] of cornerOffsets) {
-      const tx = d.x + sx * (d.padWidth * 0.5 + 1.85);
-      const tz = d.z + sz * (d.padDepth * 0.5 + 1.85);
+      const tx = d.x + sx * (d.padWidth * 0.5 + 1.75);
+      const tz = d.z + sz * (d.padDepth * 0.5 + 1.75);
       if (!isBlocked(tx, tz, 0.55)) {
-        registerSpot(tx, tz, 0.78 + rng() * 0.42, palette, 2.0);
+        registerSpot(tx, tz, 0.85 + rng() * 0.25, withSpecies(basePalette, cornerSpecies), 2.0);
       }
     }
 
+    // Rhythmic mid-side boulevard trees along longer district edges
+    if (d.padWidth >= 9.5) {
+      for (const sz of [-1, 1]) {
+        const tx = d.x;
+        const tz = d.z + sz * (d.padDepth * 0.5 + 1.75);
+        if (!isBlocked(tx, tz, 0.55)) {
+          registerSpot(tx, tz, 0.82 + rng() * 0.18, withSpecies(basePalette, "oak"), 2.1);
+        }
+      }
+    }
+
+    // Ornamental courtyard trees inside plazas and campuses
     if (d.archetype === "plaza" || d.archetype === "campus") {
+      const innerSpecies = d.archetype === "plaza" ? "blossom" : "cypress";
+      const innerPalette =
+        d.archetype === "plaza"
+          ? withSpecies(ZONING_STYLE.blossomTreePalette, innerSpecies)
+          : withSpecies(basePalette, innerSpecies);
       const innerSpots = [
-        [d.x - d.padWidth * 0.5 + 0.95, d.z - d.padDepth * 0.5 + 0.95],
-        [d.x + d.padWidth * 0.5 - 0.95, d.z - d.padDepth * 0.5 + 0.95],
+        [d.x - d.padWidth * 0.5 + 1.0, d.z - d.padDepth * 0.5 + 1.0],
+        [d.x + d.padWidth * 0.5 - 1.0, d.z - d.padDepth * 0.5 + 1.0],
       ];
       for (const [ix, iz] of innerSpots) {
         const collidesBuilding = nodePlacements.some(
-          (b) => Math.abs(ix - b.x) < b.width * 0.5 + 0.7 && Math.abs(iz - b.z) < b.depth * 0.5 + 0.7,
+          (b) => Math.abs(ix - b.x) < b.width * 0.5 + 0.75 && Math.abs(iz - b.z) < b.depth * 0.5 + 0.75,
         );
         if (!collidesBuilding) {
           treeSpots.push({
             x: ix,
             z: iz,
             y: d.elevation,
-            scale: 0.55 + rng() * 0.2,
-            palette: rng() < 0.25 ? ZONING_STYLE.blossomTreePalette : palette,
+            scale: 0.56 + rng() * 0.16,
+            palette: innerPalette,
           });
         }
       }
     }
   }
 
-  const ringCount = 34;
-  for (let i = 0; i < ringCount; i += 1) {
-    const angle = (i / ringCount) * Math.PI * 2 + rng() * 0.12;
-    const dist = terrainHalf - 4.2 - rng() * 3.8;
-    const tx = Math.cos(angle) * dist;
-    const tz = Math.sin(angle) * dist;
-    if (!isBlocked(tx, tz, 1.0)) {
-      const palette =
-        rng() < 0.1
-          ? ZONING_STYLE.blossomTreePalette
-          : ZONING_STYLE.treePalettes[Math.floor(rng() * ZONING_STYLE.treePalettes.length)];
-      registerSpot(tx, tz, 0.92 + rng() * 0.52, palette, 2.5);
+  // Four symmetrical accent trees framing the central civic roundabout plaza
+  if (hasCentralPlaza) {
+    for (let i = 0; i < 4; i += 1) {
+      const angle = i * Math.PI * 0.5 + Math.PI * 0.25;
+      const tx = Math.cos(angle) * 4.35;
+      const tz = Math.sin(angle) * 4.35;
+      if (!isBlocked(tx, tz, 0.5)) {
+        const pal =
+          i % 2 === 0
+            ? withSpecies(ZONING_STYLE.blossomTreePalette, "blossom")
+            : withSpecies(ZONING_STYLE.treePalettes[0], "cypress");
+        registerSpot(tx, tz, 0.78 + rng() * 0.16, pal, 2.0);
+      }
+    }
+  }
+
+  // Clustered hillside and park groves around the city edge (avoiding isolated trees)
+  const groveCount = 7;
+  for (let g = 0; g < groveCount; g += 1) {
+    const baseAngle = (g / groveCount) * Math.PI * 2 + (rng() - 0.5) * 0.28;
+    const baseDist = terrainHalf - 5.2 - rng() * 2.6;
+    const gx = Math.cos(baseAngle) * baseDist;
+    const gz = Math.sin(baseAngle) * baseDist;
+    const groveSpecies = g % 3 === 0 ? "pine" : g % 3 === 1 ? "oak" : "cypress";
+    const groveBase = ZONING_STYLE.treePalettes[g % ZONING_STYLE.treePalettes.length];
+    const perGrove = 5;
+    for (let k = 0; k < perGrove; k += 1) {
+      const offAngle = (k / perGrove) * Math.PI * 2 + rng() * 0.55;
+      const offR = k === 0 ? 0.3 : 1.8 + rng() * 2.4;
+      const tx = gx + Math.cos(offAngle) * offR;
+      const tz = gz + Math.sin(offAngle) * offR;
+      if (!isBlocked(tx, tz, 0.95)) {
+        const sp = k === perGrove - 1 && g % 2 === 0 ? "blossom" : groveSpecies;
+        const pal =
+          sp === "blossom"
+            ? withSpecies(ZONING_STYLE.blossomTreePalette, "blossom")
+            : withSpecies(groveBase, sp);
+        registerSpot(tx, tz, 0.88 + rng() * 0.45, pal, 2.2);
+      }
     }
   }
 
   const trunkGeos = [];
+  const leafCardGeos = [];
   const canopyGeos = [];
 
-  for (const spot of treeSpots.slice(0, 72)) {
+  for (const spot of treeSpots.slice(0, 92)) {
     const tree = buildTree(spot.scale, spot.palette);
     tree.position.set(spot.x, spot.y, spot.z);
     tree.rotation.y = rng() * Math.PI * 2;
@@ -1718,6 +1941,10 @@ function buildCityTrees(layout, network, buildTree, rng) {
 
     tree.traverse((child) => {
       if (!child.isMesh || !child.geometry || !child.material) return;
+      if (child.userData?.isLeafCard) {
+        leafCardGeos.push(bakeLeafCardGeometry(child.geometry, child.material.color, child.matrixWorld));
+        return;
+      }
       const isTrunk = Boolean(child.geometry.parameters?.radiusBottom);
       const baked = bakeColoredGeometry(child.geometry, child.material.color, child.matrixWorld);
       if (isTrunk) {
@@ -1749,6 +1976,24 @@ function buildCityTrees(layout, network, buildTree, rng) {
     group.add(mesh);
   }
 
+  const mergedLeafCards = safeMergeGeometries(leafCardGeos);
+  if (mergedLeafCards) {
+    const mesh = new THREE.Mesh(
+      mergedLeafCards,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: pbr.leafCardMap || pbr.foliageMap || null,
+        alphaTest: 0.42,
+        side: THREE.DoubleSide,
+        roughness: 0.72,
+        flatShading: false,
+      }),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+
   const mergedCanopies = safeMergeGeometries(canopyGeos);
   if (mergedCanopies) {
     const mesh = new THREE.Mesh(
@@ -1768,6 +2013,174 @@ function buildCityTrees(layout, network, buildTree, rng) {
   }
 
   return group;
+}
+
+/**
+ * Scatter instanced crossed grass-tuft quads with gentle wind sway in one draw call.
+ *
+ * Parameters
+ * ----------
+ * layout
+ *     City layout containing districts and terrainHalf.
+ * network
+ *     Transport network containing roadSegments and bridgeSpans.
+ * pbr
+ *     Procedural PBR texture bundle from getZoningPbrTextures.
+ * rng
+ *     Deterministic random generator.
+ * hasCentralPlaza
+ *     True when a central civic roundabout plaza occupies the origin.
+ *
+ * Returns
+ * -------
+ * tufts
+ *     Object with group, update(dt, reducedMotion), and count fields.
+ */
+function buildGrassTufts(layout, network, pbr, rng, hasCentralPlaza = false) {
+  const group = new THREE.Group();
+  group.name = "zoning-grass-tufts";
+  if (!pbr?.grassTuftMap) {
+    return { group, update: () => {}, count: 0 };
+  }
+
+  const { districts, terrainHalf } = layout;
+  const { roadSegments, bridgeSpans } = network;
+
+  const isTuftBlocked = (tx, tz) => {
+    if (Math.abs(tx) > terrainHalf - 1.2 || Math.abs(tz) > terrainHalf - 1.2) return true;
+    if (hasCentralPlaza && Math.hypot(tx, tz) < 3.55) return true;
+    for (const d of districts) {
+      if (
+        Math.abs(tx - d.x) < d.padWidth * 0.5 + 0.5 &&
+        Math.abs(tz - d.z) < d.padDepth * 0.5 + 0.5
+      ) {
+        return true;
+      }
+    }
+    for (const seg of roadSegments) {
+      const rx = tx - seg.startX;
+      const rz = tz - seg.startZ;
+      const proj = rx * seg.dirX + rz * seg.dirZ;
+      if (proj < -0.5 || proj > seg.length + 0.5) continue;
+      if (Math.abs(rx * seg.nx + rz * seg.nz) < seg.width * 0.5 + 0.72) return true;
+    }
+    for (const br of bridgeSpans) {
+      const rx = tx - br.startX;
+      const rz = tz - br.startZ;
+      const proj = rx * br.dirX + rz * br.dirZ;
+      if (proj < -0.8 || proj > br.length + 0.8) continue;
+      if (Math.abs(rx * br.nx + rz * br.nz) < br.deckWidth * 0.5 + 1.4) return true;
+    }
+    return Boolean(layout.keepClear?.(tx, tz));
+  };
+
+  const candidates = [];
+  const pushIfOpen = (tx, tz) => {
+    if (candidates.length >= 120) return;
+    if (!isTuftBlocked(tx, tz)) {
+      candidates.push({
+        x: tx,
+        z: tz,
+        yaw: rng() * Math.PI * 2,
+        scaleX: 0.78 + rng() * 0.56,
+        scaleY: 0.72 + rng() * 0.62,
+        phase: rng() * Math.PI * 2,
+      });
+    }
+  };
+
+  // Ring of soft grass tufts around the central plaza stone apron
+  if (hasCentralPlaza) {
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (i / 16) * Math.PI * 2 + (rng() - 0.5) * 0.2;
+      const dist = 3.7 + rng() * 0.95;
+      pushIfOpen(Math.cos(angle) * dist, Math.sin(angle) * dist);
+    }
+  }
+
+  // Tuft accents around district block corners and granite edges
+  for (const d of districts) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = d.x + sx * (d.padWidth * 0.5 + 0.75 + rng() * 0.85);
+        const cz = d.z + sz * (d.padDepth * 0.5 + 0.75 + rng() * 0.85);
+        pushIfOpen(cx, cz);
+      }
+    }
+  }
+
+  // Fill remaining budget in nearby meadow clearings
+  let attempts = 0;
+  while (candidates.length < 120 && attempts < 520) {
+    attempts += 1;
+    const angle = rng() * Math.PI * 2;
+    const dist = 5.0 + Math.sqrt(rng()) * Math.max(4, terrainHalf - 7.0);
+    pushIfOpen(Math.cos(angle) * dist, Math.sin(angle) * dist);
+  }
+
+  if (candidates.length === 0) {
+    return { group, update: () => {}, count: 0 };
+  }
+
+  // Build crossed vertical grass quad preserving [0, 1] UVs on both planes
+  const q1 = new THREE.PlaneGeometry(0.58, 0.42).toNonIndexed();
+  q1.translate(0, 0.21, 0);
+  const q2 = new THREE.PlaneGeometry(0.58, 0.42).toNonIndexed();
+  q2.rotateY(Math.PI * 0.5);
+  q2.translate(0, 0.21, 0);
+  const tuftGeo = mergeGeometries([q1, q2], false);
+  q1.dispose();
+  q2.dispose();
+  if (!tuftGeo) {
+    return { group, update: () => {}, count: 0 };
+  }
+
+  const tuftMat = new THREE.MeshStandardMaterial({
+    map: pbr.grassTuftMap,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+    roughness: 0.85,
+    metalness: 0.0,
+  });
+
+  const mesh = new THREE.InstancedMesh(tuftGeo, tuftMat, candidates.length);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.frustumCulled = false;
+
+  const tints = ["#6d9751", "#7ea65c", "#5d8646", "#87ad63", "#4f7940"];
+  candidates.forEach((c, i) => {
+    REUSABLE_COLOR.set(tints[i % tints.length]);
+    mesh.setColorAt(i, REUSABLE_COLOR);
+  });
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+  let elapsed = 0;
+  const syncTufts = (time) => {
+    for (let i = 0; i < candidates.length; i += 1) {
+      const c = candidates[i];
+      const swayX = Math.sin(time * 1.7 + c.phase) * 0.09;
+      const swayZ = Math.cos(time * 1.3 + c.phase * 1.2) * 0.06;
+      REUSABLE_EULER.set(swayX, c.yaw, swayZ);
+      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      REUSABLE_POS.set(c.x, 0, c.z);
+      REUSABLE_SCALE.set(c.scaleX, c.scaleY, c.scaleX);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      mesh.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+
+  syncTufts(0);
+  group.add(mesh);
+
+  const update = (dt, reducedMotion = false) => {
+    if (reducedMotion || dt <= 0) return;
+    elapsed += dt;
+    syncTufts(elapsed);
+  };
+
+  return { group, update, count: candidates.length };
 }
 
 /**
@@ -2696,11 +3109,18 @@ function mount(sourceAtlas, seed, kit, answers) {
 
   const infraCollector = createBatchCollector();
   populateDistrictGeometry(layout.districts, infraCollector, rng);
-  // City hook: parks, schools, water towers and depots where the data earns them (city/).
+  const hasCentralPlaza = isOriginClearForPlaza(layout.districts);
+  if (hasCentralPlaza) {
+    populateCentralPlaza(infraCollector);
+  }
+  // City hook: parks, schools, water towers and depots where the data earns them (city/)
   const services = planServices(layout.districts, (x, z) => serviceBlocked(layout, network, x, z));
   addServices(infraCollector, services);
   const keepClearBefore = layout.keepClear;
-  layout.keepClear = (x, z) => Boolean(keepClearBefore?.(x, z)) || services.some((it) => Math.hypot(it.x - x, it.z - z) < 2.3);
+  layout.keepClear = (x, z) =>
+    Boolean(keepClearBefore?.(x, z)) ||
+    (hasCentralPlaza && Math.hypot(x, z) < 3.6) ||
+    services.some((it) => Math.hypot(it.x - x, it.z - z) < 2.3);
   populateRoadsGeometry(network.roadSegments, infraCollector);
   addLaneGeometry(network.laneSegments, infraCollector, laneLook(tier.id));
   populateBridges(network.bridgeSpans, infraCollector, ZONING_STYLE);
@@ -2796,8 +3216,11 @@ function mount(sourceAtlas, seed, kit, answers) {
   searchGroup.visible = false;
   renderer.scene.add(searchGroup);
 
-  const trees = buildCityTrees(layout, network, kit.builders.buildTree, rng);
+  const trees = buildCityTrees(layout, network, kit.builders.buildTree, rng, hasCentralPlaza);
   renderer.scene.add(trees);
+
+  const grassTufts = buildGrassTufts(layout, network, getZoningPbrTextures(), rng, hasCentralPlaza);
+  renderer.scene.add(grassTufts.group);
 
   const signFit = [];
   // Scale hook: a metropolis names only its bigger districts, in bigger type.
@@ -3117,6 +3540,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     vehicles.update(dt);
     pedestrians.update(dt);
     clouds.update(dt);
+    grassTufts.update(dt, Boolean(renderer.reducedMotion));
     life.update(dt, renderer.controls?.target ?? ORIGIN);
     ambient.update(dt, renderer.controls?.target ?? ORIGIN);
     skyGlass.update(renderer.scene);

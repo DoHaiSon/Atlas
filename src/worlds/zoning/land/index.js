@@ -270,43 +270,51 @@ function buildMaterial(timeUniform, growUniforms) {
         if (vLandWater > 0.5) {
           vec2 p = vLandXZ;
           float t = uLandTime;
+          // Detect shallow shoreline water from the smooth depth-encoded vertex color
+          float shallow = clamp((diffuseColor.g - diffuseColor.b * 0.72) * 3.8, 0.0, 1.0);
           // Dual scrolling wave trains plus fine capillary ripple for normal perturbation
-          float dHx = 0.22 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.85
-            + 0.14 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.65
-            + 0.045 * cos(p.x * 3.8 + p.y * 2.4 + t * 2.75) * 3.8;
-          float dHz = 0.22 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.42
-            - 0.14 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.15
-            + 0.045 * cos(p.x * 3.8 + p.y * 2.4 + t * 2.75) * 2.4;
-          vec3 wn = normalize(vec3(-dHx * 0.26, 1.0, -dHz * 0.26));
+          float w1 = sin(p.x * 0.85 + p.y * 0.42 + t * 1.45);
+          float w2 = sin(p.x * 1.65 - p.y * 1.15 - t * 1.90);
+          float dHx = 0.24 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.85
+            + 0.15 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.65
+            + 0.05 * cos(p.x * 3.9 + p.y * 2.5 + t * 2.85) * 3.9;
+          float dHz = 0.24 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.42
+            - 0.15 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.15
+            + 0.05 * cos(p.x * 3.9 + p.y * 2.5 + t * 2.85) * 2.5;
+          vec3 wn = normalize(vec3(-dHx * 0.28, 1.0, -dHz * 0.28));
           vec3 viewDir = normalize(cameraPosition - vLandWorldPos);
           vec3 sun = normalize(uLandSunDir);
 
           float ndv = clamp(dot(wn, viewDir), 0.0, 1.0);
           float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);
-          vec3 reflSky = mix(vec3(0.56, 0.72, 0.84), vec3(0.24, 0.48, 0.74), clamp(reflect(-viewDir, wn).y, 0.0, 1.0));
+          vec3 reflDir = reflect(-viewDir, wn);
+          vec3 reflSky = mix(vec3(0.62, 0.78, 0.88), vec3(0.22, 0.47, 0.74), clamp(reflDir.y, 0.0, 1.0));
 
           vec3 halfVec = normalize(sun + viewDir);
           float ndh = max(dot(wn, halfVec), 0.0);
-          float sheen = pow(ndh, 28.0) * 0.26;
-          float sparkle = pow(ndh, 190.0) * 0.95;
+          float sheen = pow(ndh, 30.0) * 0.24;
+          float glint = pow(ndh, 240.0) * 1.15;
 
-          float waveCrest = smoothstep(0.62, 1.0, sin(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.5 + sin(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 0.5);
-          vec3 baseWater = diffuseColor.rgb * (0.90 + 0.16 * waveCrest);
-          vec3 waterCol = mix(baseWater, reflSky, clamp(fresnel * 0.68, 0.0, 0.75));
-          waterCol += vec3(1.0, 0.96, 0.86) * (sheen + sparkle);
+          float waveCrest = smoothstep(0.58, 1.0, w1 * 0.5 + w2 * 0.5);
+          float caustic = landNoise(p * 0.65 + vec2(t * 0.28, -t * 0.22));
+          vec3 shallowTint = vec3(0.18, 0.58, 0.64);
+          vec3 baseWater = mix(diffuseColor.rgb, shallowTint, shallow * (0.28 + 0.18 * caustic));
+          baseWater *= (0.90 + 0.15 * waveCrest);
+          vec3 waterCol = mix(baseWater, reflSky, clamp(fresnel * 0.66, 0.0, 0.74));
+          waterCol += vec3(1.0, 0.96, 0.86) * (sheen + glint);
           diffuseColor.rgb = waterCol;
         } else {
           // Multi-octave organic grass and soil micro-detail noise
           float macro = landFbm(vLandXZ * 0.09);
           float med = landNoise(vLandXZ * 0.48);
           float fine = landNoise(vLandXZ * 2.15);
-          float shade = 0.89 + 0.14 * macro + 0.06 * med + 0.04 * fine;
-          vec3 warmShift = mix(vec3(0.96, 0.98, 0.94), vec3(1.03, 1.01, 0.96), macro);
+          float shade = 0.90 + 0.12 * macro + 0.05 * med + 0.03 * fine;
+          vec3 warmShift = mix(vec3(0.97, 0.98, 0.95), vec3(1.02, 1.01, 0.96), macro);
           diffuseColor.rgb *= shade * warmShift;
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v4";
+  mat.customProgramCacheKey = () => "zoning-land-v5";
   return mat;
 }
 
