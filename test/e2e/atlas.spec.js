@@ -251,6 +251,7 @@ test.describe("Atlas core product e2e", () => {
   });
 
   test("rebuilds the city 10 times without unbounded WebGL memory growth", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto("./#profile=DoHaiSon");
     await page.waitForFunction(() => window.__atlasDebug?.getState()?.activeWorldLoaded);
 

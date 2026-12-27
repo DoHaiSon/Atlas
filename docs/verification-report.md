@@ -78,3 +78,17 @@ Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE Sw
 - Playwright e2e (`atlas.spec.js` + `private.spec.js`): `11/11` passed
 - Screenshots verified in `docs/screens/`: `loader-choose-1280-light.png`, `loader-choose-390-dark.png`, `zoning-pbr-1280-light.png`, `zoning-pbr-1280-dark.png`, `zoning-pbr-390-light.png`
 
+## Live fetch progress, animated loader, and full PBR city overhaul (2026-12-27)
+
+Completed in parallel across 4 independent subagents:
+- Live fetch progress and animation: 6s per-request timeout in `src/semantic/fetcher.js`, repo-by-repo `done/count` progress updates in `src/ui/loader.js`, `requestAnimationFrame` repaint yields in `src/main.js`, faster/brighter `.loader-art-svg` animations and progress shimmer in `src/ui/style.css`.
+- Procedural `512x512` PBR maps (`facadeMap`, `facadeNormal`, `facadeRoughness`, `asphaltMap`, `asphaltNormal`, `barkNormal`, `foliageMap`, `foliageNormal`) using Sobel tangent-space normals, architectural daylight palette with `edgeOpacity: 0`, upgraded glazing shader, and multi-branch organic `buildTree` geometry.
+- Natural countryside palette, Rayleigh/Mie sky dome with sun disc and procedural fBM cloud wisps, multi-octave ground noise, and animated Fresnel/Blinn-Phong water shader.
+- Wired PBR normal/roughness/albedo maps onto buildings and trees, gated wireframe outlines behind `edgeOpacity > 0`, sculpted 3-layer vehicles (body, tinted cabin greenhouse, wheels), and tightened directional shadow frustum.
+
+Measured against built `dist/` (`DoHaiSon`, 1280x800, headless Chromium ANGLE SwiftShader):
+- Cold choice-to-world load: `7135 ms` (SwiftShader software rendering)
+- Draw calls: `25`, triangles: `92572`, geometries: `24`, textures: `16`
+- Unit tests: `48/48` files, `410/410` tests passed
+
+
