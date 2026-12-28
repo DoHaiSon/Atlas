@@ -37,8 +37,11 @@ describe("world overlay menu", () => {
     expect(menu.hidden).toBe(false);
     expect(btn.getAttribute("aria-expanded")).toBe("true");
     const labels = [...menu.querySelectorAll(".menu-item-label")].map((s) => s.textContent);
-    for (const label of ["Read", "Public username", "Token", "Drop file", "List view", "Journal", "Copy link", "Save image"]) {
+    for (const label of ["Public username", "Token", "Drop file", "Copy link", "Save image"]) {
       expect(labels).toContain(label);
+    }
+    for (const label of ["Read", "List view", "Journal", "What the signs mean"]) {
+      expect(labels).not.toContain(label);
     }
     expect(menu.querySelector("#lang")).toBeTruthy();
     for (const id of ["hud-world-select", "hud-quality-select"]) expect(menu.querySelector(`#${id}`)).toBeNull();
@@ -61,22 +64,19 @@ describe("world overlay menu", () => {
   });
 
   it("runs an action and closes the sheet", () => {
-    const onToggleReading = vi.fn();
     const onSaveImage = vi.fn(async () => true);
-    overlay = OverlayController(root, { onToggleReading, onSaveImage });
+    overlay = OverlayController(root, { onSaveImage });
     const btn = root.querySelector(".hud-menu-btn");
     const item = (label) => [...root.querySelectorAll(".menu-item")].find((b) => b.textContent === label);
     btn.click();
-    item("Read").click();
-    expect(onToggleReading).toHaveBeenCalledWith(btn);
-    expect(root.querySelector("#hud-menu").hidden).toBe(true);
     expect(item("New world")).toBeUndefined();
-    btn.click();
     item("Save image").click();
     expect(onSaveImage).toHaveBeenCalled();
+    expect(root.querySelector("#hud-menu").hidden).toBe(true);
     expect(item("Copy link")).toBeTruthy();
     btn.click();
     item("Drop file").click();
+    expect(root.querySelector("#hud-menu").hidden).toBe(true);
     expect(root.querySelector('.drawer input[type="file"]')).toBeTruthy();
   });
 });

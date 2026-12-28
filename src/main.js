@@ -24,7 +24,6 @@ import {
 } from "./share/snapshot.js";
 import { applyTheme, nextTheme, storedTheme } from "./theme.js";
 import { LoaderController } from "./ui/loader.js";
-import { areaBlocks, areaLookup, createMapDock, reposFromPickables } from "./ui/minimap.js";
 import { SearchBox, searchList } from "./ui/search.js";
 import { OverlayController } from "./ui/overlay.js";
 import { ReadingPanel } from "./ui/reading-panel.js";
@@ -192,6 +191,20 @@ function nextPaint() {
 }
 
 /**
+ * Generate a random hexadecimal visual seed for world rendering.
+ *
+ * Returns
+ * -------
+ * Hexadecimal seed string.
+ */
+function randomVisualSeed() {
+  if (globalThis.crypto?.getRandomValues) {
+    return globalThis.crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+  }
+  return Math.floor(Math.random() * 0x100000000).toString(16);
+}
+
+/**
  * Boot the full-bleed Atlas 3D world application inside a document.
  *
  * Parameters
@@ -222,6 +235,9 @@ export async function startAtlasApp(doc) {
   let interaction = null;
   let lastPointer = null;
   let mapDock = null;
+  const initialHashParams = new URLSearchParams((globalThis.location?.hash || "").trim().replace(/^#/, "").replace(/^\?/, ""));
+  const explicitSeed = initialHashParams.get("seed")?.trim() || null;
+  const visualSeed = explicitSeed || randomVisualSeed();
   // Info views from the legend: recolour the city and hand back its legend rows.
   doc.addEventListener("atlas:view", (ev) => {
     activeWorldMod?.setView?.(ev.detail?.view);
@@ -461,7 +477,7 @@ export async function startAtlasApp(doc) {
     }
 
     activeWorldMod = worldMod;
-    activeWorldMod.init(atlas, LAYOUT_SEED, activeKit);
+    activeWorldMod.init(atlas, visualSeed, activeKit);
     if (atlas === appState.atlas) sendAnswersToWorld(activeWorldMod, currentAnswers());
     appState.world = safeId;
     interaction?.refresh();
@@ -857,51 +873,10 @@ export async function startAtlasApp(doc) {
     },
   });
 
-  // Corner map and search: find a repo or area and fly there.
-  let searchCache = { atlas: null, items: [] };
-  mapDock = createMapDock(overlayEl, {
-    phone: globalThis.matchMedia?.("(max-width: 640px)") ?? false,
-    storage: (() => {
-      try {
-        return globalThis.localStorage || null;
-      } catch {
-        return null;
-      }
-    })(),
-    getView: () => {
-      const r = kit?.renderer;
-      if (!r?.camera || !r.controls) return null;
-      return { camera: r.camera.position, target: r.controls.target, fov: r.camera.fov, aspect: r.camera.aspect };
-    },
-    onPickRepo: (id) => openView({ repo: id }),
-    onFlyTo: (point) => flyToGround(point),
-    SearchBox,
-    searchOptions: {
-      getItems: () => {
-        if (searchCache.atlas !== appState.atlas) {
-          const answers = currentAnswers();
-          const names = new Map((answers?.areas ?? []).map((a) => [a.id, a.name]));
-          const areaOf = areaLookup(answers?.areas);
-          searchCache = { atlas: appState.atlas, items: searchList(appState.atlas, answers?.areas, (r) => names.get(areaOf(r))) };
-        }
-        return searchCache.items;
-      },
-      onPick: (item) => openView(item.kind === "area" ? { area: item.id } : { repo: item.id }),
-    },
-  });
-
-  /** Redraw the map from the repos standing in the year shown. */
-  function refreshMap() {
-    if (!mapDock || typeof activeWorldMod?.pickables !== "function") return;
-    let repos = [];
-    try {
-      repos = reposFromPickables(activeWorldMod.pickables());
-    } catch {
-      repos = [];
-    }
-    const areas = currentAnswers()?.areas ?? [];
-    mapDock.map.setData(repos, areaBlocks(repos, areas, areaLookup(areas)));
-  }
+  /**
+   * Placeholder kept after minimap removal so existing callers stay safe.
+   */
+  function refreshMap() {}
 
   /**
    * Fly the camera over a ground point picked on the map, keeping its distance.

@@ -64,6 +64,8 @@ const ROLES = [
 const WEIGHT = { fork: 0.95, uses: 0.85, version: 0.8, companion: 0.8, builds: 0.6, mentions: 0.7, family: 0.35 };
 const ROLE_KINDS = ["docs", "demo", "template", "tests", "copy", "plugin", "version", "builds"];
 const ORDER = ["fork", "uses", ...ROLE_KINDS, "mentions", "dependency", "topics", "family", "about", "language"];
+const CROSS_TEXT_MIN = 0.3;
+const STRUCTURAL_KINDS = new Set(["fork", "uses", ...ROLE_KINDS, "mentions", "dependency", "topics", "family"]);
 
 function byName(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -184,6 +186,80 @@ function roleFrom(b, o, user) {
 }
 
 /**
+ * Normalize common inflectional suffixes on distinctive name tokens.
+ *
+ * Parameters
+ * ----------
+ * token
+ *     Lowercase identifier token.
+ *
+ * Returns
+ * -------
+ * stem
+ *     Normalized token when distinctive, or the original token otherwise.
+ */
+function stemToken(token) {
+  if (!token || token.length < 5 || GENERIC_NAME.has(token) || /^\d+$/.test(token)) return token;
+  if (token.endsWith("ing") && token.length >= 7) return token.slice(0, -3);
+  if (token.endsWith("es") && token.length >= 6) return token.slice(0, -2);
+  if (token.endsWith("er") && token.length >= 6) return token.slice(0, -2);
+  if (token.endsWith("s") && !/(?:ss|is|us)$/.test(token) && token.length >= 5) return token.slice(0, -1);
+  return token;
+}
+
+/**
+ * Extract adjacent non-generic technical bigrams from token sequences.
+ *
+ * Parameters
+ * ----------
+ * segments
+ *     Array of raw token arrays from distinct text sources.
+ * keepToken
+ *     Predicate returning true for informative non-generic tokens.
+ *
+ * Returns
+ * -------
+ * bigrams
+ *     Array of underscore-joined bigram tokens for TF-IDF weighting.
+ */
+function extractBigrams(segments, keepToken) {
+  const out = [];
+  for (const words of segments) {
+    for (let i = 0; i < words.length - 1; i += 1) {
+      const a = words[i];
+      const b = words[i + 1];
+      if (a !== b && keepToken(a) && keepToken(b)) out.push(`${a}_${b}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * Scan lowercased text for repo references following a URL or owner prefix.
+ *
+ * Parameters
+ * ----------
+ * text
+ *     Lowercased README or description text.
+ * prefix
+ *     Prefix string to match (for example owner/ or owner.github.io/).
+ * selfIndex
+ *     Index of the source repository to exclude self-references.
+ * lowerIndex
+ *     Map of lowercased repo names to node indices.
+ * out
+ *     Set accumulating matched target node indices.
+ */
+function scanPrefix(text, prefix, selfIndex, lowerIndex, out) {
+  for (let at = text.indexOf(prefix); at >= 0; at = text.indexOf(prefix, at + 1)) {
+    const match = /^[a-z0-9_.-]+/.exec(text.slice(at + prefix.length, at + prefix.length + 120));
+    if (!match) continue;
+    const target = lowerIndex.get(match[0].replace(/\.+$/, "").replace(/\.git$/, ""));
+    if (target !== undefined && target !== selfIndex) out.add(target);
+  }
+}
+
+/**
  * Build the relation graph of a profile.
  *
  * Parameters
@@ -216,6 +292,8 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
   const owner = username.toLowerCase();
   const stop = buildStopwordSet(username);
 
+  const keepToken = (w) => w.length >= 2 && !/^\d+$/.test(w) && !stop.has(w) && !GENERIC_WORDS.has(w);
+
   const info = nodes.map((node) => {
     const raw = rawByName.get(node.repoName);
     const deps = raw?.manifests ? parseManifests(raw.manifests) : node.dependencies ?? [];
@@ -223,14 +301,23 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
     const readme = raw?.readme ?? "";
     const description = raw?.description ?? node.description ?? "";
     const prose = [description, readme ? cleanReadme(readme, 1800) : node.readmeExcerpt ?? ""].join(" ");
-    const words = [...splitIdentifier(prose), ...topics.flatMap(splitIdentifier), ...(node.topTerms ?? []).flatMap(splitIdentifier)];
-    const tokens = words.filter((w) => w.length >= 2 && !/^\d+$/.test(w) && !stop.has(w) && !GENERIC_WORDS.has(w));
+    const proseWords = splitIdentifier(prose);
+    const topicWordLists = topics.map(splitIdentifier);
+    const termWordLists = (node.topTerms ?? []).map(splitIdentifier);
+    const segments = [proseWords, ...topicWordLists, ...termWordLists];
+    const unigrams = segments.flat().filter(keepToken);
+    const bigrams = extractBigrams(segments, keepToken);
+    const tokens = [...unigrams, ...bigrams];
+    const nameTokens = [...new Set(splitIdentifier(node.repoName).filter((t) => !stop.has(t)))];
+    const nameStems = [...new Set(nameTokens.map(stemToken))];
     return {
       deps: new Set(deps.map(normPkg)),
       topics,
       tokens,
       linkText: `${readme} ${description} ${node.readmeExcerpt ?? ""}`.toLowerCase(),
-      nameTokens: [...new Set(splitIdentifier(node.repoName).filter((t) => !stop.has(t)))],
+      nameTokens,
+      nameStems,
+      clusterId: node.clusterId ?? null,
       fullName: (raw?.fullName ?? `${username}/${node.repoName}`).toLowerCase(),
       parent: (parentName(raw, node) ?? "").toLowerCase(),
       fork: Boolean(raw?.fork ?? node.fork),
@@ -249,7 +336,7 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
   const topicDf = new Map();
   for (const x of info) for (const t of x.topics) topicDf.set(t, (topicDf.get(t) ?? 0) + 1);
   const nameDf = new Map();
-  for (const x of info) for (const t of x.nameTokens) nameDf.set(t, (nameDf.get(t) ?? 0) + 1);
+  for (const x of info) for (const s of x.nameStems) nameDf.set(s, (nameDf.get(s) ?? 0) + 1);
   const text = computeTfidf(info.map((x) => x.tokens));
   const shapes = names.map(nameShape);
   const userFlat = squash(username);
@@ -270,16 +357,17 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
     return false;
   }
 
-  // Repos each README or description points at by owner/name.
+  // Repos each README or description points at by owner/name, GitHub Pages URL, or backtick sibling name.
   const lowerIndex = new Map(names.map((name, i) => [name.toLowerCase(), i]));
   const pointsAt = info.map((x, i) => {
     const out = new Set();
     if (!owner) return out;
-    const prefix = `${owner}/`;
-    for (let at = x.linkText.indexOf(prefix); at >= 0; at = x.linkText.indexOf(prefix, at + 1)) {
-      const match = /^[a-z0-9_.-]+/.exec(x.linkText.slice(at + prefix.length, at + prefix.length + 120));
-      if (!match) continue;
-      const target = lowerIndex.get(match[0].replace(/\.+$/, "").replace(/\.git$/, ""));
+    scanPrefix(x.linkText, `${owner}/`, i, lowerIndex, out);
+    scanPrefix(x.linkText, `${owner}.github.io/`, i, lowerIndex, out);
+    for (const match of x.linkText.matchAll(/`([a-z0-9][a-z0-9_.-]{3,119})`/g)) {
+      const token = match[1].replace(/\.+$/, "");
+      if (token.length < 5 || token === owner || GENERIC_NAME.has(token)) continue;
+      const target = lowerIndex.get(token);
       if (target !== undefined && target !== i) out.add(target);
     }
     return out;
@@ -342,16 +430,51 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
     if (topics.length) add("topics", topics.sort(byName), Math.min(0.6, 0.25 * topics.length));
 
     if (!role) {
-      const common = a.nameTokens.filter((t) => b.nameTokens.includes(t) && t.length >= 2 && !GENERIC_NAME.has(t) && !/^\d+$/.test(t));
-      const rare = common.filter((t) => (nameDf.get(t) ?? 0) <= Math.max(3, 0.15 * n) || (a.nameTokens[0] === t && b.nameTokens[0] === t));
+      const bByStem = new Map();
+      for (const t of b.nameTokens) {
+        if (t.length < 2 || GENERIC_NAME.has(t) || /^\d+$/.test(t)) continue;
+        const s = stemToken(t);
+        if (GENERIC_NAME.has(s)) continue;
+        if (!bByStem.has(s)) bByStem.set(s, t);
+      }
+      const rare = [];
+      const seen = new Set();
+      for (const t of a.nameTokens) {
+        if (t.length < 2 || GENERIC_NAME.has(t) || /^\d+$/.test(t)) continue;
+        const s = stemToken(t);
+        if (GENERIC_NAME.has(s) || seen.has(s)) continue;
+        const bt = bByStem.get(s);
+        if (!bt) continue;
+        const firstMatch = a.nameTokens[0] === t && b.nameTokens[0] === bt;
+        if ((nameDf.get(s) ?? 0) <= Math.max(3, 0.15 * n) || firstMatch) {
+          seen.add(s);
+          rare.push(t === bt ? t : s);
+        }
+      }
       if (rare.length) add("family", rare, Math.min(0.55, WEIGHT.family + 0.1 * (rare.length - 1)));
     }
 
     const cos = text.similarityMatrix[i][j] ?? 0;
     if (cos >= TEXT_MIN) {
-      // One shared word is a coincidence; two make a subject.
-      const terms = sharedTerms(i, j).slice(0, 2).map(([t]) => t);
-      if (terms.length === 2) add("about", terms, Math.min(0.6, cos));
+      // One shared word is a coincidence, two make a subject.
+      const allShared = sharedTerms(i, j).map(([t]) => t);
+      if (allShared.length >= 2) {
+        const covered = new Set();
+        const terms = [];
+        for (const t of allShared) {
+          if (terms.length >= 2) break;
+          if (!t.includes("_") && covered.has(t)) continue;
+          terms.push(t);
+          if (t.includes("_")) for (const part of t.split("_")) covered.add(part);
+        }
+        if (terms.length < 2) {
+          for (const t of allShared) {
+            if (terms.length >= 2) break;
+            if (!terms.includes(t)) terms.push(t);
+          }
+        }
+        if (terms.length === 2) add("about", terms, Math.min(0.6, cos));
+      }
     }
 
     if (why.length === 0) return null;
@@ -394,18 +517,44 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
     return out.slice(0, Math.max(0, k));
   }
 
-  /** Strongest pairs first, at most perRepo links per repo; a repo left alone keeps its best link. */
-  function edgesAmong(members, perRepo) {
+  function allowCrossCluster(source, target, edge) {
+    const ca = info[index.get(source)]?.clusterId;
+    const cb = info[index.get(target)]?.clusterId;
+    if (ca === undefined || ca === null || cb === undefined || cb === null || ca === cb) return true;
+    return edge.why.some((w) => STRUCTURAL_KINDS.has(w.kind)) || edge.score >= CROSS_TEXT_MIN;
+  }
+
+  /**
+   * Select edges among a set of repos with optional MST backbone and cross-cluster filtering.
+   *
+   * Parameters
+   * ----------
+   * members
+   *     Set of repository names to consider.
+   * perRepo
+   *     Target degree cap per repository.
+   * options
+   *     Optional { useMst, filterCross } flags.
+   *
+   * Returns
+   * -------
+   * selected
+   *     Array of edge objects with score, why, and plain English reasons.
+   */
+  function edgesAmong(members, perRepo, { useMst = false, filterCross = false } = {}) {
     const list = [...members].sort(byName);
     const all = [];
     for (let x = 0; x < list.length; x += 1) {
       for (let y = x + 1; y < list.length; y += 1) {
         const found = pair(list[x], list[y]);
-        if (found) all.push({ source: list[x], target: list[y], score: found.score, why: found.why });
+        if (!found) continue;
+        if (filterCross && !allowCrossCluster(list[x], list[y], found)) continue;
+        all.push({ source: list[x], target: list[y], score: found.score, why: found.why });
       }
     }
     all.sort((p, q) => q.score - p.score || byName(p.source, q.source) || byName(p.target, q.target));
     const cap = Math.max(1, perRepo);
+    const hardCap = Math.min(4, cap + 1);
     const degree = new Map();
     const deg = (name) => degree.get(name) ?? 0;
     const kept = new Set();
@@ -414,10 +563,45 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
       degree.set(e.source, deg(e.source) + 1);
       degree.set(e.target, deg(e.target) + 1);
     };
-    for (const e of all) if (deg(e.source) < cap && deg(e.target) < cap) keep(e);
+
+    if (useMst) {
+      const parent = new Map(list.map((name) => [name, name]));
+      const find = (x) => {
+        let r = x;
+        while (parent.get(r) !== r) r = parent.get(r);
+        let c = x;
+        while (parent.get(c) !== r) {
+          const next = parent.get(c);
+          parent.set(c, r);
+          c = next;
+        }
+        return r;
+      };
+      const union = (a, b) => {
+        const ra = find(a);
+        const rb = find(b);
+        if (ra === rb) return false;
+        parent.set(ra, rb);
+        return true;
+      };
+      for (const e of all) {
+        if (deg(e.source) >= cap || deg(e.target) >= cap) continue;
+        if (union(e.source, e.target)) keep(e);
+      }
+      for (const e of all) {
+        if (kept.has(e) || find(e.source) === find(e.target)) continue;
+        if (deg(e.source) >= hardCap || deg(e.target) >= hardCap) continue;
+        if (union(e.source, e.target)) keep(e);
+      }
+    }
+
+    for (const e of all) {
+      if (kept.has(e)) continue;
+      if (deg(e.source) < cap && deg(e.target) < cap) keep(e);
+    }
     for (const e of all) {
       if (kept.has(e) || (deg(e.source) > 0 && deg(e.target) > 0)) continue;
-      if (deg(e.source) <= cap && deg(e.target) <= cap) keep(e);
+      if (deg(e.source) <= cap && deg(e.target) <= cap && deg(e.source) < 4 && deg(e.target) < 4) keep(e);
     }
     return all.filter((e) => kept.has(e)).map((e) => ({ ...e, reasons: e.why.map(reasonText) }));
   }
@@ -433,11 +617,11 @@ export function buildRelations(atlas, rawRepos = [], options = {}) {
   function edgesForArea(areaId, perRepo = 3) {
     const area = areaList().find((a) => a.id === areaId);
     if (!area) return [];
-    return edgesAmong(new Set((area.repos ?? []).filter((name) => index.has(name))), perRepo);
+    return edgesAmong(new Set((area.repos ?? []).filter((name) => index.has(name))), perRepo, { useMst: true });
   }
 
   function edges(perRepo = 3) {
-    return edgesAmong(new Set(names), perRepo);
+    return edgesAmong(new Set(names), perRepo, { filterCross: true });
   }
 
   return { neighbours: (repo, k = 5) => neighbours(repo, k), edgesForArea, edges };

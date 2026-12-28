@@ -281,6 +281,20 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Motion: `557` non-bus vehicles (`180` motorcycles, `120` sedans, `100` hatchbacks, `80` SUVs, `28` police, `14` fire trucks, `35` vans), `55` coach/city buses, `1600` pedestrians
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-timeline-mid-1280.png`
 
+## Streamlined UI, 20x architectural variety, random visual seed, and upgraded relations (2026-12-28)
+
+Removed the minimap and extra menu views, expanded procedural architecture and street furniture for seed-varied cities, and upgraded intra-group and inter-group repository connections:
+- `src/main.js`, `src/ui/overlay.js`, `test/unit/overlay-menu.test.js`, `test/unit/map-search.test.js`: removed the corner minimap dock from the live world page (`MINIMAP_COUNT: 0`), removed `Read`, `List view`, `Journal`, and `What the signs mean` from `#hud-menu` (keeping Load, Share, Theme, and Language), and generated a fresh `visualSeed` via `crypto.getRandomValues` on every cold load unless overridden by `#seed=`.
+- `src/worlds/zoning/buildings/styles.js`, `src/worlds/zoning/buildings/facade.js`, `src/worlds/zoning/city/bustling-fabric.js`, `src/worlds/zoning/index.js`: expanded `STYLE_FAMILIES` from 9 to 18 architectural families, 12 facade patterns, 20 roof styles, podium styles, crown styles, 7 rooftop prop types, 10 LED crown colors, and 22 street/plaza prop types, all driven deterministically by `visualSeed = (profileSeed(sourceAtlas) ^ parseSeedInt(seed)) >>> 0` while preserving `Z_EPS = 0.04` anti-Z-fighting clearances and `MAX_INFILL_HEIGHT = 2.8`.
+- `src/semantic/relations.js`, `src/worlds/zoning/roads/links.js`, `test/unit/relations-accuracy.test.js`: added domain bigrams, GitHub Pages and backtick cross-reference `mentions`, inflectional stem family matching, Kruskal MST intra-area backbones (`edgesForArea`), cross-cluster weak text-only false-positive filtering (`edges`), and evidence-tier weighted diminishing returns in `districtLinks`.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `415/415` tests passed (`relations-accuracy.test.js`: `38/38`)
+- Build: clean (`main` CSS `2.91 kB`, `main` JS `199.62 kB`, `zoning` chunk `368.50 kB` / `136.91 kB` gzip)
+- UI check: `MINIMAP_COUNT: 0`, `MENU_LABELS: ["Public username","Token","Drop file","Compare profiles","Reset remembered profile","Copy link","Download snapshot","Save image","Theme: Dark"]`, `PAGE_ERRORS: []`
+- Draw calls: `147`, geometries: `134`, textures: `52`
+- Screenshot inspected: `docs/screens/zoning-pbr-1280-dark.png`
+
 
 
 

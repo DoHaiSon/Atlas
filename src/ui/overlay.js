@@ -526,9 +526,7 @@ export function OverlayController(root, callbacks = {}) {
   langSelect.addEventListener("change", () => callbacks.onLangChange?.(langSelect.value));
 
   menu.append(
-    readingItem,
     menuGroup("action.load", loadItems),
-    menuGroup("menu.view", [listItem, journalItem, legendItem]),
     menuGroup("action.share", [shareItem, playOpt.row, privateOpt.row, downloadItem, shareNote, imageItem]),
     menuGroup("menu.settings", [themeBtn, selectRow("globe", langSelect)]),
   );
@@ -546,7 +544,7 @@ export function OverlayController(root, callbacks = {}) {
     menu.hidden = false;
     menuBtn.setAttribute("aria-expanded", "true");
     hideHint();
-    readingItem.focus?.();
+    loadItems[0]?.focus?.();
   }
 
   /**

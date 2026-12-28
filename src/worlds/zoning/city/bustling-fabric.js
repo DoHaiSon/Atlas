@@ -68,6 +68,12 @@ const LED_CROWN_PALETTE = Object.freeze([
   "#5ce8ff",
   "#52f09a",
   "#d884ff",
+  "#ff8468",
+  "#78a6ff",
+  "#ffe866",
+  "#4cf0d2",
+  "#ff6ec7",
+  "#ffa94d",
 ]);
 
 const METRO_VIADUCT_Y = 4.8;
@@ -1143,6 +1149,177 @@ function addParkBench(solidBatch, x, y, z, rotY) {
   const legOff = 0.52;
   solidBatch.addBox(x - cos * legOff, y, z + sin * legOff, 0.09, 0.3, 0.38, rotY, "#262b30", 0.4);
   solidBatch.addBox(x + cos * legOff, y, z - sin * legOff, 0.09, 0.3, 0.38, rotY, "#262b30", 0.4);
+}
+
+const PLAZA_PROP_TYPES = Object.freeze([
+  "newsstand",
+  "food_kiosk",
+  "cafe_parasol",
+  "bistro_table",
+  "bike_rack",
+  "sculpture",
+  "fountain_obelisk",
+  "pergola_gazebo",
+  "solar_shelter",
+  "wayfinding_totem",
+  "planter_box",
+  "plaza_arch",
+  "clock_pillar",
+  "flowerbed",
+  "bench",
+  "bollard",
+  "street_banner",
+  "drinking_fountain",
+  "trash_bin",
+  "mailbox",
+  "rooftop_billboard",
+  "water_tower",
+]);
+
+/**
+ * Append one procedural street or plaza prop into the existing per-ring batches
+ * so draw calls remain minimal.
+ *
+ * Parameters
+ * ----------
+ * solidBatch
+ *     GeometryBatch for architectural solids and canopies.
+ * poleBatch
+ *     GeometryBatch for steel poles, frames, and dark hardware.
+ * glowBatch
+ *     GeometryBatch for illuminated screens and accent lamps.
+ * x, y, z
+ *     World ground anchor position.
+ * rotY
+ *     Yaw rotation in radians.
+ * propType
+ *     Key from PLAZA_PROP_TYPES.
+ * accentColor
+ *     Hex color string used for awnings, flowers, and glowing panels.
+ */
+function addStreetAndPlazaProp(solidBatch, poleBatch, glowBatch, x, y, z, rotY, propType, accentColor = "#c45b46") {
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const wx = (lx, lz) => x + lx * cos - lz * sin;
+  const wz = (lx, lz) => z + lx * sin + lz * cos;
+
+  switch (propType) {
+    case "newsstand":
+      solidBatch.addBox(x, y, z, 0.95, 0.85, 0.65, rotY, "#43534a", 0.35);
+      solidBatch.addBox(wx(0, 0.08), y + 0.85, wz(0, 0.08), 1.15, 0.08, 0.88, rotY, accentColor, 0.25);
+      glowBatch.addBox(wx(0, 0.33), y + 0.42, wz(0, 0.33), 0.72, 0.34, 0.04, rotY, "#ffe4a8", 0.1);
+      break;
+    case "food_kiosk":
+      solidBatch.addBox(x, y, z, 1.25, 0.92, 0.82, rotY, "#d8cbb8", 0.3);
+      solidBatch.addBox(x, y + 0.92, z, 1.48, 0.1, 1.08, rotY, accentColor, 0.25);
+      solidBatch.addBox(wx(0, 0.45), y + 0.44, wz(0, 0.45), 1.12, 0.06, 0.24, rotY, "#7c5838", 0.2);
+      glowBatch.addBox(wx(0, 0.76), y + 0.76, wz(0, 0.76), 0.96, 0.16, 0.06, rotY, "#ffcf70", 0.1);
+      break;
+    case "cafe_parasol":
+      poleBatch.addCylinder(x, y, z, 0.03, 0.036, 1.38, 6, "#323842");
+      solidBatch.addCylinder(x, y + 1.32, z, 0.12, 0.92, 0.34, 8, accentColor);
+      solidBatch.addCylinder(x, y + 0.44, z, 0.28, 0.28, 0.05, 8, "#cdc5b8");
+      break;
+    case "bistro_table":
+      poleBatch.addCylinder(x, y, z, 0.03, 0.08, 0.48, 6, "#2c3138");
+      solidBatch.addCylinder(x, y + 0.48, z, 0.26, 0.26, 0.04, 8, "#dfd7c8");
+      solidBatch.addBox(wx(-0.34, 0), y + 0.26, wz(-0.34, 0), 0.18, 0.05, 0.18, rotY, accentColor, 0.1);
+      solidBatch.addBox(wx(0.34, 0), y + 0.26, wz(0.34, 0), 0.18, 0.05, 0.18, rotY, accentColor, 0.1);
+      break;
+    case "bike_rack":
+      for (let i = -2; i <= 2; i += 1) {
+        const bx = wx(i * 0.22, 0);
+        const bz = wz(i * 0.22, 0);
+        poleBatch.addBox(bx, y, bz, 0.04, 0.36, 0.28, rotY, "#4b5563", 0.1);
+      }
+      break;
+    case "sculpture":
+      solidBatch.addBox(x, y, z, 0.82, 0.22, 0.82, rotY, "#cbc5ba", 0.25);
+      solidBatch.addBox(x, y + 0.22, z, 0.36, 0.95, 0.36, rotY + 0.45, accentColor, 0.2);
+      solidBatch.addCylinder(x, y + 1.05, z, 0.28, 0.08, 0.56, 6, "#d4b46a");
+      break;
+    case "fountain_obelisk":
+      solidBatch.addCylinder(x, y, z, 0.72, 0.76, 0.26, 10, "#cdc7bd");
+      solidBatch.addCylinder(x, y + 0.26, z, 0.22, 0.3, 1.05, 4, "#dfd9cf");
+      solidBatch.addCylinder(x, y + 1.31, z, 0.02, 0.22, 0.38, 4, "#e6dfd5");
+      break;
+    case "pergola_gazebo":
+      for (const [lx, lz] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) {
+        poleBatch.addBox(wx(lx, lz), y, wz(lx, lz), 0.09, 1.38, 0.09, rotY, "#5e4632", 0.15);
+      }
+      for (let i = -2; i <= 2; i += 1) {
+        solidBatch.addBox(wx(0, i * 0.34), y + 1.38, wz(0, i * 0.34), 1.72, 0.07, 0.11, rotY, "#7a5b3e", 0.2);
+      }
+      solidBatch.addBox(x, y + 1.45, z, 1.4, 0.06, 1.4, rotY, "#4c7246", 0.25);
+      break;
+    case "solar_shelter":
+      poleBatch.addBox(wx(-0.68, -0.22), y, wz(-0.68, -0.22), 0.08, 1.25, 0.08, rotY, "#334155", 0.1);
+      poleBatch.addBox(wx(0.68, -0.22), y, wz(0.68, -0.22), 0.08, 1.25, 0.08, rotY, "#334155", 0.1);
+      solidBatch.addBox(x, y + 1.25, z, 1.65, 0.08, 0.78, rotY, "#1e3a5f", 0.25);
+      glowBatch.addBox(x, y + 1.2, z, 1.35, 0.03, 0.22, rotY, "#bae6fd", 0.1);
+      break;
+    case "wayfinding_totem":
+      poleBatch.addBox(x, y, z, 0.28, 1.18, 0.12, rotY, "#262e38", 0.15);
+      glowBatch.addBox(x, y + 0.42, z, 0.22, 0.62, 0.14, rotY, "#67e8f9", 0.1);
+      break;
+    case "planter_box":
+      solidBatch.addBox(x, y, z, 0.96, 0.32, 0.48, rotY, "#9c9487", 0.25);
+      solidBatch.addBox(x, y + 0.32, z, 0.84, 0.16, 0.36, rotY, "#4c7447", 0.2);
+      break;
+    case "plaza_arch":
+      poleBatch.addBox(wx(-0.78, 0), y, wz(-0.78, 0), 0.18, 1.65, 0.18, rotY, "#b8b1a6", 0.2);
+      poleBatch.addBox(wx(0.78, 0), y, wz(0.78, 0), 0.18, 1.65, 0.18, rotY, "#b8b1a6", 0.2);
+      solidBatch.addBox(x, y + 1.65, z, 1.88, 0.24, 0.28, rotY, accentColor, 0.25);
+      break;
+    case "clock_pillar":
+      poleBatch.addCylinder(x, y, z, 0.1, 0.14, 1.48, 8, "#2a303a");
+      glowBatch.addBox(x, y + 1.48, z, 0.38, 0.38, 0.16, rotY, "#fef3c7", 0.15);
+      break;
+    case "flowerbed":
+      solidBatch.addBox(x, y, z, 1.15, 0.16, 0.62, rotY, "#7a7267", 0.2);
+      solidBatch.addBox(x, y + 0.16, z, 1.0, 0.1, 0.48, rotY, "#4f7a44", 0.2);
+      solidBatch.addBox(wx(-0.26, 0), y + 0.26, wz(-0.26, 0), 0.22, 0.08, 0.22, rotY, accentColor, 0.1);
+      solidBatch.addBox(wx(0.24, 0.04), y + 0.26, wz(0.24, 0.04), 0.22, 0.08, 0.22, rotY, "#f6c945", 0.1);
+      break;
+    case "bench":
+      addParkBench(solidBatch, x, y, z, rotY);
+      break;
+    case "bollard":
+      poleBatch.addCylinder(x, y, z, 0.055, 0.06, 0.48, 6, "#2c3138");
+      glowBatch.addCylinder(x, y + 0.44, z, 0.058, 0.058, 0.06, 6, "#fde68a");
+      break;
+    case "street_banner":
+      poleBatch.addCylinder(x, y, z, 0.035, 0.045, 2.05, 6, "#374151");
+      solidBatch.addBox(wx(0.22, 0), y + 1.15, wz(0.22, 0), 0.38, 0.72, 0.03, rotY, accentColor, 0.15);
+      break;
+    case "drinking_fountain":
+      poleBatch.addCylinder(x, y, z, 0.09, 0.11, 0.62, 8, "#64748b");
+      solidBatch.addCylinder(x, y + 0.62, z, 0.18, 0.12, 0.09, 8, "#94a3b8");
+      break;
+    case "trash_bin":
+      poleBatch.addCylinder(x, y, z, 0.14, 0.12, 0.48, 8, "#334155");
+      solidBatch.addCylinder(x, y + 0.48, z, 0.15, 0.15, 0.04, 8, "#64748b");
+      break;
+    case "mailbox":
+      poleBatch.addBox(x, y, z, 0.28, 0.68, 0.24, rotY, accentColor, 0.15);
+      solidBatch.addBox(x, y + 0.68, z, 0.32, 0.06, 0.28, rotY, "#1e293b", 0.15);
+      break;
+    case "rooftop_billboard":
+      poleBatch.addBox(wx(-0.32, 0), y, wz(-0.32, 0), 0.05, 0.85, 0.05, rotY, "#334155", 0.1);
+      poleBatch.addBox(wx(0.32, 0), y, wz(0.32, 0), 0.05, 0.85, 0.05, rotY, "#334155", 0.1);
+      glowBatch.addBox(x, y + 0.65, z, 1.05, 0.52, 0.06, rotY, accentColor, 0.15);
+      break;
+    case "water_tower":
+      for (const [lx, lz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) {
+        poleBatch.addBox(wx(lx, lz), y, wz(lx, lz), 0.045, 0.68, 0.045, rotY, "#334155", 0.1);
+      }
+      solidBatch.addCylinder(x, y + 0.68, z, 0.32, 0.32, 0.58, 10, "#8c6d4e");
+      solidBatch.addCylinder(x, y + 1.26, z, 0.04, 0.36, 0.24, 10, "#475569");
+      break;
+    default:
+      addParkBench(solidBatch, x, y, z, rotY);
+      break;
+  }
 }
 
 /**
@@ -2750,8 +2927,7 @@ varying vec3 vWorldPos;`,
   // 2. City Blocks, Granite Sidewalks, and Central Park Selection
   // -------------------------------------------------------------------------
   const blocks = [];
-  let parkBlockIndex = -1;
-  let bestParkDist = Infinity;
+  const parkCandidates = [];
 
   for (let bx = 0; bx < numBlocks; bx += 1) {
     for (let bz = 0; bz < numBlocks; bz += 1) {
@@ -2773,11 +2949,17 @@ varying vec3 vWorldPos;`,
       const idx = blocks.length;
       blocks.push({ bx, bz, minX, maxX, minZ, maxZ, bw, bd, cx, cz, blocked, isWet, distCenter });
 
-      if (!blocked && distCenter < bestParkDist) {
-        bestParkDist = distCenter;
-        parkBlockIndex = idx;
+      if (!blocked) {
+        parkCandidates.push({ idx, distCenter });
       }
     }
+  }
+
+  let parkBlockIndex = -1;
+  if (parkCandidates.length > 0) {
+    parkCandidates.sort((a, b) => a.distCenter - b.distCenter);
+    const poolSize = Math.min(4, parkCandidates.length);
+    parkBlockIndex = parkCandidates[Math.floor(rng() * poolSize)].idx;
   }
 
   // Lay continuous architectural concrete slabs over all dry-land city tiles
@@ -2878,17 +3060,43 @@ varying vec3 vWorldPos;`,
       parkPoleBatch.addCylinder(pb.cx + bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
     }
 
-    // Cafe umbrellas at two lawn corners
-    const umbColors = ["#c45b46", "#3f7a8c"];
-    const umbOffsets = [
-      [-lawnW * 0.32, -lawnD * 0.3],
-      [lawnW * 0.32, lawnD * 0.3],
+    // Cafe umbrellas and seed-varied plaza furniture at lawn corners and entrances
+    const parkGlowBatch = lampGlowBatches[parkRing];
+    const umbColors = [
+      ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)],
+      ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)],
     ];
-    for (let i = 0; i < umbOffsets.length; i += 1) {
-      const [ux, uz] = umbOffsets[i];
-      parkPoleBatch.addCylinder(pb.cx + ux, PARK_TOP_Y, pb.cz + uz, 0.035, 0.04, 1.55, 6, "#3a4048");
-      parkSolidBatch.addCylinder(pb.cx + ux, PARK_TOP_Y + 1.48, pb.cz + uz, 0.14, 1.05, 0.42, 8, umbColors[i]);
+    const cornerProps = [
+      [-lawnW * 0.32, -lawnD * 0.3, 0],
+      [lawnW * 0.32, lawnD * 0.3, Math.PI],
+      [-lawnW * 0.32, lawnD * 0.3, Math.PI * 0.5],
+      [lawnW * 0.32, -lawnD * 0.3, -Math.PI * 0.5],
+    ];
+    const parkPool = [
+      "cafe_parasol",
+      "pergola_gazebo",
+      "sculpture",
+      "food_kiosk",
+      "flowerbed",
+      "bistro_table",
+      "newsstand",
+      "clock_pillar",
+      "fountain_obelisk",
+    ];
+    for (let i = 0; i < cornerProps.length; i += 1) {
+      const [ux, uz, yaw] = cornerProps[i];
+      const propKind = i < 2
+        ? parkPool[Math.floor(rng() * 4)]
+        : parkPool[Math.floor(rng() * parkPool.length)];
+      const accent = i < 2 ? umbColors[i] : ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+      addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx + ux, PARK_TOP_Y, pb.cz + uz, yaw, propKind, accent);
     }
+    const edgeAccent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+    addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx, SIDEWALK_TOP_Y, pb.maxZ - 0.65, 0, "plaza_arch", edgeAccent);
+    addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx + 1.4, SIDEWALK_TOP_Y, pb.minZ + 0.65, Math.PI, "wayfinding_totem", edgeAccent);
+    addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx - 1.5, SIDEWALK_TOP_Y, pb.minZ + 0.65, Math.PI, "bike_rack", edgeAccent);
+    addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx + 1.6, SIDEWALK_TOP_Y, pb.maxZ - 0.65, 0, "drinking_fountain", edgeAccent);
+    addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx - 1.6, SIDEWALK_TOP_Y, pb.maxZ - 0.65, 0, "mailbox", edgeAccent);
 
     // Park promenade sidewalk loop
     sidewalkPaths.push({
@@ -2935,7 +3143,7 @@ varying vec3 vWorldPos;`,
     return ringFor(x, z);
   }
 
-  let familyCursor = 0;
+  let familyCursor = Math.floor(rng() * FAMILY_KEYS.length);
 
   /**
    * Attempt to place one styled building or monumental skyscraper at (x, z).
@@ -2998,9 +3206,9 @@ varying vec3 vWorldPos;`,
         rooftopSpots,
       });
     } else {
-      // Cycle through all 9 architectural families for maximum visual variety
-      const family = FAMILY_KEYS[(familyCursor + Math.floor(rng() * 3)) % FAMILY_KEYS.length];
-      familyCursor += 1;
+      // Cycle through all 18 architectural families for maximum visual variety
+      const family = FAMILY_KEYS[(familyCursor + Math.floor(rng() * 5)) % FAMILY_KEYS.length];
+      familyCursor = (familyCursor + 1 + Math.floor(rng() * 3)) % FAMILY_KEYS.length;
       const repoTag = `metro_${infillBuildings}_${family}_${Math.round(x)}_${Math.round(z)}`;
       const variant = variantFor(repoTag, family, seed);
       const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
@@ -3096,6 +3304,8 @@ varying vec3 vWorldPos;`,
 
     const isDowntown = b.distCenter < halfExtent * 0.62;
     const isMidtown = b.distCenter < halfExtent * 0.92;
+    const bRing = ringFor(b.cx, b.cz);
+    const blockIsCourtyard = !b.blocked && isDowntown && rng() < 0.24;
 
     // Split each block into clean orthogonal lots capped for smooth frame budget
     const cols = iw >= 11.5 && isDowntown && rng() < 0.35 ? 3 : 2;
@@ -3122,6 +3332,19 @@ varying vec3 vWorldPos;`,
         else if (cx === cols - 1) rotY = Math.PI * 0.5;
 
         const isCorner = (cx === 0 || cx === cols - 1) && (cz === 0 || cz === rows - 1);
+
+        // Leave an occasional pocket plaza or corner kiosk lot for varied urban rhythm
+        const isPocketPlaza =
+          (blockIsCourtyard && cx === Math.floor(cols / 2) && cz === Math.floor(rows / 2)) ||
+          (!b.blocked && isCorner && rng() < 0.08);
+        if (isPocketPlaza && isBoxDry(lx - 1.2, lx + 1.2, lz - 1.2, lz + 1.2) && !hitsObstacle({ minX: lx - 1.2, maxX: lx + 1.2, minZ: lz - 1.2, maxZ: lz + 1.2 }, obstacles, BUILDING_CLEARANCE_MARGIN)) {
+          const propChoice = PLAZA_PROP_TYPES[Math.floor(rng() * PLAZA_PROP_TYPES.length)];
+          const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+          addStreetAndPlazaProp(sidewalkBatches[bRing], poleBatches[bRing], lampGlowBatches[bRing], lx, SIDEWALK_TOP_Y, lz, rotY, propChoice, accent);
+          addStreetAndPlazaProp(sidewalkBatches[bRing], poleBatches[bRing], lampGlowBatches[bRing], lx + 0.9, SIDEWALK_TOP_Y, lz - 0.7, rotY + Math.PI * 0.5, "planter_box", accent);
+          continue;
+        }
+
         const wantsSkyscraper =
           isDowntown && isCorner && skyscraperCount < 14 && rng() < 0.45 && w >= 2.8 && d >= 2.8;
 
@@ -3138,6 +3361,18 @@ varying vec3 vWorldPos;`,
               : 1.1 + rng() * 0.8;
           tryPlaceLot(lx, lz, w, d, h, rotY, false);
         }
+      }
+    }
+
+    // Add seed-varied street furniture along open block sidewalk corners
+    if (!b.blocked && rng() < 0.65) {
+      const sidePropPool = ["newsstand", "solar_shelter", "wayfinding_totem", "bike_rack", "street_banner", "trash_bin", "mailbox", "bollard", "planter_box", "flowerbed"];
+      const pickProp = sidePropPool[Math.floor(rng() * sidePropPool.length)];
+      const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+      const sx = rng() < 0.5 ? b.minX + 0.65 : b.maxX - 0.65;
+      const sz = rng() < 0.5 ? b.minZ + 0.65 : b.maxZ - 0.65;
+      if (isDryLand(sx, sz)) {
+        addStreetAndPlazaProp(sidewalkBatches[bRing], poleBatches[bRing], lampGlowBatches[bRing], sx, SIDEWALK_TOP_Y, sz, Math.floor(rng() * 4) * (Math.PI * 0.5), pickProp, accent);
       }
     }
   }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dependencyRarity } from "../../src/semantic/dependencies.js";
 import { buildRelations, companionRole, reasonLine } from "../../src/semantic/relations.js";
+import { districtLinks } from "../../src/worlds/zoning/roads/links.js";
 
 function published(name) {
   return JSON.parse(readFileSync(new URL(`../../public/data/${name}.atlas.json`, import.meta.url)));
@@ -139,5 +140,193 @@ describe("relation rules", () => {
     expect(reasonLine({ kind: "uses", items: ["mot-tracker"] }, t)).toBe("road.uses=mot-tracker");
     expect(reasonLine({ kind: "dependency", items: ["a", "b", "c", "d"] }, t)).toBe("road.shared=a, b, c +1");
     expect(reasonLine({ kind: "nope", items: [] }, t)).toBe("");
+  });
+
+  it("domain bigrams, broader mentions, and stemmed family matching", () => {
+    const atlas = atlasOf([
+      {
+        repoName: "mimo-sim",
+        language: "Python",
+        description: "Channel estimation for massive MIMO receivers",
+      },
+      {
+        repoName: "ofdm-est",
+        language: "Python",
+        description: "OFDM channel estimation benchmark suite",
+      },
+      {
+        repoName: "orbit-tracker",
+        language: "Rust",
+        description: "Satellite orbit tracker daemon",
+      },
+      {
+        repoName: "orbit-tracking",
+        language: "Rust",
+        description: "Telemetry pipeline",
+      },
+      {
+        repoName: "portal",
+        language: "HTML",
+        description: "Hosted at https://me.github.io/mimo-sim and documents `orbit-tracker`",
+      },
+      {
+        repoName: "noise-a",
+        language: "Python",
+        description: "Alpha beta gamma delta",
+      },
+      {
+        repoName: "noise-b",
+        language: "Python",
+        description: "Epsilon zeta eta theta",
+      },
+    ]);
+    const rel = buildRelations(atlas, []);
+    const mimoMatch = rel.neighbours("mimo-sim").find((r) => r.repo === "ofdm-est");
+    expect(mimoMatch).toBeDefined();
+    expect(mimoMatch.why.find((w) => w.kind === "about")?.items).toContain("channel_estimation");
+
+    const portalLinks = rel.neighbours("portal").map((r) => [r.repo, r.why.find((w) => w.kind === "mentions")?.items]);
+    expect(portalLinks).toContainEqual(["mimo-sim", ["mimo-sim"]]);
+    expect(portalLinks).toContainEqual(["orbit-tracker", ["orbit-tracker"]]);
+
+    const stemMatch = rel.neighbours("orbit-tracker").find((r) => r.repo === "orbit-tracking");
+    expect(stemMatch).toBeDefined();
+    expect(stemMatch.why.find((w) => w.kind === "family")?.items).toContain("track");
+  });
+
+  it("intra-group MST backbone keeps cohesive areas connected", () => {
+    const nodes = [
+      { repoName: "a1", clusterId: 1, dependencies: ["dep-a12", "dep-a13", "dep-bridge"] },
+      { repoName: "a2", clusterId: 1, dependencies: ["dep-a12", "dep-a23"] },
+      { repoName: "a3", clusterId: 1, dependencies: ["dep-a13", "dep-a23"] },
+      { repoName: "b1", clusterId: 1, dependencies: ["dep-b12", "dep-b13", "dep-bridge"] },
+      { repoName: "b2", clusterId: 1, dependencies: ["dep-b12", "dep-b23"] },
+      { repoName: "b3", clusterId: 1, dependencies: ["dep-b13", "dep-b23"] },
+      { repoName: "noise-1", clusterId: 2, dependencies: ["dep-n1"] },
+      { repoName: "noise-2", clusterId: 2, dependencies: ["dep-n2"] },
+      { repoName: "noise-3", clusterId: 2, dependencies: ["dep-n3"] },
+      { repoName: "noise-4", clusterId: 2, dependencies: ["dep-n4"] },
+    ];
+    const atlas = atlasOf(nodes);
+    const answers = { areas: [{ id: "area-1", repos: ["a1", "a2", "a3", "b1", "b2", "b3"] }] };
+    const areaEdges = buildRelations(atlas, [], { answers }).edgesForArea("area-1", 2);
+
+    const adj = new Map(["a1", "a2", "a3", "b1", "b2", "b3"].map((name) => [name, []]));
+    for (const e of areaEdges) {
+      adj.get(e.source).push(e.target);
+      adj.get(e.target).push(e.source);
+    }
+    const visited = new Set(["a1"]);
+    const queue = ["a1"];
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (const next of adj.get(cur) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    expect(visited.size).toBe(6);
+    expect(Math.max(...[...adj.values()].map((list) => list.length))).toBeLessThanOrEqual(4);
+  });
+
+  it("cross-group filter rejects weak text-only noise and keeps structural or strong links", () => {
+    const atlas = atlasOf([
+      {
+        repoName: "alpha-one",
+        clusterId: 1,
+        description: "radar telemetry solver bravo charlie",
+      },
+      {
+        repoName: "beta-two",
+        clusterId: 2,
+        description: "radar telemetry notebook india juliet",
+      },
+      {
+        repoName: "strong-one",
+        clusterId: 1,
+        description: "zero knowledge circuit compiler verifier",
+      },
+      {
+        repoName: "other-two",
+        clusterId: 2,
+        description: "zero knowledge circuit compiler verifier",
+      },
+      {
+        repoName: "dep-first",
+        clusterId: 1,
+        dependencies: ["rare-quantum-sdk"],
+      },
+      {
+        repoName: "pkg-second",
+        clusterId: 2,
+        dependencies: ["rare-quantum-sdk"],
+      },
+    ]);
+    const rel = buildRelations(atlas, []);
+    const weakPair = rel.neighbours("alpha-one").find((r) => r.repo === "beta-two");
+    expect(weakPair).toBeDefined();
+    expect(weakPair.why.every((w) => w.kind === "about" || w.kind === "language")).toBe(true);
+    expect(weakPair.score).toBeLessThan(0.3);
+
+    const strongPair = rel.neighbours("strong-one").find((r) => r.repo === "other-two");
+    expect(strongPair).toBeDefined();
+    expect(strongPair.score).toBeGreaterThanOrEqual(0.3);
+
+    const edges = rel.edges(3);
+    const hasEdge = (a, b) => edges.some((e) => (e.source === a && e.target === b) || (e.source === b && e.target === a));
+    expect(hasEdge("alpha-one", "beta-two")).toBe(false);
+    expect(hasEdge("strong-one", "other-two")).toBe(true);
+    expect(hasEdge("dep-first", "pkg-second")).toBe(true);
+  });
+
+  it("districtLinks prioritizes structural bridges over noisy weak-text pairs", () => {
+    const districtOf = new Map([
+      ["s1", 1],
+      ["s2", 2],
+      ["t1", 3],
+      ["t2", 3],
+      ["t3", 3],
+      ["t4", 3],
+      ["t5", 3],
+      ["u1", 4],
+      ["u2", 4],
+      ["u3", 4],
+      ["u4", 4],
+      ["u5", 4],
+    ]);
+    const edges = [
+      { source: "s1", target: "s2", score: 0.8, why: [{ kind: "uses", items: ["s2"] }] },
+      { source: "t1", target: "u1", score: 0.25, why: [{ kind: "about", items: ["alpha", "beta"] }] },
+      { source: "t2", target: "u2", score: 0.25, why: [{ kind: "about", items: ["gamma", "delta"] }] },
+      { source: "t3", target: "u3", score: 0.25, why: [{ kind: "about", items: ["epsilon", "zeta"] }] },
+      { source: "t4", target: "u4", score: 0.25, why: [{ kind: "about", items: ["eta", "theta"] }] },
+      { source: "t5", target: "u5", score: 0.25, why: [{ kind: "about", items: ["iota", "kappa"] }] },
+    ];
+    const links = districtLinks(edges, districtOf, []);
+    expect(links).toHaveLength(2);
+    expect(links[0].key).toBe("1|2");
+    expect(links[0].weight).toBeGreaterThan(links[1].weight);
+    expect(links[0].why[0].kind).toBe("uses");
+  });
+
+  it("districtLinks ranks why reasons by cumulative weight per kind", () => {
+    const districtOf = new Map([
+      ["a1", 1],
+      ["b1", 2],
+      ["a2", 1],
+      ["b2", 2],
+      ["a3", 1],
+      ["b3", 2],
+    ]);
+    const edges = [
+      { source: "a1", target: "b1", score: 0.22, why: [{ kind: "mentions", items: ["b1"] }] },
+      { source: "a2", target: "b2", score: 0.8, why: [{ kind: "dependency", items: ["rare-pkg"] }] },
+      { source: "a3", target: "b3", score: 0.75, why: [{ kind: "dependency", items: ["rare-pkg-2"] }] },
+    ];
+    const [link] = districtLinks(edges, districtOf, []);
+    expect(link.why[0].kind).toBe("dependency");
+    expect(link.why[1].kind).toBe("mentions");
   });
 });

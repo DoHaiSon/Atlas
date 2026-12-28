@@ -13,6 +13,48 @@ const LIST_MAX = 3;
 // Strongest kinds of reason first.
 const ORDER = ["fork", "uses", "docs", "demo", "template", "tests", "copy", "plugin", "version", "builds", "mentions", "dependency", "topics", "family", "about", "readme"];
 
+const STRUCTURAL_KINDS = new Set([
+  "fork",
+  "uses",
+  "docs",
+  "demo",
+  "template",
+  "tests",
+  "copy",
+  "plugin",
+  "version",
+  "builds",
+  "mentions",
+]);
+const RARE_KINDS = new Set(["dependency", "topics", "family"]);
+
+const TIER_WEIGHT = {
+  structural: 1.35,
+  rare: 1.15,
+  text: 0.75,
+};
+
+const DIMINISHING_FACTOR = 0.35;
+
+/**
+ * Determine the evidence weight multiplier for a relation edge.
+ *
+ * Parameters
+ * ----------
+ * why
+ *     Filtered reason entries for an edge (excluding language-only entries).
+ *
+ * Returns
+ * -------
+ * multiplier
+ *     Tier multiplier for structural (1.35), rare (1.15), or text-only (0.75) links.
+ */
+function evidenceMultiplier(why) {
+  if (why.some((w) => STRUCTURAL_KINDS.has(w.kind))) return TIER_WEIGHT.structural;
+  if (why.some((w) => RARE_KINDS.has(w.kind))) return TIER_WEIGHT.rare;
+  return TIER_WEIGHT.text;
+}
+
 function rank(kind) {
   const i = ORDER.indexOf(kind);
   return i < 0 ? ORDER.length : i;
@@ -41,7 +83,8 @@ export function linkKey(a, b) {
  * links
  *     [{ key, a, b, weight, strength, pairs, why: [{ kind, items }], bridges: [name] }],
  *     strongest first. strength is weight over the strongest link, in (0, 1].
- *     why merges the reasons of every related pair, strongest kind first.
+ *     why merges the reasons of every related pair, ranked by cumulative weight
+ *     per kind with ORDER as tie-breaker.
  */
 export function districtLinks(edges, districtOf, bridgeRepos = []) {
   const byKey = new Map();
@@ -55,19 +98,28 @@ export function districtLinks(edges, districtOf, bridgeRepos = []) {
     return link;
   };
 
+  const crossEdges = [];
   for (const e of edges ?? []) {
     const why = (e?.why ?? []).filter((w) => w && w.kind !== "language");
     if (why.length === 0) continue;
     const da = districtOf.get(e.source);
     const db = districtOf.get(e.target);
     if (da === undefined || db === undefined || da === db) continue;
+    const baseWeight = Math.max(0.05, Number(e.score) || 0) * evidenceMultiplier(why);
+    crossEdges.push({ da, db, why, baseWeight });
+  }
+  crossEdges.sort((x, y) => y.baseWeight - x.baseWeight);
+
+  for (const { da, db, why, baseWeight } of crossEdges) {
     const link = get(da, db);
-    link.weight += Math.max(0.05, Number(e.score) || 0);
+    const pairWeight = baseWeight / (1 + DIMINISHING_FACTOR * link.pairs);
+    link.weight += pairWeight;
     link.pairs += 1;
     for (const w of why) {
-      const items = link.kinds.get(w.kind) ?? new Set();
-      for (const item of w.items ?? []) items.add(item);
-      link.kinds.set(w.kind, items);
+      const entry = link.kinds.get(w.kind) ?? { items: new Set(), weight: 0 };
+      entry.weight += pairWeight;
+      for (const item of w.items ?? []) entry.items.add(item);
+      link.kinds.set(w.kind, entry);
     }
   }
 
@@ -90,8 +142,8 @@ export function districtLinks(edges, districtOf, bridgeRepos = []) {
     pairs: l.pairs,
     bridges: l.bridges.sort(),
     why: [...l.kinds.entries()]
-      .sort((x, y) => rank(x[0]) - rank(y[0]))
-      .map(([kind, items]) => ({ kind, items: [...items].sort() })),
+      .sort((x, y) => y[1].weight - x[1].weight || rank(x[0]) - rank(y[0]))
+      .map(([kind, entry]) => ({ kind, items: [...entry.items].sort() })),
   }));
   links.sort((x, y) => y.weight - x.weight || x.key.localeCompare(y.key));
   const top = links[0]?.weight || 1;

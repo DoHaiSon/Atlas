@@ -3235,11 +3235,12 @@ function mount(sourceAtlas, seed, kit, answers) {
   renderer.scene.add(infraGroup);
   followGrowth(infraGroup);
 
+  const visualSeed = (profileSeed(sourceAtlas) ^ parseSeedInt(seed)) >>> 0;
   const { buildingGroup, glowGroup, nodeRecords, pickables, perRepoSlices, lod } = buildCityBuildings(
     layout.nodePlacements,
     kit,
     rng,
-    parseSeedInt(seed),
+    visualSeed,
     tier,
     layout.districts,
   );
@@ -3391,7 +3392,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   }));
   const heightAt = (x, z) => (land.heightAt ? land.heightAt(x, z) : 0);
 
-  const worldSeed = profileSeed(sourceAtlas);
+  const worldSeed = visualSeed;
   const bustlingFabric = createBustlingCityFabric({
     districts: layout.districts,
     districtPositions,

@@ -218,14 +218,12 @@ describe("legend", () => {
     expect(list.querySelectorAll(".legend-row")).toHaveLength(LEGEND_ITEMS.length);
   });
 
-  it("opens from the menu", () => {
+  it("is removed from the streamlined overlay menu", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const overlay = OverlayController(root, {});
     const item = [...root.querySelectorAll(".menu-item")].find((b) => b.textContent === "What the signs mean");
-    item.click();
-    expect(root.querySelector(".panel-title")?.textContent).toBe("What the signs mean");
-    expect(root.querySelectorAll(".legend-row")).toHaveLength(LEGEND_ITEMS.length);
+    expect(item).toBeUndefined();
     overlay.destroy();
   });
 });
