@@ -172,6 +172,23 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Unit tests: `48/48` files, `410/410` tests passed
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-pbr-390-light.png`
 
+## Orthogonal diverse metropolis rebuild (2026-12-28)
+
+Eliminated all roundabouts, pie-slice road gaps, road-vs-pad overlaps, and monotonous brick box buildings:
+- `src/worlds/zoning/city/bustling-fabric.js`: replaced circular ring roads with a 90-degree orthogonal avenue/street grid (`36` rectangular city blocks, `70` flat rectangular asphalt segments strictly clipped with `+1.4m` AABB clearance outside hero district pads), parallel dashed lane dividers, zebra crosswalks, traffic light poles, raised granite sidewalks, a rectangular Central Park block with reflecting pool and tiered fountain, `140` streetlamps, and `266` diverse buildings using Atlas's `addStyledBuilding` across all 9 `STYLE_FAMILIES` plus stepped glass/Art Deco skyscrapers and curved twin towers.
+- `src/worlds/zoning/city/living-motion.js`: `56` sculpted cars/sports sedans/SUVs/yellow taxis, `10` transit buses, merged headlights/taillights, `160` walking pedestrians, `36` arcing fountain droplets, `24` circling birds, and `1` high-altitude skyline helicopter with spinning rotor and blinking red/green/white navigation strobes (`12` draw calls total).
+- `src/worlds/zoning/style.js` & `src/worlds/zoning/index.js`: toned down stark white district pads to grounded architectural granite (`#a2a8b0` / `#9097a0` / `#6c747e` day, `#38414d` / `#2f3742` / `#222933` dusk) with soft semantic tinting and capped skyline framing boost.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `82`, triangles: `2970250`, geometries: `70`, textures: `26`
+- Forest: `420` `@dgreenheck/ez-tree` slots (`324` visible at present, `4` species loaded)
+- Fabric: `266` diverse infill buildings, `70` orthogonal road segments, `36` rectangular blocks, `140` lamps
+- Motion: `56` cars, `10` buses, `160` pedestrians, `24` birds, `1` helicopter
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `300.07 kB` / `113.17 kB` gzip)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
+
+
 
 
 

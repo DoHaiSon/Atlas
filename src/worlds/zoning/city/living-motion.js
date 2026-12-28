@@ -1,20 +1,21 @@
 /**
  * Continuous living city motion layer for Atlas Zoning.
  *
- * Drives urban traffic (cars, taxis, transit buses, headlights, taillights),
- * walking pedestrians, plaza fountain water spray, streetlamp glow globes,
- * and high-altitude circling bird flocks using ten or fewer InstancedMesh
- * draw calls.
+ * Drives urban traffic (sculpted sedans, sports sedans, SUVs, yellow taxis,
+ * transit buses, headlights, taillights), walking pedestrians, Central Park
+ * fountain spray, streetlamp glow globes, high-altitude circling bird flocks,
+ * and a skyline patrol helicopter within twelve draw calls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const CAR_COUNT = 40;
-const BUS_COUNT = 8;
-const PED_COUNT = 128;
+const CAR_COUNT = 56;
+const BUS_COUNT = 10;
+const PED_COUNT = 160;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
 const GROWTH_START = 0.08;
+const HELI_GROWTH_START = 0.35;
 
 const CAR_PALETTE = [
   "#e6e4de",
@@ -26,7 +27,21 @@ const CAR_PALETTE = [
   "#8e969e",
   "#5a6570",
 ];
-const TAXI_COLOR = "#c9962c";
+const SPORTS_PALETTE = [
+  "#963232",
+  "#2f4d6e",
+  "#eceae4",
+  "#333940",
+  "#9ea6b0",
+];
+const SUV_PALETTE = [
+  "#343940",
+  "#515a52",
+  "#d8d4ca",
+  "#48535e",
+  "#665e54",
+];
+const TAXI_COLOR = "#d4a026";
 
 const BUS_PALETTE = [
   "#3b5949",
@@ -52,6 +67,9 @@ const PED_LOWER_PALETTE = [
   "#4a4742",
   "#262b30",
 ];
+
+const HEADLIGHT_COLOR = "#fff3cf";
+const TAILLIGHT_COLOR = "#e0352d";
 
 /**
  * Clamp a numeric value into the inclusive unit interval.
@@ -141,6 +159,79 @@ function toPoint3(raw, defaultY = 0) {
 }
 
 /**
+ * Smooth sharp corners of a closed polyline with quadratic Bezier fillets.
+ *
+ * Parameters
+ * ----------
+ * points
+ *     Ordered corner waypoints of the closed loop.
+ * cornerRadius
+ *     Desired fillet trim distance along each corner edge.
+ * arcSegments
+ *     Number of subdivisions along each curved corner.
+ *
+ * Returns
+ * -------
+ * smoothed
+ *     New waypoint array with rounded corners.
+ */
+function filletClosedPoints(points, cornerRadius = 1.6, arcSegments = 4) {
+  const n = points.length;
+  if (n < 3 || cornerRadius <= 0.05) return points;
+
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = points[(i - 1 + n) % n];
+    const b = points[i];
+    const c = points[(i + 1) % n];
+
+    const v1x = a.x - b.x;
+    const v1z = a.z - b.z;
+    const v2x = c.x - b.x;
+    const v2z = c.z - b.z;
+    const l1 = Math.hypot(v1x, v1z);
+    const l2 = Math.hypot(v2x, v2z);
+
+    if (l1 < 0.25 || l2 < 0.25) {
+      out.push(b);
+      continue;
+    }
+
+    const u1x = v1x / l1;
+    const u1z = v1z / l1;
+    const u2x = v2x / l2;
+    const u2z = v2z / l2;
+    const dot = u1x * u2x + u1z * u2z;
+
+    if (dot > 0.92 || dot < -0.92) {
+      out.push(b);
+      continue;
+    }
+
+    const trim = Math.min(cornerRadius, l1 * 0.32, l2 * 0.32);
+    if (trim < 0.15) {
+      out.push(b);
+      continue;
+    }
+
+    const p0x = b.x + u1x * trim;
+    const p0z = b.z + u1z * trim;
+    const p2x = b.x + u2x * trim;
+    const p2z = b.z + u2z * trim;
+
+    for (let s = 0; s <= arcSegments; s += 1) {
+      const t = s / arcSegments;
+      const omt = 1 - t;
+      const px = omt * omt * p0x + 2 * omt * t * b.x + t * t * p2x;
+      const pz = omt * omt * p0z + 2 * omt * t * b.z + t * t * p2z;
+      out.push({ x: px, y: b.y, z: pz });
+    }
+  }
+
+  return out;
+}
+
+/**
  * Build a closed polyline with cumulative arc lengths for smooth sampling.
  *
  * Parameters
@@ -149,15 +240,17 @@ function toPoint3(raw, defaultY = 0) {
  *     Sequence of loop waypoints.
  * defaultY
  *     Default height for 2D waypoints.
+ * cornerRadius
+ *     Optional fillet radius for smoothing orthogonal corners.
  *
  * Returns
  * -------
  * loop
  *     Polyline descriptor or null if degenerate.
  */
-function buildClosedLoop(rawPoints, defaultY = 0.04) {
+function buildClosedLoop(rawPoints, defaultY = 0.04, cornerRadius = 0) {
   if (!Array.isArray(rawPoints) || rawPoints.length < 2) return null;
-  const points = [];
+  let points = [];
   for (let i = 0; i < rawPoints.length; i += 1) {
     const pt = toPoint3(rawPoints[i], defaultY);
     if (!pt) continue;
@@ -170,6 +263,9 @@ function buildClosedLoop(rawPoints, defaultY = 0.04) {
   const last = points[points.length - 1];
   if (points.length > 2 && Math.hypot(first.x - last.x, first.z - last.z) < 0.05) {
     points.pop();
+  }
+  if (cornerRadius > 0 && points.length >= 3) {
+    points = filletClosedPoints(points, cornerRadius, 4);
   }
   const cumLen = [0];
   let totalLen = 0;
@@ -261,7 +357,7 @@ function createCircleLoop(cx, cy, cz, radius, segments = 24) {
       z: cz + Math.sin(angle) * radius,
     });
   }
-  return buildClosedLoop(pts, cy);
+  return buildClosedLoop(pts, cy, 0);
 }
 
 /**
@@ -271,19 +367,32 @@ function createCircleLoop(cx, cy, cz, radius, segments = 24) {
  * ----------
  * geometry
  *     Source BufferGeometry instance.
+ * colorHex
+ *     Optional hex color to bake into a vertex color attribute.
  *
  * Returns
  * -------
  * normalized
- *     Non-indexed geometry with position and normal attributes only.
+ *     Non-indexed geometry with position, normal, and optional color attributes.
  */
-function normalizePart(geometry) {
+function normalizePart(geometry, colorHex = null) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   if (!g.getAttribute("normal")) g.computeVertexNormals();
   for (const name of Object.keys(g.attributes)) {
     if (name !== "position" && name !== "normal") {
       g.deleteAttribute(name);
     }
+  }
+  if (colorHex !== null) {
+    const col = new THREE.Color(colorHex);
+    const count = g.getAttribute("position").count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   }
   geometry.dispose();
   return g;
@@ -316,7 +425,7 @@ function mergeParts(parts) {
  * Returns
  * -------
  * geometry
- *     Merged car chassis, fenders, hood, trunk, and wheels geometry.
+ *     Merged car chassis, fenders, hood, trunk, bumpers, and wheels geometry.
  */
 function createCarBodyGeometry() {
   const parts = [];
@@ -503,6 +612,112 @@ function createBirdGeometry() {
 }
 
 /**
+ * Build a sleek vertex-colored skyline helicopter fuselage facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged fuselage, canopy, tail boom, stabilizers, ducted tail, and skids.
+ */
+function createHeliBodyGeometry() {
+  const parts = [];
+  const hullColor = "#2f3842";
+  const accentColor = "#c8cdd4";
+  const glassColor = "#1a2836";
+  const skidColor = "#22272c";
+
+  const cabin = new THREE.BoxGeometry(0.95, 0.72, 1.95);
+  cabin.translate(0, 0.1, 0.1);
+  parts.push(normalizePart(cabin, hullColor));
+
+  const stripe = new THREE.BoxGeometry(0.99, 0.12, 1.75);
+  stripe.translate(0, -0.04, 0.02);
+  parts.push(normalizePart(stripe, accentColor));
+
+  const nose = new THREE.ConeGeometry(0.56, 0.95, 6);
+  nose.rotateX(Math.PI * 0.5);
+  nose.scale(1.0, 0.74, 1.0);
+  nose.translate(0, -0.02, 1.48);
+  parts.push(normalizePart(nose, glassColor));
+
+  const windshield = new THREE.BoxGeometry(0.84, 0.38, 0.65);
+  windshield.rotateX(0.32);
+  windshield.translate(0, 0.28, 0.92);
+  parts.push(normalizePart(windshield, glassColor));
+
+  const engineCowling = new THREE.BoxGeometry(0.58, 0.28, 1.12);
+  engineCowling.translate(0, 0.55, -0.15);
+  parts.push(normalizePart(engineCowling, hullColor));
+
+  const tailBoom = new THREE.CylinderGeometry(0.11, 0.24, 2.55, 6);
+  tailBoom.rotateX(Math.PI * 0.5);
+  tailBoom.translate(0, 0.26, -2.05);
+  parts.push(normalizePart(tailBoom, hullColor));
+
+  const hStab = new THREE.BoxGeometry(1.15, 0.05, 0.28);
+  hStab.translate(0, 0.27, -2.95);
+  parts.push(normalizePart(hStab, accentColor));
+
+  const vFin = new THREE.BoxGeometry(0.08, 0.92, 0.42);
+  vFin.rotateX(-0.22);
+  vFin.translate(0, 0.58, -3.28);
+  parts.push(normalizePart(vFin, hullColor));
+
+  const tailDuct = new THREE.TorusGeometry(0.24, 0.05, 6, 12);
+  tailDuct.rotateY(Math.PI * 0.5);
+  tailDuct.translate(0, 0.45, -3.32);
+  parts.push(normalizePart(tailDuct, accentColor));
+
+  for (const side of [-1, 1]) {
+    const skid = new THREE.BoxGeometry(0.08, 0.07, 2.15);
+    skid.translate(side * 0.54, -0.52, 0.15);
+    parts.push(normalizePart(skid, skidColor));
+
+    const strutF = new THREE.BoxGeometry(0.06, 0.34, 0.06);
+    strutF.rotateZ(side * 0.32);
+    strutF.translate(side * 0.46, -0.36, 0.65);
+    parts.push(normalizePart(strutF, skidColor));
+
+    const strutR = new THREE.BoxGeometry(0.06, 0.34, 0.06);
+    strutR.rotateZ(side * 0.32);
+    strutR.translate(side * 0.46, -0.36, -0.45);
+    parts.push(normalizePart(strutR, skidColor));
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a spinning four-blade main helicopter rotor and hub assembly.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged mast, hub cap, and four rotor blades.
+ */
+function createHeliRotorGeometry() {
+  const parts = [];
+
+  const mast = new THREE.CylinderGeometry(0.06, 0.08, 0.32, 6);
+  mast.translate(0, 0.12, 0);
+  parts.push(normalizePart(mast));
+
+  const hub = new THREE.CylinderGeometry(0.16, 0.16, 0.1, 8);
+  hub.translate(0, 0.28, 0);
+  parts.push(normalizePart(hub));
+
+  const bladeA = new THREE.BoxGeometry(5.6, 0.035, 0.16);
+  bladeA.translate(0, 0.3, 0);
+  parts.push(normalizePart(bladeA));
+
+  const bladeB = new THREE.BoxGeometry(0.16, 0.035, 5.6);
+  bladeB.translate(0, 0.3, 0);
+  parts.push(normalizePart(bladeB));
+
+  return mergeParts(parts);
+}
+
+/**
  * Create the continuous living city motion layer.
  *
  * Parameters
@@ -536,7 +751,7 @@ export function createLivingCityMotion(options = {}) {
 
   const loops = [];
   for (let i = 0; i < trafficLoops.length; i += 1) {
-    const built = buildClosedLoop(trafficLoops[i], 0.05);
+    const built = buildClosedLoop(trafficLoops[i], 0.05, 1.6);
     if (built) loops.push(built);
   }
   if (loops.length === 0) {
@@ -546,7 +761,7 @@ export function createLivingCityMotion(options = {}) {
 
   const walkPaths = [];
   for (let i = 0; i < sidewalkPaths.length; i += 1) {
-    const built = buildClosedLoop(sidewalkPaths[i], 0.08);
+    const built = buildClosedLoop(sidewalkPaths[i], 0.08, 0.7);
     if (built) walkPaths.push(built);
   }
   if (walkPaths.length === 0) {
@@ -577,7 +792,7 @@ export function createLivingCityMotion(options = {}) {
     return m;
   };
 
-  // Vehicle geometries and materials (draw calls 1 to 5)
+  // Vehicle geometries and materials (draw calls 1 to 4)
   const carBodyGeo = trackGeo(createCarBodyGeometry());
   const carCabinGeo = trackGeo(createCarCabinGeometry());
   const busBodyGeo = trackGeo(createBusBodyGeometry());
@@ -585,8 +800,8 @@ export function createLivingCityMotion(options = {}) {
 
   const carBodyMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.38,
-    metalness: 0.28,
+    roughness: 0.36,
+    metalness: 0.3,
   }));
   const carCabinMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#222c36",
@@ -598,43 +813,30 @@ export function createLivingCityMotion(options = {}) {
     roughness: 0.45,
     metalness: 0.18,
   }));
-  const headlightMat = trackMat(new THREE.MeshStandardMaterial({
-    color: "#fff5da",
-    emissive: new THREE.Color("#ffe9b8"),
-    emissiveIntensity: 0.45,
-    roughness: 0.2,
-    metalness: 0,
-  }));
-  const taillightMat = trackMat(new THREE.MeshStandardMaterial({
-    color: "#d9433b",
-    emissive: new THREE.Color("#d92b24"),
-    emissiveIntensity: 0.4,
-    roughness: 0.25,
-    metalness: 0,
+  const vehicleLightMat = trackMat(new THREE.MeshBasicMaterial({
+    color: "#b8b8b8",
+    toneMapped: false,
   }));
 
   const carBodies = new THREE.InstancedMesh(carBodyGeo, carBodyMat, CAR_COUNT);
   const carCabins = new THREE.InstancedMesh(carCabinGeo, carCabinMat, CAR_COUNT);
   const busBodies = new THREE.InstancedMesh(busBodyGeo, busBodyMat, BUS_COUNT);
   const totalVehicles = CAR_COUNT + BUS_COUNT;
-  const headlights = new THREE.InstancedMesh(lensGeo, headlightMat, totalVehicles * 2);
-  const taillights = new THREE.InstancedMesh(lensGeo, taillightMat, totalVehicles * 2);
+  const vehicleLights = new THREE.InstancedMesh(lensGeo, vehicleLightMat, totalVehicles * 4);
 
   carBodies.name = "living-cars-body";
   carCabins.name = "living-cars-cabin";
   busBodies.name = "living-buses";
-  headlights.name = "living-headlights";
-  taillights.name = "living-taillights";
+  vehicleLights.name = "living-vehicle-lights";
 
   carBodies.frustumCulled = false;
   carCabins.frustumCulled = false;
   busBodies.frustumCulled = false;
-  headlights.frustumCulled = false;
-  taillights.frustumCulled = false;
+  vehicleLights.frustumCulled = false;
 
-  group.add(carBodies, carCabins, busBodies, headlights, taillights);
+  group.add(carBodies, carCabins, busBodies, vehicleLights);
 
-  // Pedestrian geometries and materials (draw calls 6 and 7)
+  // Pedestrian geometries and materials (draw calls 5 and 6)
   const pedUpperGeo = trackGeo(createPedUpperGeometry());
   const pedLowerGeo = trackGeo(createPedLowerGeometry());
   const pedUpperMat = trackMat(new THREE.MeshStandardMaterial({
@@ -656,7 +858,7 @@ export function createLivingCityMotion(options = {}) {
   pedLower.frustumCulled = false;
   group.add(pedUpper, pedLower);
 
-  // Fountain water spray (draw call 8)
+  // Fountain water spray (draw call 7)
   let fountainMesh = null;
   if (fountain) {
     const dropGeo = trackGeo(new THREE.OctahedronGeometry(0.068, 0));
@@ -675,7 +877,7 @@ export function createLivingCityMotion(options = {}) {
     group.add(fountainMesh);
   }
 
-  // Streetlamp glow globes (draw call 9)
+  // Streetlamp glow globes (draw call 8)
   let lampMesh = null;
   let lampMat = null;
   if (lamps.length > 0) {
@@ -693,7 +895,7 @@ export function createLivingCityMotion(options = {}) {
     group.add(lampMesh);
   }
 
-  // High-altitude bird flock (draw call 10)
+  // High-altitude bird flock (draw call 9)
   const birdGeo = trackGeo(createBirdGeometry());
   const birdMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#3f464e",
@@ -706,27 +908,100 @@ export function createLivingCityMotion(options = {}) {
   birdMesh.frustumCulled = false;
   group.add(birdMesh);
 
-  // Build deterministic agent states
-  const tmpColor = new THREE.Color();
+  // Skyline helicopter with spinning rotor and navigation strobes (draw calls 10 to 12)
+  const heliGroup = new THREE.Group();
+  heliGroup.name = "living-skyline-helicopter";
 
+  const heliBodyGeo = trackGeo(createHeliBodyGeometry());
+  const heliBodyMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.36,
+    metalness: 0.38,
+  }));
+  const heliBody = new THREE.Mesh(heliBodyGeo, heliBodyMat);
+  heliBody.name = "living-heli-body";
+
+  const heliRotorGeo = trackGeo(createHeliRotorGeometry());
+  const heliRotorMat = trackMat(new THREE.MeshStandardMaterial({
+    color: "#24292e",
+    roughness: 0.42,
+    metalness: 0.52,
+  }));
+  const heliRotor = new THREE.Mesh(heliRotorGeo, heliRotorMat);
+  heliRotor.name = "living-heli-rotor";
+  heliRotor.position.set(0, 0.62, 0.02);
+
+  const strobeGeo = trackGeo(new THREE.SphereGeometry(0.11, 6, 5));
+  const strobeMat = trackMat(new THREE.MeshBasicMaterial({
+    color: "#ffffff",
+    toneMapped: false,
+  }));
+  const heliStrobes = new THREE.InstancedMesh(strobeGeo, strobeMat, 3);
+  heliStrobes.name = "living-heli-strobes";
+  heliStrobes.frustumCulled = false;
+
+  const tmpColor = new THREE.Color();
+  tmpColor.set("#ff2e2e");
+  heliStrobes.setColorAt(0, tmpColor);
+  tmpColor.set("#28e86b");
+  heliStrobes.setColorAt(1, tmpColor);
+  tmpColor.set("#fff0d4");
+  heliStrobes.setColorAt(2, tmpColor);
+  if (heliStrobes.instanceColor) heliStrobes.instanceColor.needsUpdate = true;
+
+  heliGroup.add(heliBody, heliRotor, heliStrobes);
+  heliGroup.scale.setScalar(1.05);
+  group.add(heliGroup);
+
+  // Build deterministic agent states
   const cars = [];
   for (let i = 0; i < CAR_COUNT; i += 1) {
     const loop = loops[i % loops.length];
     const direction = i % 2 === 0 ? 1 : -1;
-    const isTaxi = i % 6 === 0;
-    const colorHex = isTaxi
-      ? TAXI_COLOR
-      : CAR_PALETTE[Math.floor(rng() * CAR_PALETTE.length)];
+    let colorHex;
+    let sx = 1.0;
+    let sy = 1.0;
+    let sz = 1.0;
+
+    if (i % 6 === 0) {
+      // Yellow taxi
+      colorHex = TAXI_COLOR;
+      sx = 1.0;
+      sy = 1.02;
+      sz = 1.02;
+    } else if (i % 5 === 0) {
+      // Urban SUV
+      colorHex = SUV_PALETTE[Math.floor(rng() * SUV_PALETTE.length)];
+      sx = 1.08;
+      sy = 1.24;
+      sz = 1.08;
+    } else if (i % 4 === 0) {
+      // Sports sedan
+      colorHex = SPORTS_PALETTE[Math.floor(rng() * SPORTS_PALETTE.length)];
+      sx = 1.06;
+      sy = 0.86;
+      sz = 1.12;
+    } else {
+      // Standard urban sedan
+      colorHex = CAR_PALETTE[Math.floor(rng() * CAR_PALETTE.length)];
+      const baseScale = 0.94 + rng() * 0.12;
+      sx = baseScale;
+      sy = baseScale;
+      sz = baseScale;
+    }
+
     tmpColor.set(colorHex);
     carBodies.setColorAt(i, tmpColor);
 
     cars.push({
       loop,
       direction,
-      offset: 0.56 + (rng() * 0.14),
+      offset: 0.56 + (rng() * 0.16),
       dist: rng() * loop.totalLen,
-      speed: 2.2 + rng() * 2.4,
-      scale: 0.94 + rng() * 0.14,
+      speed: 2.3 + rng() * 2.5,
+      sx,
+      sy,
+      sz,
     });
   }
   if (carBodies.instanceColor) carBodies.instanceColor.needsUpdate = true;
@@ -742,7 +1017,7 @@ export function createLivingCityMotion(options = {}) {
     buses.push({
       loop,
       direction,
-      offset: 0.62,
+      offset: 0.64,
       dist: (i / BUS_COUNT) * loop.totalLen + rng() * 2.5,
       speed: 1.45 + rng() * 0.85,
       scale: 0.98 + rng() * 0.06,
@@ -799,6 +1074,18 @@ export function createLivingCityMotion(options = {}) {
     });
   }
 
+  // Pre-assign headlight and taillight colors in the merged light mesh
+  const headCol = new THREE.Color(HEADLIGHT_COLOR);
+  const tailCol = new THREE.Color(TAILLIGHT_COLOR);
+  for (let i = 0; i < totalVehicles; i += 1) {
+    const base = i * 4;
+    vehicleLights.setColorAt(base, headCol);
+    vehicleLights.setColorAt(base + 1, headCol);
+    vehicleLights.setColorAt(base + 2, tailCol);
+    vehicleLights.setColorAt(base + 3, tailCol);
+  }
+  if (vehicleLights.instanceColor) vehicleLights.instanceColor.needsUpdate = true;
+
   // Reusable math temporaries
   const dummy = new THREE.Object3D();
   const sample = { x: 0, y: 0, z: 0, tx: 0, tz: 1, rx: 1, rz: 0 };
@@ -807,6 +1094,7 @@ export function createLivingCityMotion(options = {}) {
   let nightTarget = 0;
   let nightLevel = 0;
   let simTime = 0;
+  let heliAngle = rng() * Math.PI * 2;
   let activeCars = CAR_COUNT;
   let activeBuses = BUS_COUNT;
   let activePeds = PED_COUNT;
@@ -835,8 +1123,8 @@ export function createLivingCityMotion(options = {}) {
    */
   function syncEmissives() {
     const n = nightLevel;
-    headlightMat.emissiveIntensity = 0.45 + n * 1.75;
-    taillightMat.emissiveIntensity = 0.4 + n * 1.6;
+    const lightGain = 0.72 + n * 0.68;
+    vehicleLightMat.color.setRGB(lightGain, lightGain, lightGain);
     if (lampMat) {
       lampMat.emissiveIntensity = 0.2 + n * 1.9;
     }
@@ -872,11 +1160,11 @@ export function createLivingCityMotion(options = {}) {
     carBodies.count = activeCars;
     carCabins.count = activeCars;
     busBodies.count = activeBuses;
-    headlights.count = (activeCars + activeBuses) * 2;
-    taillights.count = (activeCars + activeBuses) * 2;
+    vehicleLights.count = (activeCars + activeBuses) * 4;
     pedUpper.count = activePeds;
     pedLower.count = activePeds;
     if (fountainMesh) fountainMesh.count = activeDrops;
+    heliGroup.visible = growth > HELI_GROWTH_START;
     syncLampMatrices();
   }
 
@@ -919,7 +1207,7 @@ export function createLivingCityMotion(options = {}) {
       syncEmissives();
     }
 
-    // Cars and taxis plus paired headlights and taillights
+    // Cars, SUVs, sports sedans, and taxis plus paired headlights and taillights
     let lightIdx = 0;
     for (let i = 0; i < activeCars; i += 1) {
       const car = cars[i];
@@ -934,15 +1222,15 @@ export function createLivingCityMotion(options = {}) {
 
       dummy.position.set(px, py, pz);
       dummy.rotation.set(0, yaw, 0);
-      dummy.scale.setScalar(car.scale);
+      dummy.scale.set(car.sx, car.sy, car.sz);
       dummy.updateMatrix();
       carBodies.setMatrixAt(i, dummy.matrix);
       carCabins.setMatrixAt(i, dummy.matrix);
 
-      const front = 0.65 * car.scale;
-      const rear = -0.65 * car.scale;
-      const spread = 0.18 * car.scale;
-      const lampY = py + 0.21 * car.scale;
+      const front = 0.65 * car.sz;
+      const rear = -0.65 * car.sz;
+      const spread = 0.18 * car.sx;
+      const lampY = py + 0.21 * car.sy;
 
       for (const side of [-1, 1]) {
         dummy.position.set(
@@ -951,17 +1239,22 @@ export function createLivingCityMotion(options = {}) {
           pz + sample.tz * front + sample.rz * (spread * side),
         );
         dummy.rotation.set(0, yaw, 0);
-        dummy.scale.setScalar(car.scale);
+        dummy.scale.set(car.sx, car.sy, car.sz);
         dummy.updateMatrix();
-        headlights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
+        lightIdx += 1;
+      }
 
+      for (const side of [-1, 1]) {
         dummy.position.set(
           px + sample.tx * rear + sample.rx * (spread * side),
           lampY,
           pz + sample.tz * rear + sample.rz * (spread * side),
         );
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(car.sx, car.sy, car.sz);
         dummy.updateMatrix();
-        taillights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
         lightIdx += 1;
       }
     }
@@ -998,15 +1291,20 @@ export function createLivingCityMotion(options = {}) {
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.setScalar(bus.scale * 1.25);
         dummy.updateMatrix();
-        headlights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
+        lightIdx += 1;
+      }
 
+      for (const side of [-1, 1]) {
         dummy.position.set(
           px + sample.tx * rear + sample.rx * (spread * side),
           lampY,
           pz + sample.tz * rear + sample.rz * (spread * side),
         );
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.setScalar(bus.scale * 1.25);
         dummy.updateMatrix();
-        taillights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
         lightIdx += 1;
       }
     }
@@ -1019,8 +1317,7 @@ export function createLivingCityMotion(options = {}) {
       busBodies.instanceMatrix.needsUpdate = true;
     }
     if (activeCars + activeBuses > 0) {
-      headlights.instanceMatrix.needsUpdate = true;
-      taillights.instanceMatrix.needsUpdate = true;
+      vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
     // Walking pedestrians with subtle stride bob and sway
@@ -1055,7 +1352,7 @@ export function createLivingCityMotion(options = {}) {
       pedLower.instanceMatrix.needsUpdate = true;
     }
 
-    // Plaza fountain arcing droplets
+    // Central Park fountain arcing droplets
     if (fountainMesh && fountain && activeDrops > 0) {
       for (let i = 0; i < activeDrops; i += 1) {
         const drop = droplets[i];
@@ -1100,6 +1397,48 @@ export function createLivingCityMotion(options = {}) {
       birdMesh.setMatrixAt(i, dummy.matrix);
     }
     birdMesh.instanceMatrix.needsUpdate = true;
+
+    // High-altitude skyline helicopter sweeping above downtown
+    if (heliGroup.visible) {
+      heliAngle += step * 0.14;
+      const rx = radius * 0.68;
+      const rz = radius * 0.48;
+      const hx = Math.cos(heliAngle) * rx;
+      const hz = Math.sin(heliAngle) * rz;
+      const hy = Math.max(24, radius * 0.56) + Math.sin(heliAngle * 2.0) * 1.5;
+
+      const htx = -Math.sin(heliAngle) * rx;
+      const htz = Math.cos(heliAngle) * rz;
+      const hYaw = Math.atan2(htx, htz);
+
+      heliGroup.position.set(hx, hy, hz);
+      heliGroup.rotation.order = "YXZ";
+      heliGroup.rotation.set(0.08, hYaw, -0.18 + Math.sin(heliAngle) * 0.05);
+      heliRotor.rotation.y += step * 18.0;
+
+      // Blinking port red, starboard green, and tail beacon strobes
+      const navCycle = simTime * 2.2;
+      const navPulse = (navCycle % 1) < 0.35 ? 1.25 : 0.25;
+      const beaconCycle = (simTime * 1.4) % 1;
+      const beaconPulse = (beaconCycle < 0.12 || (beaconCycle > 0.2 && beaconCycle < 0.32)) ? 1.55 : 0.18;
+
+      dummy.position.set(-0.56, -0.02, 0.35);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(navPulse);
+      dummy.updateMatrix();
+      heliStrobes.setMatrixAt(0, dummy.matrix);
+
+      dummy.position.set(0.56, -0.02, 0.35);
+      dummy.scale.setScalar(navPulse);
+      dummy.updateMatrix();
+      heliStrobes.setMatrixAt(1, dummy.matrix);
+
+      dummy.position.set(0, 1.04, -3.35);
+      dummy.scale.setScalar(beaconPulse);
+      dummy.updateMatrix();
+      heliStrobes.setMatrixAt(2, dummy.matrix);
+      heliStrobes.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /**

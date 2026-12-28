@@ -1078,6 +1078,27 @@ export function districtSlabTops(elevation) {
 }
 
 /**
+ * Blend two hex colors linearly using Three.js color math.
+ *
+ * Parameters
+ * ----------
+ * baseHex
+ *     Starting hex color string.
+ * targetHex
+ *     Target hex color string to mix toward.
+ * ratio
+ *     Interpolation factor between 0 and 1.
+ *
+ * Returns
+ * -------
+ * color
+ *     Blended hex color string.
+ */
+function mixHexColor(baseHex, targetHex, ratio) {
+  return `#${new THREE.Color(baseHex).lerp(new THREE.Color(targetHex), ratio).getHexString()}`;
+}
+
+/**
  * Append architectural pad slabs, curbs, terrace steps, plazas, and furniture for districts.
  *
  * Parameters
@@ -1095,9 +1116,9 @@ function populateDistrictGeometry(districts, batch, rng) {
     const { x, z, padWidth, padDepth, elevation, theme, archetype } = d;
 
     const tops = districtSlabTops(elevation);
-    const graniteCurb = d.isDormant ? "#5e5850" : "#47515c";
-    const sidewalkColor = d.isDormant ? "#d8d1c5" : "#e3e7ed";
-    // Outer dark granite curb border grounding the city block
+    const graniteCurb = d.isDormant ? mixHexColor(theme.curb, "#5c574f", 0.45) : theme.curb;
+    const sidewalkColor = d.isDormant ? mixHexColor(theme.pad, "#9a9387", 0.35) : theme.pad;
+    // Outer granite curb border grounding the city block
     batch.addBox(
       batch.solid,
       padWidth + 0.68,
@@ -1113,7 +1134,7 @@ function populateDistrictGeometry(districts, batch, rng) {
       true,
     );
 
-    // Crisp paver sidewalk apron resting flush on the granite curb
+    // Architectural granite sidewalk apron resting flush on the curb
     batch.addBox(
       batch.solid,
       padWidth,
@@ -1128,7 +1149,7 @@ function populateDistrictGeometry(districts, batch, rng) {
     // Subtle stone coping frame outlining the inner plaza inlay
     const innerW = padWidth - 0.96;
     const innerD = padDepth - 0.96;
-    const trimColor = d.isDormant ? "#b8b0a1" : "#bcc5d0";
+    const trimColor = mixHexColor(theme.inlay, graniteCurb, 0.42);
     batch.addBox(
       batch.solid,
       innerW + 0.22,
@@ -1140,7 +1161,8 @@ function populateDistrictGeometry(districts, batch, rng) {
       trimColor,
     );
 
-    // Inner plaza inlay tinted gently toward the district zone colour
+    // Inner granite inlay retaining a subtle hint of the district zone color
+    const inlayColor = mixHexColor(districtGround(d, theme.inlay), theme.inlay, 0.55);
     batch.addBox(
       batch.solid,
       innerW,
@@ -1149,8 +1171,8 @@ function populateDistrictGeometry(districts, batch, rng) {
       x,
       tops.inlay - 0.009,
       z,
-      // City hook: the pad leans toward its main zone's colour (city/)
-      districtGround(d, theme.inlay),
+      // City hook: keep soft zone warmth without drifting back to bright white
+      inlayColor,
     );
 
     // Landscaped corner planter beds framing each block
@@ -1309,12 +1331,12 @@ function isOriginClearForPlaza(districts, clearance = 3.6) {
  */
 function populateCentralPlaza(batch) {
   batch.setSlot?.(0, 0);
-  // Outer dark granite curb ring
-  batch.addCylinder(batch.solid, 3.45, 3.55, 0.06, 24, 0, 0.03, 0, "#47515c");
-  // Crisp pale stone walkway ring
-  batch.addCylinder(batch.solid, 3.22, 3.26, 0.075, 24, 0, 0.038, 0, "#dfe5ec");
+  // Outer granite curb ring
+  batch.addCylinder(batch.solid, 3.45, 3.55, 0.06, 24, 0, 0.03, 0, ZONING_STYLE.districts.plaza.curb);
+  // Granite walkway ring matching city sidewalks
+  batch.addCylinder(batch.solid, 3.22, 3.26, 0.075, 24, 0, 0.038, 0, ZONING_STYLE.sidewalkColor);
   // Inner granite rim surrounding the manicured lawn
-  batch.addCylinder(batch.solid, 2.38, 2.44, 0.11, 20, 0, 0.055, 0, "#5b6673");
+  batch.addCylinder(batch.solid, 2.38, 2.44, 0.11, 20, 0, 0.055, 0, ZONING_STYLE.districts.plaza.curb);
   // Manicured grass island
   batch.addCylinder(batch.solid, 2.22, 2.24, 0.125, 20, 0, 0.063, 0, "#5f8d4e");
   // Low carved stone fountain basin
@@ -3321,19 +3343,21 @@ function mount(sourceAtlas, seed, kit, answers) {
       houseFit.push({ x: p.x, y: sign.position.y - 0.6, z: p.z, halfTan: 0, widthPx: sign.userData.widthPx, sprite: sign, proxy: proxyOf.get(n.repoName) });
     }
   }
-  // Signs keep their size on screen; on phones step back until none is cut at the edge.
+  // Signs keep their size on screen, on phones step back until none is cut at the edge.
   // Until the visitor moves the camera, a resize or rotation re-frames the city.
   const cityR = cityRadius(layout.districts);
+  const maxSkylineH = layout.districts.reduce((acc, d) => Math.max(acc, (d.elevation ?? 0) + (d.maxBuildingHeight ?? 0)), 0);
+  const skylineBoost = maxSkylineH > 10 ? 1 + Math.min(0.08, (maxSkylineH - 10) * 0.004) : 1;
   let framedAspect = 0;
   let cameraTouched = false;
   const frameCity = () => {
     framedAspect = renderer.camera.aspect;
     const { aspect, fov } = renderer.camera;
-    // Signs are fixed-size HTML; their width as a view angle depends on the screen height.
+    // Signs are fixed-size HTML, their width as a view angle depends on the screen height.
     const fit = [...signFit, ...houseFit];
     for (const entry of fit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
-    // Scale hook: a metropolis on a phone would frame from beyond the haze; open closer instead.
-    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale, signFitDistance(fit, viewDir, aspect, fov));
+    // Scale hook: a metropolis on a phone would frame from beyond the haze, open closer instead.
+    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale * skylineBoost, signFitDistance(fit, viewDir, aspect, fov));
     placeCamera(Math.min(want, MAX_OPEN_DISTANCE));
     renderer.needsRender = true;
   };

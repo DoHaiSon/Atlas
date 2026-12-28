@@ -1,14 +1,70 @@
 /**
- * Procedural bustling modern city infill fabric, boulevard network,
- * central civic fountain plaza, and architectural streetlamp array.
- * Designed to integrate around hero district footprints and grow smoothly
- * outward from pure forest (growth = 0) to a dense metropolis (growth = 1).
+ * Procedural monumental 90-degree orthogonal metropolis fabric with strict
+ * obstacle-free street segments, granite sidewalks, rectangular central park,
+ * reflecting pool fountain, traffic lights, streetlamps, and diverse
+ * multi-family architecture built with Atlas's real styled building system.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { addStyledBuilding } from "../buildings/facade.js";
+import { STYLE_FAMILIES, variantFor } from "../buildings/styles.js";
+import { applySkyGlass } from "../buildings/glass.js";
+import { ZONING_STYLE } from "../style.js";
 import { getZoningPbrTextures } from "../pbr-textures.js";
 
-const TWO_PI = Math.PI * 2;
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
+const REUSABLE_MAT4 = new THREE.Matrix4();
+const REUSABLE_POS = new THREE.Vector3();
+const REUSABLE_QUAT = new THREE.Quaternion();
+const REUSABLE_SCALE = new THREE.Vector3();
+const REUSABLE_EULER = new THREE.Euler();
+
+const ROAD_CLEARANCE_MARGIN = 1.4;
+const BUILDING_CLEARANCE_MARGIN = 0.85;
+const ASPHALT_Y = 0.05;
+const MARKING_Y = 0.072;
+const SIDEWALK_TOP_Y = 0.14;
+const SIDEWALK_THICKNESS = 0.14;
+const PARK_TOP_Y = 0.16;
+
+const FAMILY_KEYS = Object.freeze(Object.keys(STYLE_FAMILIES));
+const ACCENT_PALETTE = Object.freeze([
+  "#3b82f6",
+  "#ef4444",
+  "#f59e0b",
+  "#10b981",
+  "#8b5cf6",
+  "#06b6d4",
+  "#f97316",
+  "#64748b",
+  "#ec4899",
+  "#eab308",
+]);
+
+const SKYSCRAPER_GLASS_COLORS = Object.freeze([
+  "#26384b",
+  "#2e4359",
+  "#223344",
+  "#34495e",
+  "#1f364d",
+  "#395167",
+]);
+
+const SKYSCRAPER_STONE_COLORS = Object.freeze([
+  "#c4bdb0",
+  "#b8b2a6",
+  "#cfc7b8",
+  "#a9a49c",
+  "#d2cab9",
+  "#9fa3a8",
+]);
+
+const TIER_RANGES = Object.freeze([
+  [0.06, 0.3],
+  [0.28, 0.56],
+  [0.52, 0.78],
+  [0.74, 0.98],
+]);
 
 /**
  * Create a deterministic Mulberry32 pseudorandom number generator.
@@ -77,8 +133,587 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
+ * Test whether two axis-aligned 2D rectangles overlap with optional margin.
+ *
+ * Parameters
+ * ----------
+ * a
+ *     First box { minX, maxX, minZ, maxZ }
+ * b
+ *     Second box { minX, maxX, minZ, maxZ }
+ * margin
+ *     Expansion margin applied around box b
+ *
+ * Returns
+ * -------
+ * overlaps
+ *     True when the two rectangles intersect
+ */
+function aabbOverlaps(a, b, margin = 0) {
+  return (
+    a.minX < b.maxX + margin &&
+    a.maxX > b.minX - margin &&
+    a.minZ < b.maxZ + margin &&
+    a.maxZ > b.minZ - margin
+  );
+}
+
+/**
+ * Test whether an axis-aligned rectangle overlaps any obstacle in a list.
+ *
+ * Parameters
+ * ----------
+ * box
+ *     Candidate box { minX, maxX, minZ, maxZ }
+ * obstacles
+ *     Array of obstacle boxes
+ * margin
+ *     Clearance expansion around each obstacle
+ *
+ * Returns
+ * -------
+ * blocked
+ *     True if any obstacle intersects the candidate box
+ */
+function hitsObstacle(box, obstacles, margin = 0) {
+  for (let i = 0; i < obstacles.length; i += 1) {
+    if (aabbOverlaps(box, obstacles[i], margin)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Build a normalized list of obstacle AABBs from buildingFootprints and
+ * districtPositions fallback inputs.
+ *
+ * Parameters
+ * ----------
+ * buildingFootprints
+ *     Optional array of AABBs { minX, maxX, minZ, maxZ }
+ * districtPositions
+ *     Optional array of circular district descriptors { x, z, r }
+ *
+ * Returns
+ * -------
+ * obstacles
+ *     Array of obstacle boxes { minX, maxX, minZ, maxZ }
+ */
+function buildObstacles(buildingFootprints, districtPositions) {
+  const obstacles = [];
+  if (Array.isArray(buildingFootprints)) {
+    for (let i = 0; i < buildingFootprints.length; i += 1) {
+      const f = buildingFootprints[i];
+      if (!f) continue;
+      if (
+        Number.isFinite(f.minX) &&
+        Number.isFinite(f.maxX) &&
+        Number.isFinite(f.minZ) &&
+        Number.isFinite(f.maxZ)
+      ) {
+        obstacles.push({ minX: f.minX, maxX: f.maxX, minZ: f.minZ, maxZ: f.maxZ });
+      }
+    }
+  }
+  if (obstacles.length === 0 && Array.isArray(districtPositions)) {
+    for (let i = 0; i < districtPositions.length; i += 1) {
+      const d = districtPositions[i];
+      if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.z)) continue;
+      const r = Number.isFinite(d.r) ? Math.max(1.5, d.r) : 5;
+      obstacles.push({
+        minX: d.x - r,
+        maxX: d.x + r,
+        minZ: d.z - r,
+        maxZ: d.z + r,
+      });
+    }
+  }
+  return obstacles;
+}
+
+/**
+ * Convert a geometry to non-indexed form, ensure position, normal, color, and
+ * uv attributes exist with matching item sizes, and drop any extra attributes
+ * so mergeGeometries never fails or drops parts.
+ *
+ * Parameters
+ * ----------
+ * source
+ *     Input Three.js BufferGeometry
+ * fallbackColor
+ *     Hex string or THREE.Color used when color attribute is absent
+ *
+ * Returns
+ * -------
+ * normalized
+ *     New non-indexed BufferGeometry ready for mergeGeometries, or null
+ */
+function normalizeForMerge(source, fallbackColor = "#ffffff") {
+  if (!source) return null;
+  const posCheck = source.getAttribute("position");
+  if (!posCheck || posCheck.count === 0) return null;
+
+  const geo = source.index ? source.toNonIndexed() : source.clone();
+  const pos = geo.getAttribute("position");
+  const count = pos.count;
+
+  // Ensure normal attribute exists with itemSize 3
+  if (!geo.getAttribute("normal") || geo.getAttribute("normal").itemSize !== 3) {
+    geo.computeVertexNormals();
+    if (!geo.getAttribute("normal") || geo.getAttribute("normal").count !== count) {
+      const norms = new Float32Array(count * 3);
+      for (let i = 0; i < count; i += 1) {
+        norms[i * 3 + 1] = 1;
+      }
+      geo.setAttribute("normal", new THREE.BufferAttribute(norms, 3));
+    }
+  }
+
+  // Ensure uv attribute exists with itemSize 2
+  const uvAttr = geo.getAttribute("uv");
+  if (!uvAttr || uvAttr.itemSize !== 2 || uvAttr.count !== count) {
+    const uvs = new Float32Array(count * 2);
+    const normAttr = geo.getAttribute("normal");
+    for (let i = 0; i < count; i += 1) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const ny = normAttr ? Math.abs(normAttr.getY(i)) : 0;
+      const nx = normAttr ? Math.abs(normAttr.getX(i)) : 0;
+      if (ny > 0.5) {
+        uvs[i * 2] = px * 0.25;
+        uvs[i * 2 + 1] = pz * 0.25;
+      } else if (nx > 0.5) {
+        uvs[i * 2] = pz * 0.25;
+        uvs[i * 2 + 1] = py * 0.25;
+      } else {
+        uvs[i * 2] = px * 0.25;
+        uvs[i * 2 + 1] = py * 0.25;
+      }
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  }
+
+  // Ensure color attribute exists with itemSize 3
+  const colorAttr = geo.getAttribute("color");
+  if (!colorAttr || colorAttr.itemSize !== 3 || colorAttr.count !== count) {
+    const c = fallbackColor instanceof THREE.Color ? fallbackColor : new THREE.Color(fallbackColor);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  }
+
+  // Strip any extra non-standard attributes so all chunks match identically
+  const allowed = new Set(["position", "normal", "uv", "color"]);
+  const names = Object.keys(geo.attributes);
+  for (let i = 0; i < names.length; i += 1) {
+    if (!allowed.has(names[i])) {
+      geo.deleteAttribute(names[i]);
+    }
+  }
+
+  return geo;
+}
+
+/**
+ * Safely normalize and merge an array of BufferGeometries into one buffer.
+ *
+ * Parameters
+ * ----------
+ * list
+ *     Array of input BufferGeometry chunks
+ * fallbackColor
+ *     Default vertex color when missing
+ *
+ * Returns
+ * -------
+ * merged
+ *     Merged BufferGeometry, or null when list is empty
+ */
+function safeMergeGeometries(list, fallbackColor = "#ffffff") {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const prepared = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const norm = normalizeForMerge(list[i], fallbackColor);
+    if (norm) prepared.push(norm);
+  }
+  if (prepared.length === 0) return null;
+  const merged = mergeGeometries(prepared, false);
+  for (let i = 0; i < prepared.length; i += 1) {
+    prepared[i].dispose();
+  }
+  return merged;
+}
+
+/**
+ * Safely merge an array of line-segment geometries keeping only position.
+ *
+ * Parameters
+ * ----------
+ * list
+ *     Array of line-segment BufferGeometries
+ *
+ * Returns
+ * -------
+ * merged
+ *     Merged line geometry, or null when list is empty
+ */
+function safeMergeEdges(list) {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const prepared = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const src = list[i];
+    if (!src) continue;
+    const pos = src.getAttribute("position");
+    if (!pos || pos.count === 0) continue;
+    const g = src.index ? src.toNonIndexed() : src.clone();
+    const names = Object.keys(g.attributes);
+    for (let k = 0; k < names.length; k += 1) {
+      if (names[k] !== "position") g.deleteAttribute(names[k]);
+    }
+    prepared.push(g);
+  }
+  if (prepared.length === 0) return null;
+  const merged = mergeGeometries(prepared, false);
+  for (let i = 0; i < prepared.length; i += 1) {
+    prepared[i].dispose();
+  }
+  return merged;
+}
+
+/**
+ * Bake a vertex color and optional transform matrix onto a non-indexed copy
+ * of a geometry with guaranteed position, normal, uv, and color attributes.
+ *
+ * Parameters
+ * ----------
+ * raw
+ *     Source BufferGeometry
+ * color
+ *     Hex color string, integer, or THREE.Color
+ * matrix
+ *     Optional Matrix4 transform baked into vertices
+ *
+ * Returns
+ * -------
+ * baked
+ *     Non-indexed BufferGeometry ready for collector storage
+ */
+function bakeColoredGeometry(raw, color, matrix = null) {
+  const geo = raw.index ? raw.toNonIndexed() : raw.clone();
+  if (matrix) {
+    geo.applyMatrix4(matrix);
+  }
+  const pos = geo.getAttribute("position");
+  const count = pos ? pos.count : 0;
+  if (!geo.getAttribute("normal")) {
+    geo.computeVertexNormals();
+  }
+  if (!geo.getAttribute("uv")) {
+    const uvs = new Float32Array(count * 2);
+    const normAttr = geo.getAttribute("normal");
+    for (let i = 0; i < count; i += 1) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const ny = normAttr ? Math.abs(normAttr.getY(i)) : 0;
+      const nx = normAttr ? Math.abs(normAttr.getX(i)) : 0;
+      if (ny > 0.5) {
+        uvs[i * 2] = px * 0.25;
+        uvs[i * 2 + 1] = pz * 0.25;
+      } else if (nx > 0.5) {
+        uvs[i * 2] = pz * 0.25;
+        uvs[i * 2 + 1] = py * 0.25;
+      } else {
+        uvs[i * 2] = px * 0.25;
+        uvs[i * 2 + 1] = py * 0.25;
+      }
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  }
+  const c = color instanceof THREE.Color ? color : new THREE.Color(color ?? "#ffffff");
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/**
+ * Rotate a list of baked geometries around a vertical axis through (px, pz).
+ *
+ * Parameters
+ * ----------
+ * list
+ *     Array of BufferGeometries
+ * fromIndex
+ *     First index in the array to rotate
+ * px
+ *     Pivot X coordinate
+ * pz
+ *     Pivot Z coordinate
+ * rotY
+ *     Yaw rotation in radians
+ */
+function rotateBatchSlice(list, fromIndex, px, pz, rotY) {
+  if (Math.abs(rotY) < 1e-4) return;
+  const t1 = new THREE.Matrix4().makeTranslation(-px, 0, -pz);
+  const rot = new THREE.Matrix4().makeRotationY(rotY);
+  const t2 = new THREE.Matrix4().makeTranslation(px, 0, pz);
+  const m = new THREE.Matrix4().multiplyMatrices(t2, rot).multiply(t1);
+  for (let i = fromIndex; i < list.length; i += 1) {
+    list[i].applyMatrix4(m);
+  }
+}
+
+/**
+ * Create a batch collector compatible with Atlas's addStyledBuilding().
+ *
+ * Parameters
+ * ----------
+ * solidMat
+ *     Optional facade material passed through to addStyledBuilding
+ *
+ * Returns
+ * -------
+ * collector
+ *     Collector with solid, accent, windowsActive, windowsDormant, edges, and helpers
+ */
+function createStyledCollector(solidMat = null) {
+  const solid = [];
+  const accent = [];
+  const windowsActive = [];
+  const windowsDormant = [];
+  const edges = [];
+
+  /**
+   * Append a transformed box geometry to a target collector array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array
+   * width
+   *     Box extent along X
+   * height
+   *     Box extent along Y
+   * depth
+   *     Box extent along Z
+   * x
+   *     Center X coordinate
+   * y
+   *     Center Y coordinate
+   * z
+   *     Center Z coordinate
+   * color
+   *     Hex string or THREE.Color
+   * rotX
+   *     Rotation around X in radians
+   * rotY
+   *     Rotation around Y in radians
+   * rotZ
+   *     Rotation around Z in radians
+   * withEdges
+   *     When true, also emit crease line segments
+   */
+  const addBox = (
+    target,
+    width,
+    height,
+    depth,
+    x,
+    y,
+    z,
+    color,
+    rotX = 0,
+    rotY = 0,
+    rotZ = 0,
+    withEdges = false,
+  ) => {
+    const raw = new THREE.BoxGeometry(width, height, depth);
+    REUSABLE_EULER.set(rotX, rotY, rotZ);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    if (withEdges) {
+      const edgeGeo = new THREE.EdgesGeometry(raw, 28);
+      edgeGeo.applyMatrix4(REUSABLE_MAT4);
+      edges.push(edgeGeo);
+    }
+    raw.dispose();
+  };
+
+  /**
+   * Append a transformed cylinder geometry to a target collector array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array
+   * radiusTop
+   *     Top radius
+   * radiusBottom
+   *     Bottom radius
+   * height
+   *     Cylinder height
+   * radialSegments
+   *     Circumference segments
+   * x
+   *     Center X coordinate
+   * y
+   *     Center Y coordinate
+   * z
+   *     Center Z coordinate
+   * color
+   *     Hex string or THREE.Color
+   * rotX
+   *     Rotation around X in radians
+   * rotY
+   *     Rotation around Y in radians
+   * rotZ
+   *     Rotation around Z in radians
+   */
+  const addCylinder = (
+    target,
+    radiusTop,
+    radiusBottom,
+    height,
+    radialSegments,
+    x,
+    y,
+    z,
+    color,
+    rotX = 0,
+    rotY = 0,
+    rotZ = 0,
+  ) => {
+    const raw = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, radialSegments);
+    REUSABLE_EULER.set(rotX, rotY, rotZ);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    raw.dispose();
+  };
+
+  /**
+   * Append a transformed cone geometry to a target collector array.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array
+   * radius
+   *     Base radius
+   * height
+   *     Cone height
+   * radialSegments
+   *     Base facet count
+   * x
+   *     Center X coordinate
+   * y
+   *     Center Y coordinate
+   * z
+   *     Center Z coordinate
+   * color
+   *     Hex string or THREE.Color
+   * rotY
+   *     Rotation around Y in radians
+   */
+  const addCone = (target, radius, height, radialSegments, x, y, z, color, rotY = 0) => {
+    const raw = new THREE.ConeGeometry(radius, height, radialSegments);
+    REUSABLE_EULER.set(0, rotY, 0);
+    REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+    REUSABLE_POS.set(x, y, z);
+    REUSABLE_SCALE.set(1, 1, 1);
+    REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+    target.push(bakeColoredGeometry(raw, color, REUSABLE_MAT4));
+    raw.dispose();
+  };
+
+  /**
+   * Append an arbitrary BufferGeometry transformed by a matrix.
+   *
+   * Parameters
+   * ----------
+   * target
+   *     Target geometry array
+   * raw
+   *     Source BufferGeometry
+   * color
+   *     Hex string or THREE.Color
+   * matrix
+   *     Optional Matrix4 transform
+   */
+  const addGeo = (target, raw, color, matrix) => {
+    target.push(bakeColoredGeometry(raw, color, matrix));
+  };
+
+  /**
+   * Append edge line segments extracted from a geometry.
+   *
+   * Parameters
+   * ----------
+   * raw
+   *     Source BufferGeometry
+   * matrix
+   *     Optional Matrix4 transform
+   * thresholdAngle
+   *     Crease angle threshold in degrees
+   */
+  const addEdges = (raw, matrix, thresholdAngle = 28) => {
+    const edgeGeo = new THREE.EdgesGeometry(raw, thresholdAngle);
+    if (matrix) {
+      edgeGeo.applyMatrix4(matrix);
+    }
+    edges.push(edgeGeo);
+  };
+
+  /**
+   * Dispose all temporary geometries stored in the collector arrays.
+   */
+  const disposeChunks = () => {
+    const lists = [solid, accent, windowsActive, windowsDormant, edges];
+    for (let i = 0; i < lists.length; i += 1) {
+      const arr = lists[i];
+      for (let k = 0; k < arr.length; k += 1) {
+        arr[k].dispose();
+      }
+      arr.length = 0;
+    }
+  };
+
+  return {
+    solid,
+    accent,
+    windowsActive,
+    windowsDormant,
+    edges,
+    solidMat,
+    style: ZONING_STYLE,
+    addBox,
+    addCylinder,
+    addCone,
+    addGeo,
+    addEdges,
+    disposeChunks,
+  };
+}
+
+/**
  * Accumulator that merges transformed BufferGeometry chunks into a single
- * low-draw-call non-indexed BufferGeometry with optional vertex colors.
+ * low-draw-call non-indexed BufferGeometry with world-scaled UVs and colors.
  */
 class GeometryBatch {
   /**
@@ -101,32 +736,32 @@ class GeometryBatch {
   }
 
   /**
-   * Return whether at least one vertex has been pushed to the batch.
+   * Return whether no vertices have been accumulated.
    *
    * Returns
    * -------
    * empty
-   *     True if no triangles are stored
+   *     True if empty
    */
   isEmpty() {
     return this.positions.length === 0;
   }
 
   /**
-   * Append a BufferGeometry transformed by a 4x4 matrix and tinted by color.
+   * Append a transformed BufferGeometry tinted by colorHex.
    *
    * Parameters
    * ----------
    * source
    *     Input Three.js BufferGeometry
    * matrix
-   *     World or local transform matrix applied to vertices and normals
+   *     Transform matrix applied to positions and normals
    * colorHex
-   *     Optional THREE.Color or hex number for vertex color multiplication
+   *     Vertex color tint
    * uvScaleX
-   *     Horizontal UV scaling multiplier
+   *     Horizontal UV scale factor
    * uvScaleY
-   *     Vertical UV scaling multiplier
+   *     Vertical UV scale factor
    */
   add(source, matrix, colorHex = 0xffffff, uvScaleX = 1, uvScaleY = 1) {
     const geom = source.index ? source.toNonIndexed() : source;
@@ -135,41 +770,32 @@ class GeometryBatch {
       if (geom !== source) geom.dispose();
       return;
     }
-
     const normAttr = geom.getAttribute("normal");
     const uvAttr = geom.getAttribute("uv");
     const count = posAttr.count;
     this._normalMat.getNormalMatrix(matrix);
-
     const color = colorHex instanceof THREE.Color ? colorHex : new THREE.Color(colorHex);
-    const cr = color.r;
-    const cg = color.g;
-    const cb = color.b;
     const v = this._tempVec;
     const n = this._tempNorm;
 
     for (let i = 0; i < count; i += 1) {
       v.fromBufferAttribute(posAttr, i).applyMatrix4(matrix);
       this.positions.push(v.x, v.y, v.z);
-
       if (normAttr) {
         n.fromBufferAttribute(normAttr, i).applyMatrix3(this._normalMat).normalize();
       } else {
         n.set(0, 1, 0);
       }
       this.normals.push(n.x, n.y, n.z);
-
       if (uvAttr) {
         this.uvs.push(uvAttr.getX(i) * uvScaleX, uvAttr.getY(i) * uvScaleY);
       } else {
         this.uvs.push(0, 0);
       }
-
       if (this.useColor) {
-        this.colors.push(cr, cg, cb);
+        this.colors.push(color.r, color.g, color.b);
       }
     }
-
     if (geom !== source) geom.dispose();
   }
 
@@ -181,28 +807,27 @@ class GeometryBatch {
    * x
    *     Center X coordinate
    * y0
-   *     Bottom Y coordinate of the box
+   *     Bottom Y coordinate
    * z
    *     Center Z coordinate
    * width
-   *     Box extent along local X
+   *     Extent along X
    * height
-   *     Box extent along Y
+   *     Extent along Y
    * depth
-   *     Box extent along local Z
+   *     Extent along Z
    * rotY
-   *     Yaw rotation in radians around the Y axis
+   *     Yaw angle in radians
    * colorHex
    *     Vertex color tint
    * uvRepeat
-   *     World-unit factor controlling UV tiling density
+   *     World-unit tiling multiplier for UVs
    */
-  addBox(x, y0, z, width, height, depth, rotY = 0, colorHex = 0xffffff, uvRepeat = 0.25) {
+  addBox(x, y0, z, width, height, depth, rotY = 0, colorHex = 0xffffff, uvRepeat = 0.2) {
     const geom = new THREE.BoxGeometry(width, height, depth);
     const posAttr = geom.getAttribute("position");
     const normAttr = geom.getAttribute("normal");
     const uvAttr = geom.getAttribute("uv");
-
     if (uvAttr && uvRepeat > 0) {
       for (let i = 0; i < posAttr.count; i += 1) {
         const nx = Math.abs(normAttr.getX(i));
@@ -219,12 +844,46 @@ class GeometryBatch {
         }
       }
     }
-
     const mat = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y0 + height * 0.5, z),
       new THREE.Quaternion().setFromAxisAngle(UP_AXIS, rotY),
       new THREE.Vector3(1, 1, 1),
     );
+    this.add(geom, mat, colorHex, 1, 1);
+    geom.dispose();
+  }
+
+  /**
+   * Append a flat horizontal rectangular slab at height y.
+   *
+   * Parameters
+   * ----------
+   * x
+   *     Center X coordinate
+   * y
+   *     Elevation of the horizontal quad
+   * z
+   *     Center Z coordinate
+   * width
+   *     Extent along X
+   * depth
+   *     Extent along Z
+   * colorHex
+   *     Vertex color tint
+   * uvRepeat
+   *     UV repeat per world meter
+   */
+  addFlatRect(x, y, z, width, depth, colorHex = 0xffffff, uvRepeat = 0.2) {
+    const geom = new THREE.PlaneGeometry(width, depth);
+    geom.rotateX(-Math.PI * 0.5);
+    const uvAttr = geom.getAttribute("uv");
+    const posAttr = geom.getAttribute("position");
+    if (uvAttr && uvRepeat > 0) {
+      for (let i = 0; i < posAttr.count; i += 1) {
+        uvAttr.setXY(i, (posAttr.getX(i) + x) * uvRepeat, (posAttr.getZ(i) + z) * uvRepeat);
+      }
+    }
+    const mat = new THREE.Matrix4().makeTranslation(x, y, z);
     this.add(geom, mat, colorHex, 1, 1);
     geom.dispose();
   }
@@ -247,11 +906,11 @@ class GeometryBatch {
    * height
    *     Cylinder height
    * segments
-   *     Radial segment count
+   *     Radial segments
    * colorHex
    *     Vertex color tint
    */
-  addCylinder(x, y0, z, radiusTop, radiusBottom, height, segments = 12, colorHex = 0xffffff) {
+  addCylinder(x, y0, z, radiusTop, radiusBottom, height, segments = 10, colorHex = 0xffffff) {
     const geom = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments);
     const mat = new THREE.Matrix4().makeTranslation(x, y0 + height * 0.5, z);
     this.add(geom, mat, colorHex, 1, 1);
@@ -259,154 +918,14 @@ class GeometryBatch {
   }
 
   /**
-   * Append a horizontal strip quad connecting (x1, y1, z1) to (x2, y2, z2).
-   *
-   * Parameters
-   * ----------
-   * x1
-   *     Start X coordinate
-   * y1
-   *     Start Y coordinate
-   * z1
-   *     Start Z coordinate
-   * x2
-   *     End X coordinate
-   * y2
-   *     End Y coordinate
-   * z2
-   *     End Z coordinate
-   * halfWidth
-   *     Half width perpendicular to segment direction
-   * u0
-   *     UV v-coordinate at start edge
-   * u1
-   *     UV v-coordinate at end edge
-   * colorHex
-   *     Vertex color tint
-   */
-  addStripQuad(x1, y1, z1, x2, y2, z2, halfWidth, u0 = 0, u1 = 1, colorHex = 0xffffff, vWidth = 1) {
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 1e-4) return;
-    const px = (-dz / len) * halfWidth;
-    const pz = (dx / len) * halfWidth;
-
-    const a = [x1 + px, y1, z1 + pz];
-    const b = [x1 - px, y1, z1 - pz];
-    const c = [x2 + px, y2, z2 + pz];
-    const d = [x2 - px, y2, z2 - pz];
-
-    const color = colorHex instanceof THREE.Color ? colorHex : new THREE.Color(colorHex);
-    const pushVert = (p, u, v) => {
-      this.positions.push(p[0], p[1], p[2]);
-      this.normals.push(0, 1, 0);
-      this.uvs.push(u, v);
-      if (this.useColor) this.colors.push(color.r, color.g, color.b);
-    };
-
-    pushVert(a, 0, u0);
-    pushVert(c, 0, u1);
-    pushVert(b, vWidth, u0);
-
-    pushVert(b, vWidth, u0);
-    pushVert(c, 0, u1);
-    pushVert(d, vWidth, u1);
-  }
-
-  /**
-   * Append a thick raised sidewalk curb ribbon along a segment.
-   *
-   * Parameters
-   * ----------
-   * x1
-   *     Start X coordinate
-   * y1
-   *     Top Y at start
-   * z1
-   *     Start Z coordinate
-   * x2
-   *     End X coordinate
-   * y2
-   *     Top Y at end
-   * z2
-   *     End Z coordinate
-   * innerOffset
-   *     Offset from centerline to inner edge (signed)
-   * width
-   *     Sidewalk width outward from innerOffset
-   * depth
-   *     Skirt thickness descending below top Y
-   * u0
-   *     UV length coordinate at start
-   * u1
-   *     UV length coordinate at end
-   * colorHex
-   *     Vertex color tint
-   */
-  addSidewalkSegment(x1, y1, z1, x2, y2, z2, innerOffset, width, depth, u0, u1, colorHex = 0xffffff) {
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 1e-4) return;
-    const nx = -dz / len;
-    const nz = dx / len;
-    const sign = innerOffset >= 0 ? 1 : -1;
-    const oA = innerOffset;
-    const oB = innerOffset + sign * width;
-
-    const p1A = [x1 + nx * oA, y1, z1 + nz * oA];
-    const p1B = [x1 + nx * oB, y1, z1 + nz * oB];
-    const p2A = [x2 + nx * oA, y2, z2 + nz * oA];
-    const p2B = [x2 + nx * oB, y2, z2 + nz * oB];
-
-    const b1A = [p1A[0], y1 - depth, p1A[2]];
-    const b2A = [p2A[0], y2 - depth, p2A[2]];
-    const b1B = [p1B[0], y1 - depth, p1B[2]];
-    const b2B = [p2B[0], y2 - depth, p2B[2]];
-
-    const color = colorHex instanceof THREE.Color ? colorHex : new THREE.Color(colorHex);
-    const pushTri = (a, b, c, normX, normY, normZ, uva, uvb, uvc) => {
-      this.positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      this.normals.push(normX, normY, normZ, normX, normY, normZ, normX, normY, normZ);
-      this.uvs.push(uva[0], uva[1], uvb[0], uvb[1], uvc[0], uvc[1]);
-      if (this.useColor) {
-        this.colors.push(
-          color.r, color.g, color.b,
-          color.r, color.g, color.b,
-          color.r, color.g, color.b,
-        );
-      }
-    };
-
-    const uvW = width * 0.45;
-    if (sign > 0) {
-      pushTri(p1A, p2A, p1B, 0, 1, 0, [0, u0], [0, u1], [uvW, u0]);
-      pushTri(p1B, p2A, p2B, 0, 1, 0, [uvW, u0], [0, u1], [uvW, u1]);
-      pushTri(p1A, b1A, p2A, -nx, 0, -nz, [0, u0], [0.2, u0], [0, u1]);
-      pushTri(p2A, b1A, b2A, -nx, 0, -nz, [0, u1], [0.2, u0], [0.2, u1]);
-      pushTri(p2B, b2B, p1B, nx, 0, nz, [0, u1], [0.2, u1], [0, u0]);
-      pushTri(p1B, b2B, b1B, nx, 0, nz, [0, u0], [0.2, u1], [0.2, u0]);
-    } else {
-      pushTri(p1B, p2B, p1A, 0, 1, 0, [0, u0], [0, u1], [uvW, u0]);
-      pushTri(p1A, p2B, p2A, 0, 1, 0, [uvW, u0], [0, u1], [uvW, u1]);
-      pushTri(p2A, b2A, p1A, nx, 0, nz, [0, u1], [0.2, u1], [0, u0]);
-      pushTri(p1A, b2A, b1A, nx, 0, nz, [0, u0], [0.2, u1], [0.2, u0]);
-      pushTri(p1B, b1B, p2B, -nx, 0, -nz, [0, u0], [0.2, u0], [0, u1]);
-      pushTri(p2B, b1B, b2B, -nx, 0, -nz, [0, u1], [0.2, u0], [0.2, u1]);
-    }
-  }
-
-  /**
-   * Finalize accumulated vertex arrays into a BufferGeometry.
+   * Convert accumulated arrays into a Three.js BufferGeometry.
    *
    * Returns
    * -------
    * geometry
-   *     Merged Three.js BufferGeometry or null when empty
+   *     Merged non-indexed BufferGeometry
    */
-  build() {
-    if (this.positions.length === 0) return null;
+  toGeometry() {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(this.positions, 3));
     geom.setAttribute("normal", new THREE.Float32BufferAttribute(this.normals, 3));
@@ -414,405 +933,228 @@ class GeometryBatch {
     if (this.useColor) {
       geom.setAttribute("color", new THREE.Float32BufferAttribute(this.colors, 3));
     }
-    geom.computeBoundingSphere();
     return geom;
   }
 }
 
 /**
- * Safely compute minimum distance from a point to a 2D line segment.
+ * Add a monumental GTA-style glass curtain-wall high-rise or Art Deco setback
+ * tower into the provided styled collector.
  *
  * Parameters
  * ----------
- * px
- *     Point X coordinate
- * pz
- *     Point Z coordinate
- * ax
- *     Segment start X
- * az
- *     Segment start Z
- * bx
- *     Segment end X
- * bz
- *     Segment end Z
- *
- * Returns
- * -------
- * distance
- *     Euclidean distance in the XZ plane
+ * col
+ *     Styled geometry collector
+ * params
+ *     Tower placement { x, y, z, w, d, h, styleKind, seed, rng }
  */
-function distPointToSegment2D(px, pz, ax, az, bx, bz) {
-  const vx = bx - ax;
-  const vz = bz - az;
-  const wx = px - ax;
-  const wz = pz - az;
-  const lenSq = vx * vx + vz * vz;
-  if (lenSq < 1e-8) return Math.hypot(wx, wz);
-  const t = clamp((wx * vx + wz * vz) / lenSq, 0, 1);
-  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
-}
+function addMonumentalSkyscraper(col, params) {
+  const { x, y, z, w, d, h, styleKind, rng } = params;
+  const isArtDeco = styleKind === "artdeco";
+  const bodyColor = isArtDeco
+    ? SKYSCRAPER_STONE_COLORS[Math.floor(rng() * SKYSCRAPER_STONE_COLORS.length)]
+    : SKYSCRAPER_GLASS_COLORS[Math.floor(rng() * SKYSCRAPER_GLASS_COLORS.length)];
+  const trimColor = isArtDeco ? "#e4ddd0" : "#9ba7b4";
+  const metalColor = "#2a333e";
+  const plinthColor = isArtDeco ? "#5a554c" : "#3a424c";
+  const glassColor = isArtDeco ? "#2e4860" : "#224360";
+  const crownColor = isArtDeco ? "#f2d28b" : "#9ed4ff";
 
-/**
- * Compute minimum distance from a point to any polyline in a road list.
- *
- * Parameters
- * ----------
- * px
- *     Point X coordinate
- * pz
- *     Point Z coordinate
- * roadPolylines
- *     Array of road descriptors with points and halfWidth
- * extraClearance
- *     Additional clearance added to each road halfWidth
- *
- * Returns
- * -------
- * blocked
- *     True when the point lies inside a road corridor plus clearance
- */
-function isPointOnRoad(px, pz, roadPolylines, extraClearance = 0) {
-  for (let i = 0; i < roadPolylines.length; i += 1) {
-    const road = roadPolylines[i];
-    const pts = road.points;
-    const minDist = road.halfWidth + extraClearance;
-    for (let j = 0; j < pts.length - 1; j += 1) {
-      if (distPointToSegment2D(px, pz, pts[j].x, pts[j].z, pts[j + 1].x, pts[j + 1].z) < minDist) {
-        return true;
+  // Ground podium plinth
+  const podiumH = Math.min(2.6, h * 0.16);
+  col.addBox(col.solid, w + 0.25, 0.28, d + 0.25, x, y + 0.14, z, plinthColor, 0, 0, 0, true);
+  col.addBox(col.solid, w, podiumH, d, x, y + 0.28 + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
+  col.addBox(col.windowsActive, w + 0.04, podiumH * 0.56, d + 0.04, x, y + 0.28 + podiumH * 0.42, z, glassColor);
+  col.addBox(col.accent, w + 0.14, 0.12, d + 0.14, x, y + 0.28 + podiumH, z, trimColor);
+
+  // Build stepped tiers tapering toward the crown
+  const tiers = isArtDeco
+    ? [
+        { scale: 0.9, share: 0.44 },
+        { scale: 0.72, share: 0.28 },
+        { scale: 0.5, share: 0.18 },
+      ]
+    : [
+        { scale: 0.88, share: 0.56 },
+        { scale: 0.7, share: 0.26 },
+        { scale: 0.54, share: 0.12 },
+      ];
+
+  const shaftTotal = h - podiumH - 0.28;
+  let curY = y + 0.28 + podiumH;
+  let topW = w;
+  let topD = d;
+
+  for (let i = 0; i < tiers.length; i += 1) {
+    const tier = tiers[i];
+    const tw = w * tier.scale;
+    const td = d * tier.scale;
+    const th = shaftTotal * tier.share;
+
+    col.addBox(col.solid, tw, th, td, x, curY + th * 0.5, z, bodyColor, 0, 0, 0, true);
+
+    // Horizontal curtain-wall window bands
+    const floorStep = 0.72;
+    const floors = Math.max(2, Math.floor(th / floorStep));
+    const stepH = th / floors;
+    for (let f = 0; f < floors; f += 1) {
+      const fy = curY + stepH * (f + 0.5);
+      col.addBox(col.windowsActive, tw + 0.036, stepH * 0.58, td + 0.036, x, fy, z, glassColor);
+      if (f % 2 === 0 || !isArtDeco) {
+        col.addBox(col.accent, tw + 0.075, 0.055, td + 0.075, x, fy - stepH * 0.34, z, trimColor);
       }
     }
-  }
-  return false;
-}
 
-/**
- * Test whether a circle overlaps any obstacle footprint descriptor.
- *
- * Parameters
- * ----------
- * x
- *     Circle center X
- * z
- *     Circle center Z
- * radius
- *     Circle radius
- * obstacles
- *     Array of circular ({ x, z, r }) or rectangular ({ minX, maxX, minZ, maxZ }) obstacles
- * padding
- *     Extra margin applied around obstacles
- *
- * Returns
- * -------
- * overlaps
- *     True when the circle intersects any obstacle footprint
- */
-function overlapsObstacle(x, z, radius, obstacles, padding = 0) {
-  const effR = radius + padding;
-  for (let i = 0; i < obstacles.length; i += 1) {
-    const ob = obstacles[i];
-    if (!ob) continue;
-    if (
-      typeof ob.minX === "number" &&
-      typeof ob.maxX === "number" &&
-      typeof ob.minZ === "number" &&
-      typeof ob.maxZ === "number"
-    ) {
-      const cx = clamp(x, ob.minX, ob.maxX);
-      const cz = clamp(z, ob.minZ, ob.maxZ);
-      if (Math.hypot(x - cx, z - cz) < effR) return true;
-    } else if (typeof ob.x === "number" && typeof ob.z === "number") {
-      const r = typeof ob.r === "number" ? ob.r : 3;
-      if (Math.hypot(x - ob.x, z - ob.z) < r + effR) return true;
+    // Vertical corner pilasters and facade mullions
+    const pilasterW = isArtDeco ? 0.16 : 0.09;
+    const px = tw * 0.5 + 0.02;
+    const pz = td * 0.5 + 0.02;
+    col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z + pz, trimColor);
+    col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z + pz, trimColor);
+    col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z - pz, trimColor);
+    col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z - pz, trimColor);
+
+    const mullionCount = Math.max(1, Math.floor(tw / 1.1));
+    for (let m = 1; m < mullionCount; m += 1) {
+      const ox = -tw * 0.5 + (tw * m) / mullionCount;
+      col.addBox(col.accent, 0.05, th, 0.06, x + ox, curY + th * 0.5, z + td * 0.5 + 0.02, metalColor);
+      col.addBox(col.accent, 0.05, th, 0.06, x + ox, curY + th * 0.5, z - td * 0.5 - 0.02, metalColor);
     }
-  }
-  return false;
-}
-
-/**
- * Choose the clearest open coordinate near the city center for the civic plaza.
- *
- * Parameters
- * ----------
- * obstacles
- *     Normalized hero obstacle footprints
- * desiredRadius
- *     Target unobstructed plaza radius
- * maxSearch
- *     Maximum radial distance from origin to search
- *
- * Returns
- * -------
- * center
- *     Best plaza center { x, z }
- */
-function findPlazaCenter(obstacles, desiredRadius, maxSearch = 14) {
-  if (!overlapsObstacle(0, 0, desiredRadius, obstacles, 0.8)) {
-    return { x: 0, z: 0 };
-  }
-
-  let best = { x: 0, z: 0 };
-  let bestScore = Infinity;
-  const rings = [3, 6, 9, 12, maxSearch];
-  for (let ri = 0; ri < rings.length; ri += 1) {
-    const r = rings[ri];
-    const samples = 16;
-    for (let si = 0; si < samples; si += 1) {
-      const angle = (si / samples) * TWO_PI;
-      const cx = Math.cos(angle) * r;
-      const cz = Math.sin(angle) * r;
-      if (!overlapsObstacle(cx, cz, desiredRadius, obstacles, 0.6)) {
-        return { x: cx, z: cz };
-      }
-      if (!overlapsObstacle(cx, cz, desiredRadius * 0.72, obstacles, 0.2)) {
-        const score = r;
-        if (score < bestScore) {
-          bestScore = score;
-          best = { x: cx, z: cz };
-        }
-      }
+    const sideCount = Math.max(1, Math.floor(td / 1.1));
+    for (let m = 1; m < sideCount; m += 1) {
+      const oz = -td * 0.5 + (td * m) / sideCount;
+      col.addBox(col.accent, 0.06, th, 0.05, x + tw * 0.5 + 0.02, curY + th * 0.5, z + oz, metalColor);
+      col.addBox(col.accent, 0.06, th, 0.05, x - tw * 0.5 - 0.02, curY + th * 0.5, z + oz, metalColor);
     }
+
+    // Setback cornice ledge
+    col.addBox(col.solid, tw + 0.16, 0.14, td + 0.16, x, curY + th + 0.07, z, trimColor);
+    curY += th + 0.14;
+    topW = tw;
+    topD = td;
   }
-  return best;
+
+  // Illuminated crown band around upper parapet
+  col.addBox(col.windowsActive, topW + 0.06, 0.24, topD + 0.06, x, curY + 0.12, z, crownColor);
+  curY += 0.24;
+
+  // Rooftop mechanical penthouse
+  const pentW = topW * 0.56;
+  const pentD = topD * 0.56;
+  const pentH = Math.min(1.4, 0.65 + rng() * 0.65);
+  col.addBox(col.solid, pentW, pentH, pentD, x, curY + pentH * 0.5, z, metalColor, 0, 0, 0, true);
+  col.addBox(col.accent, pentW + 0.12, 0.08, pentD + 0.12, x, curY + pentH + 0.04, z, trimColor);
+  curY += pentH + 0.08;
+
+  // Architectural spire or twin antenna mast
+  if (isArtDeco || rng() < 0.65) {
+    const spireBaseH = 1.4 + rng() * 1.1;
+    col.addCone(col.accent, Math.min(pentW, pentD) * 0.36, spireBaseH, 4, x, curY + spireBaseH * 0.5, z, trimColor, Math.PI * 0.25);
+    const mastH = 2.1 + rng() * 2.4;
+    col.addCylinder(col.accent, 0.03, 0.08, mastH, 6, x, curY + spireBaseH + mastH * 0.5, z, "#9aa5b1");
+    // Beacon tip
+    col.addBox(col.windowsActive, 0.16, 0.16, 0.16, x, curY + spireBaseH + mastH + 0.08, z, "#ff5555");
+  }
 }
 
 /**
- * Append a realistic mid-rise office tower into the tiered geometry batches.
+ * Add a warm timber park bench aligned along the X or Z axis.
  *
  * Parameters
  * ----------
- * batches
- *     Object with concrete, brick, glass, trim, and glow GeometryBatch entries
+ * solidBatch
+ *     Batch accumulator for bench geometry
  * x
  *     Center X coordinate
- * y0
- *     Ground Y coordinate at building base
+ * y
+ *     Ground top surface Y
  * z
  *     Center Z coordinate
- * w
- *     Building footprint width
- * d
- *     Building footprint depth
- * h
- *     Total tower height
  * rotY
  *     Yaw rotation in radians
- * rng
- *     Deterministic PRNG function
  */
-function addOfficeBuilding(batches, x, y0, z, w, d, h, rotY, rng) {
-  const floors = clamp(Math.round(h / 2.35), 4, 9);
-  const actualH = floors * 2.25;
-  const groundH = 2.65;
-  const concretePalette = [0xd6d3cb, 0xc9c6be, 0xdedbd4, 0xbec0c2, 0xe4dfd5];
-  const glassPalette = [0x2a4152, 0x263949, 0x314a5c, 0x223341];
-  const concreteColor = concretePalette[Math.floor(rng() * concretePalette.length)];
-  const glassColor = glassPalette[Math.floor(rng() * glassPalette.length)];
-
-  // Recessed glowing ground-floor retail lobby
-  batches.glow.addBox(x, y0 + 0.15, z, w * 0.9, groundH - 0.35, d * 0.9, rotY, 0xffe0a8, 0);
-  // Concrete corner piers & lobby slab
-  batches.concrete.addBox(x, y0, z, w * 1.02, 0.35, d * 1.02, rotY, concreteColor, 0.3);
-  batches.concrete.addBox(x, y0 + groundH - 0.25, z, w * 1.03, 0.42, d * 1.03, rotY, concreteColor, 0.3);
-
-  // Dark glass curtain core
-  const upperH = actualH - groundH;
-  batches.glass.addBox(x, y0 + groundH + 0.1, z, w * 0.94, upperH - 0.1, d * 0.94, rotY, glassColor, 0.2);
-
-  // Horizontal floor-plate slabs & subtle warm lit office window bands
-  for (let f = 1; f < floors; f += 1) {
-    const sy = y0 + groundH + (f / floors) * upperH;
-    batches.concrete.addBox(x, sy - 0.14, z, w * 1.0, 0.28, d * 1.0, rotY, concreteColor, 0.32);
-    if (rng() > 0.35) {
-      const bandH = Math.max(0.45, (upperH / floors) * 0.36);
-      batches.glow.addBox(x, sy - bandH - 0.25, z, w * 0.955, bandH, d * 0.955, rotY, 0xffd58a, 0);
-    }
-  }
-
-  // Vertical concrete corner fins / mullions
+function addParkBench(solidBatch, x, y, z, rotY) {
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
-  const finW = Math.max(0.28, w * 0.08);
-  const finD = Math.max(0.28, d * 0.08);
-  const corners = [
-    [-w * 0.47, -d * 0.47],
-    [w * 0.47, -d * 0.47],
-    [-w * 0.47, d * 0.47],
-    [w * 0.47, d * 0.47],
-  ];
-  for (let i = 0; i < corners.length; i += 1) {
-    const lx = corners[i][0];
-    const lz = corners[i][1];
-    const wx = x + lx * cos + lz * sin;
-    const wz = z - lx * sin + lz * cos;
-    batches.concrete.addBox(wx, y0 + 0.15, wz, finW, actualH - 0.15, finD, rotY, concreteColor, 0.3);
-  }
-
-  // Parapet wall & rooftop mechanical penthouse
-  batches.concrete.addBox(x, y0 + actualH, z, w * 1.02, 0.55, d * 1.02, rotY, concreteColor, 0.3);
-  const pentW = w * (0.42 + rng() * 0.18);
-  const pentD = d * (0.4 + rng() * 0.18);
-  const pentH = 1.15 + rng() * 0.85;
-  batches.trim.addBox(x, y0 + actualH + 0.35, z, pentW, pentH, pentD, rotY, 0x3b4147, 0.3);
+  solidBatch.addBox(x, y + 0.28, z, 1.35, 0.08, 0.42, rotY, "#8d5b34", 0.35);
+  solidBatch.addBox(x - sin * 0.18, y + 0.46, z - cos * 0.18, 1.35, 0.26, 0.07, rotY, "#7d4f2b", 0.35);
+  const legOff = 0.52;
+  solidBatch.addBox(x - cos * legOff, y, z + sin * legOff, 0.09, 0.3, 0.38, rotY, "#262b30", 0.4);
+  solidBatch.addBox(x + cos * legOff, y, z - sin * legOff, 0.09, 0.3, 0.38, rotY, "#262b30", 0.4);
 }
 
 /**
- * Append a brick mixed-use apartment or townhome into the tiered batches.
+ * Add a matte steel streetlamp pole and warm luminaire head.
  *
  * Parameters
  * ----------
- * batches
- *     Object with concrete, brick, glass, trim, and glow GeometryBatch entries
+ * poleBatch
+ *     Batch accumulator for dark steel lamp poles
+ * lampGlowBatch
+ *     Batch accumulator for glowing luminaire lenses
  * x
- *     Center X coordinate
- * y0
- *     Ground Y coordinate at building base
+ *     Lamp X coordinate
+ * y
+ *     Base elevation Y
  * z
- *     Center Z coordinate
- * w
- *     Building footprint width
- * d
- *     Building footprint depth
- * h
- *     Total apartment height
+ *     Lamp Z coordinate
+ * armDirX
+ *     X component of horizontal arm direction pointing toward the street
+ * armDirZ
+ *     Z component of horizontal arm direction pointing toward the street
+ */
+function addStreetLamp(poleBatch, lampGlowBatch, x, y, z, armDirX, armDirZ) {
+  const h = 3.9;
+  poleBatch.addCylinder(x, y, z, 0.06, 0.11, 0.55, 8, "#262b32");
+  poleBatch.addCylinder(x, y + 0.55, z, 0.04, 0.058, h - 0.55, 8, "#2d343d");
+  const armLen = 0.72;
+  const ax = x + armDirX * armLen * 0.5;
+  const az = z + armDirZ * armLen * 0.5;
+  const armYaw = Math.atan2(armDirX, armDirZ);
+  poleBatch.addBox(ax, y + h - 0.05, az, 0.07, 0.07, armLen, armYaw, "#262b32", 0.2);
+  const lx = x + armDirX * armLen;
+  const lz = z + armDirZ * armLen;
+  poleBatch.addBox(lx, y + h - 0.11, lz, 0.22, 0.09, 0.34, armYaw, "#1e2329", 0.2);
+  lampGlowBatch.addBox(lx, y + h - 0.13, lz, 0.18, 0.04, 0.26, armYaw, "#ffe4ad", 0.2);
+}
+
+/**
+ * Add a subtle traffic light pole with red, amber, and green signal lenses.
+ *
+ * Parameters
+ * ----------
+ * poleBatch
+ *     Batch accumulator for dark steel poles and housings
+ * lensBatch
+ *     Batch accumulator for glowing red/amber/green signal lenses
+ * x
+ *     Pole X coordinate
+ * y
+ *     Base elevation Y
+ * z
+ *     Pole Z coordinate
  * rotY
- *     Yaw rotation in radians
- * rng
- *     Deterministic PRNG function
+ *     Facing angle around Y in radians
  */
-function addBrickApartment(batches, x, y0, z, w, d, h, rotY, rng) {
-  const floors = clamp(Math.round(h / 2.4), 2, 5);
-  const actualH = floors * 2.35;
-  const brickPalette = [0xa8644d, 0x995843, 0xb57458, 0x8d5746, 0xae6e52];
-  const brickColor = brickPalette[Math.floor(rng() * brickPalette.length)];
-  const stoneColor = 0xd9d2c5;
-
-  // Stone plinth & ground-floor shopfront band
-  batches.concrete.addBox(x, y0, z, w * 1.02, 0.45, d * 1.02, rotY, stoneColor, 0.35);
-  if (rng() > 0.25) {
-    batches.glow.addBox(x, y0 + 0.4, z, w * 0.92, 1.55, d * 0.92, rotY, 0xffd796, 0);
-    batches.trim.addBox(x, y0 + 1.98, z, w * 1.03, 0.16, d * 1.03, rotY, 0x343a40, 0.4);
-  }
-
-  // Main brick body
-  batches.brick.addBox(x, y0 + 0.35, z, w, actualH - 0.35, d, rotY, brickColor, 0.34);
-
-  // Recessed warm window strips per upper floor
-  for (let f = 1; f < floors; f += 1) {
-    const wy = y0 + f * 2.32 + 0.52;
-    batches.glow.addBox(x, wy, z, w * 1.015, 0.72, d * 0.82, rotY, 0xffd89c, 0);
-    batches.glow.addBox(x, wy, z, w * 0.82, 0.72, d * 1.015, rotY, 0xffd89c, 0);
-    batches.trim.addBox(x, wy + 0.72, z, w * 1.025, 0.12, d * 0.84, rotY, 0x30353a, 0.4);
-    batches.trim.addBox(x, wy + 0.72, z, w * 0.84, 0.12, d * 1.025, rotY, 0x30353a, 0.4);
-  }
-
-  // Crisp stone cornice cap & small rooftop HVAC box
-  batches.concrete.addBox(x, y0 + actualH, z, w * 1.06, 0.42, d * 1.06, rotY, stoneColor, 0.35);
-  if (rng() > 0.45) {
-    batches.trim.addBox(x, y0 + actualH + 0.42, z, w * 0.34, 0.72, d * 0.34, rotY, 0x555b61, 0.4);
-  }
+function addTrafficLight(poleBatch, lensBatch, x, y, z, rotY) {
+  const h = 3.45;
+  poleBatch.addCylinder(x, y, z, 0.055, 0.08, h, 8, "#22272e");
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const hx = x + sin * 0.55;
+  const hz = z + cos * 0.55;
+  poleBatch.addBox(hx * 0.5 + x * 0.5, y + h - 0.08, hz * 0.5 + z * 0.5, 0.06, 0.06, 0.65, rotY, "#22272e", 0.2);
+  poleBatch.addBox(hx, y + h - 0.68, hz, 0.24, 0.72, 0.22, rotY, "#191d22", 0.2);
+  // Red, amber, green tiny signal lenses
+  const lx = hx + sin * 0.115;
+  const lz = hz + cos * 0.115;
+  lensBatch.addBox(lx, y + h - 0.22, lz, 0.11, 0.11, 0.04, rotY, "#ff3b30", 0.2);
+  lensBatch.addBox(lx, y + h - 0.4, lz, 0.11, 0.11, 0.04, rotY, "#ffcc00", 0.2);
+  lensBatch.addBox(lx, y + h - 0.58, lz, 0.11, 0.11, 0.04, rotY, "#34c759", 0.2);
 }
 
 /**
- * Append a contemporary civic pavilion or corner cafe into the tiered batches.
- *
- * Parameters
- * ----------
- * batches
- *     Object with concrete, brick, glass, trim, and glow GeometryBatch entries
- * x
- *     Center X coordinate
- * y0
- *     Ground Y coordinate at building base
- * z
- *     Center Z coordinate
- * w
- *     Building footprint width
- * d
- *     Building footprint depth
- * h
- *     Pavilion height
- * rotY
- *     Yaw rotation in radians
- * rng
- *     Deterministic PRNG function
- */
-function addPavilionCafe(batches, x, y0, z, w, d, h, rotY, rng) {
-  const actualH = clamp(h, 3.6, 7.6);
-  const frameColor = 0xe5dfd2;
-  const awningPalette = [0xb9543e, 0x2f5e4e, 0x3b5873, 0x8f6b43];
-  const awningColor = awningPalette[Math.floor(rng() * awningPalette.length)];
-
-  // Base platform
-  batches.concrete.addBox(x, y0, z, w * 1.08, 0.28, d * 1.08, rotY, 0xcac6bc, 0.32);
-  // Wide warm glowing glass frontage
-  batches.glow.addBox(x, y0 + 0.26, z, w * 0.88, actualH - 0.82, d * 0.88, rotY, 0xffe2ad, 0);
-  // Dark storefront mullions around perimeter
-  batches.trim.addBox(x, y0 + 0.26, z, w * 0.9, 0.14, d * 0.9, rotY, 0x2b3036, 0.4);
-  // Overhanging flat roof canopy & awning band
-  batches.concrete.addBox(x, y0 + actualH - 0.56, z, w * 1.16, 0.54, d * 1.16, rotY, frameColor, 0.32);
-  batches.brick.addBox(x, y0 + Math.min(2.65, actualH * 0.62), z, w * 1.12, 0.24, d * 1.12, rotY, awningColor, 0.5);
-}
-
-/**
- * Add an architectural streetlamp post into the lamp batch and record its globe position.
- *
- * Parameters
- * ----------
- * lampBatch
- *     GeometryBatch for matte-dark charcoal steel poles and housings
- * lampPositions
- *     Output array receiving world-space luminaire globe coordinates
- * x
- *     Pole base X coordinate
- * y0
- *     Ground or sidewalk top Y coordinate
- * z
- *     Pole base Z coordinate
- * inwardAngle
- *     Yaw direction toward roadway centerline
- */
-function addStreetlamp(lampBatch, lampPositions, x, y0, z, inwardAngle) {
-  const poleH = 4.6;
-  const armLen = 0.85;
-  lampBatch.addCylinder(x, y0, z, 0.08, 0.13, poleH, 8, 0x2a2f35);
-  const cos = Math.cos(inwardAngle);
-  const sin = Math.sin(inwardAngle);
-  const armX = x + cos * (armLen * 0.5);
-  const armZ = z + sin * (armLen * 0.5);
-  lampBatch.addBox(armX, y0 + poleH - 0.14, armZ, armLen, 0.09, 0.12, -inwardAngle, 0x2a2f35, 0.5);
-  const headX = x + cos * armLen;
-  const headZ = z + sin * armLen;
-  lampBatch.addBox(headX, y0 + poleH - 0.22, headZ, 0.36, 0.12, 0.22, -inwardAngle, 0x1f2429, 0.5);
-  lampPositions.push({ x: headX, y: y0 + poleH - 0.28, z: headZ });
-}
-
-/**
- * Create a MeshStandardMaterial wired with guarded optional PBR textures.
- *
- * Parameters
- * ----------
- * options
- *     Base material options plus optional texture references
- *
- * Returns
- * -------
- * material
- *     Configured MeshStandardMaterial safe for both browser and Node/jsdom
- */
-function createGuardedStandardMaterial(options) {
-  const { map, normalMap, roughnessMap, ...rest } = options;
-  const params = { ...rest };
-  if (map) params.map = map;
-  if (normalMap) params.normalMap = normalMap;
-  if (roughnessMap) params.roughnessMap = roughnessMap;
-  return new THREE.MeshStandardMaterial(params);
-}
-
-/**
- * Build the bustling modern city fabric with continuous boulevard rings,
- * radial cross-avenues, central civic fountain plaza, streetlamps, and
- * 140 to 180+ growth-tiered infill buildings.
+ * Create the complete monumental 90-degree orthogonal metropolis fabric.
  *
  * Parameters
  * ----------
@@ -823,7 +1165,7 @@ function createGuardedStandardMaterial(options) {
  * Returns
  * -------
  * fabric
- *     Object containing group, trafficLoops, sidewalkPaths, fountainPos,
+ *     Object with group, trafficLoops, sidewalkPaths, fountainPos,
  *     lampPositions, roadPolylines, setGrowth, setNight, stats, and dispose
  */
 export function createBustlingCityFabric(options = {}) {
@@ -836,538 +1178,940 @@ export function createBustlingCityFabric(options = {}) {
     seed = 42,
   } = options;
 
-  const rng = createRng(seed);
-  const tex = getZoningPbrTextures();
+  const rng = createRng(Number.isFinite(seed) ? seed : 42);
+  const obstacles = buildObstacles(buildingFootprints, districtPositions);
+  const textures = getZoningPbrTextures();
+
   const group = new THREE.Group();
-  group.name = "bustling_city_fabric";
+  group.name = "bustling-city-fabric";
+
+  const roadGroup = new THREE.Group();
+  roadGroup.name = "metro-road-grid";
+  const sidewalkGroup = new THREE.Group();
+  sidewalkGroup.name = "metro-sidewalks";
+  const parkGroup = new THREE.Group();
+  parkGroup.name = "metro-central-park";
+  const fixtureGroup = new THREE.Group();
+  fixtureGroup.name = "metro-street-fixtures";
+  const buildingRoot = new THREE.Group();
+  buildingRoot.name = "metro-buildings";
+
+  group.add(roadGroup, sidewalkGroup, parkGroup, fixtureGroup, buildingRoot);
 
   const ownedGeometries = [];
   const ownedMaterials = [];
 
-  const registerMesh = (batch, material, name, castShadow = true, receiveShadow = true) => {
-    const geom = batch.build();
-    if (!geom) return null;
-    ownedGeometries.push(geom);
-    const mesh = new THREE.Mesh(geom, material);
+  /**
+   * Track a material for clean disposal.
+   *
+   * Parameters
+   * ----------
+   * mat
+   *     Three.js material instance
+   *
+   * Returns
+   * -------
+   * material
+   *     The registered material
+   */
+  function trackMat(mat) {
+    ownedMaterials.push(mat);
+    return mat;
+  }
+
+  /**
+   * Create a mesh from a BufferGeometry, register ownership, and attach shadows.
+   *
+   * Parameters
+   * ----------
+   * geo
+   *     BufferGeometry to wrap
+   * mat
+   *     Material to apply
+   * name
+   *     Debug mesh name
+   * castShadow
+   *     Enable shadow casting
+   * receiveShadow
+   *     Enable shadow receiving
+   *
+   * Returns
+   * -------
+   * mesh
+   *     Created THREE.Mesh or null when geometry is missing
+   */
+  function registerGeoMesh(geo, mat, name, castShadow = false, receiveShadow = false) {
+    if (!geo) return null;
+    ownedGeometries.push(geo);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.name = name;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     return mesh;
-  };
-
-  // Normalize obstacle footprints from hero buildings and district pads
-  const obstacles = [];
-  for (let i = 0; i < buildingFootprints.length; i += 1) {
-    obstacles.push(buildingFootprints[i]);
   }
-  for (let i = 0; i < districtPositions.length; i += 1) {
-    const dp = districtPositions[i];
-    if (dp && typeof dp.x === "number" && typeof dp.z === "number") {
-      obstacles.push({ x: dp.x, z: dp.z, r: typeof dp.r === "number" ? dp.r : 5.5 });
-    }
+
+  /**
+   * Build a mesh from a GeometryBatch accumulator and register ownership.
+   *
+   * Parameters
+   * ----------
+   * batch
+   *     GeometryBatch instance
+   * mat
+   *     Material to apply
+   * name
+   *     Debug mesh name
+   * castShadow
+   *     Enable shadow casting
+   * receiveShadow
+   *     Enable shadow receiving
+   *
+   * Returns
+   * -------
+   * mesh
+   *     Created THREE.Mesh or null if batch is empty
+   */
+  function registerBatchMesh(batch, mat, name, castShadow = false, receiveShadow = false) {
+    if (batch.isEmpty()) return null;
+    return registerGeoMesh(batch.toGeometry(), mat, name, castShadow, receiveShadow);
   }
-  void districts;
 
-  const sampleY = (x, z) => {
-    const h = Number(heightAt(x, z));
-    return Number.isFinite(h) ? h : 0;
-  };
-
-  // Shared PBR materials (never dispose shared textures from pbr-textures.js)
-  const asphaltMat = createGuardedStandardMaterial({
-    color: 0x3b4046,
-    roughness: 0.92,
-    metalness: 0.04,
-    map: tex.asphaltMap,
-    normalMap: tex.asphaltNormal,
-    vertexColors: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  const pavingMat = createGuardedStandardMaterial({
-    color: 0xd0ccc2,
-    roughness: 0.86,
-    metalness: 0.04,
-    map: tex.pavingMap,
-    normalMap: tex.pavingNormal,
-    vertexColors: true,
-  });
-  const markingMat = createGuardedStandardMaterial({
-    color: 0xf0eee8,
-    roughness: 0.72,
-    metalness: 0.0,
-    vertexColors: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  const concreteMat = createGuardedStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.84,
-    metalness: 0.05,
-    map: tex.concreteMap ?? tex.facadeMap,
-    normalMap: tex.concreteNormal ?? tex.facadeNormal,
-    roughnessMap: tex.concreteRoughness ?? tex.facadeRoughness,
-    vertexColors: true,
-  });
-  const brickMat = createGuardedStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.02,
-    map: tex.brickMap ?? tex.facadeMap,
-    normalMap: tex.brickNormal ?? tex.facadeNormal,
-    roughnessMap: tex.brickRoughness ?? tex.facadeRoughness,
-    vertexColors: true,
-  });
-  const glassMat = createGuardedStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.14,
-    metalness: 0.82,
-    vertexColors: true,
-  });
-  const trimMat = createGuardedStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.56,
-    metalness: 0.45,
-    vertexColors: true,
-  });
-  const glowMat = createGuardedStandardMaterial({
-    color: 0x364a60,
-    emissive: new THREE.Color(0xffc470),
-    emissiveIntensity: 0.0,
-    roughness: 0.14,
-    metalness: 0.45,
-    vertexColors: false,
-  });
-  const waterMat = createGuardedStandardMaterial({
-    color: 0x4b97b8,
-    roughness: 0.12,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.86,
-  });
-
-  ownedMaterials.push(
-    asphaltMat,
-    pavingMat,
-    markingMat,
-    concreteMat,
-    brickMat,
-    glassMat,
-    trimMat,
-    glowMat,
-    waterMat,
+  // Shared PBR materials
+  const asphaltMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: textures?.asphaltMap ?? null,
+      normalMap: textures?.asphaltNormal ?? null,
+      roughness: 0.9,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    }),
   );
 
-  // Boulevard geometry parameters
-  const outerRadius = cityRadius + 13;
-  const outerWidth = 6.0;
-  const innerRadius = Math.max(17, Math.round(cityRadius * 0.47));
-  const innerWidth = 4.8;
-  const avenueWidth = 4.4;
-  const sidewalkWidth = 1.4;
-  const plazaRadius = 6.2;
+  const markingMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
 
-  const roadPolylines = [];
+  const sidewalkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: textures?.pavingMap ?? null,
+      normalMap: textures?.pavingNormal ?? null,
+      roughness: 0.86,
+      metalness: 0.03,
+    }),
+  );
+
+  const grassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: textures?.grassMap ?? null,
+      normalMap: textures?.grassNormal ?? null,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+  );
+
+  const waterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x3b8ea5,
+      roughness: 0.14,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.86,
+    }),
+  );
+
+  const fixtureMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.65,
+      metalness: 0.45,
+    }),
+  );
+
+  const lampGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      emissive: new THREE.Color("#ffd580"),
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
+    }),
+  );
+
+  const signalLensMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      emissive: new THREE.Color("#ffffff"),
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+    }),
+  );
+
+  const solidBuildingMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.06,
+      envMapIntensity: 0.72,
+    }),
+  );
+
+  const accentBuildingMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.62,
+      metalness: 0.18,
+    }),
+  );
+
+  const winActiveMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      emissive: new THREE.Color("#ffcf87"),
+      emissiveIntensity: 0.0,
+      roughness: 0.14,
+      metalness: 0.42,
+      envMapIntensity: 1.4,
+    }),
+  );
+
+  const winDormantMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.35,
+      metalness: 0.25,
+    }),
+  );
+
+  const edgeLineMat = trackMat(
+    new THREE.LineBasicMaterial({
+      color: 0x1b222c,
+      transparent: true,
+      opacity: 0.26,
+    }),
+  );
+
+  // -------------------------------------------------------------------------
+  // 1. 90-degree Orthogonal Metropolitan Grid (ZERO roundabouts / circles)
+  // -------------------------------------------------------------------------
+  const halfExtent = Math.max(54, Math.min(72, Math.round(cityRadius * 1.45)));
+  const numBlocks = Math.max(6, Math.min(7, Math.round((halfExtent * 2) / 17.5)));
+  const numLines = numBlocks + 1;
+  const gridSpacing = (halfExtent * 2) / numBlocks;
+
+  const gridX = [];
+  const gridZ = [];
+  const roadWidthsX = [];
+  const roadWidthsZ = [];
+  const midIdx = Math.floor(numLines / 2);
+
+  for (let i = 0; i < numLines; i += 1) {
+    const pos = -halfExtent + i * gridSpacing;
+    gridX.push(pos);
+    gridZ.push(pos);
+    const isMain = i === 0 || i === numLines - 1 || i === midIdx || (numLines >= 8 && i === midIdx - 1);
+    roadWidthsX.push(isMain ? 5.4 : 4.2);
+    roadWidthsZ.push(isMain ? 5.4 : 4.2);
+  }
+
+  const asphaltBatch = new GeometryBatch(true);
+  const markingBatch = new GeometryBatch(true);
+  const sidewalkBatch = new GeometryBatch(true);
+  const grassBatch = new GeometryBatch(true);
+  const parkSolidBatch = new GeometryBatch(true);
+  const waterBatch = new GeometryBatch(true);
+  const poleBatch = new GeometryBatch(true);
+  const lampGlowBatch = new GeometryBatch(true);
+  const signalLensBatch = new GeometryBatch(true);
+
   const trafficLoops = [];
   const sidewalkPaths = [];
+  const roadPolylines = [];
   const lampPositions = [];
 
-  const innerRoadBatch = new GeometryBatch(true);
-  const innerSidewalkBatch = new GeometryBatch(true);
-  const innerMarkBatch = new GeometryBatch(true);
-  const outerRoadBatch = new GeometryBatch(true);
-  const outerSidewalkBatch = new GeometryBatch(true);
-  const outerMarkBatch = new GeometryBatch(true);
-  const lampBatch = new GeometryBatch(true);
-
   let roadSegments = 0;
-
-  // Helper to build a circular boulevard ring with sidewalks, lane dashes, and streetlamps
-  const buildRingRoad = (radius, width, segCount, targetRoad, targetWalk, targetMark, lampEvery, addLamps) => {
-    const hw = width * 0.5;
-    const centerPts = [];
-    const polylinePts = [];
-    const outerWalkPts = [];
-    const innerWalkPts = [];
-    let accumLen = 0;
-
-    for (let i = 0; i <= segCount; i += 1) {
-      const a0 = (i / segCount) * TWO_PI;
-      const x = Math.cos(a0) * radius;
-      const z = Math.sin(a0) * radius;
-      const y = sampleY(x, z);
-      centerPts.push({ x, y: y + 0.08, z });
-      polylinePts.push({ x, z });
-
-      const owR = radius + hw + sidewalkWidth * 0.5;
-      const iwR = radius - hw - sidewalkWidth * 0.5;
-      outerWalkPts.push({ x: Math.cos(a0) * owR, y: sampleY(Math.cos(a0) * owR, Math.sin(a0) * owR) + 0.16, z: Math.sin(a0) * owR });
-      innerWalkPts.push({ x: Math.cos(a0) * iwR, y: sampleY(Math.cos(a0) * iwR, Math.sin(a0) * iwR) + 0.16, z: Math.sin(a0) * iwR });
-    }
-
-    for (let i = 0; i < segCount; i += 1) {
-      const p1 = centerPts[i];
-      const p2 = centerPts[i + 1];
-      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-      const u0 = accumLen * 0.16;
-      const u1 = (accumLen + segLen) * 0.16;
-      const y1 = p1.y - 0.02;
-      const y2 = p2.y - 0.02;
-
-      targetRoad.addStripQuad(p1.x, y1, p1.z, p2.x, y2, p2.z, hw, u0, u1, 0xffffff, width * 0.25);
-      // Raised flanking granite sidewalks on both sides
-      targetWalk.addSidewalkSegment(p1.x, y1 + 0.08, p1.z, p2.x, y2 + 0.08, p2.z, hw, sidewalkWidth, 0.28, u0, u1, 0xe8e4dc);
-      targetWalk.addSidewalkSegment(p1.x, y1 + 0.08, p1.z, p2.x, y2 + 0.08, p2.z, -hw, sidewalkWidth, 0.28, u0, u1, 0xe8e4dc);
-
-      // Dashed white center divider
-      if (i % 2 === 0) {
-        targetMark.addStripQuad(
-          p1.x, y1 + 0.022, p1.z,
-          p1.x + (p2.x - p1.x) * 0.62, y1 + (y2 - y1) * 0.62 + 0.022, p1.z + (p2.z - p1.z) * 0.62,
-          0.09, 0, 1, 0xf2f0ea, 1,
-        );
-      }
-
-      if (addLamps && i % lampEvery === 0) {
-        const angle = (i / segCount) * TWO_PI;
-        const lr = radius + hw + sidewalkWidth * 0.55;
-        const lx = Math.cos(angle) * lr;
-        const lz = Math.sin(angle) * lr;
-        const ly = sampleY(lx, lz) + 0.14;
-        addStreetlamp(lampBatch, lampPositions, lx, ly, lz, angle + Math.PI);
-      }
-
-      accumLen += segLen;
-      roadSegments += 1;
-    }
-
-    trafficLoops.push({ points: centerPts, width, twoWay: true });
-    roadPolylines.push({ points: polylinePts, halfWidth: hw + sidewalkWidth + 0.35 });
-    sidewalkPaths.push({ points: outerWalkPts });
-    sidewalkPaths.push({ points: innerWalkPts });
-  };
-
-  buildRingRoad(innerRadius, innerWidth, 48, innerRoadBatch, innerSidewalkBatch, innerMarkBatch, 4, true);
-  buildRingRoad(outerRadius, outerWidth, 64, outerRoadBatch, outerSidewalkBatch, outerMarkBatch, 3, true);
-
-  // Central civic plaza location chosen near center avoiding hero footprints
-  const plazaCenter = findPlazaCenter(obstacles, plazaRadius, 12);
-  const plazaY = sampleY(plazaCenter.x, plazaCenter.z);
-  const fountainPos = { x: plazaCenter.x, y: plazaY + 0.16, z: plazaCenter.z };
-
-  // 4 radial cross-avenues linking the plaza rim through the inner ring to the outer boulevard
-  const avenueAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
-  for (let ai = 0; ai < avenueAngles.length; ai += 1) {
-    const angle = avenueAngles[ai];
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const startR = Math.max(plazaRadius + 1.2, Math.hypot(plazaCenter.x, plazaCenter.z) + plazaRadius * 0.45);
-    const endR = outerRadius + 3.0;
-    const hw = avenueWidth * 0.5;
-    const steps = 14;
-    const pts = [];
-    const polyPts = [];
-    const walkLeft = [];
-    const walkRight = [];
-    let accum = 0;
-
-    for (let s = 0; s <= steps; s += 1) {
-      const r = startR + ((endR - startR) * s) / steps;
-      const x = cos * r;
-      const z = sin * r;
-      const y = sampleY(x, z);
-      pts.push({ x, y: y + 0.08, z });
-      polyPts.push({ x, z });
-      const nx = -sin;
-      const nz = cos;
-      const wOff = hw + sidewalkWidth * 0.5;
-      walkLeft.push({ x: x + nx * wOff, y: sampleY(x + nx * wOff, z + nz * wOff) + 0.16, z: z + nz * wOff });
-      walkRight.push({ x: x - nx * wOff, y: sampleY(x - nx * wOff, z - nz * wOff) + 0.16, z: z - nz * wOff });
-    }
-
-    for (let s = 0; s < steps; s += 1) {
-      const p1 = pts[s];
-      const p2 = pts[s + 1];
-      const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-      const u0 = accum * 0.16;
-      const u1 = (accum + segLen) * 0.16;
-      const y1 = p1.y - 0.015;
-      const y2 = p2.y - 0.015;
-
-      outerRoadBatch.addStripQuad(p1.x, y1, p1.z, p2.x, y2, p2.z, hw, u0, u1, 0xffffff, avenueWidth * 0.25);
-      outerSidewalkBatch.addSidewalkSegment(p1.x, y1 + 0.08, p1.z, p2.x, y2 + 0.08, p2.z, hw, sidewalkWidth, 0.28, u0, u1, 0xe8e4dc);
-      outerSidewalkBatch.addSidewalkSegment(p1.x, y1 + 0.08, p1.z, p2.x, y2 + 0.08, p2.z, -hw, sidewalkWidth, 0.28, u0, u1, 0xe8e4dc);
-
-      // Dashed white center divider
-      if (s % 2 === 0) {
-        outerMarkBatch.addStripQuad(
-          p1.x, y1 + 0.025, p1.z,
-          p1.x + (p2.x - p1.x) * 0.58, y1 + (y2 - y1) * 0.58 + 0.025, p1.z + (p2.z - p1.z) * 0.58,
-          0.08, 0, 1, 0xf2f0ea, 1,
-        );
-      }
-      accum += segLen;
-      roadSegments += 1;
-    }
-
-    // Zebra crosswalk stripes near inner and outer ring intersections
-    const crosswalkRadii = [innerRadius + innerWidth * 0.5 + 1.0, outerRadius - outerWidth * 0.5 - 1.0];
-    for (let ci = 0; ci < crosswalkRadii.length; ci += 1) {
-      const cr = crosswalkRadii[ci];
-      const cx = cos * cr;
-      const cz = sin * cr;
-      const cy = sampleY(cx, cz) + 0.095;
-      const nx = -sin;
-      const nz = cos;
-      for (let st = -3; st <= 3; st += 1) {
-        const off = st * 0.56;
-        outerMarkBatch.addBox(cx + nx * off, cy, cz + nz * off, 0.28, 0.02, 1.35, -angle, 0xf4f2ec, 1);
-      }
-    }
-
-    // Lamps flanking radial avenues
-    for (let lr = innerRadius + 6.5; lr < outerRadius - 5.5; lr += 11.5) {
-      const lx = cos * lr - sin * (hw + sidewalkWidth * 0.55);
-      const lz = sin * lr + cos * (hw + sidewalkWidth * 0.55);
-      addStreetlamp(lampBatch, lampPositions, lx, sampleY(lx, lz) + 0.14, lz, angle - Math.PI * 0.5);
-    }
-
-    trafficLoops.push({ points: pts, width: avenueWidth, twoWay: true });
-    roadPolylines.push({ points: polyPts, halfWidth: hw + sidewalkWidth + 0.35 });
-    sidewalkPaths.push({ points: walkLeft });
-    sidewalkPaths.push({ points: walkRight });
-  }
-
-  // Central Civic Plaza & Sculpted Fountain
-  const plazaGroup = new THREE.Group();
-  plazaGroup.name = "civic_fountain_plaza";
-  const plazaPavingBatch = new GeometryBatch(true);
-  const plazaTrimBatch = new GeometryBatch(true);
-  const plazaWaterBatch = new GeometryBatch(false);
-  const plazaBrickBatch = new GeometryBatch(true);
-
-  plazaPavingBatch.addCylinder(plazaCenter.x, plazaY - 0.16, plazaCenter.z, plazaRadius + 0.35, plazaRadius + 0.45, 0.28, 32, 0xd8d3c8);
-  plazaPavingBatch.addCylinder(plazaCenter.x, plazaY + 0.04, plazaCenter.z, plazaRadius - 0.15, plazaRadius - 0.1, 0.12, 32, 0xe4dfd4);
-
-  // Sculpted stone fountain basin & central pedestal
-  plazaPavingBatch.addCylinder(plazaCenter.x, plazaY + 0.12, plazaCenter.z, 2.35, 2.5, 0.58, 24, 0xd0cbc0);
-  plazaWaterBatch.addCylinder(plazaCenter.x, plazaY + 0.48, plazaCenter.z, 2.02, 2.02, 0.14, 24, 0x4b97b8);
-  plazaPavingBatch.addCylinder(plazaCenter.x, plazaY + 0.16, plazaCenter.z, 0.48, 0.72, 1.25, 16, 0xded9cf);
-  plazaPavingBatch.addCylinder(plazaCenter.x, plazaY + 1.28, plazaCenter.z, 0.92, 0.5, 0.28, 16, 0xe4e0d6);
-  plazaWaterBatch.addCylinder(plazaCenter.x, plazaY + 1.48, plazaCenter.z, 0.06, 0.26, 0.85, 12, 0x8cd0e8);
-
-  // Perimeter bollards
-  const bollardCount = 12;
-  const plazaWalkPts = [];
-  for (let i = 0; i < bollardCount; i += 1) {
-    const a = (i / bollardCount) * TWO_PI;
-    const bx = plazaCenter.x + Math.cos(a) * (plazaRadius - 0.3);
-    const bz = plazaCenter.z + Math.sin(a) * (plazaRadius - 0.3);
-    plazaTrimBatch.addCylinder(bx, plazaY + 0.16, bz, 0.09, 0.11, 0.82, 8, 0x2b3036);
-  }
-  for (let i = 0; i <= 24; i += 1) {
-    const a = (i / 24) * TWO_PI;
-    const wx = plazaCenter.x + Math.cos(a) * (plazaRadius - 1.15);
-    const wz = plazaCenter.z + Math.sin(a) * (plazaRadius - 1.15);
-    plazaWalkPts.push({ x: wx, y: plazaY + 0.18, z: wz });
-  }
-  sidewalkPaths.push({ points: plazaWalkPts });
-
-  // Warm timber benches facing the fountain
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * TWO_PI + 0.26;
-    const bx = plazaCenter.x + Math.cos(a) * 3.75;
-    const bz = plazaCenter.z + Math.sin(a) * 3.75;
-    plazaBrickBatch.addBox(bx, plazaY + 0.44, bz, 1.5, 0.14, 0.52, -a + Math.PI * 0.5, 0x9b6b43, 0.4);
-    plazaTrimBatch.addBox(bx, plazaY + 0.16, bz, 1.25, 0.28, 0.38, -a + Math.PI * 0.5, 0x2e3338, 0.4);
-  }
-
-  // Cafe umbrellas & bistro tables
-  const umbrellaPalette = [0xb94f3b, 0xefe7d6, 0x2f604e, 0x3b5873];
-  for (let i = 0; i < 4; i += 1) {
-    const a = (i / 4) * TWO_PI + Math.PI * 0.25;
-    const ux = plazaCenter.x + Math.cos(a) * 4.55;
-    const uz = plazaCenter.z + Math.sin(a) * 4.55;
-    plazaTrimBatch.addCylinder(ux, plazaY + 0.16, uz, 0.05, 0.06, 2.25, 8, 0x2f343a);
-    plazaPavingBatch.addCylinder(ux, plazaY + 0.86, uz, 0.56, 0.56, 0.06, 12, 0xe8e2d6);
-    plazaBrickBatch.addCylinder(ux, plazaY + 2.08, uz, 0.08, 1.28, 0.48, 8, umbrellaPalette[i % umbrellaPalette.length]);
-  }
-
-  const plazaPavingMesh = registerMesh(plazaPavingBatch, pavingMat, "plaza_paving", true, true);
-  const plazaTrimMesh = registerMesh(plazaTrimBatch, trimMat, "plaza_trim", true, true);
-  const plazaBrickMesh = registerMesh(plazaBrickBatch, brickMat, "plaza_furniture", true, true);
-  const plazaWaterMesh = registerMesh(plazaWaterBatch, waterMat, "plaza_water", false, true);
-  if (plazaPavingMesh) plazaGroup.add(plazaPavingMesh);
-  if (plazaTrimMesh) plazaGroup.add(plazaTrimMesh);
-  if (plazaBrickMesh) plazaGroup.add(plazaBrickMesh);
-  if (plazaWaterMesh) plazaGroup.add(plazaWaterMesh);
-  group.add(plazaGroup);
-
-  // Road network growth groups
-  const innerRoadGroup = new THREE.Group();
-  innerRoadGroup.name = "inner_avenue_network";
-  const irMesh = registerMesh(innerRoadBatch, asphaltMat, "inner_road_asphalt", false, true);
-  const isMesh = registerMesh(innerSidewalkBatch, pavingMat, "inner_road_sidewalks", false, true);
-  const imMesh = registerMesh(innerMarkBatch, markingMat, "inner_road_markings", false, true);
-  if (irMesh) innerRoadGroup.add(irMesh);
-  if (isMesh) innerRoadGroup.add(isMesh);
-  if (imMesh) innerRoadGroup.add(imMesh);
-  group.add(innerRoadGroup);
-
-  const outerRoadGroup = new THREE.Group();
-  outerRoadGroup.name = "outer_boulevard_network";
-  const orMesh = registerMesh(outerRoadBatch, asphaltMat, "outer_road_asphalt", false, true);
-  const osMesh = registerMesh(outerSidewalkBatch, pavingMat, "outer_road_sidewalks", false, true);
-  const omMesh = registerMesh(outerMarkBatch, markingMat, "outer_road_markings", false, true);
-  if (orMesh) outerRoadGroup.add(orMesh);
-  if (osMesh) outerRoadGroup.add(osMesh);
-  if (omMesh) outerRoadGroup.add(omMesh);
-  group.add(outerRoadGroup);
-
-  const lampGroup = new THREE.Group();
-  lampGroup.name = "streetlamp_posts";
-  const lampMesh = registerMesh(lampBatch, trimMat, "streetlamp_mesh", true, false);
-  if (lampMesh) lampGroup.add(lampMesh);
-  group.add(lampGroup);
-
-  // 4 Growth Tiers for outward city expansion from growth = 0 to 1
-  const createTierBatches = () => ({
-    concrete: new GeometryBatch(true),
-    brick: new GeometryBatch(true),
-    glass: new GeometryBatch(true),
-    trim: new GeometryBatch(true),
-    glow: new GeometryBatch(true),
-  });
-  const tiers = [createTierBatches(), createTierBatches(), createTierBatches(), createTierBatches()];
-  const tierGroups = tiers.map((_, idx) => {
-    const tg = new THREE.Group();
-    tg.name = `infill_tier_${idx}`;
-    return tg;
-  });
-
-  // Track placed building circles to prevent overlapping infill structures
-  const placedCircles = [];
-  const maxInfillCount = 195;
   let infillBuildings = 0;
 
-  const tryPlaceBuilding = (x, z, w, d, h, rotY, typeHint) => {
-    if (infillBuildings >= maxInfillCount) return false;
-    const rad = Math.hypot(w, d) * 0.44;
-    if (Math.hypot(x - plazaCenter.x, z - plazaCenter.z) < plazaRadius + rad + 0.5) return false;
-    if (overlapsObstacle(x, z, rad, obstacles, 0.45)) return false;
-    if (isPointOnRoad(x, z, roadPolylines, rad * 0.65)) return false;
+  // Track open segments along X (NS avenues) and Z (EW streets)
+  const openNS = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
+  const openEW = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
 
-    for (let i = 0; i < placedCircles.length; i += 1) {
-      const pc = placedCircles[i];
-      if (Math.hypot(x - pc.x, z - pc.z) < pc.r + rad + 0.28) return false;
+  // Build North-South Avenue segments
+  for (let ix = 0; ix < numLines; ix += 1) {
+    const cx = gridX[ix];
+    const w = roadWidthsX[ix];
+    const hw = w * 0.5;
+    const isMain = w > 5.0;
+
+    for (let iz = 0; iz < numBlocks; iz += 1) {
+      const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+      const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+      const segLen = z1 - z0;
+      if (segLen <= 0.5) continue;
+
+      const box = { minX: cx - hw, maxX: cx + hw, minZ: z0, maxZ: z1 };
+      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
+        continue;
+      }
+
+      openNS[ix][iz] = true;
+      roadSegments += 1;
+
+      const cz = (z0 + z1) * 0.5;
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#343940", 0.25);
+
+      // Lane markings strictly parallel to the avenue (along Z)
+      if (isMain) {
+        markingBatch.addFlatRect(cx - 0.1, MARKING_Y, cz, 0.08, segLen - 0.5, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx + 0.1, MARKING_Y, cz, 0.08, segLen - 0.5, "#d8b24c", 1);
+      } else {
+        const dashLen = 1.6;
+        const dashGap = 1.4;
+        for (let z = z0 + 0.8; z + dashLen < z1 - 0.6; z += dashLen + dashGap) {
+          markingBatch.addFlatRect(cx, MARKING_Y, z + dashLen * 0.5, 0.09, dashLen, "#eceae2", 1);
+        }
+      }
+
+      // Edge curb lines
+      markingBatch.addFlatRect(cx - hw + 0.14, MARKING_Y, cz, 0.07, segLen, "#d8d8d2", 1);
+      markingBatch.addFlatRect(cx + hw - 0.14, MARKING_Y, cz, 0.07, segLen, "#d8d8d2", 1);
+
+      roadPolylines.push({
+        points: [
+          { x: cx, z: z0 },
+          { x: cx, z: z1 },
+        ],
+        halfWidth: hw + 0.4,
+      });
+
+      // Streetlamps along avenue sides
+      const lampOffset = hw + 0.58;
+      const midZ = cz;
+      const groundL = heightAt(cx - lampOffset, midZ);
+      const groundR = heightAt(cx + lampOffset, midZ);
+      addStreetLamp(poleBatch, lampGlowBatch, cx - lampOffset, SIDEWALK_TOP_Y, midZ, 1, 0);
+      lampPositions.push({ x: cx - lampOffset, y: groundL + 3.8, z: midZ });
+      addStreetLamp(poleBatch, lampGlowBatch, cx + lampOffset, SIDEWALK_TOP_Y, midZ, -1, 0);
+      lampPositions.push({ x: cx + lampOffset, y: groundR + 3.8, z: midZ });
+    }
+  }
+
+  // Build East-West Street segments
+  for (let iz = 0; iz < numLines; iz += 1) {
+    const cz = gridZ[iz];
+    const d = roadWidthsZ[iz];
+    const hd = d * 0.5;
+    const isMain = d > 5.0;
+
+    for (let ix = 0; ix < numBlocks; ix += 1) {
+      const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+      const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+      const segLen = x1 - x0;
+      if (segLen <= 0.5) continue;
+
+      const box = { minX: x0, maxX: x1, minZ: cz - hd, maxZ: cz + hd };
+      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
+        continue;
+      }
+
+      openEW[iz][ix] = true;
+      roadSegments += 1;
+
+      const cx = (x0 + x1) * 0.5;
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#343940", 0.25);
+
+      // Lane markings strictly parallel to the street (along X)
+      if (isMain) {
+        markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.1, segLen - 0.5, 0.08, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.1, segLen - 0.5, 0.08, "#d8b24c", 1);
+      } else {
+        const dashLen = 1.6;
+        const dashGap = 1.4;
+        for (let x = x0 + 0.8; x + dashLen < x1 - 0.6; x += dashLen + dashGap) {
+          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz, dashLen, 0.09, "#eceae2", 1);
+        }
+      }
+
+      // Edge curb lines
+      markingBatch.addFlatRect(cx, MARKING_Y, cz - hd + 0.14, segLen, 0.07, "#d8d8d2", 1);
+      markingBatch.addFlatRect(cx, MARKING_Y, cz + hd - 0.14, segLen, 0.07, "#d8d8d2", 1);
+
+      roadPolylines.push({
+        points: [
+          { x: x0, z: cz },
+          { x: x1, z: cz },
+        ],
+        halfWidth: hd + 0.4,
+      });
+
+      // Streetlamps along street sides
+      const lampOffset = hd + 0.58;
+      const groundT = heightAt(cx, cz - lampOffset);
+      const groundB = heightAt(cx, cz + lampOffset);
+      addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz - lampOffset, 0, 1);
+      lampPositions.push({ x: cx, y: groundT + 3.8, z: cz - lampOffset });
+      addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz + lampOffset, 0, -1);
+      lampPositions.push({ x: cx, y: groundB + 3.8, z: cz + lampOffset });
+    }
+  }
+
+  // Build open intersections with zebra crosswalks and traffic light poles
+  for (let ix = 0; ix < numLines; ix += 1) {
+    for (let iz = 0; iz < numLines; iz += 1) {
+      const cx = gridX[ix];
+      const cz = gridZ[iz];
+      const w = roadWidthsX[ix];
+      const d = roadWidthsZ[iz];
+      const hw = w * 0.5;
+      const hd = d * 0.5;
+
+      const hasN = iz > 0 && openNS[ix][iz - 1];
+      const hasS = iz < numBlocks && openNS[ix][iz];
+      const hasW = ix > 0 && openEW[iz][ix - 1];
+      const hasE = ix < numBlocks && openEW[iz][ix];
+      const degree = (hasN ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0) + (hasE ? 1 : 0);
+      if (degree === 0) continue;
+
+      const intBox = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
+      if (hitsObstacle(intBox, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
+
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#30353c", 0.25);
+
+      // Zebra crosswalks on connected arms
+      const stripeCount = Math.max(4, Math.floor(Math.min(w, d) / 0.72));
+      const stripeDepth = 1.05;
+      const stripeThick = 0.28;
+      if (hasN) {
+        const zBand = cz - hd - stripeDepth * 0.5 - 0.15;
+        for (let s = 0; s < stripeCount; s += 1) {
+          const sx = cx - hw + 0.45 + ((w - 0.9) * s) / Math.max(1, stripeCount - 1);
+          markingBatch.addFlatRect(sx, MARKING_Y + 0.002, zBand, stripeThick, stripeDepth, "#eceae2", 1);
+        }
+      }
+      if (hasS) {
+        const zBand = cz + hd + stripeDepth * 0.5 + 0.15;
+        for (let s = 0; s < stripeCount; s += 1) {
+          const sx = cx - hw + 0.45 + ((w - 0.9) * s) / Math.max(1, stripeCount - 1);
+          markingBatch.addFlatRect(sx, MARKING_Y + 0.002, zBand, stripeThick, stripeDepth, "#eceae2", 1);
+        }
+      }
+      if (hasW) {
+        const xBand = cx - hw - stripeDepth * 0.5 - 0.15;
+        for (let s = 0; s < stripeCount; s += 1) {
+          const sz = cz - hd + 0.45 + ((d - 0.9) * s) / Math.max(1, stripeCount - 1);
+          markingBatch.addFlatRect(xBand, MARKING_Y + 0.002, sz, stripeDepth, stripeThick, "#eceae2", 1);
+        }
+      }
+      if (hasE) {
+        const xBand = cx + hw + stripeDepth * 0.5 + 0.15;
+        for (let s = 0; s < stripeCount; s += 1) {
+          const sz = cz - hd + 0.45 + ((d - 0.9) * s) / Math.max(1, stripeCount - 1);
+          markingBatch.addFlatRect(xBand, MARKING_Y + 0.002, sz, stripeDepth, stripeThick, "#eceae2", 1);
+        }
+      }
+
+      // Traffic light poles at major open intersections
+      const isMajor = (w > 5.0 || d > 5.0) && degree >= 3;
+      if (isMajor) {
+        addTrafficLight(poleBatch, signalLensBatch, cx - hw - 0.48, SIDEWALK_TOP_Y, cz - hd - 0.48, 0);
+        addTrafficLight(poleBatch, signalLensBatch, cx + hw + 0.48, SIDEWALK_TOP_Y, cz + hd + 0.48, Math.PI);
+      }
+    }
+  }
+
+  // Export clean unobstructed traffic loops / boulevard segments
+  // Merge contiguous open runs along each avenue and street so vehicles never cross obstacles
+  for (let ix = 0; ix < numLines; ix += 1) {
+    const cx = gridX[ix];
+    const w = roadWidthsX[ix];
+    let runStart = -1;
+    for (let iz = 0; iz <= numBlocks; iz += 1) {
+      const ok = iz < numBlocks && openNS[ix][iz];
+      if (ok && runStart < 0) runStart = iz;
+      if (!ok && runStart >= 0) {
+        const z0 = gridZ[runStart];
+        const z1 = gridZ[iz];
+        if (z1 - z0 >= gridSpacing * 0.9) {
+          trafficLoops.push({
+            points: [
+              { x: cx, y: ASPHALT_Y + 0.06, z: z0 },
+              { x: cx, y: ASPHALT_Y + 0.06, z: z1 },
+            ],
+            width: w,
+            twoWay: true,
+          });
+        }
+        runStart = -1;
+      }
+    }
+  }
+
+  for (let iz = 0; iz < numLines; iz += 1) {
+    const cz = gridZ[iz];
+    const d = roadWidthsZ[iz];
+    let runStart = -1;
+    for (let ix = 0; ix <= numBlocks; ix += 1) {
+      const ok = ix < numBlocks && openEW[iz][ix];
+      if (ok && runStart < 0) runStart = ix;
+      if (!ok && runStart >= 0) {
+        const x0 = gridX[runStart];
+        const x1 = gridX[ix];
+        if (x1 - x0 >= gridSpacing * 0.9) {
+          trafficLoops.push({
+            points: [
+              { x: x0, y: ASPHALT_Y + 0.06, z: cz },
+              { x: x1, y: ASPHALT_Y + 0.06, z: cz },
+            ],
+            width: d,
+            twoWay: true,
+          });
+        }
+        runStart = -1;
+      }
+    }
+  }
+
+  // Add closed outer perimeter loop if all four boundary runs are completely open
+  const outerClearN = openEW[0].every(Boolean);
+  const outerClearS = openEW[numLines - 1].every(Boolean);
+  const outerClearW = openNS[0].every(Boolean);
+  const outerClearE = openNS[numLines - 1].every(Boolean);
+  if (outerClearN && outerClearS && outerClearW && outerClearE) {
+    trafficLoops.unshift({
+      points: [
+        { x: gridX[0], y: ASPHALT_Y + 0.06, z: gridZ[0] },
+        { x: gridX[numLines - 1], y: ASPHALT_Y + 0.06, z: gridZ[0] },
+        { x: gridX[numLines - 1], y: ASPHALT_Y + 0.06, z: gridZ[numLines - 1] },
+        { x: gridX[0], y: ASPHALT_Y + 0.06, z: gridZ[numLines - 1] },
+        { x: gridX[0], y: ASPHALT_Y + 0.06, z: gridZ[0] },
+      ],
+      width: 5.4,
+      twoWay: true,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. City Blocks, Granite Sidewalks, and Central Park Selection
+  // -------------------------------------------------------------------------
+  const blocks = [];
+  let parkBlockIndex = -1;
+  let bestParkDist = Infinity;
+
+  for (let bx = 0; bx < numBlocks; bx += 1) {
+    for (let bz = 0; bz < numBlocks; bz += 1) {
+      const minX = gridX[bx] + roadWidthsX[bx] * 0.5;
+      const maxX = gridX[bx + 1] - roadWidthsX[bx + 1] * 0.5;
+      const minZ = gridZ[bz] + roadWidthsZ[bz] * 0.5;
+      const maxZ = gridZ[bz + 1] - roadWidthsZ[bz + 1] * 0.5;
+      const bw = maxX - minX;
+      const bd = maxZ - minZ;
+      if (bw < 6 || bd < 6) continue;
+
+      const cx = (minX + maxX) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const blockBox = { minX, maxX, minZ, maxZ };
+      const blocked = hitsObstacle(blockBox, obstacles, BUILDING_CLEARANCE_MARGIN);
+      const distCenter = Math.hypot(cx, cz);
+
+      const idx = blocks.length;
+      blocks.push({ bx, bz, minX, maxX, minZ, maxZ, bw, bd, cx, cz, blocked, distCenter });
+
+      if (!blocked && distCenter < bestParkDist) {
+        bestParkDist = distCenter;
+        parkBlockIndex = idx;
+      }
+    }
+  }
+
+  // Fallback park position if every single block is partially covered
+  let fountainPos = new THREE.Vector3(0, PARK_TOP_Y + 0.25, 0);
+
+  if (parkBlockIndex >= 0) {
+    const pb = blocks[parkBlockIndex];
+    pb.isPark = true;
+    fountainPos = new THREE.Vector3(pb.cx, PARK_TOP_Y + 0.25, pb.cz);
+
+    // Granite sidewalk surround + recessed park lawn
+    sidewalkBatch.addBox(pb.cx, 0, pb.cz, pb.bw, SIDEWALK_THICKNESS, pb.bd, 0, "#c8c4bc", 0.22);
+    const lawnW = Math.max(4, pb.bw - 2.4);
+    const lawnD = Math.max(4, pb.bd - 2.4);
+    grassBatch.addBox(pb.cx, SIDEWALK_TOP_Y - 0.02, pb.cz, lawnW, 0.04, lawnD, 0, "#5e8c4c", 0.28);
+
+    // Cross stone promenade paths
+    sidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, pb.bw - 0.4, 0.035, 1.85, 0, "#d4cfc6", 0.3);
+    sidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, 1.85, 0.035, pb.bd - 0.4, 0, "#d4cfc6", 0.3);
+
+    // Central rectangular reflecting pool and tiered fountain
+    const poolW = Math.min(5.2, lawnW * 0.56);
+    const poolD = Math.min(4.0, lawnD * 0.46);
+    parkSolidBatch.addBox(pb.cx, PARK_TOP_Y, pb.cz, poolW + 0.5, 0.34, poolD + 0.5, 0, "#cdc7bd", 0.35);
+    waterBatch.addFlatRect(pb.cx, PARK_TOP_Y + 0.28, pb.cz, poolW, poolD, "#3b8ea5", 0.4);
+    // Fountain pedestal and tiers
+    parkSolidBatch.addCylinder(pb.cx, PARK_TOP_Y + 0.06, pb.cz, 0.36, 0.48, 0.72, 10, "#dfd9cf");
+    parkSolidBatch.addBox(pb.cx, PARK_TOP_Y + 0.72, pb.cz, 1.45, 0.14, 1.45, 0, "#d8d2c7", 0.3);
+    parkSolidBatch.addCylinder(pb.cx, PARK_TOP_Y + 0.86, pb.cz, 0.2, 0.28, 0.62, 10, "#e2ddd4");
+    parkSolidBatch.addBox(pb.cx, PARK_TOP_Y + 1.42, pb.cz, 0.82, 0.1, 0.82, 0, "#dfd9cf", 0.3);
+
+    // Warm timber benches framing the reflecting pool
+    addParkBench(parkSolidBatch, pb.cx, PARK_TOP_Y, pb.cz - poolD * 0.5 - 1.05, 0);
+    addParkBench(parkSolidBatch, pb.cx, PARK_TOP_Y, pb.cz + poolD * 0.5 + 1.05, Math.PI);
+    addParkBench(parkSolidBatch, pb.cx - poolW * 0.5 - 1.05, PARK_TOP_Y, pb.cz, Math.PI * 0.5);
+    addParkBench(parkSolidBatch, pb.cx + poolW * 0.5 + 1.05, PARK_TOP_Y, pb.cz, -Math.PI * 0.5);
+
+    // Dark steel perimeter bollards around the park
+    const bOffX = pb.bw * 0.5 - 0.35;
+    const bOffZ = pb.bd * 0.5 - 0.35;
+    const bxCoords = [-bOffX, -bOffX * 0.5, 0, bOffX * 0.5, bOffX];
+    const bzCoords = [-bOffZ, -bOffZ * 0.5, 0, bOffZ * 0.5, bOffZ];
+    for (let i = 0; i < bxCoords.length; i += 1) {
+      poleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz - bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
+      poleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz + bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
+    }
+    for (let i = 1; i < bzCoords.length - 1; i += 1) {
+      poleBatch.addCylinder(pb.cx - bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
+      poleBatch.addCylinder(pb.cx + bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
     }
 
-    const distFromCenter = Math.hypot(x, z);
-    const normR = clamp(distFromCenter / (outerRadius + 10), 0, 1);
-    const growThreshold = clamp(0.08 + normR * 0.78 + (rng() - 0.5) * 0.14, 0.08, 0.96);
+    // Cafe umbrellas at two lawn corners
+    const umbColors = ["#c45b46", "#3f7a8c"];
+    const umbOffsets = [
+      [-lawnW * 0.32, -lawnD * 0.3],
+      [lawnW * 0.32, lawnD * 0.3],
+    ];
+    for (let i = 0; i < umbOffsets.length; i += 1) {
+      const [ux, uz] = umbOffsets[i];
+      poleBatch.addCylinder(pb.cx + ux, PARK_TOP_Y, pb.cz + uz, 0.035, 0.04, 1.55, 6, "#3a4048");
+      parkSolidBatch.addCylinder(pb.cx + ux, PARK_TOP_Y + 1.48, pb.cz + uz, 0.14, 1.05, 0.42, 8, umbColors[i]);
+    }
 
-    let tierIndex = 3;
-    if (growThreshold < 0.3) tierIndex = 0;
-    else if (growThreshold < 0.55) tierIndex = 1;
-    else if (growThreshold < 0.78) tierIndex = 2;
+    // Park promenade sidewalk loop
+    sidewalkPaths.push({
+      points: [
+        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
+        { x: pb.maxX - 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
+        { x: pb.maxX - 0.85, y: SIDEWALK_TOP_Y, z: pb.maxZ - 0.85 },
+        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.maxZ - 0.85 },
+        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
+      ],
+    });
+  }
 
-    const batches = tiers[tierIndex];
-    const y0 = sampleY(x, z);
-    if (typeHint === 0) {
-      addOfficeBuilding(batches, x, y0, z, w, d, h, rotY, rng);
-    } else if (typeHint === 1) {
-      addBrickApartment(batches, x, y0, z, w, d, h, rotY, rng);
+  // -------------------------------------------------------------------------
+  // 3. Populate 4 Outward Growth Tiers with 160-220+ Diverse Buildings
+  // -------------------------------------------------------------------------
+  const tierCollectors = [
+    createStyledCollector(solidBuildingMat),
+    createStyledCollector(solidBuildingMat),
+    createStyledCollector(solidBuildingMat),
+    createStyledCollector(solidBuildingMat),
+  ];
+
+  // Track placed footprints to prevent building-vs-building overlaps
+  const placedBoxes = [];
+
+  /**
+   * Determine growth tier index (0..3) based on distance from city center.
+   *
+   * Parameters
+   * ----------
+   * x
+   *     World X coordinate
+   * z
+   *     World Z coordinate
+   *
+   * Returns
+   * -------
+   * tierIndex
+   *     Integer in [0, 3]
+   */
+  function pickTier(x, z) {
+    const r = Math.hypot(x, z) / Math.max(1, halfExtent * 1.15);
+    if (r < 0.34) return 0;
+    if (r < 0.56) return 1;
+    if (r < 0.78) return 2;
+    return 3;
+  }
+
+  let familyCursor = 0;
+
+  /**
+   * Attempt to place one styled building or monumental skyscraper at (x, z).
+   *
+   * Parameters
+   * ----------
+   * x
+   *     Lot center X
+   * z
+   *     Lot center Z
+   * w
+   *     Footprint width along X
+   * d
+   *     Footprint depth along Z
+   * h
+   *     Total building height
+   * rotY
+   *     Cardinal rotation angle (0, PI/2, PI, -PI/2)
+   * isSkyscraper
+   *     When true, construct a stepped glass/Art Deco tower
+   *
+   * Returns
+   * -------
+   * placed
+   *     True if the building was added without colliding with obstacles
+   */
+  function tryPlaceLot(x, z, w, d, h, rotY, isSkyscraper = false) {
+    const halfW = w * 0.5;
+    const halfD = d * 0.5;
+    const box = { minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD };
+
+    if (hitsObstacle(box, obstacles, BUILDING_CLEARANCE_MARGIN)) return false;
+    if (hitsObstacle(box, placedBoxes, 0.25)) return false;
+
+    const tierIdx = pickTier(x, z);
+    const col = tierCollectors[tierIdx];
+    const baseY = SIDEWALK_TOP_Y;
+
+    const sStart = col.solid.length;
+    const aStart = col.accent.length;
+    const waStart = col.windowsActive.length;
+    const wdStart = col.windowsDormant.length;
+    const eStart = col.edges.length;
+
+    if (isSkyscraper) {
+      addMonumentalSkyscraper(col, {
+        x,
+        y: baseY,
+        z,
+        w,
+        d,
+        h,
+        styleKind: rng() < 0.42 ? "artdeco" : "curtain",
+        seed,
+        rng,
+      });
     } else {
-      addPavilionCafe(batches, x, y0, z, w, d, h, rotY, rng);
+      // Cycle through all 9 architectural families for maximum visual variety
+      const family = FAMILY_KEYS[(familyCursor + Math.floor(rng() * 3)) % FAMILY_KEYS.length];
+      familyCursor += 1;
+      const repoTag = `metro_${infillBuildings}_${family}_${Math.round(x)}_${Math.round(z)}`;
+      const variant = variantFor(repoTag, family, seed);
+      const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+      const distNorm = Math.hypot(x, z) / Math.max(1, halfExtent);
+      const detail = distNorm < 0.45 ? "full" : distNorm < 0.78 ? "medium" : "low";
+
+      addStyledBuilding(
+        col,
+        {
+          x,
+          y: baseY,
+          z,
+          width: w,
+          height: h,
+          depth: d,
+          isDormant: false,
+          node: { repoName: repoTag },
+        },
+        {
+          family,
+          variant,
+          accent,
+          lit: rng() < 0.14,
+          archived: false,
+          detail,
+        },
+      );
     }
 
-    placedCircles.push({ x, z, r: rad });
+    // Rotate building chunks around its own lot center so entrances face the street
+    rotateBatchSlice(col.solid, sStart, x, z, rotY);
+    rotateBatchSlice(col.accent, aStart, x, z, rotY);
+    rotateBatchSlice(col.windowsActive, waStart, x, z, rotY);
+    rotateBatchSlice(col.windowsDormant, wdStart, x, z, rotY);
+    rotateBatchSlice(col.edges, eStart, x, z, rotY);
+
+    placedBoxes.push(box);
     infillBuildings += 1;
     return true;
-  };
+  }
 
-  // Ring 1: Dense inner core blocks between plaza and inner avenue ring
-  const coreRadii = [plazaRadius + 3.6, innerRadius - 4.8];
-  for (let ri = 0; ri < coreRadii.length; ri += 1) {
-    const r = coreRadii[ri];
-    if (r < plazaRadius + 2.2 || r > innerRadius - 3.2) continue;
-    const count = Math.max(12, Math.floor((TWO_PI * r) / 4.4));
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * TWO_PI + ri * 0.16;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const w = 3.1 + rng() * 1.6;
-      const d = 2.8 + rng() * 1.5;
-      const roll = rng();
-      const type = roll < 0.35 ? 0 : roll < 0.78 ? 1 : 2;
-      const h = type === 0 ? 5.5 + rng() * 3.0 : type === 1 ? 4.0 + rng() * 2.5 : 2.8 + rng() * 1.7;
-      tryPlaceBuilding(x, z, w, d, h, -a + Math.PI * 0.5, type);
+  // Pack open rectangular blocks with granite sidewalks and dense lots
+  let skyscraperCount = 0;
+
+  for (let i = 0; i < blocks.length; i += 1) {
+    const b = blocks[i];
+    if (b.isPark) continue;
+
+    // Only pave a full block sidewalk slab if the block itself is obstacle-free
+    if (!b.blocked) {
+      sidewalkBatch.addBox(b.cx, 0, b.cz, b.bw, SIDEWALK_THICKNESS, b.bd, 0, "#c8c5bd", 0.22);
+      sidewalkPaths.push({
+        points: [
+          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
+          { x: b.maxX - 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
+          { x: b.maxX - 0.6, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.6 },
+          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.6 },
+          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
+        ],
+      });
+    }
+
+    const pad = 1.1;
+    const innerMinX = b.minX + pad;
+    const innerMaxX = b.maxX - pad;
+    const innerMinZ = b.minZ + pad;
+    const innerMaxZ = b.maxZ - pad;
+    const iw = innerMaxX - innerMinX;
+    const id = innerMaxZ - innerMinZ;
+    if (iw < 3 || id < 3) continue;
+
+    const isDowntown = b.distCenter < halfExtent * 0.62;
+    const isMidtown = b.distCenter < halfExtent * 0.92;
+
+    // Split each block into a tight orthogonal grid of lots (2x2 or 3x3 depending on size)
+    const cols = iw >= 10.5 ? (isDowntown && rng() < 0.3 ? 2 : 3) : 2;
+    const rows = id >= 10.5 ? (isDowntown && rng() < 0.3 ? 2 : 3) : 2;
+    const cellW = iw / cols;
+    const cellD = id / rows;
+    const lotGap = 0.68;
+
+    for (let cx = 0; cx < cols; cx += 1) {
+      for (let cz = 0; cz < rows; cz += 1) {
+        const lx = innerMinX + cellW * (cx + 0.5);
+        const lz = innerMinZ + cellD * (cz + 0.5);
+        const maxW = Math.max(2.1, cellW - lotGap);
+        const maxD = Math.max(2.1, cellD - lotGap);
+        const w = clamp(maxW * (0.82 + rng() * 0.16), 2.1, 4.6);
+        const d = clamp(maxD * (0.82 + rng() * 0.16), 2.1, 4.6);
+
+        // Pick cardinal yaw facing the nearest perimeter street
+        let rotY = 0;
+        if (cz === 0) rotY = Math.PI;
+        else if (cz === rows - 1) rotY = 0;
+        else if (cx === 0) rotY = -Math.PI * 0.5;
+        else if (cx === cols - 1) rotY = Math.PI * 0.5;
+
+        const isCorner = (cx === 0 || cx === cols - 1) && (cz === 0 || cz === rows - 1);
+        const wantsSkyscraper =
+          isDowntown && isCorner && skyscraperCount < 14 && rng() < 0.45 && w >= 2.8 && d >= 2.8;
+
+        if (wantsSkyscraper) {
+          const h = 12.2 + rng() * 11.4;
+          if (tryPlaceLot(lx, lz, w, d, h, rotY, true)) {
+            skyscraperCount += 1;
+          }
+        } else {
+          const h = isDowntown
+            ? 5.2 + rng() * 6.2
+            : isMidtown
+              ? 3.2 + rng() * 4.4
+              : 2.0 + rng() * 3.1;
+          tryPlaceLot(lx, lz, w, d, h, rotY, false);
+        }
+      }
     }
   }
 
-  // Ring 2: Mid-city urban fabric between inner ring and outer boulevard
-  const midStart = innerRadius + 6.2;
-  const midEnd = outerRadius - 6.6;
-  const midBands = 4;
-  for (let bi = 0; bi < midBands; bi += 1) {
-    const r = midStart + ((midEnd - midStart) * bi) / Math.max(1, midBands - 1);
-    const count = Math.max(22, Math.floor((TWO_PI * r) / 4.6));
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * TWO_PI + bi * 0.08 + (rng() - 0.5) * 0.025;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const w = 3.2 + rng() * 1.9;
-      const d = 3.0 + rng() * 1.6;
-      const roll = rng();
-      const type = roll < 0.42 ? 0 : roll < 0.84 ? 1 : 2;
-      const h = type === 0 ? 5.2 + rng() * 3.0 : type === 1 ? 3.8 + rng() * 2.4 : 2.6 + rng() * 1.6;
-      tryPlaceBuilding(x, z, w, d, h, -a + Math.PI * 0.5, type);
+  // Build static infrastructure meshes
+  const asphaltMesh = registerBatchMesh(asphaltBatch, asphaltMat, "metro_asphalt", false, true);
+  const markingMesh = registerBatchMesh(markingBatch, markingMat, "metro_markings", false, false);
+  if (asphaltMesh) roadGroup.add(asphaltMesh);
+  if (markingMesh) roadGroup.add(markingMesh);
+
+  const sidewalkMesh = registerBatchMesh(sidewalkBatch, sidewalkMat, "metro_sidewalks", false, true);
+  if (sidewalkMesh) sidewalkGroup.add(sidewalkMesh);
+
+  const grassMesh = registerBatchMesh(grassBatch, grassMat, "metro_park_grass", false, true);
+  const parkSolidMesh = registerBatchMesh(parkSolidBatch, sidewalkMat, "metro_park_furniture", true, true);
+  const waterMesh = registerBatchMesh(waterBatch, waterMat, "metro_park_pool", false, true);
+  if (grassMesh) parkGroup.add(grassMesh);
+  if (parkSolidMesh) parkGroup.add(parkSolidMesh);
+  if (waterMesh) parkGroup.add(waterMesh);
+
+  const poleMesh = registerBatchMesh(poleBatch, fixtureMat, "metro_poles", true, true);
+  const lampGlowMesh = registerBatchMesh(lampGlowBatch, lampGlowMat, "metro_lamp_glow", false, false);
+  const signalLensMesh = registerBatchMesh(signalLensBatch, signalLensMat, "metro_signal_lenses", false, false);
+  if (poleMesh) fixtureGroup.add(poleMesh);
+  if (lampGlowMesh) fixtureGroup.add(lampGlowMesh);
+  if (signalLensMesh) fixtureGroup.add(signalLensMesh);
+
+  // Merge each growth tier into draw-call-efficient meshes
+  const tierGroups = [];
+  for (let i = 0; i < tierCollectors.length; i += 1) {
+    const col = tierCollectors[i];
+    const tg = new THREE.Group();
+    tg.name = `metro_tier_${i}`;
+
+    const mSolid = registerGeoMesh(
+      safeMergeGeometries(col.solid, "#c8c4bc"),
+      solidBuildingMat,
+      `metro_tier_${i}_solid`,
+      true,
+      true,
+    );
+    const mAccent = registerGeoMesh(
+      safeMergeGeometries(col.accent, "#9aa2ac"),
+      accentBuildingMat,
+      `metro_tier_${i}_accent`,
+      false,
+      true,
+    );
+    const mWinActive = registerGeoMesh(
+      safeMergeGeometries(col.windowsActive, "#364a60"),
+      winActiveMat,
+      `metro_tier_${i}_win_active`,
+      false,
+      false,
+    );
+    if (mWinActive) {
+      mWinActive.userData.growLit = true;
     }
-  }
-
-  // Ring 3: Outer boulevard frontage framing the ring road
-  const outerFrontRadii = [outerRadius + 6.8, outerRadius + 11.8, outerRadius + 16.8];
-  for (let ri = 0; ri < outerFrontRadii.length; ri += 1) {
-    const r = outerFrontRadii[ri];
-    const count = Math.max(28, Math.floor((TWO_PI * r) / 5.2));
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * TWO_PI + ri * 0.06 + (rng() - 0.5) * 0.02;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const w = 3.4 + rng() * 2.0;
-      const d = 3.0 + rng() * 1.7;
-      const roll = rng();
-      const type = ri === 0 ? (roll < 0.36 ? 0 : roll < 0.82 ? 1 : 2) : roll < 0.22 ? 0 : roll < 0.86 ? 1 : 2;
-      const h = type === 0 ? 4.2 + rng() * 2.2 : type === 1 ? 3.0 + rng() * 2.0 : 2.4 + rng() * 1.2;
-      tryPlaceBuilding(x, z, w, d, h, -a + Math.PI * 0.5, type);
+    const mWinDormant = registerGeoMesh(
+      safeMergeGeometries(col.windowsDormant, "#4b5868"),
+      winDormantMat,
+      `metro_tier_${i}_win_dormant`,
+      false,
+      false,
+    );
+    const edgeGeo = safeMergeEdges(col.edges);
+    let mEdges = null;
+    if (edgeGeo) {
+      ownedGeometries.push(edgeGeo);
+      mEdges = new THREE.LineSegments(edgeGeo, edgeLineMat);
+      mEdges.name = `metro_tier_${i}_edges`;
     }
+
+    if (mSolid) tg.add(mSolid);
+    if (mAccent) tg.add(mAccent);
+    if (mWinActive) tg.add(mWinActive);
+    if (mWinDormant) tg.add(mWinDormant);
+    if (mEdges) tg.add(mEdges);
+
+    col.disposeChunks();
+    buildingRoot.add(tg);
+    tierGroups.push(tg);
   }
 
-  // Build merged PBR meshes for each growth tier
-  for (let i = 0; i < tiers.length; i += 1) {
-    const tb = tiers[i];
-    const tg = tierGroups[i];
-    const mConcrete = registerMesh(tb.concrete, concreteMat, `infill_tier_${i}_concrete`, true, true);
-    const mBrick = registerMesh(tb.brick, brickMat, `infill_tier_${i}_brick`, true, true);
-    const mGlass = registerMesh(tb.glass, glassMat, `infill_tier_${i}_glass`, true, true);
-    const mTrim = registerMesh(tb.trim, trimMat, `infill_tier_${i}_trim`, true, true);
-    const mGlow = registerMesh(tb.glow, glowMat, `infill_tier_${i}_glow`, false, false);
-    if (mConcrete) tg.add(mConcrete);
-    if (mBrick) tg.add(mBrick);
-    if (mGlass) tg.add(mGlass);
-    if (mTrim) tg.add(mTrim);
-    if (mGlow) tg.add(mGlow);
-    group.add(tg);
-  }
-
-  const tierRanges = [
-    [0.08, 0.32],
-    [0.28, 0.56],
-    [0.52, 0.78],
-    [0.74, 0.96],
-  ];
+  // Apply sky-reflective glass shader to active windows
+  applySkyGlass(buildingRoot, 0.45);
 
   /**
    * Drive outward urban growth animation from pure forest (0) to dense city (1).
@@ -1381,24 +2125,24 @@ export function createBustlingCityFabric(options = {}) {
     const g = clamp(Number.isFinite(t) ? t : 0, 0, 1);
     group.visible = g > 0.005;
 
-    const plazaScale = smoothstep(0.02, 0.22, g);
-    plazaGroup.visible = plazaScale > 0.005;
-    plazaGroup.scale.set(1, Math.max(0.01, plazaScale), 1);
+    const roadScale = smoothstep(0.02, 0.24, g);
+    roadGroup.visible = roadScale > 0.005;
+    roadGroup.scale.set(1, Math.max(0.01, roadScale), 1);
 
-    const innerRoadScale = smoothstep(0.05, 0.28, g);
-    innerRoadGroup.visible = innerRoadScale > 0.005;
-    innerRoadGroup.scale.set(1, Math.max(0.01, innerRoadScale), 1);
+    const swScale = smoothstep(0.05, 0.28, g);
+    sidewalkGroup.visible = swScale > 0.005;
+    sidewalkGroup.scale.set(1, Math.max(0.01, swScale), 1);
 
-    const outerRoadScale = smoothstep(0.18, 0.48, g);
-    outerRoadGroup.visible = outerRoadScale > 0.005;
-    outerRoadGroup.scale.set(1, Math.max(0.01, outerRoadScale), 1);
+    const parkScale = smoothstep(0.08, 0.34, g);
+    parkGroup.visible = parkScale > 0.005;
+    parkGroup.scale.set(1, Math.max(0.01, parkScale), 1);
 
-    const lampScale = smoothstep(0.22, 0.52, g);
-    lampGroup.visible = lampScale > 0.005;
-    lampGroup.scale.set(1, Math.max(0.01, lampScale), 1);
+    const fixScale = smoothstep(0.2, 0.52, g);
+    fixtureGroup.visible = fixScale > 0.005;
+    fixtureGroup.scale.set(1, Math.max(0.01, fixScale), 1);
 
     for (let i = 0; i < tierGroups.length; i += 1) {
-      const [e0, e1] = tierRanges[i];
+      const [e0, e1] = TIER_RANGES[i];
       const s = smoothstep(e0, e1, g);
       tierGroups[i].visible = s > 0.005;
       tierGroups[i].scale.set(1, Math.max(0.01, s), 1);
@@ -1406,7 +2150,7 @@ export function createBustlingCityFabric(options = {}) {
   }
 
   /**
-   * Toggle warm glowing shopfronts and office windows between day and night.
+   * Toggle glowing office windows, streetlamps, and signal lenses between day and night.
    *
    * Parameters
    * ----------
@@ -1414,29 +2158,35 @@ export function createBustlingCityFabric(options = {}) {
    *     True for dusk/night illumination, false for daylight
    */
   function setNight(isNight) {
-    glowMat.emissiveIntensity = isNight ? 1.35 : 0.0;
+    const night = Boolean(isNight);
+    winActiveMat.emissiveIntensity = night ? 1.35 : 0.0;
+    lampGlowMat.emissiveIntensity = night ? 1.8 : 0.25;
+    signalLensMat.emissiveIntensity = night ? 1.25 : 0.55;
   }
 
   /**
-   * Return summary metrics for tests, diagnostics, and scene telemetry.
+   * Return summary metrics for diagnostics, tests, and scene telemetry.
    *
    * Returns
    * -------
    * summary
-   *     Object containing infillBuildings, roadSegments, lamps, and plazaRadius
+   *     Object containing infillBuildings, roadSegments, lamps, plazaRadius,
+   *     skyscrapers, and blocks
    */
   function stats() {
     return {
       infillBuildings,
       roadSegments,
       lamps: lampPositions.length,
-      plazaRadius,
+      plazaRadius: parkBlockIndex >= 0 ? Math.min(blocks[parkBlockIndex].bw, blocks[parkBlockIndex].bd) * 0.5 : 0,
+      skyscrapers: skyscraperCount,
+      blocks: blocks.length,
     };
   }
 
   /**
-   * Dispose only geometries and materials created by this module, leaving
-   * shared PBR textures intact.
+   * Dispose geometries and materials owned by this module while leaving shared
+   * PBR textures untouched.
    */
   function dispose() {
     for (let i = 0; i < ownedGeometries.length; i += 1) {
@@ -1448,6 +2198,9 @@ export function createBustlingCityFabric(options = {}) {
     }
     ownedMaterials.length = 0;
   }
+
+  // Keep reference to districts parameter for deterministic telemetry consistency
+  void districts;
 
   setGrowth(1.0);
 
