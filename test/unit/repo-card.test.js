@@ -258,3 +258,105 @@ describe("item card stats", () => {
   });
 });
 
+describe("area analysis and timeline", () => {
+  it("computes method, confidence, deduplicated keywords, typeBreakdown, bridges, and chronological timeline", () => {
+    const sampleAtlas = {
+      method: "embeddings+tfidf",
+      clusters: [
+        { id: 1, confidence: 0.4, keywords: ["ml", "vision", "pytorch", "ml", "cnn", "gpu"] },
+        { id: 2, confidence: 0.8, keywords: ["Vision", "cuda", "training", "distributed", "extra"] },
+      ],
+      bridgeRepos: [
+        { repoName: "r-mid", primaryClusterId: 1, secondaryClusterId: 9 },
+        { repoName: "unrelated", primaryClusterId: 7, secondaryClusterId: 8 },
+      ],
+      nodes: [
+        { repoName: "r-late", clusterId: 1, createdAt: "2025-11-05T00:00:00Z", pushedAt: "2026-01-01T00:00:00Z", stars: 9, forks: 2, language: "Python", typeId: "library", archived: false, fork: false },
+        { repoName: "r-mid", clusterId: 1, createdAt: "2023-05-10T00:00:00Z", pushedAt: "2024-02-01T00:00:00Z", stars: 3, forks: 0, language: "Python", typeId: "app", archived: true, fork: true },
+        { repoName: "r-first", clusterId: 2, createdAt: "2021-01-20T00:00:00Z", pushedAt: "2021-06-01T00:00:00Z", stars: 1, forks: 1, language: "C++", typeId: "library", archived: false, fork: false },
+        { repoName: "r-fourth", clusterId: 2, createdAt: "2024-03-01T00:00:00Z", pushedAt: "2025-03-01T00:00:00Z", stars: 4, forks: 0, language: "CUDA", typeId: "library", archived: false, fork: false },
+        { repoName: "r-fifth", clusterId: 2, createdAt: "2026-02-01T00:00:00Z", pushedAt: "2026-02-10T00:00:00Z", stars: 0, forks: 0, language: "Python", typeId: "app", archived: false, fork: false },
+      ],
+    };
+    const sampleAnswers = {
+      areas: [
+        {
+          id: "area-ml",
+          name: "Vision & ML",
+          summary: "Deep learning projects.",
+          bestRepo: "r-late",
+          repoCount: 5,
+          repos: ["r-late", "r-mid", "r-first", "r-fourth", "r-fifth"],
+          clusterIds: [1, 2],
+        },
+      ],
+      urls: { "r-late": "https://github.com/u/r-late" },
+    };
+
+    const data = cardData({ id: "area-ml", kind: "area" }, sampleAtlas, sampleAnswers);
+    expect(data.analysis.method).toBe("embeddings+tfidf");
+    expect(data.analysis.confidence).toBe(0.6);
+    expect(data.analysis.keywords).toEqual(["ml", "vision", "pytorch", "cnn", "gpu", "cuda", "training", "distributed"]);
+    expect(data.analysis.typeBreakdown).toEqual([
+      { typeId: "library", count: 3 },
+      { typeId: "app", count: 2 },
+    ]);
+    expect(data.analysis.bridges).toEqual(["r-mid"]);
+    expect(data.analysis.timeline.map((t) => t.repo)).toEqual(["r-first", "r-mid", "r-fourth", "r-late", "r-fifth"]);
+    expect(data.analysis.timeline[0]).toEqual({
+      repo: "r-first",
+      created: "2021-01",
+      pushed: "2021-06",
+      stars: 1,
+      forks: 1,
+      language: "C++",
+      dormant: false,
+      isFork: false,
+    });
+    expect(data.analysis.timeline[1]).toMatchObject({ repo: "r-mid", dormant: true, isFork: true });
+
+    const host = document.createElement("div");
+    const onDetails = vi.fn();
+    const onPickRelated = vi.fn();
+    const card = RepoCard(host, { onDetails, onPickRelated });
+    card.show(data);
+
+    const badges = [...host.querySelectorAll(".badge-row .badge")].map((b) => b.textContent);
+    expect(badges).toContain("Method: MiniLM");
+    expect(badges).toContain("Confidence: 60%");
+
+    const kwPills = [...host.querySelectorAll(".item-card-keywords .keyword-pill")].map((k) => k.textContent);
+    expect(kwPills).toEqual(data.analysis.keywords);
+
+    const tlRows = [...host.querySelectorAll(".item-card-timeline .item-card-tl-row")];
+    expect(tlRows).toHaveLength(4);
+    expect(tlRows[0].querySelector(".tl-date").textContent).toBe("2021-01");
+    expect(tlRows[0].querySelector(".tl-repo").textContent).toBe("r-first");
+
+    tlRows[1].querySelector(".tl-repo").click();
+    expect(onPickRelated).toHaveBeenCalledWith("r-mid");
+
+    host.querySelector(".item-card-more").click();
+    expect(onDetails).toHaveBeenCalledWith("area-ml", "area");
+  });
+
+  it("defaults analysis method to tfidf and handles missing confidence", () => {
+    const sampleAtlas = {
+      clusters: [{ id: 1, keywords: ["cli"] }],
+      nodes: [{ repoName: "tool", clusterId: 1, stars: 0, forks: 0, archived: false }],
+    };
+    const sampleAnswers = {
+      areas: [{ id: "area-cli", name: "CLI", summary: "Tools.", repoCount: 1, repos: ["tool"], clusterIds: [1] }],
+      urls: {},
+    };
+    const data = cardData({ id: "area-cli", kind: "area" }, sampleAtlas, sampleAnswers);
+    expect(data.analysis).toMatchObject({
+      method: "tfidf",
+      confidence: null,
+      keywords: ["cli"],
+      bridges: [],
+    });
+  });
+});
+
+

@@ -9,6 +9,8 @@ import { buildRepoHints } from "../worlds/kit/answer-hints.js";
 
 const TIP_CHARS = 90;
 const MAX_RELATED = 5;
+const MAX_KEYWORDS = 8;
+const MAX_TIMELINE_PREVIEW = 4;
 
 /**
  * Shorten text to one line.
@@ -217,6 +219,155 @@ function groupStatsOf(nodes) {
 }
 
 /**
+ * Format an atlas grouping method identifier as a short badge label.
+ *
+ * Parameters
+ * ----------
+ * method
+ *     Method string from AtlasData (e.g. "embeddings+tfidf" or "tfidf").
+ *
+ * Returns
+ * -------
+ * label
+ *     "MiniLM" for embedding methods, otherwise "TF-IDF".
+ */
+export function methodLabel(method) {
+  return /embed|minilm/i.test(String(method || "")) ? "MiniLM" : "TF-IDF";
+}
+
+/**
+ * Find cluster objects in atlas that belong to an area.
+ *
+ * Parameters
+ * ----------
+ * area
+ *     Area entry from buildAnswers().
+ * atlas
+ *     Loaded AtlasData.
+ * nodes
+ *     Matched repo nodes in the area.
+ *
+ * Returns
+ * -------
+ * clusters
+ *     Matching cluster objects from atlas.clusters.
+ */
+function matchingClustersOf(area, atlas, nodes) {
+  const allClusters = atlas?.clusters || [];
+  if (!allClusters.length) return [];
+  const ids = new Set();
+  if (Array.isArray(area?.clusterIds)) {
+    for (const id of area.clusterIds) ids.add(Number(id));
+  }
+  if (area?.clusterId !== undefined && area?.clusterId !== null) {
+    ids.add(Number(area.clusterId));
+  }
+  if (!ids.size) {
+    for (const n of nodes) {
+      if (n.clusterId !== undefined && n.clusterId !== null) ids.add(Number(n.clusterId));
+    }
+  }
+  return allClusters.filter((c) => ids.has(Number(c.id)));
+}
+
+/**
+ * Build semantic analysis and chronological timeline data for an area.
+ *
+ * Parameters
+ * ----------
+ * area
+ *     Area entry from buildAnswers().
+ * atlas
+ *     Loaded AtlasData.
+ * nodes
+ *     Matched repo nodes in the area.
+ * answers
+ *     buildAnswers() result, or null.
+ *
+ * Returns
+ * -------
+ * analysis
+ *     { method, confidence, keywords, typeBreakdown, bridges, timeline }.
+ */
+function areaAnalysisOf(area, atlas, nodes, answers) {
+  const clusters = matchingClustersOf(area, atlas, nodes);
+  const clusterIdSet = new Set(clusters.map((c) => Number(c.id)));
+  const nodeNames = new Set(nodes.map((n) => n.repoName));
+  const hints = buildRepoHints(answers);
+
+  const method = atlas?.method || "tfidf";
+
+  const confValues = clusters
+    .map((c) => c.confidence)
+    .filter((v) => typeof v === "number" && Number.isFinite(v));
+  const confidence = confValues.length
+    ? Math.max(0, Math.min(1, Number((confValues.reduce((s, v) => s + v, 0) / confValues.length).toFixed(2))))
+    : null;
+
+  const keywords = [];
+  const seenKw = new Set();
+  for (const c of clusters) {
+    for (const raw of c.keywords || []) {
+      const term = String(raw || "").trim();
+      const key = term.toLowerCase();
+      if (!term || seenKw.has(key)) continue;
+      seenKw.add(key);
+      keywords.push(term);
+      if (keywords.length >= MAX_KEYWORDS) break;
+    }
+    if (keywords.length >= MAX_KEYWORDS) break;
+  }
+
+  const typeCounts = new Map();
+  for (const n of nodes) {
+    const typeId = n.typeId || n.typeLabel;
+    if (!typeId) continue;
+    typeCounts.set(typeId, (typeCounts.get(typeId) || 0) + 1);
+  }
+  const typeBreakdown = [...typeCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+    .map(([typeId, count]) => ({ typeId, count }));
+
+  const bridges = [];
+  const seenBridges = new Set();
+  for (const br of atlas?.bridgeRepos || []) {
+    const name = typeof br === "string" ? br : (br?.repoName || br?.repo || "");
+    if (!name || seenBridges.has(name)) continue;
+    const matchesNode = nodeNames.has(name);
+    const matchesCluster = typeof br === "object" && br !== null && (
+      clusterIdSet.has(Number(br.primaryClusterId))
+      || clusterIdSet.has(Number(br.secondaryClusterId))
+    );
+    if (!matchesNode && !matchesCluster) continue;
+    seenBridges.add(name);
+    bridges.push(name);
+  }
+
+  const timeline = [...nodes]
+    .sort((a, b) => {
+      const ta = Date.parse(a.createdAt || "");
+      const tb = Date.parse(b.createdAt || "");
+      const validA = Number.isFinite(ta);
+      const validB = Number.isFinite(tb);
+      if (validA && validB && ta !== tb) return ta - tb;
+      if (validA !== validB) return validA ? -1 : 1;
+      return String(a.repoName || "").localeCompare(String(b.repoName || ""));
+    })
+    .map((n) => ({
+      repo: n.repoName,
+      created: formatMonth(n.createdAt),
+      pushed: formatMonth(n.pushedAt),
+      stars: Number(n.stars ?? 0),
+      forks: Number(n.forks ?? 0),
+      language: n.language || null,
+      dormant: Boolean(n.archived || hints.get(n.repoName)?.activity === "dormant"),
+      isFork: Boolean(n.fork),
+    }));
+
+  return { method, confidence, keywords, typeBreakdown, bridges, timeline };
+}
+
+/**
  * What the card shows for one repo or area.
  *
  * Parameters
@@ -235,8 +386,8 @@ function groupStatsOf(nodes) {
  * -------
  * data
  *     { kind, id, title, area, activity, startHere, description, count, links,
- *     related, stats }, or null when the item is unknown. related is up to five
- *     { repo, reason } for repos in this profile.
+ *     related, stats, analysis }, or null when the item is unknown. related is up to five
+ *     { repo, reason } for repos in this profile. analysis is present for areas.
  */
 export function cardData(item, atlas, answers, meta = null) {
   if (!item?.id) return null;
@@ -258,6 +409,7 @@ export function cardData(item, atlas, answers, meta = null) {
       links: bestUrl ? [{ key: "card.best", href: bestUrl, label: best }] : [],
       related: [],
       stats: groupStatsOf(nodes),
+      analysis: areaAnalysisOf(area, atlas, nodes, answers),
     };
   }
   const node = (atlas?.nodes || []).find((n) => n.repoName === item.id);
@@ -436,9 +588,23 @@ export function RepoCard(host, { onDetails, onPickRelated, onClose } = {}) {
     if (d.startHere) badge("card.start_here", {}, "region");
     if (d.stats?.isFork) badge("card.fork", {}, "muted");
     if (d.count !== null) badge("card.repos", { n: d.count });
+    if (d.kind === "area" && d.analysis) {
+      badge("card.method", { method: methodLabel(d.analysis.method) }, "accent");
+      if (d.analysis.confidence !== null) {
+        badge("card.confidence", { pct: Math.round(d.analysis.confidence * 100) }, d.analysis.confidence >= 0.5 ? "ok" : "muted");
+      }
+    }
     if (badges.childElementCount) card.appendChild(badges);
 
     if (d.description) card.appendChild(el("p", "item-card-desc", d.description));
+
+    if (d.kind === "area" && d.analysis?.keywords?.length) {
+      const kwList = el("ul", "pill-list item-card-keywords");
+      for (const kw of d.analysis.keywords) {
+        kwList.appendChild(el("li", "keyword-pill", kw));
+      }
+      card.appendChild(kwList);
+    }
 
     if (d.stats) {
       const grid = el("div", "item-card-stats");
@@ -471,6 +637,22 @@ export function RepoCard(host, { onDetails, onPickRelated, onClose } = {}) {
       if (grid.childElementCount) card.appendChild(grid);
     }
 
+    if (d.kind === "area" && d.analysis?.timeline?.length) {
+      const tlHead = el("p", "item-card-sub");
+      bind(tlHead, "card.timeline");
+      const tlList = el("ul", "item-card-timeline");
+      for (const entry of d.analysis.timeline.slice(0, MAX_TIMELINE_PREVIEW)) {
+        const li = el("li", "item-card-tl-row");
+        const dateSpan = el("span", "tl-date", entry.created || "—");
+        const btn = el("button", "item-card-rel tl-repo", entry.repo);
+        btn.type = "button";
+        btn.addEventListener("click", () => onPickRelated?.(entry.repo));
+        li.append(dateSpan, btn);
+        tlList.appendChild(li);
+      }
+      card.append(tlHead, tlList);
+    }
+
     if (d.related?.length) {
       const head2 = el("p", "item-card-sub");
       bind(head2, "card.related");
@@ -495,11 +677,14 @@ export function RepoCard(host, { onDetails, onPickRelated, onClose } = {}) {
       bind(a, link.key, { name: link.label || "" });
       actions.appendChild(a);
     }
-    if (d.kind === "repo" && onDetails) {
+    if ((d.kind === "repo" || d.kind === "area") && onDetails) {
       const more = el("button", "item-card-more");
       more.type = "button";
       bind(more, "card.details");
-      more.addEventListener("click", () => onDetails(d.id));
+      more.addEventListener("click", () => {
+        if (d.kind === "area") onDetails(d.id, "area");
+        else onDetails(d.id);
+      });
       actions.appendChild(more);
     }
     card.appendChild(actions);

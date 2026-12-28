@@ -3872,6 +3872,25 @@ varying vec3 vWorldPos;`,
   }
 
   /**
+   * Modulate road, concrete, and sidewalk PBR roughness and reflectivity to
+   * simulate wet streets and puddle reflections during rain or storms.
+   *
+   * Parameters
+   * ----------
+   * wetness
+   *     Normalized surface wetness in [0, 1]
+   */
+  function setWetness(wetness) {
+    const w = clamp(Number.isFinite(wetness) ? wetness : 0, 0, 1);
+    asphaltMat.roughness = 0.42 + (0.12 - 0.42) * w;
+    asphaltMat.metalness = 0.08 + (0.24 - 0.08) * w;
+    asphaltMat.envMapIntensity = 1.55 + (2.9 - 1.55) * w;
+    concreteMat.roughness = 0.88 + (0.24 - 0.88) * w;
+    concreteMat.envMapIntensity = 1.0 + (2.1 - 1.0) * w;
+    sidewalkMat.roughness = 0.86 + (0.28 - 0.86) * w;
+  }
+
+  /**
    * Advance animated shader clocks for live per-apartment window switching.
    *
    * Parameters
@@ -3940,6 +3959,7 @@ varying vec3 vWorldPos;`,
     setGrowth,
     clearAt,
     setNight,
+    setWetness,
     update,
     stats,
     dispose,

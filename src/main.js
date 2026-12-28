@@ -862,9 +862,10 @@ export async function startAtlasApp(doc) {
   const tourCaption = TourCaption(readingHost, () => tour?.stop("stop"));
   const tip = HoverTip(readingHost);
   const card = RepoCard(readingHost, {
-    onDetails: (repoName) => {
+    onDetails: (id, kind) => {
       card.hide();
-      overlay.openRepo(repoName, "read");
+      if (kind === "area") overlay.openArea(id);
+      else overlay.openRepo(id, "read");
     },
     onPickRelated: (repoName) => openView({ repo: repoName }),
     onClose: () => {

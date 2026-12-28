@@ -23,6 +23,7 @@ import { createEndlessLand } from "./land/index.js";
 import { WATER_LEVEL } from "./land/field.js";
 import { createCityLife } from "./life/index.js";
 import { createAmbient } from "./ambient/index.js";
+import { createWeatherSystem } from "./ambient/weather.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory, moveMode } from "./history.js";
 import { districtLinks } from "./roads/links.js";
@@ -2905,6 +2906,7 @@ export function getStats() {
     forest: state.ezForest?.stats() ?? null,
     fabric: state.bustlingFabric?.stats() ?? null,
     motion: state.livingMotion?.stats() ?? null,
+    weather: state.weather?.stats() ?? null,
     city: { view: state.view, services: (state.services ?? []).map((it) => it.kind) },
   };
 }
@@ -2944,6 +2946,7 @@ export function dispose() {
   state.ambient?.dispose(release);
   state.ezForest?.dispose();
   state.livingMotion?.dispose();
+  state.weather?.dispose();
   state.bustlingFabric?.dispose();
   state.land?.dispose(release);
   state.infra?.dispose();
@@ -3427,6 +3430,15 @@ function mount(sourceAtlas, seed, kit, answers) {
   });
   renderer.scene.add(livingMotion.group);
 
+  const weather = createWeatherSystem({
+    seed: visualSeed,
+    radius: 72,
+    isNight: pageIsDark(),
+    reducedMotion: Boolean(renderer.reducedMotion),
+  });
+  renderer.scene.add(weather.group);
+  bustlingFabric.setWetness(weather.wetness);
+
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
 
@@ -3513,6 +3525,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     bustlingFabric,
     ezForest,
     livingMotion,
+    weather,
     highlightGroup,
     kit,
     layout,
@@ -3653,6 +3666,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     life.setTheme(dark);
     bustlingFabric.setNight(dark);
     livingMotion.setNight(dark);
+    weather.setNight(dark);
     renderer.setEnvironmentIntensity?.(dark ? 0.52 : 1.05);
     renderer.setBloomOptions?.(
       dark
@@ -3745,8 +3759,9 @@ function mount(sourceAtlas, seed, kit, answers) {
       }
     }
     bustlingFabric.update?.(dt, simElapsed);
-    ezForest.update(dt, simElapsed, reduced);
+    ezForest.update(dt, simElapsed, reduced, weather.windStrength);
     livingMotion.update(dt, simElapsed, reduced);
+    weather.update(dt, simElapsed, reduced);
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;

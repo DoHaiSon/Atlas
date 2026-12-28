@@ -41,7 +41,7 @@ const SPECIES_DEFS = [
 
 const URBAN_SPECIES_KEYS = ["aspen", "oak", "aspen", "oak", "bush"]
 
-const DEFAULT_TARGET_CLEARING = 160
+const DEFAULT_TARGET_CLEARING = 230
 const DEFAULT_TARGET_WILD = 340
 const DEFAULT_TARGET_URBAN = 80
 const DEFAULT_CITY_RADIUS = 48
@@ -49,8 +49,10 @@ const MAX_VALLEY_RADIUS = 145
 const WATER_CLEARANCE = 0.35
 const ROAD_CLEARANCE = 3.2
 const FOOTPRINT_CLEARANCE = 2.4
-const CLEAR_LEAD = 0.04
-const CLEAR_LAG = 0.02
+const CLEAR_LEAD = 0.035
+const CLEAR_LAG = 0.0
+const FALL_PHASE_END = 0.72
+const MAX_FALL_ANGLE = Math.PI * 0.48
 const URBAN_GROW_DELAY = 0.14
 const URBAN_GROW_SPAN = 0.12
 
@@ -605,6 +607,36 @@ function evalClearThreshold(clearAtFn, x, z, cityRadius) {
 }
 
 /**
+ * Check whether a candidate point satisfies the minimum spacing against existing points.
+ *
+ * Parameters
+ * ----------
+ * x
+ *     Candidate x coordinate.
+ * z
+ *     Candidate z coordinate.
+ * placed
+ *     Array of already accepted slot objects with x and z coordinates.
+ * minSpacingSq
+ *     Squared minimum Euclidean distance required between points.
+ *
+ * Returns
+ * -------
+ * boolean
+ *     True when the point is far enough from all existing points.
+ */
+function hasMinSpacing(x, z, placed, minSpacingSq) {
+  for (let i = 0; i < placed.length; i++) {
+    const dx = x - placed[i].x
+    const dz = z - placed[i].z
+    if (dx * dx + dz * dz < minSpacingSq) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Generate deterministic placement slots for clearing groves, outer wild valley, and urban avenues.
  *
  * Parameters
@@ -633,40 +665,100 @@ function buildPlacementSlots(config) {
   const slots = []
   const minLandY = waterLevel + WATER_CLEARANCE
   const citySiteRadius = cityRadius * 1.15
+  const citySiteRadiusSq = citySiteRadius * citySiteRadius
   const innerValleyRadius = cityRadius * 1.02
 
   const clearingTarget = DEFAULT_TARGET_CLEARING
   const wildTarget = DEFAULT_TARGET_WILD
-  const maxClearingAttempts = 2600
   const maxWildAttempts = 4200
   let clearingCount = 0
   let wildCount = 0
 
-  // Dense dry-land forest across the entire future city footprint, cleared ahead of concrete
-  for (let attempt = 0; attempt < maxClearingAttempts && clearingCount < clearingTarget; attempt++) {
-    const angle = rng() * Math.PI * 2
-    const r = Math.sqrt(rng()) * citySiteRadius
-    const x = Math.cos(angle) * r
-    const z = Math.sin(angle) * r
+  // Stratified jittered grid sampling across the full city footprint so trees never clump
+  const clearingPlaced = []
+  const gridSide = Math.max(12, Math.ceil(Math.sqrt(clearingTarget * 1.55)))
+  const cellSize = (citySiteRadius * 2) / gridSide
+  const minSpacing = Math.max(2.6, cellSize * 0.52)
+  const minSpacingSq = minSpacing * minSpacing
+  const gridCells = []
+  for (let gx = 0; gx < gridSide; gx++) {
+    for (let gz = 0; gz < gridSide; gz++) {
+      gridCells.push({ gx, gz })
+    }
+  }
+  // Fisher-Yates shuffle keeps cell visitation order deterministic and unbiased
+  for (let i = gridCells.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = gridCells[i]
+    gridCells[i] = gridCells[j]
+    gridCells[j] = tmp
+  }
+
+  for (let i = 0; i < gridCells.length && clearingCount < clearingTarget; i++) {
+    const { gx, gz } = gridCells[i]
+    const x = -citySiteRadius + (gx + 0.08 + rng() * 0.84) * cellSize
+    const z = -citySiteRadius + (gz + 0.08 + rng() * 0.84) * cellSize
+    if (x * x + z * z > citySiteRadiusSq) continue
+
     const y = heightAt(x, z)
     if (!Number.isFinite(y) || y < minLandY) continue
+    if (!hasMinSpacing(x, z, clearingPlaced, minSpacingSq)) continue
 
     const clearThreshold = evalClearThreshold(clearAt, x, z, cityRadius)
     const def = pickWildSpecies(rng())
     const scale = def.minHeight + rng() * (def.maxHeight - def.minHeight)
 
-    slots.push({
+    const slot = {
       species: def.key,
       kind: "clearing",
       x,
       y: y - 0.06,
       z,
       rotY: rng() * Math.PI * 2,
+      fallYaw: rng() * Math.PI * 2,
       scale,
       clearThreshold,
       growThreshold: null,
       phase: rng() * Math.PI * 2,
-    })
+    }
+    clearingPlaced.push(slot)
+    slots.push(slot)
+    clearingCount++
+  }
+
+  // Fallback jittered disk pass for maps where water covers a large fraction of grid cells
+  const fallbackSpacing = minSpacing * 0.78
+  const fallbackSpacingSq = fallbackSpacing * fallbackSpacing
+  const maxFallbackAttempts = 2200
+  for (let attempt = 0; attempt < maxFallbackAttempts && clearingCount < clearingTarget; attempt++) {
+    const angle = rng() * Math.PI * 2
+    const r = Math.sqrt(rng()) * citySiteRadius
+    const x = Math.cos(angle) * r
+    const z = Math.sin(angle) * r
+
+    const y = heightAt(x, z)
+    if (!Number.isFinite(y) || y < minLandY) continue
+    if (!hasMinSpacing(x, z, clearingPlaced, fallbackSpacingSq)) continue
+
+    const clearThreshold = evalClearThreshold(clearAt, x, z, cityRadius)
+    const def = pickWildSpecies(rng())
+    const scale = def.minHeight + rng() * (def.maxHeight - def.minHeight)
+
+    const slot = {
+      species: def.key,
+      kind: "clearing",
+      x,
+      y: y - 0.06,
+      z,
+      rotY: rng() * Math.PI * 2,
+      fallYaw: rng() * Math.PI * 2,
+      scale,
+      clearThreshold,
+      growThreshold: null,
+      phase: rng() * Math.PI * 2,
+    }
+    clearingPlaced.push(slot)
+    slots.push(slot)
     clearingCount++
   }
 
@@ -828,9 +920,14 @@ function buildPlacementSlots(config) {
 function computeSlotFactor(slot, growth) {
   if (slot.kind === "clearing") {
     const th = slot.clearThreshold ?? 0.5
-    if (growth < th - CLEAR_LEAD) return 1
-    if (growth >= th + CLEAR_LAG) return 0
-    return 1 - smoothstep(th - CLEAR_LEAD, th + CLEAR_LAG, growth)
+    const start = th - CLEAR_LEAD
+    const end = th + CLEAR_LAG
+    if (growth < start) return 1
+    if (growth >= end) return 0
+    const span = Math.max(end - start, 1e-6)
+    const p = clamp((growth - start) / span, 0, 1)
+    if (p <= FALL_PHASE_END) return 1
+    return 1 - smoothstep(FALL_PHASE_END, 1.0, p)
   }
   if (slot.kind === "urban") {
     const minGrowth = (slot.clearThreshold ?? 0) + URBAN_GROW_DELAY
@@ -839,6 +936,35 @@ function computeSlotFactor(slot, growth) {
     return smoothstep(start, start + URBAN_GROW_SPAN, growth)
   }
   return 1
+}
+
+/**
+ * Compute the falling tilt angle in radians for a clearing tree slot.
+ *
+ * Parameters
+ * ----------
+ * slot
+ *     Tree placement slot containing kind and clearThreshold.
+ * growth
+ *     Normalized timeline growth value in [0, 1].
+ *
+ * Returns
+ * -------
+ * number
+ *     Tilt angle in radians in [0, MAX_FALL_ANGLE].
+ */
+function computeSlotTilt(slot, growth) {
+  if (slot.kind !== "clearing") return 0
+  const th = slot.clearThreshold ?? 0.5
+  const start = th - CLEAR_LEAD
+  const end = th + CLEAR_LAG
+  if (growth < start) return 0
+  if (growth >= end) return MAX_FALL_ANGLE
+  const span = Math.max(end - start, 1e-6)
+  const p = clamp((growth - start) / span, 0, 1)
+  if (p >= FALL_PHASE_END) return MAX_FALL_ANGLE
+  const u = p / FALL_PHASE_END
+  return (u * u) * MAX_FALL_ANGLE
 }
 
 /**
@@ -918,6 +1044,10 @@ export function createEzForest(options = {}) {
 
   const speciesEntries = []
   const dummy = new THREE.Object3D()
+  const upAxis = new THREE.Vector3(0, 1, 0)
+  const fallAxis = new THREE.Vector3()
+  const yawQuat = new THREE.Quaternion()
+  const tiltQuat = new THREE.Quaternion()
 
   /**
    * Apply current growth state to every attached instanced mesh pair.
@@ -941,9 +1071,19 @@ export function createEzForest(options = {}) {
         const slot = list[i]
         const factor = computeSlotFactor(slot, currentGrowth)
         const s = factor > 0.01 ? slot.scale * factor : 0
+        const tilt = s > 0 ? computeSlotTilt(slot, currentGrowth) : 0
 
         dummy.position.set(slot.x, slot.y, slot.z)
-        dummy.rotation.set(0, slot.rotY, 0)
+        if (tilt > 0) {
+          const fallYaw = slot.fallYaw ?? 0
+          // Axis perpendicular to (cos(fallYaw), 0, sin(fallYaw)) tips +Y toward fallYaw
+          fallAxis.set(Math.sin(fallYaw), 0, -Math.cos(fallYaw))
+          yawQuat.setFromAxisAngle(upAxis, slot.rotY)
+          tiltQuat.setFromAxisAngle(fallAxis, tilt)
+          dummy.quaternion.copy(tiltQuat).multiply(yawQuat)
+        } else {
+          dummy.rotation.set(0, slot.rotY, 0)
+        }
         dummy.scale.set(s, s, s)
         dummy.updateMatrix()
 
@@ -981,15 +1121,20 @@ export function createEzForest(options = {}) {
    *     Elapsed animation time in seconds.
    * reducedMotionOverride
    *     Optional flag overriding the initial reduced-motion setting.
+   * windStrength
+   *     Optional normalized wind intensity in [0, 1] amplifying canopy sway.
    */
-  function update(dt, elapsed, reducedMotionOverride) {
+  function update(dt, elapsed, reducedMotionOverride, windStrength = 0) {
     if (disposed || speciesEntries.length === 0) return
     const isReduced = reducedMotionOverride !== undefined
       ? Boolean(reducedMotionOverride)
       : defaultReducedMotion
     const time = Number.isFinite(elapsed) ? elapsed : 0
-    const swayScale = isReduced ? 0.15 : 1.0
-    const shaderTime = isReduced ? time * 0.2 : time
+    const wind = clamp(Number.isFinite(windStrength) ? windStrength : 0, 0, 1)
+    const windAmp = 1.0 + wind * 2.8
+    const windFreq = 1.0 + wind * 1.15
+    const swayScale = (isReduced ? 0.15 : 1.0) * windAmp
+    const shaderTime = (isReduced ? time * 0.2 : time) * (1.0 + wind * 0.9)
 
     for (let i = 0; i < speciesEntries.length; i++) {
       const entry = speciesEntries[i]
@@ -999,10 +1144,10 @@ export function createEzForest(options = {}) {
         shader.uniforms.uTime.value = shaderTime
       }
 
-      // Gentle canopy sway complements the shader wind and keeps trees alive before compile
+      // Gentle canopy sway complements the shader wind and scales up during stormy weather
       const phase = entry.swayPhase
-      const swayX = Math.sin(time * 0.65 + phase) * 0.045 * swayScale
-      const swayZ = Math.cos(time * 0.48 + phase * 1.3) * 0.0022 * swayScale
+      const swayX = Math.sin(time * 0.65 * windFreq + phase) * 0.045 * swayScale
+      const swayZ = Math.cos(time * 0.48 * windFreq + phase * 1.3) * 0.0022 * swayScale
       entry.leafMesh.position.x = swayX
       entry.leafMesh.rotation.z = swayZ
     }

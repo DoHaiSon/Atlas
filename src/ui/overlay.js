@@ -13,6 +13,7 @@ import { buildTokenCreationUrl, readProfileFile } from "../semantic/input-loader
 import { forgetToken, hasToken, holdToken } from "../semantic/token-memory.js";
 import { areaNameOf } from "../worlds/kit/answer-hints.js";
 import { renderLegend } from "./legend.js";
+import { cardData, methodLabel } from "./repo-card.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HINT_SEEN_KEY = "atlas.hint.seen";
@@ -303,6 +304,7 @@ export function OverlayController(root, callbacks = {}) {
     rateLimit: null,
     searchQuery: "",
     selectedRepo: null,
+    selectedArea: null,
     activePanel: null,
     activeLoadTab: defaultLoadTab,
     activeVerb: "read",
@@ -1867,6 +1869,150 @@ export function OverlayController(root, callbacks = {}) {
   }
 
   /**
+   * Render the scrollable Group Analysis drawer body for the selected area.
+   *
+   * Parameters
+   * ----------
+   * body
+   *     Drawer content element.
+   */
+  function renderAreaBody(body) {
+    const data = state.selectedArea
+      ? cardData({ id: state.selectedArea, kind: "area" }, state.atlas, state.answers)
+      : null;
+    if (!data) {
+      const empty = el("p", "muted-note");
+      bind(empty, "read.empty");
+      body.appendChild(empty);
+      return;
+    }
+
+    const analysis = data.analysis || {};
+    const summaryCard = el("section", "evidence-card");
+    summaryCard.appendChild(el("h3", "evidence-title", data.title));
+
+    const badgeRow = el("div", "badge-row");
+    const methodBadge = el("span", "badge");
+    methodBadge.dataset.tone = "accent";
+    bind(methodBadge, "card.method", { method: methodLabel(analysis.method) });
+    badgeRow.appendChild(methodBadge);
+    if (analysis.confidence !== null && analysis.confidence !== undefined) {
+      const confBadge = el("span", "badge");
+      confBadge.dataset.tone = analysis.confidence >= 0.5 ? "ok" : "muted";
+      bind(confBadge, "card.confidence", { pct: toPct(analysis.confidence) });
+      badgeRow.appendChild(confBadge);
+    }
+    if (data.count !== null && data.count !== undefined) {
+      const countBadge = el("span", "badge");
+      bind(countBadge, "card.repos", { n: data.count });
+      badgeRow.appendChild(countBadge);
+    }
+    summaryCard.appendChild(badgeRow);
+
+    if (data.description) {
+      summaryCard.appendChild(el("p", "evidence-desc", data.description));
+    }
+
+    if (Array.isArray(analysis.keywords) && analysis.keywords.length > 0) {
+      const kwHead = el("h4", "mini-heading");
+      bind(kwHead, "card.keywords");
+      const kwList = el("ul", "pill-list");
+      for (const kw of analysis.keywords) {
+        kwList.appendChild(el("li", "keyword-pill", kw));
+      }
+      summaryCard.append(kwHead, kwList);
+    }
+
+    if (Array.isArray(analysis.typeBreakdown) && analysis.typeBreakdown.length > 0) {
+      const kindHead = el("h4", "mini-heading");
+      bind(kindHead, "card.kinds");
+      const kindList = el("ul", "pill-list");
+      for (const item of analysis.typeBreakdown) {
+        kindList.appendChild(el("li", "repo-pill", `${item.typeId}: ${item.count}`));
+      }
+      summaryCard.append(kindHead, kindList);
+    }
+
+    if (Array.isArray(analysis.bridges) && analysis.bridges.length > 0) {
+      const brHead = el("h4", "mini-heading");
+      bind(brHead, "card.bridges");
+      const brList = el("ul", "pill-list");
+      for (const name of analysis.bridges) {
+        const li = el("li");
+        const btn = el("button", "repo-pill bridge-pill", name);
+        btn.type = "button";
+        btn.addEventListener("click", () => callbacks.onSelectFromList?.(name));
+        li.appendChild(btn);
+        brList.appendChild(li);
+      }
+      summaryCard.append(brHead, brList);
+    }
+
+    body.appendChild(summaryCard);
+
+    if (data.stats) {
+      const statsCard = el("section", "stats-card");
+      const grid = el("dl", "stats-grid");
+      const formatSize = (kb) => {
+        if (!Number.isFinite(kb)) return "—";
+        if (kb >= 1024) return `${(kb / 1024).toFixed(1)} MB`;
+        return Number.isInteger(kb) ? `${kb} KB` : `${kb.toFixed(1)} KB`;
+      };
+      const statEntries = [
+        ["card.stat.repos", formatMetric(data.stats.repos)],
+        ["card.stat.stars", formatMetric(data.stats.stars)],
+        ["card.stat.forks", formatMetric(data.stats.forks)],
+        data.stats.commits !== null ? ["card.stat.commits", formatMetric(data.stats.commits)] : null,
+        ["card.stat.active", formatMetric(data.stats.activeCount)],
+        ["card.stat.size", formatSize(data.stats.sizeKb)],
+      ].filter(Boolean);
+      for (const [labelKey, val] of statEntries) {
+        const cell = el("div", "stat-cell");
+        const dt = el("dt", "stat-label");
+        bind(dt, labelKey);
+        const dd = el("dd", "stat-val", val);
+        cell.append(dt, dd);
+        grid.appendChild(cell);
+      }
+      statsCard.appendChild(grid);
+      if (Array.isArray(data.stats.topLanguages) && data.stats.topLanguages.length > 0) {
+        const lHead = el("h4", "mini-heading");
+        bind(lHead, "card.stat.languages");
+        statsCard.append(lHead, el("p", "muted-note", data.stats.topLanguages.join(", ")));
+      }
+      body.appendChild(statsCard);
+    }
+
+    const timeline = Array.isArray(analysis.timeline) ? analysis.timeline : [];
+    if (timeline.length > 0) {
+      const tlHead = el("h3", "section-subhead");
+      bind(tlHead, "card.timeline");
+      const tlList = el("ul", "area-timeline-list");
+      for (const entry of timeline) {
+        const li = el("li", "area-timeline-item");
+        const meta = el("div", "area-timeline-meta");
+        meta.appendChild(el("span", "tl-date", entry.created || "—"));
+        const nameBtn = el("button", "area-timeline-repo", entry.repo);
+        nameBtn.type = "button";
+        nameBtn.addEventListener("click", () => callbacks.onSelectFromList?.(entry.repo));
+        meta.appendChild(nameBtn);
+        const details = [
+          entry.language || "",
+          `★ ${entry.stars ?? 0}`,
+          entry.forks ? `⑂ ${entry.forks}` : "",
+          entry.pushed ? `↻ ${entry.pushed}` : "",
+          entry.dormant ? t("read.dormant") : "",
+          entry.isFork ? t("card.fork") : "",
+        ].filter(Boolean).join(" · ");
+        if (details) meta.appendChild(el("span", "muted-note", details));
+        li.appendChild(meta);
+        tlList.appendChild(li);
+      }
+      body.append(tlHead, tlList);
+    }
+  }
+
+  /**
    * Render whichever drawer or modal is currently active.
    */
   function renderActivePanel() {
@@ -1884,6 +2030,9 @@ export function OverlayController(root, callbacks = {}) {
     } else if (state.activePanel === "inspector") {
       shell = createPanelShell("drawer", "drawer.verbs_label");
       renderInspectorBody(shell.body);
+    } else if (state.activePanel === "area") {
+      shell = createPanelShell("drawer drawer-wide", "card.analysis");
+      renderAreaBody(shell.body);
     } else if (state.activePanel === "journal") {
       shell = createPanelShell("drawer", "action.journal");
       renderJournalBody(shell.body);
@@ -1940,6 +2089,21 @@ export function OverlayController(root, callbacks = {}) {
   }
 
   /**
+   * Select an area and open the scrollable Group Analysis drawer.
+   *
+   * Parameters
+   * ----------
+   * areaId
+   *     Area identifier to inspect.
+   */
+  function openArea(areaId) {
+    state.selectedArea = areaId;
+    state.activePanel = "area";
+    hideHint();
+    renderActivePanel();
+  }
+
+  /**
    * Update profile comparison modal state and re-render if visible.
    *
    * Parameters
@@ -1979,6 +2143,7 @@ export function OverlayController(root, callbacks = {}) {
     openLoadDrawer,
     openCompareModal,
     openRepo,
+    openArea,
     closePanel,
     hideHint,
     setComparison,

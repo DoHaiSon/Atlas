@@ -309,6 +309,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Draw calls: `161`, geometries: `126`, textures: `27`, `PAGE_ERRORS: []`
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
 
+## Falling-tree clearing, group analysis panel, weather, -30% fleet, and detailed pedestrians (2026-12-28)
+
+Implemented uniform stratified initial forest with falling-tree clearing animations, a full group analysis panel with chronological repo timeline, random weather with wet street reflections and lightning, a 30% smaller vehicle fleet, and sculpted multi-part human pedestrians:
+- `src/worlds/zoning/forest/ez-forest.js`: expanded `DEFAULT_TARGET_CLEARING` to `230` using stratified jittered grid sampling (`WATER_CLEARANCE` preserved), tightened clearing (`CLEAR_LEAD = 0.035`, `CLEAR_LAG = 0.0`) so trees disappear the instant ground/roads appear, added a two-phase falling tilt animation toward deterministic random `fallYaw` followed by shrink-out, and added `windStrength` sway amplification.
+- `src/ui/repo-card.js`, `src/ui/overlay.js`, `src/main.js`, `src/ui/style.css`, `src/i18n/en.js`, `src/i18n/vi.js`, `test/unit/repo-card.test.js`: extended area cards with semantic `analysis` (`method`, `confidence`, `keywords`, `typeBreakdown`, `bridges`, and chronologically sorted `timeline`), added a 4-repo timeline preview on the card, and wired `overlay.openArea(areaId)` for the full scrollable group analysis drawer.
+- `src/worlds/zoning/ambient/weather.js`, `src/worlds/zoning/city/bustling-fabric.js`, `src/worlds/zoning/index.js`: added deterministic random weather (`clear`, `wind`, `rain`, `storm`) with `1200` slanted rain streaks, `120` splash rings, `140` drifting wind/leaf streaks, jagged 3D storm lightning with multi-pulse flash light (disabled under `reducedMotion`), and `bustlingFabric.setWetness()` for glossy wet street/concrete reflections.
+- `src/worlds/zoning/city/living-motion.js`: reduced all 8 vehicle fleets by 30% (`612 -> 428` total: `126` motorcycles, `84` sedans, `70` hatchbacks, `56` SUVs, `20` police, `10` fire trucks, `24` vans, `38` buses) and replaced boxy pedestrians with `1120` sculpted multi-part humans across 3 archetypes (head, eyes/brows/nose/mouth, 3 hairstyles, collared jacket/coat-dress/hoodie with bags, swinging arms, articulated striding legs, and shoes).
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `420/420` tests passed
+- Build: clean (`zoning` chunk `384.44 kB` / `142.81 kB` gzip)
+- Draw calls: `172`, geometries: `136`, textures: `27`, `PAGE_ERRORS: []`
+- Weather rolled on capture: `mode: "storm"`, `rainCount: 1200`, `splashCount: 120`, `windCount: 140`, `wetness: 1`, `lightningEnabled: true`
+- Motion: `390` non-bus vehicles + `38` buses (`428` total), `1120` pedestrians
+- Screenshot inspected: `docs/screens/zoning-pbr-1280-dark.png`
+
 
 
 

@@ -15,15 +15,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const MOTO_COUNT = 180;
-const SEDAN_COUNT = 120;
-const HATCH_COUNT = 100;
-const SUV7_COUNT = 80;
-const POLICE_COUNT = 28;
-const FIRE_COUNT = 14;
-const VAN_COUNT = 35;
-const BUS_COUNT = 55;
-const PED_COUNT = 1600;
+const MOTO_COUNT = 126;
+const SEDAN_COUNT = 84;
+const HATCH_COUNT = 70;
+const SUV7_COUNT = 56;
+const POLICE_COUNT = 20;
+const FIRE_COUNT = 10;
+const VAN_COUNT = 24;
+const BUS_COUNT = 38;
+const PED_COUNT = 1120;
+const PED_ARCHETYPE_COUNT = 3;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
 const METRO_CAR_COUNT = 4;
@@ -96,22 +97,18 @@ const BUS_PALETTE = [
 ];
 
 const PED_UPPER_PALETTE = [
-  "#3f5870",
-  "#40454d",
-  "#6e3b3f",
-  "#d9d2c5",
-  "#586149",
-  "#2f3d52",
-  "#9a5b46",
-  "#7b7d75",
-  "#b88d5c",
-  "#5c4d6b",
-  "#4c7278",
-  "#c4745a",
-  "#8a9286",
-  "#2d3136",
-  "#a89f91",
-  "#68788c",
+  "#ffffff",
+  "#f4eee6",
+  "#eaeef2",
+  "#f0e4dc",
+  "#e4ece6",
+  "#e6e2dc",
+  "#f5efe4",
+  "#dde3ea",
+  "#ebe0e2",
+  "#e8eadc",
+  "#d8d6d2",
+  "#f2e8da",
 ];
 
 const PED_LOWER_PALETTE = [
@@ -122,7 +119,12 @@ const PED_LOWER_PALETTE = [
   "#5d584b",
   "#3f4842",
   "#525961",
+  "#463838",
+  "#3a4252",
+  "#665e54",
 ];
+
+const PED_HIP_Y = 0.245;
 
 const HEADLIGHT_COLOR = "#fff6dc";
 const TAILLIGHT_COLOR = "#ff2a38";
@@ -1226,45 +1228,356 @@ function createVanCabinGeometry() {
 }
 
 /**
- * Build a stylized pedestrian upper body geometry (torso and head).
+ * Transform, vertex-color, normalize, and append a primitive geometry part.
+ *
+ * Parameters
+ * ----------
+ * parts
+ *     Target array of normalized BufferGeometry parts.
+ * geometry
+ *     Raw Three.js primitive geometry to consume.
+ * colorHex
+ *     Hex color string baked into vertex colors.
+ * tx
+ *     Translation along X.
+ * ty
+ *     Translation along Y.
+ * tz
+ *     Translation along Z.
+ * rx
+ *     Optional rotation around X in radians.
+ * ry
+ *     Optional rotation around Y in radians.
+ * rz
+ *     Optional rotation around Z in radians.
+ * sx
+ *     Optional scale along X.
+ * sy
+ *     Optional scale along Y.
+ * sz
+ *     Optional scale along Z.
+ */
+function pushColoredPart(
+  parts,
+  geometry,
+  colorHex,
+  tx,
+  ty,
+  tz,
+  rx = 0,
+  ry = 0,
+  rz = 0,
+  sx = 1,
+  sy = 1,
+  sz = 1,
+) {
+  if (sx !== 1 || sy !== 1 || sz !== 1) geometry.scale(sx, sy, sz);
+  if (rx !== 0) geometry.rotateX(rx);
+  if (ry !== 0) geometry.rotateY(ry);
+  if (rz !== 0) geometry.rotateZ(rz);
+  geometry.translate(tx, ty, tz);
+  parts.push(normalizePart(geometry, colorHex));
+}
+
+/**
+ * Append a sculpted neck, rounded head, facial features, and hairstyle or cap.
+ *
+ * Parameters
+ * ----------
+ * parts
+ *     Target array of normalized BufferGeometry parts.
+ * archetype
+ *     Archetype index 0 (short cropped), 1 (bob), or 2 (cap and ponytail).
+ * skinColor
+ *     Hex color for face, neck, and ears.
+ * hairColor
+ *     Hex color for sculpted hair volume.
+ * capColor
+ *     Optional hex color for cap crown and visor on archetype 2.
+ */
+function appendPedHeadAndHair(parts, archetype, skinColor, hairColor, capColor) {
+  const eyeColor = "#241d1a";
+  const browColor = "#332620";
+  const mouthColor = "#ad7464";
+
+  // Neck
+  pushColoredPart(parts, new THREE.CylinderGeometry(0.025, 0.03, 0.055, 7), skinColor, 0, 0.48, 0.002);
+
+  // Sculpted rounded head slightly elongated vertically
+  pushColoredPart(
+    parts,
+    new THREE.SphereGeometry(0.062, 10, 8),
+    skinColor,
+    0,
+    0.548,
+    0.004,
+    0,
+    0,
+    0,
+    0.92,
+    1.07,
+    0.96,
+  );
+
+  // Ears
+  for (const side of [-1, 1]) {
+    pushColoredPart(parts, new THREE.SphereGeometry(0.015, 5, 5), skinColor, side * 0.056, 0.544, -0.002, 0, 0, 0, 0.55, 1.0, 0.85);
+  }
+
+  // Subtle nose bridge and facial detail via vertex colors facing +Z
+  pushColoredPart(parts, new THREE.BoxGeometry(0.014, 0.024, 0.018), skinColor, 0, 0.542, 0.06);
+  pushColoredPart(parts, new THREE.BoxGeometry(0.026, 0.007, 0.008), mouthColor, 0, 0.52, 0.056);
+
+  for (const side of [-1, 1]) {
+    pushColoredPart(parts, new THREE.BoxGeometry(0.013, 0.011, 0.008), eyeColor, side * 0.02, 0.555, 0.057);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.02, 0.006, 0.008), browColor, side * 0.02, 0.568, 0.056, 0, 0, -side * 0.08);
+  }
+
+  if (archetype === 0) {
+    // Short cropped hair cap, sideburns, and tapered back
+    pushColoredPart(parts, new THREE.SphereGeometry(0.064, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.56), hairColor, 0, 0.556, -0.004, -0.18, 0, 0, 0.96, 1.04, 1.0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.098, 0.058, 0.055), hairColor, 0, 0.538, -0.036);
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.014, 0.044, 0.038), hairColor, side * 0.052, 0.548, -0.006);
+    }
+  } else if (archetype === 1) {
+    // Shoulder-length bob with framing side curtains and full rear drape
+    pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), hairColor, 0, 0.558, -0.006, -0.12, 0, 0, 0.98, 1.05, 1.02);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.118, 0.135, 0.066), hairColor, 0, 0.495, -0.038, 0.1, 0, 0);
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.024, 0.118, 0.06), hairColor, side * 0.052, 0.506, -0.004, 0.04, 0, side * 0.08);
+    }
+  } else {
+    // Baseball cap with curved front brim and rear ponytail
+    pushColoredPart(parts, new THREE.SphereGeometry(0.065, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), hairColor, 0, 0.552, -0.006, 0.2, 0, 0, 0.96, 1.0, 0.98);
+    pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.48), capColor, 0, 0.562, 0, -0.14, 0, 0, 0.98, 0.92, 1.02);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.098, 0.012, 0.062), capColor, 0, 0.576, 0.062, 0.12, 0, 0);
+    // Ponytail protruding from back under cap
+    pushColoredPart(parts, new THREE.CylinderGeometry(0.022, 0.013, 0.105, 6), hairColor, 0, 0.515, -0.072, 0.52, 0, 0);
+    pushColoredPart(parts, new THREE.SphereGeometry(0.019, 6, 5), hairColor, 0, 0.55, -0.058);
+  }
+}
+
+/**
+ * Append anatomical shoulders, upper arms, forearms, and hands.
+ *
+ * Parameters
+ * ----------
+ * parts
+ *     Target array of normalized BufferGeometry parts.
+ * sleeveColor
+ *     Hex color for upper arms and forearms.
+ * skinColor
+ *     Hex color for hands.
+ * shoulderHalfWidth
+ *     Lateral offset from center to shoulder joint.
+ * armSwingOffset
+ *     Subtle asymmetric angle offset for natural walking pose.
+ */
+function appendPedArms(parts, sleeveColor, skinColor, shoulderHalfWidth, armSwingOffset) {
+  for (const side of [-1, 1]) {
+    const pitch = side * armSwingOffset;
+    // Rounded shoulder cap
+    pushColoredPart(parts, new THREE.SphereGeometry(0.031, 6, 5), sleeveColor, side * shoulderHalfWidth, 0.432, 0);
+    // Upper arm
+    pushColoredPart(
+      parts,
+      new THREE.CylinderGeometry(0.024, 0.021, 0.115, 6),
+      sleeveColor,
+      side * (shoulderHalfWidth + 0.012),
+      0.376,
+      0.004 - pitch * 0.04,
+      pitch * 0.85,
+      0,
+      side * 0.12,
+    );
+    // Forearm slightly angled forward
+    pushColoredPart(
+      parts,
+      new THREE.CylinderGeometry(0.02, 0.017, 0.105, 6),
+      sleeveColor,
+      side * (shoulderHalfWidth + 0.019),
+      0.285,
+      0.022 - pitch * 0.06,
+      -0.28 + pitch * 1.1,
+      0,
+      side * 0.06,
+    );
+    // Hand
+    pushColoredPart(
+      parts,
+      new THREE.SphereGeometry(0.018, 6, 5),
+      skinColor,
+      side * (shoulderHalfWidth + 0.021),
+      0.232,
+      0.038 - pitch * 0.075,
+      0,
+      0,
+      0,
+      0.85,
+      1.1,
+      0.75,
+    );
+  }
+}
+
+/**
+ * Build one of 3 sculpted multi-part pedestrian upper body geometries.
+ *
+ * Archetype 0 wears a collared jacket with short cropped hair and a side bag.
+ * Archetype 1 wears a tailored coat/dress with shoulder-length bob and tote.
+ * Archetype 2 wears a hoodie with cap, ponytail, and strapped backpack.
+ *
+ * Parameters
+ * ----------
+ * archetype
+ *     Archetype index 0, 1, or 2.
  *
  * Returns
  * -------
  * geometry
- *     Merged torso and head silhouette.
+ *     Merged vertex-colored torso, clothing detail, arms, head, and hair.
  */
-function createPedUpperGeometry() {
+function createPedUpperArchetypeGeometry(archetype) {
   const parts = [];
 
-  const torso = new THREE.BoxGeometry(0.16, 0.24, 0.09);
-  torso.translate(0, 0.34, 0);
-  parts.push(normalizePart(torso));
+  if (archetype === 0) {
+    const skin = "#e0b695";
+    const hair = "#34241c";
+    const jacket = "#365674";
+    const shirt = "#ece8e0";
+    const belt = "#26201c";
+    const buckle = "#c4c8ce";
+    const bag = "#59402e";
 
-  const head = new THREE.SphereGeometry(0.068, 7, 6);
-  head.translate(0, 0.53, 0);
-  parts.push(normalizePart(head));
+    appendPedHeadAndHair(parts, 0, skin, hair, null);
+
+    // Tapered collared jacket torso
+    pushColoredPart(parts, new THREE.BoxGeometry(0.158, 0.132, 0.092), jacket, 0, 0.39, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.136, 0.102, 0.084), jacket, 0, 0.295, 0);
+    // Pelvis bridge
+    pushColoredPart(parts, new THREE.BoxGeometry(0.13, 0.048, 0.08), jacket, 0, 0.242, 0);
+    // Inner shirt front and folded lapels
+    pushColoredPart(parts, new THREE.BoxGeometry(0.046, 0.115, 0.016), shirt, 0, 0.395, 0.045);
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.026, 0.068, 0.018), "#2c4660", side * 0.032, 0.415, 0.044, 0, 0, side * 0.28);
+    }
+    // Belt and buckle
+    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.022, 0.09), belt, 0, 0.264, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.028, 0.02, 0.014), buckle, 0, 0.264, 0.047);
+
+    appendPedArms(parts, jacket, skin, 0.088, 0.08);
+
+    // Crossbody messenger bag at left hip
+    pushColoredPart(parts, new THREE.BoxGeometry(0.032, 0.088, 0.096), bag, -0.094, 0.238, -0.008, 0.06, 0, 0.1);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.018, 0.24, 0.096), "#3f2c1f", -0.02, 0.355, 0.002, 0, 0, -0.58);
+  } else if (archetype === 1) {
+    const skin = "#d4a17b";
+    const hair = "#4a2c20";
+    const coat = "#8d444c";
+    const scarf = "#ebe2d4";
+    const belt = "#342224";
+    const tote = "#4a3228";
+
+    appendPedHeadAndHair(parts, 1, skin, hair, null);
+
+    // Tailored coat with cinched waist and flared hem skirt
+    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.118, 0.086), coat, 0, 0.398, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.122, 0.072, 0.078), coat, 0, 0.312, 0);
+    // Flared coat/dress skirt overlapping hip pivot smoothly
+    pushColoredPart(parts, new THREE.CylinderGeometry(0.062, 0.092, 0.11, 8), coat, 0, 0.236, 0, 0, 0, 0, 1.15, 1.0, 0.85);
+    // Warm scarf collar around neck
+    pushColoredPart(parts, new THREE.CylinderGeometry(0.048, 0.056, 0.038, 8), scarf, 0, 0.456, 0.006, 0.08, 0, 0, 1.1, 1.0, 0.95);
+    // Scarf tail
+    pushColoredPart(parts, new THREE.BoxGeometry(0.026, 0.092, 0.018), scarf, 0.024, 0.4, 0.046, 0, 0, 0.12);
+    // Waist belt
+    pushColoredPart(parts, new THREE.BoxGeometry(0.132, 0.02, 0.086), belt, 0, 0.29, 0);
+
+    appendPedArms(parts, coat, skin, 0.08, -0.06);
+
+    // Shoulder tote handbag on right side
+    pushColoredPart(parts, new THREE.BoxGeometry(0.036, 0.092, 0.082), tote, 0.098, 0.242, 0.01, -0.04, 0, -0.08);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.012, 0.16, 0.014), tote, 0.088, 0.345, 0.012);
+  } else {
+    const skin = "#c89268";
+    const hair = "#1f1916";
+    const cap = "#2f3d38";
+    const hoodie = "#4f6958";
+    const rib = "#3f5547";
+    const backpack = "#394452";
+    const packTrim = "#59687a";
+
+    appendPedHeadAndHair(parts, 2, skin, hair, cap);
+
+    // Relaxed hoodie torso with hood collar and kangaroo pocket
+    pushColoredPart(parts, new THREE.BoxGeometry(0.156, 0.132, 0.094), hoodie, 0, 0.388, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.104, 0.088), hoodie, 0, 0.288, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.144, 0.026, 0.09), rib, 0, 0.242, 0);
+    // Bunched hood behind neck
+    pushColoredPart(parts, new THREE.BoxGeometry(0.118, 0.038, 0.052), rib, 0, 0.456, -0.032, 0.25, 0, 0);
+    // Front kangaroo pocket
+    pushColoredPart(parts, new THREE.BoxGeometry(0.096, 0.054, 0.016), rib, 0, 0.292, 0.046);
+
+    appendPedArms(parts, hoodie, skin, 0.088, 0.09);
+
+    // Sculpted backpack with top flap and front shoulder straps
+    pushColoredPart(parts, new THREE.BoxGeometry(0.128, 0.165, 0.068), backpack, 0, 0.365, -0.072);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.124, 0.038, 0.072), packTrim, 0, 0.442, -0.074);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.084, 0.056, 0.018), packTrim, 0, 0.322, -0.108);
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.02, 0.135, 0.016), backpack, side * 0.048, 0.382, 0.048);
+    }
+  }
 
   return mergeParts(parts);
 }
 
 /**
- * Build a stylized pedestrian lower body geometry (legs).
+ * Build an articulated single pedestrian leg pivoted at hip height (y = 0).
+ *
+ * Trouser geometry uses light neutral vertex colors so instanceColor tints
+ * the garment cleanly while shoes retain fixed dark and sole tones.
+ *
+ * Parameters
+ * ----------
+ * archetype
+ *     Archetype index 0, 1, or 2.
+ * side
+ *     Lateral side multiplier (-1 for left leg, +1 for right leg).
  *
  * Returns
  * -------
  * geometry
- *     Merged pair of trouser legs.
+ *     Merged trouser leg and distinct shoe anchored at hip pivot y = 0.
  */
-function createPedLowerGeometry() {
+function createPedLegGeometry(archetype, side) {
   const parts = [];
+  const legColor = "#f0f0f0";
+  const shoeColor = archetype === 2 ? "#464c54" : "#221e1b";
+  const soleColor = archetype === 2 ? "#d8dce0" : "#181513";
+  const hipX = side * 0.04;
 
-  const leftLeg = new THREE.BoxGeometry(0.06, 0.22, 0.07);
-  leftLeg.translate(-0.04, 0.11, 0);
-  parts.push(normalizePart(leftLeg));
-
-  const rightLeg = new THREE.BoxGeometry(0.06, 0.22, 0.07);
-  rightLeg.translate(0.04, 0.11, 0);
-  parts.push(normalizePart(rightLeg));
+  // Thigh slightly wider at hip tapering to knee
+  pushColoredPart(
+    parts,
+    new THREE.CylinderGeometry(archetype === 1 ? 0.03 : 0.035, archetype === 1 ? 0.025 : 0.03, 0.125, 7),
+    legColor,
+    hipX,
+    -0.062,
+    0,
+  );
+  // Lower leg/calf from knee to ankle
+  pushColoredPart(
+    parts,
+    new THREE.CylinderGeometry(archetype === 1 ? 0.024 : 0.029, archetype === 1 ? 0.019 : 0.024, 0.105, 7),
+    legColor,
+    hipX,
+    -0.165,
+    0,
+  );
+  // Shoe upper and rounded toe facing +Z
+  pushColoredPart(parts, new THREE.BoxGeometry(0.048, 0.034, 0.088), shoeColor, hipX, -0.222, 0.018);
+  pushColoredPart(parts, new THREE.BoxGeometry(0.05, 0.012, 0.094), soleColor, hipX, -0.24, 0.019);
 
   return mergeParts(parts);
 }
@@ -1986,27 +2299,49 @@ export function createLivingCityMotion(options = {}) {
     group.add(vehicleMeshes[i]);
   }
 
-  // Pedestrian geometries and materials (draw calls 5 and 6)
-  const pedUpperGeo = trackGeo(createPedUpperGeometry());
-  const pedLowerGeo = trackGeo(createPedLowerGeometry());
+  // Sculpted multi-part pedestrian archetypes (3 archetypes x 3 meshes = 9 draw calls)
   const pedUpperMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.85,
-    metalness: 0.02,
+    vertexColors: true,
+    roughness: 0.82,
+    metalness: 0.03,
   }));
-  const pedLowerMat = trackMat(new THREE.MeshStandardMaterial({
+  const pedLegMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.9,
+    vertexColors: true,
+    roughness: 0.88,
     metalness: 0.02,
   }));
 
-  const pedUpper = new THREE.InstancedMesh(pedUpperGeo, pedUpperMat, PED_COUNT);
-  const pedLower = new THREE.InstancedMesh(pedLowerGeo, pedLowerMat, PED_COUNT);
-  pedUpper.name = "living-pedestrians-upper";
-  pedLower.name = "living-pedestrians-lower";
-  pedUpper.frustumCulled = false;
-  pedLower.frustumCulled = false;
-  group.add(pedUpper, pedLower);
+  const pedDummy = new THREE.Object3D();
+  pedDummy.rotation.order = "YXZ";
+
+  const pedArchetypeCounts = [0, 0, 0];
+  for (let i = 0; i < PED_COUNT; i += 1) {
+    pedArchetypeCounts[i % PED_ARCHETYPE_COUNT] += 1;
+  }
+
+  const pedArchetypes = [];
+  for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
+    const cap = pedArchetypeCounts[a];
+    const upperGeo = trackGeo(createPedUpperArchetypeGeometry(a));
+    const leftLegGeo = trackGeo(createPedLegGeometry(a, -1));
+    const rightLegGeo = trackGeo(createPedLegGeometry(a, 1));
+
+    const upper = new THREE.InstancedMesh(upperGeo, pedUpperMat, cap);
+    const leftLeg = new THREE.InstancedMesh(leftLegGeo, pedLegMat, cap);
+    const rightLeg = new THREE.InstancedMesh(rightLegGeo, pedLegMat, cap);
+
+    upper.name = `living-pedestrians-arch${a}-upper`;
+    leftLeg.name = `living-pedestrians-arch${a}-left-leg`;
+    rightLeg.name = `living-pedestrians-arch${a}-right-leg`;
+    upper.frustumCulled = false;
+    leftLeg.frustumCulled = false;
+    rightLeg.frustumCulled = false;
+
+    group.add(upper, leftLeg, rightLeg);
+    pedArchetypes.push({ capacity: cap, upper, leftLeg, rightLeg });
+  }
 
   // Fountain water spray (draw call 7)
   let fountainMesh = null;
@@ -2316,18 +2651,27 @@ export function createLivingCityMotion(options = {}) {
   const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, busBodies, BUS_PALETTE);
 
   const peds = [];
+  const pedNextSlot = [0, 0, 0];
   for (let i = 0; i < PED_COUNT; i += 1) {
+    const archetype = i % PED_ARCHETYPE_COUNT;
+    const slot = pedNextSlot[archetype];
+    pedNextSlot[archetype] += 1;
+    const archMeshes = pedArchetypes[archetype];
+
     const path = walkPaths[i % walkPaths.length];
     const direction = rng() > 0.5 ? 1 : -1;
     const maxPedOffset = path.width ? Math.min(0.42, path.width * 0.32) : 0.34;
     tmpColor.set(PED_UPPER_PALETTE[Math.floor(rng() * PED_UPPER_PALETTE.length)]);
-    pedUpper.setColorAt(i, tmpColor);
+    archMeshes.upper.setColorAt(slot, tmpColor);
     tmpColor.set(PED_LOWER_PALETTE[Math.floor(rng() * PED_LOWER_PALETTE.length)]);
-    pedLower.setColorAt(i, tmpColor);
+    archMeshes.leftLeg.setColorAt(slot, tmpColor);
+    archMeshes.rightLeg.setColorAt(slot, tmpColor);
 
     const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
     const speed = 6.5 + rng() * 4.5;
     peds.push({
+      archetype,
+      slot,
       path,
       direction,
       laneOffset: (rng() - 0.5) * 2 * maxPedOffset,
@@ -2338,8 +2682,12 @@ export function createLivingCityMotion(options = {}) {
       scale: 0.88 + rng() * 0.26,
     });
   }
-  if (pedUpper.instanceColor) pedUpper.instanceColor.needsUpdate = true;
-  if (pedLower.instanceColor) pedLower.instanceColor.needsUpdate = true;
+  for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
+    const archMeshes = pedArchetypes[a];
+    if (archMeshes.upper.instanceColor) archMeshes.upper.instanceColor.needsUpdate = true;
+    if (archMeshes.leftLeg.instanceColor) archMeshes.leftLeg.instanceColor.needsUpdate = true;
+    if (archMeshes.rightLeg.instanceColor) archMeshes.rightLeg.instanceColor.needsUpdate = true;
+  }
 
   const droplets = [];
   for (let i = 0; i < FOUNTAIN_DROP_COUNT; i += 1) {
@@ -2624,8 +2972,13 @@ export function createLivingCityMotion(options = {}) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
     emergencyLights.count = anyEmergency ? totalEmergencySlots : 0;
-    pedUpper.count = activePeds > 0 ? PED_COUNT : 0;
-    pedLower.count = activePeds > 0 ? PED_COUNT : 0;
+    for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
+      const archMeshes = pedArchetypes[a];
+      const count = activePeds > 0 ? archMeshes.capacity : 0;
+      archMeshes.upper.count = count;
+      archMeshes.leftLeg.count = count;
+      archMeshes.rightLeg.count = count;
+    }
     if (fountainMesh) fountainMesh.count = activeDrops;
     if (trafficLightMesh) {
       trafficLightMesh.count = activeTrafficLights + (ferrisActive ? FERRIS_RIM_LIGHT_COUNT : 0);
@@ -3090,14 +3443,17 @@ export function createLivingCityMotion(options = {}) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
-    // Walking pedestrians with strict per-sidewalk unlockGrowth gating
+    // Walking pedestrians with strict per-sidewalk unlockGrowth gating and articulated stride
     if (activePeds > 0) {
       for (let i = 0; i < PED_COUNT; i += 1) {
         const ped = peds[i];
+        const archMeshes = pedArchetypes[ped.archetype];
+        const slot = ped.slot;
         const gateScale = computeUnlockScale(growth, ped.path.unlockGrowth);
         if (gateScale <= 0) {
-          hideInstance(pedUpper, i);
-          hideInstance(pedLower, i);
+          hideInstance(archMeshes.upper, slot);
+          hideInstance(archMeshes.leftLeg, slot);
+          hideInstance(archMeshes.rightLeg, slot);
           continue;
         }
         const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
@@ -3106,28 +3462,40 @@ export function createLivingCityMotion(options = {}) {
         sampleLoop(ped.path, ped.dist, ped.direction, sample);
 
         const stride = simTime * ped.strideFreq + ped.phase;
-        const bob = Math.abs(Math.sin(stride)) * 0.045 * gateScale;
-        const sway = Math.sin(stride) * 0.025;
+        const sinStride = Math.sin(stride);
+        const bob = Math.abs(sinStride) * 0.028 * gateScale;
+        const sway = sinStride * 0.022;
+        const legSwing = sinStride * 0.44;
         const px = sample.x + sample.rx * (ped.laneOffset + sway);
         const pz = sample.z + sample.rz * (ped.laneOffset + sway);
-        const py = sample.y + bob;
         const yaw = Math.atan2(sample.tx, sample.tz);
         const ps = ped.scale * gateScale;
+        const hipY = sample.y + (PED_HIP_Y * ps) + bob * 0.45;
 
-        dummy.position.set(px, py, pz);
-        dummy.rotation.set(0, yaw, Math.sin(stride) * 0.05);
-        dummy.scale.setScalar(ps);
-        dummy.updateMatrix();
-        pedUpper.setMatrixAt(i, dummy.matrix);
+        pedDummy.position.set(px, sample.y + bob, pz);
+        pedDummy.rotation.set(0.04, yaw, sinStride * 0.045);
+        pedDummy.scale.setScalar(ps);
+        pedDummy.updateMatrix();
+        archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
 
-        dummy.position.set(px, sample.y, pz);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.setScalar(ps);
-        dummy.updateMatrix();
-        pedLower.setMatrixAt(i, dummy.matrix);
+        pedDummy.position.set(px, hipY, pz);
+        pedDummy.rotation.set(legSwing, yaw, 0);
+        pedDummy.scale.setScalar(ps);
+        pedDummy.updateMatrix();
+        archMeshes.leftLeg.setMatrixAt(slot, pedDummy.matrix);
+
+        pedDummy.position.set(px, hipY, pz);
+        pedDummy.rotation.set(-legSwing, yaw, 0);
+        pedDummy.scale.setScalar(ps);
+        pedDummy.updateMatrix();
+        archMeshes.rightLeg.setMatrixAt(slot, pedDummy.matrix);
       }
-      pedUpper.instanceMatrix.needsUpdate = true;
-      pedLower.instanceMatrix.needsUpdate = true;
+      for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
+        const archMeshes = pedArchetypes[a];
+        archMeshes.upper.instanceMatrix.needsUpdate = true;
+        archMeshes.leftLeg.instanceMatrix.needsUpdate = true;
+        archMeshes.rightLeg.instanceMatrix.needsUpdate = true;
+      }
     }
 
     // Central Park fountain arcing droplets
