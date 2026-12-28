@@ -154,6 +154,25 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Playwright E2E: `11/11` passed (`53.4s` for 10x rebuild memory leak test)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-pbr-390-light.png`
 
+## `@dgreenheck/ez-tree` botanical forest, bustling city fabric, and continuous living motion (2026-12-28)
+
+Upgraded the restored forest-to-city world to real botanical trees, dense urban infill, and continuous real-time animation:
+- `src/worlds/zoning/forest/ez-forest.js`: dynamically lazy-loads `@dgreenheck/ez-tree` v1.1.0 (MIT) in real browsers only (keeping Node/jsdom unit tests fast and clean), caches 4 species (`Oak Small`, `Pine Small`, `Aspen Small`, `Bush 1`), replaces the upstream non-instanced leaf wind shader with an instancing-safe `MeshStandardMaterial` so every tree carries its own full leafy canopy, tunes branch tessellation/leaf scale to cut total triangles from `3.64M` to `189,148`, and places 387 slots that clear outward from the city center as the timeline advances.
+- `src/worlds/zoning/city/bustling-fabric.js`: continuous asphalt ring boulevard + inner ring + 4 radial cross-avenues (`168` road segments), raised granite sidewalks, dashed lane dividers, zebra crosswalks, central stone civic fountain plaza with benches and cafe umbrellas, `38` architectural streetlamps, and `101` stepped PBR infill buildings (tinted glass in daylight, warm amber glow at dusk/night) growing across 4 outward timeline tiers.
+- `src/worlds/zoning/city/living-motion.js`: continuous `InstancedMesh` animation layer (`10` draw calls max) with `40` cars/taxis, `8` city buses, headlights/taillights, `128` animated walking pedestrians, `36` arcing fountain water droplets, `38` streetlamp glow globes, and `24` high-altitude circling birds, coupled to the active timeline year and `reducedMotion`.
+- `src/worlds/zoning/land/chunk.js`: suppresses angular low-poly pyramid trees within `EZ_TREE_RADIUS = 145` so `@dgreenheck/ez-tree` owns all visible near/mid valley trees while keeping `land.dispose(release)` === 2 invariant.
+- `src/worlds/zoning/index.js`: mounts all three engines, drives growth directly from `history.year()` normalized over `history.months()`, syncs `setNight` on theme switch, and updates continuously every frame.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Build: clean (`ez-tree.es` lazy-split into its own chunk)
+- Draw calls: `83`, triangles: `189148`, geometries: `60`, textures: `15`
+- Forest: `387` slots, `291` visible at present, `4` species loaded
+- Fabric: `101` infill buildings, `168` road segments, `38` lamps
+- Motion: `40` cars, `8` buses, `128` pedestrians, `24` birds
+- Unit tests: `48/48` files, `410/410` tests passed
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-pbr-390-light.png`
+
+
 
 
 

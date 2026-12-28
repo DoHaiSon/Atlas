@@ -150,12 +150,12 @@ describe("land growing with the city", () => {
     expect(edge.grow.length).toBe(edge.position.length);
     const modes = new Set();
     for (let i = 0; i < edge.count; i += 1) modes.add(edge.grow[i * 3]);
-    expect(modes.has(GROW_MODE.clear)).toBe(true);
+    // Near/mid valley wild trees are rendered by @dgreenheck/ez-tree instead of chunk pyramids.
+    expect(modes.has(GROW_MODE.always)).toBe(true);
     const plain = buildChunk(field, 0, 0, 0, null);
     let cleared = 0;
     for (let i = 0; i < plain.count; i += 1) if (plain.grow[i * 3] === GROW_MODE.clear) cleared += 1;
     expect(cleared).toBe(0);
-    // Every tree of today stays: the wild ones only fill the empty edge.
     expect(edge.trees).toBe(plain.trees);
   });
 });

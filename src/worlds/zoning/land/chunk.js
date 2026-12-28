@@ -11,6 +11,7 @@ import { GROW_MODE, farmThreshold, houseThreshold, wildTreeAt } from "./grow.js"
 export const CHUNK_VERTEX_BUDGET = Object.freeze([12000, 3000]);
 const GRID = [16, 8];
 const TREE_STEP = [3.1, 6.4];
+const EZ_TREE_RADIUS = 145;
 
 const rgb = (hex) => {
   const c = new THREE.Color(hex);
@@ -653,9 +654,11 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       const r3 = hash2(cx * 37 + gx, cz * 41 + gz, seed ^ 0x9d2);
       const x = x0 + (gx + 0.15 + 0.7 * r2) * step;
       const z = z0 + (gz + 0.15 + 0.7 * r3) * step;
+      const inEzTreeZone = Math.hypot(x, z) <= EZ_TREE_RADIUS;
       const s = field.sample(x, z);
       if (s.river > 0 || s.lake > 0.02) continue;
       if (s.city < 0.35) {
+        if (inEzTreeZone) continue;
         // Wild wood on and around the city, cleared as the nearest district grows
         const wild = s.height > WATER_LEVEL + 0.3 ? wildTreeAt(x, z, cityHalf, clearings, seed) : null;
         if (!wild || r1 >= 0.68) continue;
@@ -711,7 +714,7 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
         }
       }
       if (villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.radius * 0.95)) p *= 0.12;
-      if (r1 >= p) {
+      if (inEzTreeZone || r1 >= p) {
         w.setTag();
         continue;
       }

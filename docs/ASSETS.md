@@ -20,4 +20,5 @@ Every visual asset in Atlas is procedural code, a hand-authored SVG, or a bundle
 | `grass_{diff,nor,rough}.jpg` | `public/assets/archviz/` | Poly Haven `aerial_grass_rock` (CC0, https://polyhaven.com/a/aerial_grass_rock) | Downscaled to 512x512 for park lawns |
 | `bark_{diff,nor}.jpg`, `leaves_nor.jpg` | `public/assets/archviz/` | Poly Haven `tree_small_02` (CC0, https://polyhaven.com/a/tree_small_02) | Downscaled to 512x512 for branching urban trees |
 | `leaves_diff.png` | `public/assets/archviz/leaves_diff.png` | Derived from Poly Haven `tree_small_02` leaf palette (CC0) | 512x512 RGBA alpha-cutout botanical sprig card |
+| `@dgreenheck/ez-tree` | `package.json` (dynamic lazy chunk) | MIT License by Dan Greenheck (https://github.com/dgreenheck/ez-tree) | Procedural branching Oak, Pine, Aspen, and Bush trees with built-in bark and leaf PBR textures |
 

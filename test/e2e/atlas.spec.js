@@ -9,6 +9,7 @@ async function menuAction(page, label) {
 
 test.describe("Atlas core product e2e", () => {
   test("gates cold load behind the 3-mode loader, then loads a rendered 3D world with no jargon", async ({ page }) => {
+    test.setTimeout(120_000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
 

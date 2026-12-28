@@ -3,6 +3,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ZONING_STYLE } from "./style.js";
 import { getZoningPbrTextures } from "./pbr-textures.js";
 import { loadArchvizHdri } from "./metropolis/assets.js";
+import { createEzForest } from "./forest/ez-forest.js";
+import { createBustlingCityFabric } from "./city/bustling-fabric.js";
+import { createLivingCityMotion } from "./city/living-motion.js";
 import { disposeObject3D } from "../kit/renderer.js";
 import {
   ISO_DIRECTION,
@@ -2879,6 +2882,9 @@ export function getStats() {
     life: state.life?.stats() ?? null,
     roads: state.roadStats ?? null,
     ambient: state.ambient?.stats() ?? null,
+    forest: state.ezForest?.stats() ?? null,
+    fabric: state.bustlingFabric?.stats() ?? null,
+    motion: state.livingMotion?.stats() ?? null,
     city: { view: state.view, services: (state.services ?? []).map((it) => it.kind) },
   };
 }
@@ -2916,6 +2922,9 @@ export function dispose() {
   state.history?.dispose(release);
   state.life?.dispose(release);
   state.ambient?.dispose(release);
+  state.ezForest?.dispose();
+  state.livingMotion?.dispose();
+  state.bustlingFabric?.dispose();
   state.land?.dispose(release);
   state.infra?.dispose();
   state.growth?.dispose(release);
@@ -3331,6 +3340,53 @@ function mount(sourceAtlas, seed, kit, answers) {
   frameCity();
   land.fill(0, 0, 145, 220);
 
+  const districtPositions = layout.districts.map((d) => ({ x: d.x, z: d.z, r: Math.hypot(d.padWidth, d.padDepth) * 0.5 }));
+  const buildingFootprints = layout.districts.map((d) => ({
+    minX: d.x - d.padWidth * 0.5 - 1.2,
+    maxX: d.x + d.padWidth * 0.5 + 1.2,
+    minZ: d.z - d.padDepth * 0.5 - 1.2,
+    maxZ: d.z + d.padDepth * 0.5 + 1.2,
+  }));
+  const heightAt = (x, z) => (land.heightAt ? land.heightAt(x, z) : 0);
+
+  const worldSeed = profileSeed(sourceAtlas);
+  const bustlingFabric = createBustlingCityFabric({
+    districts: layout.districts,
+    districtPositions,
+    buildingFootprints,
+    cityRadius: cityR,
+    heightAt,
+    seed: worldSeed,
+  });
+  renderer.scene.add(bustlingFabric.group);
+
+  const ezForest = createEzForest({
+    districts: layout.districts,
+    cityRadius: cityR,
+    roadPolylines: bustlingFabric.roadPolylines,
+    buildingFootprints,
+    heightAt,
+    waterLevel: -0.35,
+    seed: worldSeed,
+    reducedMotion: Boolean(renderer.reducedMotion),
+    onReady: () => {
+      renderer.requestShadowUpdate?.();
+      renderer.needsRender = true;
+    },
+  });
+  renderer.scene.add(ezForest.group);
+
+  const livingMotion = createLivingCityMotion({
+    trafficLoops: bustlingFabric.trafficLoops,
+    sidewalkPaths: bustlingFabric.sidewalkPaths,
+    fountainPos: bustlingFabric.fountainPos,
+    lampPositions: bustlingFabric.lampPositions,
+    cityRadius: cityR,
+    seed: worldSeed,
+    reducedMotion: Boolean(renderer.reducedMotion),
+  });
+  renderer.scene.add(livingMotion.group);
+
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
 
@@ -3414,6 +3470,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     answers,
     prevMaxDistance,
     land,
+    bustlingFabric,
+    ezForest,
+    livingMotion,
     highlightGroup,
     kit,
     layout,
@@ -3547,6 +3606,8 @@ function mount(sourceAtlas, seed, kit, answers) {
 
   const applyTheme = (dark) => {
     life.setTheme(dark);
+    bustlingFabric.setNight(dark);
+    livingMotion.setNight(dark);
     renderer.setEnvironmentIntensity?.(dark ? 0.72 : 1.05);
     applySignTheme(dark);
     applyHdri(dark);
@@ -3593,13 +3654,30 @@ function mount(sourceAtlas, seed, kit, answers) {
     }
   };
 
-  renderer.setRenderCallback((dt) => {
+    let lastGrowth = -1;
+    let simElapsed = 0;
+    renderer.setRenderCallback((dt) => {
     if (!state) return;
+    const reduced = Boolean(renderer.reducedMotion);
+    simElapsed += dt;
     if (state.focusGoal) cameraTouched = true;
     if (!cameraTouched && renderer.camera.aspect !== framedAspect) frameCity();
 
     history.update(dt);
     state.infra?.update(dt);
+    const months = state.history?.months?.() ?? [];
+    const curYear = state.history?.year?.();
+    const growthNow = months.length > 1 && Number.isFinite(curYear)
+      ? Math.max(0, Math.min(1, (curYear - months[0]) / (months[months.length - 1] - months[0])))
+      : Number(life.stats?.()?.landGrowth ?? 1);
+    if (Math.abs(growthNow - lastGrowth) > 0.004) {
+      lastGrowth = growthNow;
+      bustlingFabric.setGrowth(growthNow);
+      ezForest.setGrowth(growthNow);
+      livingMotion.setGrowth(growthNow);
+    }
+    ezForest.update(dt, simElapsed, reduced);
+    livingMotion.update(dt, simElapsed, reduced);
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;

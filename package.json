@@ -24,6 +24,7 @@
     "benchmark": "node scripts/run-benchmark.mjs"
   },
   "dependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
     "@huggingface/transformers": "^3.5.1",
     "three": "0.188.0"
   },
