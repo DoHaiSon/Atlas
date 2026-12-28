@@ -19,7 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/atlas-timeline-demo.gif" alt="Atlas 3D city timeline growth for DoHaiSon at 4x speed" width="760">
+  <a href="docs/assets/atlas-timeline-demo.mp4">
+    <img src="docs/assets/atlas-timeline-poster.png" alt="Atlas real-time 3D city timeline screen recording for DoHaiSon" width="760">
+  </a><br>
+  <a href="docs/assets/atlas-timeline-demo.mp4">Watch real-time screen recording (MP4)</a>
 </p>
 
 ## How it works
@@ -40,16 +43,6 @@ Switch profiles using three modes: **Public username** (GitHub REST), **Token** 
 
 Static site hosted on GitHub Pages with no backend servers, no account, and no tracking. Any optional token stays strictly in browser memory and is never saved to storage or sent anywhere outside GitHub.
 
-## Features
-
-- **Forest-to-city timeline** — starts as wild forest, fells trees smoothly ahead of new concrete and roads, builds buildings in concentric rings, and supports `1x`, `2x`, and `4x` playback
-- **Seed-randomized city every load** — 18 building families, 12 facade patterns, 20 roof styles, variable street widths, orthogonal district connectors, and smooth organic terrain
-- **Living traffic and pedestrians** — 8 vehicle classes (motorcycles, sedans, hatchbacks, 7-seat SUVs, police cruisers, fire trucks, vans, and buses) with real-time spatial spacing, articulated multi-part walking pedestrians, elevated metro, and Ferris wheel
-- **Random weather** — clear sky, wind, translucent slanted rain with ripple splashes and Fresnel wet-street reflections, and storm lightning
-- **Repo and group analysis** — click a repo for its own stats, or click a district for semantic method, confidence, keywords, aggregated totals, and a chronological repo timeline
-- **Three input modes** — Public username, in-memory Token, or offline `swarm.json` drop
-- **Controls and sharing** — dark mode by default (System, Light, Dark), English and Vietnamese without reload, Reset view (`R`), profile comparison (`#a=...&b=...`), and PNG or link sharing
-
 ## Develop
 
 ```sh
@@ -66,7 +59,7 @@ npm run benchmark        # run clustering benchmarks against labeled profiles
 
 ```
 index.html  how.html  about.html  private.html   app entry and secondary pages
-docs/assets/                                     demo GIF and animated SVG diagrams
+docs/assets/                                     real-time demo video and animated SVG diagrams
 docs/screens/                                    latest reference screenshots
 src/
   semantic/                                      GitHub fetchers, stats, TF-IDF, MiniLM, relations
