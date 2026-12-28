@@ -4,8 +4,44 @@
  * requests and disposed cleanly on demand.
  */
 import * as THREE from "three";
+import { getArchvizTextures } from "./metropolis/assets.js";
 
 let cached = null;
+
+/**
+ * Determine whether the runtime is a real browser capable of loading images.
+ *
+ * Returns
+ * -------
+ * ready
+ *     True outside Node and jsdom when window and Image exist
+ */
+function isRealBrowser() {
+  if (typeof window === "undefined" || typeof Image === "undefined") {
+    return false;
+  }
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  return !userAgent?.includes("jsdom");
+}
+
+/**
+ * Ensure a borrowed texture carries the shared flag in userData.
+ *
+ * Parameters
+ * ----------
+ * tex
+ *     Candidate Three.js texture or null
+ *
+ * Returns
+ * -------
+ * texture
+ *     The texture with userData.shared set to true, or null
+ */
+function markShared(tex) {
+  if (!tex) return null;
+  tex.userData = { ...(tex.userData ?? {}), shared: true };
+  return tex;
+}
 
 /**
  * Deterministic hash returning a repeatable float in [0, 1).
@@ -656,16 +692,19 @@ function buildGrassTuftCanvas(size = 128) {
 }
 
 /**
- * Build paired 512x512 procedural PBR maps for Zoning architecture, asphalt
- * roads, tree bark, foliage canopies, and RGBA alpha-cutout botanical cards.
+ * Build paired procedural PBR maps and, in real browsers, bind photographed
+ * Poly Haven CC0 archviz maps for concrete, brick, paving, grass, asphalt,
+ * bark, and foliage.
  *
  * Returns
  * -------
  * bundle
  *     Object containing facadeMap, facadeNormal, facadeRoughness, asphaltMap,
- *     asphaltNormal, barkNormal, foliageMap, foliageNormal, leafCardMap,
- *     grassTuftMap, backward-compatible aliases bumpMap, roughnessMap,
- *     asphaltBump, and dispose().
+ *     asphaltNormal, barkMap, barkNormal, foliageMap, foliageNormal,
+ *     leafCardMap, grassTuftMap, concreteMap, concreteNormal,
+ *     concreteRoughness, brickMap, brickNormal, brickRoughness, pavingMap,
+ *     pavingNormal, grassMap, grassNormal, backward-compatible aliases
+ *     bumpMap, roughnessMap, asphaltBump, and dispose().
  */
 export function getZoningPbrTextures() {
   if (cached) return cached;
@@ -685,11 +724,22 @@ export function getZoningPbrTextures() {
       facadeRoughness: null,
       asphaltMap: null,
       asphaltNormal: null,
+      barkMap: null,
       barkNormal: null,
       foliageMap: null,
       foliageNormal: null,
       leafCardMap: null,
       grassTuftMap: null,
+      concreteMap: null,
+      concreteNormal: null,
+      concreteRoughness: null,
+      brickMap: null,
+      brickNormal: null,
+      brickRoughness: null,
+      pavingMap: null,
+      pavingNormal: null,
+      grassMap: null,
+      grassNormal: null,
       bumpMap: null,
       roughnessMap: null,
       asphaltBump: null,
@@ -702,12 +752,12 @@ export function getZoningPbrTextures() {
   const facadeNormal = finishTexture(facadeCanvases.normalInfo.canvas, 1, THREE.NoColorSpace);
   const facadeRoughness = finishTexture(facadeCanvases.roughInfo.canvas, 1, THREE.NoColorSpace);
   const bumpMap = finishTexture(facadeCanvases.bumpInfo.canvas, 1, THREE.NoColorSpace);
-  const asphaltMap = finishTexture(asphaltCanvases.albedoInfo.canvas, 2, THREE.SRGBColorSpace);
-  const asphaltNormal = finishTexture(asphaltCanvases.normalInfo.canvas, 2, THREE.NoColorSpace);
-  const barkNormal = finishTexture(barkCanvas.canvas, 1, THREE.NoColorSpace);
-  const foliageMap = finishTexture(foliageCanvases.albedoInfo.canvas, 1, THREE.SRGBColorSpace);
-  const foliageNormal = finishTexture(foliageCanvases.normalInfo.canvas, 1, THREE.NoColorSpace);
-  const leafCardMap = finishTexture(leafCardCanvas.canvas, 1, THREE.SRGBColorSpace, true);
+  const proceduralAsphaltMap = finishTexture(asphaltCanvases.albedoInfo.canvas, 2, THREE.SRGBColorSpace);
+  const proceduralAsphaltNormal = finishTexture(asphaltCanvases.normalInfo.canvas, 2, THREE.NoColorSpace);
+  const proceduralBarkNormal = finishTexture(barkCanvas.canvas, 1, THREE.NoColorSpace);
+  const proceduralFoliageMap = finishTexture(foliageCanvases.albedoInfo.canvas, 1, THREE.SRGBColorSpace);
+  const proceduralFoliageNormal = finishTexture(foliageCanvases.normalInfo.canvas, 1, THREE.NoColorSpace);
+  const proceduralLeafCardMap = finishTexture(leafCardCanvas.canvas, 1, THREE.SRGBColorSpace, true);
   const grassTuftMap = finishTexture(grassTuftCanvas.canvas, 1, THREE.SRGBColorSpace, true);
 
   const uniqueTextures = [
@@ -715,14 +765,35 @@ export function getZoningPbrTextures() {
     facadeNormal,
     facadeRoughness,
     bumpMap,
-    asphaltMap,
-    asphaltNormal,
-    barkNormal,
-    foliageMap,
-    foliageNormal,
-    leafCardMap,
+    proceduralAsphaltMap,
+    proceduralAsphaltNormal,
+    proceduralBarkNormal,
+    proceduralFoliageMap,
+    proceduralFoliageNormal,
+    proceduralLeafCardMap,
     grassTuftMap,
   ];
+
+  const archviz = isRealBrowser() ? getArchvizTextures() : null;
+
+  const asphaltMap = markShared(archviz?.asphalt?.map) ?? proceduralAsphaltMap;
+  const asphaltNormal = markShared(archviz?.asphalt?.normalMap) ?? proceduralAsphaltNormal;
+  const barkMap = markShared(archviz?.bark?.map);
+  const barkNormal = markShared(archviz?.bark?.normalMap) ?? proceduralBarkNormal;
+  const foliageMap = proceduralFoliageMap;
+  const foliageNormal = markShared(archviz?.leaves?.normalMap) ?? proceduralFoliageNormal;
+  const leafCardMap = markShared(archviz?.leaves?.map) ?? proceduralLeafCardMap;
+
+  const concreteMap = markShared(archviz?.concrete?.map);
+  const concreteNormal = markShared(archviz?.concrete?.normalMap);
+  const concreteRoughness = markShared(archviz?.concrete?.roughnessMap);
+  const brickMap = markShared(archviz?.brick?.map);
+  const brickNormal = markShared(archviz?.brick?.normalMap);
+  const brickRoughness = markShared(archviz?.brick?.roughnessMap);
+  const pavingMap = markShared(archviz?.paving?.map);
+  const pavingNormal = markShared(archviz?.paving?.normalMap);
+  const grassMap = markShared(archviz?.grass?.map);
+  const grassNormal = markShared(archviz?.grass?.normalMap);
 
   cached = {
     facadeMap,
@@ -730,11 +801,22 @@ export function getZoningPbrTextures() {
     facadeRoughness,
     asphaltMap,
     asphaltNormal,
+    barkMap,
     barkNormal,
     foliageMap,
     foliageNormal,
     leafCardMap,
     grassTuftMap,
+    concreteMap,
+    concreteNormal,
+    concreteRoughness,
+    brickMap,
+    brickNormal,
+    brickRoughness,
+    pavingMap,
+    pavingNormal,
+    grassMap,
+    grassNormal,
     // Backward-compatible aliases for existing callers
     bumpMap,
     roughnessMap: facadeRoughness,

@@ -50,6 +50,7 @@ const SHAPES = {
   spire: template(new THREE.ConeGeometry(1, 1, 4, 1, true)),
   blob: template(new THREE.OctahedronGeometry(0.5, 0)),
   lobe: template(new THREE.TetrahedronGeometry(0.42, 0)),
+  rock: template(new THREE.OctahedronGeometry(0.5, 0).scale(1.18, 0.58, 0.96), 0.22),
   trunk: template(new THREE.ConeGeometry(0.16, 1, 3, 1, true)),
   box: template(new THREE.BoxGeometry(1, 1, 1)),
   bale: template(new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateZ(Math.PI / 2), 0.5),
@@ -131,6 +132,57 @@ class Writer {
       const ly = t[i + 1] * sy;
       const lz = t[i + 2] * sz;
       this.vert(x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs, c);
+    }
+    return true;
+  }
+
+  /**
+   * Place a unit shape with vertical crown gradient and directional sun bias.
+   *
+   * Parameters
+   * ----------
+   * name
+   *     Shape key from SHAPES.
+   * x, y, z
+   *     World position of the shape base.
+   * sx, sy, sz
+   *     Scale along local axes.
+   * yaw
+   *     Rotation angle around the y axis in radians.
+   * baseColor
+   *     Normalized RGB triplet in [0, 1].
+   * botMul, topMul
+   *     Brightness multipliers at bottom and top of the unit shape.
+   *
+   * Returns
+   * -------
+   * placed
+   *     True if the vertex buffer had room for the shape.
+   */
+  shapeGrad(name, x, y, z, sx, sy, sz, yaw, baseColor, botMul = 0.72, topMul = 1.12) {
+    const t = SHAPES[name];
+    const verts = t.length / 3;
+    if (!this.room(verts)) return false;
+    const cs = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const br = baseColor[0] * 255;
+    const bg = baseColor[1] * 255;
+    const bb = baseColor[2] * 255;
+    for (let i = 0; i < t.length; i += 3) {
+      const lx = t[i] * sx;
+      const ly = t[i + 1] * sy;
+      const lz = t[i + 2] * sz;
+      const wx = lx * cs + lz * sn;
+      const wz = -lx * sn + lz * cs;
+      const h = Math.min(1, Math.max(0, t[i + 1]));
+      const sunBias = (t[i] * cs + t[i + 2] * sn) * 0.08 + (-t[i] * sn + t[i + 2] * cs) * 0.1;
+      const k = Math.min(1.25, Math.max(0.45, botMul + (topMul - botMul) * h + sunBias));
+      const c = [
+        Math.min(255, Math.round(br * k)),
+        Math.min(255, Math.round(bg * k)),
+        Math.min(255, Math.round(bb * k)),
+      ];
+      this.vert(x + wx, y + ly, z + wz, c);
     }
     return true;
   }
@@ -266,33 +318,127 @@ function groundColor(field, s, x, z, slope) {
   const ridge = mix(COLORS.hills, COLORS.hillsHigh, smoothstep(8, 25, s.height));
   c = mix(c, ridge, hillT);
 
-  // Exposed warm limestone rock on steeper slopes
-  const rockT = smoothstep(0.32, 0.78, slope) * smoothstep(2.5, 10, s.height);
-  c = mix(c, COLORS.rock, rockT);
+  // Exposed weathered limestone rock on steeper slopes with darker shadows
+  const rockT = smoothstep(0.30, 0.76, slope) * smoothstep(2.4, 9.5, s.height);
+  const rockCol = mix(COLORS.rockDark, COLORS.rock, smoothstep(0.28, 0.74, detail));
+  c = mix(c, rockCol, rockT);
 
   // High mountain snow caps with rock cliff breakup
   const snowT = smoothstep(26, 34, s.height) * (1 - smoothstep(0.55, 0.95, slope));
   c = mix(c, COLORS.snow, snowT);
 
-  // Sandy coastline and riverbank transition into meadow
-  const nearWater = Math.max(smoothstep(-20, -2, s.coast), smoothstep(0.0, 0.16, s.river));
-  const beachT = nearWater * (1 - smoothstep(WATER_LEVEL + 0.2, WATER_LEVEL + 1.45, s.height));
-  c = mix(c, COLORS.beach, beachT * (0.85 + 0.15 * detail));
+  // Gravel riverbank and sandy coastline transition into meadow
+  const nearRiver = smoothstep(0.0, 0.16, s.river);
+  const nearCoast = smoothstep(-20, -2, s.coast);
+  const nearWater = Math.max(nearCoast, nearRiver);
+  const shoreBase = mix(COLORS.beach, COLORS.gravel, nearRiver * (0.45 + 0.35 * detail));
+  const beachT = nearWater * (1 - smoothstep(WATER_LEVEL + 0.2, WATER_LEVEL + 1.5, s.height));
+  c = mix(c, shoreBase, beachT * (0.85 + 0.15 * detail));
+
+  // Damp darkened edge right along the waterline
+  const dampT = nearWater * (1 - smoothstep(WATER_LEVEL + 0.02, WATER_LEVEL + 0.42, s.height));
+  c = mix(c, COLORS.rockDark, dampT * 0.26);
 
   // Submerged seabed blend beneath the water surface
   if (s.height < WATER_LEVEL + 0.08) {
     const bedDepth = smoothstep(WATER_LEVEL - 2.6, WATER_LEVEL - 0.1, s.height);
-    const bedCol = mix(COLORS.seabed, COLORS.beach, bedDepth);
+    const bedCol = mix(COLORS.seabed, shoreBase, bedDepth);
     c = mix(bedCol, c, smoothstep(WATER_LEVEL - 0.22, WATER_LEVEL + 0.08, s.height));
   }
 
   // Subtle continuous tonal modulation without per-cell stepping
-  const tone = 0.94 + 0.08 * macro + 0.04 * detail;
+  const tone = 0.93 + 0.09 * macro + 0.04 * detail;
   return [
     Math.min(1, c[0] * tone),
     Math.min(1, c[1] * tone),
     Math.min(1, c[2] * tone),
   ];
+}
+
+/**
+ * Emit a layered conifer tree with crown-top sunlight and shadowed base shading.
+ *
+ * Parameters
+ * ----------
+ * w
+ *     Active chunk Writer instance.
+ * x, y, z
+ *     World base coordinates of the trunk.
+ * lod
+ *     Detail level (0 near full detail, 1 far simplified).
+ * grow
+ *     Scale multiplier for near versus far chunks.
+ * r1, r2, r3
+ *     Deterministic random values in [0, 1].
+ *
+ * Returns
+ * -------
+ * ok
+ *     True if the trunk had room in the vertex buffer.
+ */
+function emitPine(w, x, y, z, lod, grow, r1, r2, r3) {
+  const yaw = r3 * Math.PI * 2;
+  const tall = (2.35 + 1.65 * r2) * grow;
+  const basePine = COLORS.pine[Math.floor(r3 * COLORS.pine.length)];
+  const shade = 0.92 + 0.14 * r1;
+  if (!w.shape("trunk", x, y, z, 1, 0.68 * grow, 1, yaw, toByte(COLORS.trunk))) return false;
+  if (lod === 0) {
+    const rBase = (0.98 + 0.18 * r3) * grow;
+    if (r2 > 0.4 && w.n < w.cap - 600) {
+      w.shapeGrad("cone", x, y + 0.34 * grow, z, rBase, tall * 0.48, rBase, yaw, basePine, shade * 0.68, shade * 0.92);
+      w.shapeGrad("cone", x, y + 0.34 * grow + tall * 0.28, z, rBase * 0.76, tall * 0.46, rBase * 0.76, yaw + 0.785, basePine, shade * 0.78, shade * 1.04);
+      w.shapeGrad("cone", x, y + 0.34 * grow + tall * 0.56, z, rBase * 0.5, tall * 0.45, rBase * 0.5, yaw + 1.57, basePine, shade * 0.88, shade * 1.16);
+    } else {
+      w.shapeGrad("cone", x, y + 0.34 * grow, z, rBase, tall * 0.62, rBase, yaw, basePine, shade * 0.70, shade * 0.96);
+      w.shapeGrad("cone", x, y + 0.34 * grow + tall * 0.38, z, rBase * 0.68, tall * 0.62, rBase * 0.68, yaw + 0.785, basePine, shade * 0.82, shade * 1.12);
+    }
+  } else {
+    w.shapeGrad("cone5", x, y + 0.4 * grow, z, 0.9 * grow, tall, 0.9 * grow, yaw, basePine, shade * 0.72, shade * 1.12);
+  }
+  return true;
+}
+
+/**
+ * Emit a broadleaf tree with sunlit crown top and optional secondary canopy lobe.
+ *
+ * Parameters
+ * ----------
+ * w
+ *     Active chunk Writer instance.
+ * x, y, z
+ *     World base coordinates of the trunk.
+ * lod
+ *     Detail level (0 near full detail, 1 far simplified).
+ * grow
+ *     Scale multiplier for near versus far chunks.
+ * r1, r2, r3
+ *     Deterministic random values in [0, 1].
+ * scaleMul
+ *     Additional crown size factor.
+ * allowAutumn
+ *     Whether occasional autumn ochre foliage is allowed.
+ *
+ * Returns
+ * -------
+ * ok
+ *     True if the trunk had room in the vertex buffer.
+ */
+function emitBroadleaf(w, x, y, z, lod, grow, r1, r2, r3, scaleMul = 1, allowAutumn = true) {
+  const yaw = r3 * Math.PI * 2;
+  const trunkH = (0.7 + 0.34 * r2) * grow * (0.85 + 0.15 * scaleMul);
+  const autumn = allowAutumn && r3 < 0.065;
+  const palette = autumn ? COLORS.autumn : COLORS.broadleaf;
+  const baseLeaf = palette[Math.floor(r1 * 97) % palette.length];
+  const shade = 0.92 + 0.14 * r2;
+  if (!w.shape("trunk", x, y, z, 1, trunkH + 0.32, 1, yaw, toByte(COLORS.trunk))) return false;
+  const sc = (1.28 + 0.62 * r3) * grow * scaleMul;
+  w.shapeGrad("blob", x, y + trunkH - 0.18 * grow, z, sc, sc * (0.98 + 0.28 * r1), sc, yaw, baseLeaf, shade * 0.68, shade * 1.1);
+  if (lod === 0 && r3 > 0.34 && w.n < w.cap - 700) {
+    const ox = Math.cos(yaw) * sc * 0.28;
+    const oz = Math.sin(yaw) * sc * 0.28;
+    w.shapeGrad("lobe", x + ox, y + trunkH + sc * 0.14, z + oz, sc * 0.9, sc * 0.84, sc * 0.9, yaw + 1.05, baseLeaf, shade * 0.82, shade * 1.18);
+  }
+  return true;
 }
 
 /**
@@ -512,28 +658,46 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       if (s.city < 0.35) {
         // Wild wood on and around the city, cleared as the nearest district grows
         const wild = s.height > WATER_LEVEL + 0.3 ? wildTreeAt(x, z, cityHalf, clearings, seed) : null;
-        if (!wild || r1 >= 0.62) continue;
+        if (!wild || r1 >= 0.68) continue;
         w.setTag(GROW_MODE.clear, wild.ref, wild.t);
         const y = s.height - 0.05;
-        const trunkH = (0.6 + 0.3 * r2) * grow;
-        const baseLeaf = COLORS.broadleaf[Math.floor(r1 * 97) % COLORS.broadleaf.length];
-        const yaw = r3 * 6.28;
-        if (!w.shape("trunk", x, y, z, 1, trunkH + 0.3, 1, yaw, toByte(COLORS.trunk))) break;
-        const sc = (1.1 + 0.5 * r3) * grow;
-        w.shape("blob", x, y + trunkH - 0.15 * grow, z, sc, sc * (1.0 + 0.25 * r1), sc, yaw, toByte(baseLeaf, 0.92 + 0.12 * r2));
-        if (lod === 0 && r3 > 0.35) {
-          const ox = Math.cos(yaw) * sc * 0.28;
-          const oz = Math.sin(yaw) * sc * 0.28;
-          w.shape("lobe", x + ox, y + trunkH + sc * 0.12, z + oz, sc * 0.9, sc * 0.85, sc * 0.9, yaw + 1.1, toByte(baseLeaf, 1.04 + 0.08 * r2));
+        const grove = fbm2(x * 0.032, z * 0.032, seed ^ 0x6a, 2);
+        const wildPine = grove + (r2 - 0.5) * 0.38 > 0.54;
+        if (wildPine) {
+          if (!emitPine(w, x, y, z, lod, grow * 0.94, r1, r2, r3)) break;
+        } else {
+          if (!emitBroadleaf(w, x, y, z, lod, grow, r1, r2, r3, 0.92, true)) break;
+        }
+        // Subtle mossy undergrowth shrub beside mature wild trees when vertex room allows
+        if (lod === 0 && r2 > 0.62 && w.n < w.cap - 1500) {
+          const shrubCol = COLORS.underbrush[Math.floor(r3 * 53) % COLORS.underbrush.length];
+          const sx = x + Math.cos(r1 * 6.28) * 1.05;
+          const sz = z + Math.sin(r1 * 6.28) * 1.05;
+          const sy = field.heightAt(sx, sz) - 0.06;
+          if (sy > WATER_LEVEL + 0.25) {
+            const sr = 0.72 + 0.42 * r3;
+            w.shapeGrad("lobe", sx, sy, sz, sr, sr * 0.68, sr, r1 * 6.28, shrubCol, 0.68, 1.06);
+          }
         }
         w.setTag();
         continue;
       }
       const biome = pickBiome(s);
+      // Natural boulders along riverbanks and rocky highland ridges
+      if (lod === 0 && w.n < w.cap - 1400) {
+        const bankRock = s.river > 0.005 && s.river < 0.26 && s.height > WATER_LEVEL - 0.1 && s.height < WATER_LEVEL + 1.5 && r1 > 0.88;
+        const ridgeRock = s.hills > 0.4 && s.height > 7.2 && r1 > 0.92;
+        if (bankRock || ridgeRock) {
+          const rCol = r2 > 0.45 ? COLORS.rock : COLORS.rockDark;
+          const rs = (bankRock ? 0.68 + 0.62 * r3 : 0.9 + 0.95 * r3);
+          w.shapeGrad("rock", x, s.height - 0.12, z, rs * (0.85 + 0.3 * r2), rs * (0.72 + 0.35 * r1), rs, r3 * 6.28, rCol, 0.64, 1.1);
+          continue;
+        }
+      }
       let p = 0;
-      if (biome === "forest") p = 0.55 + 0.4 * smoothstep(0.12, 0.45, s.forest);
-      else if (biome === "hills") p = 0.2;
-      else if (biome === "meadow") p = 0.045;
+      if (biome === "forest") p = 0.56 + 0.4 * smoothstep(0.12, 0.45, s.forest);
+      else if (biome === "hills") p = 0.22;
+      else if (biome === "meadow") p = 0.048;
       else if (biome === "farm") {
         const { pu } = field.fieldPatch(x, z);
         const { pu: pu2 } = field.fieldPatch(x + 1.4, z + 1.4);
@@ -553,41 +717,10 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       }
       const y = s.height - 0.05;
       const pine = biome === "hills" || s.height > 7 || (biome === "forest" && s.forest + (r2 - 0.5) * 0.4 > 0.34);
-      const yaw = r3 * Math.PI * 2;
       if (pine) {
-        const tall = (2.3 + 1.5 * r2) * grow;
-        const basePine = COLORS.pine[Math.floor(r3 * COLORS.pine.length)];
-        const shade = 0.94 + 0.12 * r1;
-        if (!w.shape("trunk", x, y, z, 1, 0.65 * grow, 1, yaw, toByte(COLORS.trunk))) break;
-        if (lod === 0) {
-          // Layered evergreen crown: two tiers on young trees, three tiers on taller pines
-          const rBase = (0.98 + 0.16 * r3) * grow;
-          if (r2 > 0.42) {
-            w.shape("cone", x, y + 0.36 * grow, z, rBase, tall * 0.48, rBase, yaw, toByte(basePine, shade * 0.84));
-            w.shape("cone", x, y + 0.36 * grow + tall * 0.28, z, rBase * 0.76, tall * 0.46, rBase * 0.76, yaw + 0.785, toByte(basePine, shade * 0.96));
-            w.shape("cone", x, y + 0.36 * grow + tall * 0.56, z, rBase * 0.5, tall * 0.44, rBase * 0.5, yaw + 1.57, toByte(basePine, shade * 1.1));
-          } else {
-            w.shape("cone", x, y + 0.36 * grow, z, rBase, tall * 0.62, rBase, yaw, toByte(basePine, shade * 0.86));
-            w.shape("cone", x, y + 0.36 * grow + tall * 0.38, z, rBase * 0.68, tall * 0.62, rBase * 0.68, yaw + 0.785, toByte(basePine, shade * 1.06));
-          }
-        } else {
-          w.shape("cone5", x, y + 0.4 * grow, z, 0.88 * grow, tall, 0.88 * grow, yaw, toByte(basePine, shade));
-        }
+        if (!emitPine(w, x, y, z, lod, grow, r1, r2, r3)) break;
       } else {
-        const trunkH = (0.75 + 0.35 * r2) * grow;
-        const autumn = r3 < 0.06;
-        const palette = autumn ? COLORS.autumn : COLORS.broadleaf;
-        const baseLeaf = palette[Math.floor(r1 * 97) % palette.length];
-        const shade = 0.92 + 0.12 * r2;
-        if (!w.shape("trunk", x, y, z, 1, trunkH + 0.35, 1, yaw, toByte(COLORS.trunk))) break;
-        const sc = (1.35 + 0.65 * r3) * grow;
-        w.shape("blob", x, y + trunkH - 0.18 * grow, z, sc, sc * (1.0 + 0.28 * r1), sc, yaw, toByte(baseLeaf, shade * 0.94));
-        if (lod === 0 && r3 > 0.35) {
-          // Offset crown lobe on mature broadleafs for a fuller natural silhouette
-          const ox = Math.cos(yaw) * sc * 0.28;
-          const oz = Math.sin(yaw) * sc * 0.28;
-          w.shape("lobe", x + ox, y + trunkH + sc * 0.14, z + oz, sc * 0.92, sc * 0.85, sc * 0.92, yaw + 1.05, toByte(baseLeaf, shade * 1.08));
-        }
+        if (!emitBroadleaf(w, x, y, z, lod, grow, r1, r2, r3, 1.0, true)) break;
       }
       w.setTag();
       trees += 1;

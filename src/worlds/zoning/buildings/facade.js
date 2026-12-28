@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { STYLE_FAMILIES, hashString } from "./styles.js";
 import { bakeWeather, floorTint, groundStorey, hash3, rooftopPlan } from "./weather.js";
+import { getZoningPbrTextures } from "../pbr-textures.js";
 
 const PLINTH = 0.22;
 const GREY = new THREE.Color("#8b949e");
@@ -17,17 +18,84 @@ const QUAT = new THREE.Quaternion();
 const SCALE = new THREE.Vector3();
 const EULER = new THREE.Euler();
 
-const ROOF_TILE = "#8c4a3c";
-const ROOF_SLATE = "#3f4854";
-const ROOF_ZINC = "#5f6973";
-const ROOF_COPPER = "#5d8f82";
-const ROOF_GOLD = "#b89635";
-const PLANTER_GREEN = "#4f7d4c";
-const HEDGE_GREEN = "#3f6940";
-const HEDGE_LIGHT = "#608c54";
-const STEEL_DARK = "#333c47";
-const CONCRETE_LIGHT = "#c8c4bc";
-const BRICK_CHIMNEY = "#7e4434";
+const ROOF_TILE = "#854537";
+const ROOF_SLATE = "#363e49";
+const ROOF_ZINC = "#56606a";
+const ROOF_COPPER = "#527d72";
+const ROOF_GOLD = "#a68635";
+const PLANTER_GREEN = "#486e45";
+const HEDGE_GREEN = "#395d3a";
+const HEDGE_LIGHT = "#547a4a";
+const STEEL_DARK = "#262e38";
+const CONCRETE_LIGHT = "#bfb9ae";
+const BRICK_CHIMNEY = "#733d2f";
+
+/**
+ * Safely attach optional photographed or procedural PBR maps to a facade
+ * material without failing in jsdom or Node environments. Never disposes
+ * shared textures marked with userData.shared.
+ *
+ * Parameters
+ * ----------
+ * material
+ *     Three.js MeshStandardMaterial or compatible facade material.
+ * family
+ *     Style family key selecting brick, concrete, or generic facade maps.
+ * textures
+ *     Optional bundle from getZoningPbrTextures().
+ *
+ * Returns
+ * -------
+ * applied
+ *     True if at least one map was attached.
+ */
+export function applyFacadePbrMaps(material, family = "plain", textures = null) {
+  if (!material || !material.isMaterial) return false;
+  const pbr = textures ?? getZoningPbrTextures();
+  if (!pbr) return false;
+  const isBrick = family === "brick" || family === "boutique" || family === "academic";
+  const isConcrete = family === "industrial" || family === "utility" || family === "stone" || family === "pavilion";
+  const map = isBrick && Boolean(pbr.brickMap)
+    ? pbr.brickMap
+    : isConcrete && Boolean(pbr.concreteMap)
+      ? pbr.concreteMap
+      : Boolean(pbr.facadeMap)
+        ? pbr.facadeMap
+        : null;
+  const normalMap = isBrick && Boolean(pbr.brickNormal)
+    ? pbr.brickNormal
+    : isConcrete && Boolean(pbr.concreteNormal)
+      ? pbr.concreteNormal
+      : Boolean(pbr.facadeNormal)
+        ? pbr.facadeNormal
+        : null;
+  const roughnessMap = isBrick && Boolean(pbr.brickRoughness)
+    ? pbr.brickRoughness
+    : isConcrete && Boolean(pbr.concreteRoughness)
+      ? pbr.concreteRoughness
+      : Boolean(pbr.facadeRoughness)
+        ? pbr.facadeRoughness
+        : Boolean(pbr.roughnessMap)
+          ? pbr.roughnessMap
+          : null;
+  let changed = false;
+  if (map) {
+    material.map = map;
+    changed = true;
+  }
+  if (normalMap) {
+    material.normalMap = normalMap;
+    changed = true;
+  }
+  if (roughnessMap) {
+    material.roughnessMap = roughnessMap;
+    changed = true;
+  }
+  if (changed) {
+    material.needsUpdate = true;
+  }
+  return changed;
+}
 
 /**
  * Compose the shared matrix from a position, Y rotation and scale.
@@ -1141,8 +1209,8 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
         const pw = tw * 0.48;
         const pd = td * 0.44;
         const ph = 0.28;
-        col.addBox(col.solid, pw, ph, pd, x - tw * 0.12, top + ph / 2, z - td * 0.14, colors.bodyDark, 0, 0, 0, true);
-        col.addBox(col.solid, pw + 0.04, 0.028, pd + 0.04, x - tw * 0.12, top + ph + 0.014, z - td * 0.14, colors.metal);
+        col.addBox(col.solid, pw, ph, pd, x - tw * 0.12, top + ph / 2, z - td * 0.14, shade(ROOF_SLATE, 0.04, grey, archived), 0, 0, 0, true);
+        col.addBox(col.solid, pw + 0.045, 0.03, pd + 0.045, x - tw * 0.12, top + ph + 0.015, z - td * 0.14, colors.metal);
       } else {
         clutter(top);
       }
@@ -1188,27 +1256,30 @@ export function addStyledBuilding(col, p, look) {
 
   const colors = {
     body,
-    bodyDark: shade(variant.body, variant.tint - 0.08, grey, archived),
-    reveal: shade(variant.body, variant.tint - 0.32, grey * 0.6, archived),
+    bodyDark: shade(variant.body, variant.tint - 0.09, grey, archived),
+    reveal: shade(variant.body, variant.tint - 0.34, grey * 0.6, archived),
     trim: shade(fam.trim, 0, grey * 0.7, archived),
-    lintel: shade(fam.trim, -0.08, grey * 0.7, archived),
+    lintel: shade(fam.trim, -0.09, grey * 0.7, archived),
     plinth: shade(fam.plinth, 0, grey * 0.5, archived),
-    fascia: shade(fam.plinth, -0.1, grey * 0.5, archived),
-    accent: shade(look.accent ?? "#94a3b8", 0, grey, archived),
-    awning: shade(look.accent ?? "#94a3b8", -0.06, grey, archived),
-    mullion: shade("#2f3744", 0, grey * 0.4, archived),
-    metal: shade("#9aa3ae", 0, grey * 0.4, archived),
+    fascia: shade(fam.plinth, -0.11, grey * 0.5, archived),
+    accent: shade(look.accent ?? "#8a97a6", 0, grey, archived),
+    awning: shade(look.accent ?? "#8a97a6", -0.08, grey, archived),
+    mullion: shade("#242b35", 0, grey * 0.4, archived),
+    metal: shade("#8c95a0", 0, grey * 0.4, archived),
     steel: shade(STEEL_DARK, 0, grey * 0.4, archived),
-    shutter: shade("#6d7580", 0, grey * 0.4, archived),
-    door: shade("#2d2a28", 0, grey * 0.5, archived),
-    tank: shade("#6d7680", 0, grey, archived),
-    tankTop: shade("#495059", 0, grey, archived),
+    shutter: shade("#626973", 0, grey * 0.4, archived),
+    door: shade("#362b24", 0, grey * 0.5, archived),
+    tank: shade("#646d77", 0, grey, archived),
+    tankTop: shade("#404750", 0, grey, archived),
     glass: dormant ? col.style.windowDormantColor : look.lit ? col.style.landmarkWindow : fam.glass,
     windowTarget: dormant ? col.windowsDormant : col.windowsActive,
     slateRoof: Boolean(variant.slateRoof),
     level,
     seed,
   };
+  if (col.solidMat && col.solidMat.isMaterial) {
+    applyFacadePbrMaps(col.solidMat, look.family);
+  }
   const solidStart = col.solid.length;
   const accentStart = col.accent.length;
   const addGlass = (quads) => {

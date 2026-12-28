@@ -140,6 +140,21 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Playwright E2E: `11/11` passed (including 5 verbs, journal persistence, token-free snapshot sharing, and 10x rebuild memory stability)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-390-light.png`
 
+## Forest-to-city living world with HDRI and PBR upgrade (2026-12-28)
+
+Restored the original continuous forest-to-city Zoning world (`eab681f`), removed the 6 unused floating-island modules under `src/worlds/zoning/metropolis/` (keeping `assets.js`), and upgraded it with real bundled CC0 Poly Haven HDRIs/PBR maps and livelier urban detailing:
+- `pbr-textures.js` & `index.js`: bound Poly Haven CC0 maps (`concrete`, `brick`, `paving`, `grass`, `asphalt`, `bark`, `leaves`) in real browsers while keeping procedural jsdom fallbacks, integrated async `loadArchvizHdri` sky/IBL with `land.sky` fallback, expanded initial `land.fill(0, 0, 145, 220)` so the full valley and 1,000 trees load immediately without edge cutoffs, and refined district signs to translucent dark-glass pills.
+- `buildings/{glass,styles,facade}.js`: stronger Schlick Fresnel HDRI sky reflection and dusk glow, muted natural architectural palettes (travertine, concrete, heritage brick, slate, bronze), and safe optional PBR map binding via `applyFacadePbrMaps`.
+- `city/index.js`, `people/crowd.js`, `life/index.js`: photographed paving/asphalt/grass/concrete maps on plazas and streets, oiled timber benches, steel bollards, natural urban clothing palettes, realistic transit bus liveries, tungsten headlights/taillights, soft streetlamp glow, subtle chimney smoke, and smaller bird flocks.
+- `land/{palette,chunk,index}.js`: photographic pine/olive/sage/limestone/river tones, HDRI-matched fog (`#c6d6e6` day, `#242a3a` dusk), vertical crown-top tree shading, riverbank boulders, enriched `GROW_MODE.clear` wild forest groves, and Fresnel sky-reflective river water (`zoning-land-v6`).
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `32`, triangles: `142651`, geometries: `26`, textures: `17`, loaded chunks: `35`, trees: `1000`
+- Unit tests: `48/48` files, `410/410` tests passed
+- Playwright E2E: `11/11` passed (`53.4s` for 10x rebuild memory leak test)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-pbr-390-light.png`
+
+
 
 
 

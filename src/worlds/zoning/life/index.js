@@ -252,9 +252,9 @@ export function createCityLife(options) {
   const boxes = instanced(boxGeo, boxMat, boxCount, "zoning-life-movers");
   group.add(boxes);
 
-  // Lights: lamp heads, bus window bands, village windows, boat lamps.
-  const lightCount = lampSpots.length + busIdx.length + MAX_WINDOWS + MAX_BOATS;
-  const lightMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffd48a", emissiveIntensity: 0, roughness: 0.5 });
+  // Lights: lamp heads, bus window bands + headlights + taillights, village windows, boat lamps.
+  const lightCount = lampSpots.length + busIdx.length * 3 + MAX_WINDOWS + MAX_BOATS;
+  const lightMat = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#ffd28a", emissiveIntensity: 0, roughness: 0.45 });
   const lightMesh = instanced(boxGeo, lightMat, lightCount, "zoning-life-lights");
   group.add(lightMesh);
 
@@ -275,18 +275,25 @@ export function createCityLife(options) {
       put(lightMesh, lampStart + k, s.x, s.y, s.z, 0.17, 0.09, 0.17);
     });
   };
-  lampSpots.forEach((s, k) => lightMesh.setColorAt(lampStart + k, C.set("#ffd98a")));
+  lampSpots.forEach((s, k) => lightMesh.setColorAt(lampStart + k, C.set("#ffd28a")));
   placeLamps();
   li += lampSpots.length;
 
+  const BUS_COLORS = ["#2c5545", "#7a2e3a", "#445566", "#d8dad7", "#b8bec4"];
   const buses = busIdx.map((ri, k) => {
     const id = bi;
-    boxes.setColorAt(bi, C.set(k % 2 ? "#f59e0b" : "#0ea5e9"));
+    boxes.setColorAt(bi, C.set(BUS_COLORS[k % BUS_COLORS.length]));
     bi += 1;
     const band = li;
-    lightMesh.setColorAt(li, C.set("#fff1c2"));
+    lightMesh.setColorAt(li, C.set("#fff0c9"));
     li += 1;
-    return { road: roads[ri], roadIndex: ri, id, band, t: rnd(), dir: rnd() < 0.5 ? 1 : -1, wait: 0, shown: true };
+    const head = li;
+    lightMesh.setColorAt(li, C.set("#ffe4a8"));
+    li += 1;
+    const tail = li;
+    lightMesh.setColorAt(li, C.set("#d95b4e"));
+    li += 1;
+    return { road: roads[ri], roadIndex: ri, id, band, head, tail, t: rnd(), dir: rnd() < 0.5 ? 1 : -1, wait: 0, shown: true };
   });
 
   const boatStart = bi;
@@ -317,16 +324,18 @@ export function createCityLife(options) {
     ),
   );
   birdGeo.computeVertexNormals();
-  const birdMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const birdMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   const birds = instanced(birdGeo, birdMat, MAX_FLOCKS * BIRDS_PER_FLOCK, "zoning-life-birds");
-  for (let i = 0; i < birds.count; i += 1) birds.setColorAt(i, C.set("#334155"));
+  const BIRD_COLORS = ["#3d4650", "#4b525a", "#595652"];
+  for (let i = 0; i < birds.count; i += 1) birds.setColorAt(i, C.set(BIRD_COLORS[i % BIRD_COLORS.length]));
   group.add(birds);
 
   // ---------- Smoke ----------
   const puffGeo = new THREE.IcosahedronGeometry(1, 0);
   const smokeMat = new THREE.MeshStandardMaterial({ roughness: 1 });
   const smoke = instanced(puffGeo, smokeMat, MAX_CHIMNEYS * PUFFS, "zoning-life-smoke");
-  for (let i = 0; i < smoke.count; i += 1) smoke.setColorAt(i, C.set(i % 3 ? "#e5e7eb" : "#f3f4f6"));
+  const SMOKE_COLORS = ["#cfd3d7", "#d8dce0", "#c2c7cd"];
+  for (let i = 0; i < smoke.count; i += 1) smoke.setColorAt(i, C.set(SMOKE_COLORS[i % SMOKE_COLORS.length]));
   group.add(smoke);
 
   // ---------- Fireworks ----------
@@ -383,8 +392,8 @@ export function createCityLife(options) {
       boats.push({ x: w.x, z: w.z, heading: hash2(Math.round(w.x), 3, seed) * Math.PI * 2, kind, check: 0, speed: kind === "ship" ? 1.6 : kind === "barge" ? 1.1 : 0.9 });
     }
     boats.forEach((b, k) => {
-      boxes.setColorAt(boatStart + k * 2, C.set(b.kind === "barge" ? "#7c4a2d" : b.kind === "ship" ? "#1e3a8a" : "#f8fafc"));
-      boxes.setColorAt(boatStart + k * 2 + 1, C.set(b.kind === "sail" ? "#fefce8" : "#e2e8f0"));
+      boxes.setColorAt(boatStart + k * 2, C.set(b.kind === "barge" ? "#5c3c2a" : b.kind === "ship" ? "#293b4d" : "#e9ecee"));
+      boxes.setColorAt(boatStart + k * 2 + 1, C.set(b.kind === "sail" ? "#ede6d6" : b.kind === "ship" ? "#e6e8ea" : "#d7d9dc"));
     });
     for (const f of pick(scan.forest, budget.flocks, 45, 0xb12d)) {
       flocks.push({ x: f.x, z: f.z, y: field.heightAt(f.x, f.z) + 9 + hash2(Math.round(f.x), 5, seed) * 5, r: 6 + hash2(Math.round(f.z), 9, seed) * 6, a: hash2(Math.round(f.x), Math.round(f.z), seed) * 6.28, speed: 0.22 + hash2(2, Math.round(f.x), seed) * 0.15 });
@@ -474,15 +483,17 @@ export function createCityLife(options) {
       if (!b.shown) {
         hide(boxes, b.id);
         hide(lightMesh, b.band);
+        hide(lightMesh, b.head);
+        hide(lightMesh, b.tail);
         continue;
       }
       if (b.wait > 0) b.wait -= dt;
       else {
-        b.t += (b.dir * 1.3 * dt) / Math.max(2, r.length);
+        b.t += (b.dir * 1.35 * dt) / Math.max(2, r.length);
         if (b.t > 0.94 || b.t < 0.06) {
           b.t = Math.min(0.94, Math.max(0.06, b.t));
           b.dir *= -1;
-          b.wait = 2.5;
+          b.wait = 2.4;
         }
       }
       const lane = b.dir * 0.5;
@@ -490,8 +501,12 @@ export function createCityLife(options) {
       const z = r.startZ + (r.endZ - r.startZ) * b.t + r.nz * lane;
       const y = lerpNum(r.startY ?? 0, r.endY ?? 0, b.t) + 0.075;
       const yaw = Math.atan2(r.dirX * b.dir, r.dirZ * b.dir);
+      const fwdX = r.dirX * b.dir * 0.86;
+      const fwdZ = r.dirZ * b.dir * 0.86;
       put(boxes, b.id, x, y + 0.38, z, 0.62, 0.56, 1.7, yaw);
       put(lightMesh, b.band, x, y + 0.5, z, 0.64, 0.14, 1.45, yaw);
+      put(lightMesh, b.head, x + fwdX, y + 0.28, z + fwdZ, 0.48, 0.09, 0.06, yaw);
+      put(lightMesh, b.tail, x - fwdX, y + 0.28, z - fwdZ, 0.48, 0.08, 0.06, yaw);
     }
   };
 
@@ -549,13 +564,13 @@ export function createCityLife(options) {
           hide(birds, i);
           continue;
         }
-        const a = fl.a + clock * fl.speed + k * 0.16;
-        const rr = fl.r + Math.sin(k * 1.7) * 1.4;
+        const a = fl.a + clock * fl.speed * 0.85 + k * 0.18;
+        const rr = fl.r + Math.sin(k * 1.7) * 1.1;
         const x = fl.x + Math.cos(a) * rr;
         const z = fl.z + Math.sin(a) * rr;
-        const y = fl.y + Math.sin(clock * 0.7 + k) * 0.6 + (k % 3) * 0.4;
-        const flap = Math.sin(clock * 9 + k * 1.3);
-        put(birds, i, x, y, z, 1.7, flap * 1.7, 1.7, a + Math.PI);
+        const y = fl.y + Math.sin(clock * 0.55 + k) * 0.45 + (k % 3) * 0.32;
+        const flap = Math.sin(clock * 7.2 + k * 1.3) * 0.72;
+        put(birds, i, x, y, z, 1.22, flap * 1.18, 1.22, a + Math.PI);
       }
     }
   };
@@ -569,10 +584,10 @@ export function createCityLife(options) {
           hide(smoke, i);
           continue;
         }
-        const age = (clock * 0.22 + ch.phase + p / PUFFS) % 1;
-        const fade = age > 0.7 ? 1 - (age - 0.7) / 0.3 : 1;
-        const s = (0.28 + age * 0.85) * fade;
-        put(smoke, i, ch.x + age * ch.drift * 2.2, ch.y + age * 4.2, ch.z + age * ch.drift * 0.6, s, s * 0.85, s, age * 2);
+        const age = (clock * 0.18 + ch.phase + p / PUFFS) % 1;
+        const fade = age > 0.62 ? Math.max(0, 1 - (age - 0.62) / 0.38) : 1;
+        const s = (0.2 + age * 0.62) * fade;
+        put(smoke, i, ch.x + age * ch.drift * 1.8, ch.y + age * 3.4, ch.z + age * ch.drift * 0.5, s, s * 0.82, s, age * 1.6);
       }
     }
   };
@@ -595,8 +610,8 @@ export function createCityLife(options) {
         villagers.hide(k);
         continue;
       }
-      // A person's pace (about 0.3 to 0.6 units a second) and steps to match.
-      const pace = Math.abs(w.speed) * 2.4;
+      // A person's pace (about 0.3 to 0.65 units a second) and steps to match.
+      const pace = Math.abs(w.speed) * 2.55;
       if (dt > 0) {
         w.a += (Math.sign(w.speed) * pace * dt) / w.r;
         w.stride += (pace / 0.2) * Math.PI * dt;
@@ -676,9 +691,9 @@ export function createCityLife(options) {
     placeBirds(cx, cz);
     placeSmoke(cx, cz);
     placeSparks(dt > 0 ? dt : 0);
-    // Lamps glow at night, look like plain fittings by day.
-    const g = Math.min(1, Math.max(0, (night - 0.18) / 0.5));
-    lightMat.emissiveIntensity = 1.35 * g;
+    // Lamps glow softly with warm tungsten light at dusk/night, plain fittings by day.
+    const g = Math.min(1, Math.max(0, (night - 0.12) / 0.55));
+    lightMat.emissiveIntensity = 1.25 * g;
     boxes.instanceMatrix.needsUpdate = true;
     lightMesh.instanceMatrix.needsUpdate = true;
     birds.instanceMatrix.needsUpdate = true;

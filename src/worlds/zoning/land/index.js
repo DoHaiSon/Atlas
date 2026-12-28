@@ -41,17 +41,21 @@ const LAND_SUN_DIR = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
  * ----------
  * timeUniform
  *     Shared THREE uniform object holding elapsed seconds for cloud drift.
+ * horizonUniform
+ *     Shared THREE uniform holding the active horizon fog color.
+ * topUniform
+ *     Shared THREE uniform holding the active zenith sky color.
  *
  * Returns
  * -------
  * sky
  *     THREE.Mesh sky dome drawn behind the land chunks.
  */
-function buildSky(timeUniform) {
+function buildSky(timeUniform, horizonUniform, topUniform) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      top: { value: new THREE.Color("#4e84c4") },
-      horizon: { value: new THREE.Color("#cddde8") },
+      top: topUniform,
+      horizon: horizonUniform,
       sunDir: { value: LAND_SUN_DIR.clone() },
       uSkyTime: timeUniform,
     },
@@ -161,13 +165,17 @@ function buildSky(timeUniform) {
  *     Shared THREE uniform object holding elapsed seconds.
  * growUniforms
  *     Uniform bundle driving city growth clearing and farmland transitions.
+ * skyHorizonUniform
+ *     Shared THREE uniform holding the active horizon fog color for water reflection.
+ * skyTopUniform
+ *     Shared THREE uniform holding the active zenith sky color for water reflection.
  *
  * Returns
  * -------
  * material
  *     THREE.MeshLambertMaterial patched with custom world-space shaders.
  */
-function buildMaterial(timeUniform, growUniforms) {
+function buildMaterial(timeUniform, growUniforms, skyHorizonUniform, skyTopUniform) {
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     flatShading: false,
@@ -179,6 +187,8 @@ function buildMaterial(timeUniform, growUniforms) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uLandTime = timeUniform;
     shader.uniforms.uLandSunDir = { value: LAND_SUN_DIR.clone() };
+    shader.uniforms.uLandSkyHorizon = skyHorizonUniform;
+    shader.uniforms.uLandSkyTop = skyTopUniform;
     Object.assign(shader.uniforms, growUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -230,6 +240,8 @@ function buildMaterial(timeUniform, growUniforms) {
         `#include <common>
         uniform float uLandTime;
         uniform vec3 uLandSunDir;
+        uniform vec3 uLandSkyHorizon;
+        uniform vec3 uLandSkyTop;
         uniform vec3 uLandWildColor;
         varying float vLandWater;
         varying float vLandWild;
@@ -272,36 +284,40 @@ function buildMaterial(timeUniform, growUniforms) {
           float t = uLandTime;
           // Detect shallow shoreline water from the smooth depth-encoded vertex color
           float shallow = clamp((diffuseColor.g - diffuseColor.b * 0.72) * 3.8, 0.0, 1.0);
-          // Dual scrolling wave trains plus fine capillary ripple for normal perturbation
+          float dayLuma = smoothstep(0.06, 0.36, dot(uLandSkyHorizon, vec3(0.2126, 0.7152, 0.0722)));
+          // Dual scrolling wave trains plus fine flowing capillary ripple for normal perturbation
+          vec2 flow = p + vec2(t * 0.22, -t * 0.14);
           float w1 = sin(p.x * 0.85 + p.y * 0.42 + t * 1.45);
           float w2 = sin(p.x * 1.65 - p.y * 1.15 - t * 1.90);
+          float w3 = sin(flow.x * 3.6 + flow.y * 2.4 + t * 2.15);
           float dHx = 0.24 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.85
             + 0.15 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.65
-            + 0.05 * cos(p.x * 3.9 + p.y * 2.5 + t * 2.85) * 3.9;
+            + 0.06 * cos(flow.x * 3.6 + flow.y * 2.4 + t * 2.15) * 3.6;
           float dHz = 0.24 * cos(p.x * 0.85 + p.y * 0.42 + t * 1.45) * 0.42
             - 0.15 * cos(p.x * 1.65 - p.y * 1.15 - t * 1.90) * 1.15
-            + 0.05 * cos(p.x * 3.9 + p.y * 2.5 + t * 2.85) * 2.5;
-          vec3 wn = normalize(vec3(-dHx * 0.28, 1.0, -dHz * 0.28));
+            + 0.06 * cos(flow.x * 3.6 + flow.y * 2.4 + t * 2.15) * 2.4;
+          vec3 wn = normalize(vec3(-dHx * 0.26, 1.0, -dHz * 0.26));
           vec3 viewDir = normalize(cameraPosition - vLandWorldPos);
           vec3 sun = normalize(uLandSunDir);
 
           float ndv = clamp(dot(wn, viewDir), 0.0, 1.0);
-          float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);
+          float fresnel = 0.06 + 0.94 * pow(1.0 - ndv, 3.6);
           vec3 reflDir = reflect(-viewDir, wn);
-          vec3 reflSky = mix(vec3(0.62, 0.78, 0.88), vec3(0.22, 0.47, 0.74), clamp(reflDir.y, 0.0, 1.0));
+          vec3 reflSky = mix(uLandSkyHorizon, uLandSkyTop, smoothstep(0.0, 0.72, max(reflDir.y, 0.0)));
 
           vec3 halfVec = normalize(sun + viewDir);
           float ndh = max(dot(wn, halfVec), 0.0);
-          float sheen = pow(ndh, 30.0) * 0.24;
-          float glint = pow(ndh, 240.0) * 1.15;
+          float sheen = pow(ndh, 28.0) * (0.08 + 0.20 * dayLuma);
+          float glint = pow(ndh, 210.0) * (0.18 + 1.05 * dayLuma);
 
-          float waveCrest = smoothstep(0.58, 1.0, w1 * 0.5 + w2 * 0.5);
-          float caustic = landNoise(p * 0.65 + vec2(t * 0.28, -t * 0.22));
-          vec3 shallowTint = vec3(0.18, 0.58, 0.64);
-          vec3 baseWater = mix(diffuseColor.rgb, shallowTint, shallow * (0.28 + 0.18 * caustic));
-          baseWater *= (0.90 + 0.15 * waveCrest);
-          vec3 waterCol = mix(baseWater, reflSky, clamp(fresnel * 0.66, 0.0, 0.74));
-          waterCol += vec3(1.0, 0.96, 0.86) * (sheen + glint);
+          float waveCrest = smoothstep(0.52, 1.0, w1 * 0.42 + w2 * 0.38 + w3 * 0.20);
+          float caustic = landNoise(p * 0.62 + vec2(t * 0.30, -t * 0.20));
+          vec3 shallowTint = mix(vec3(0.09, 0.24, 0.29), vec3(0.16, 0.44, 0.49), dayLuma);
+          vec3 baseWater = mix(diffuseColor.rgb, shallowTint, shallow * (0.26 + 0.20 * caustic));
+          baseWater *= (0.88 + 0.16 * waveCrest);
+          vec3 waterCol = mix(baseWater, reflSky, clamp(fresnel * 0.72, 0.0, 0.80));
+          float shoreRipple = smoothstep(0.72, 1.0, shallow) * smoothstep(0.58, 0.92, caustic) * (0.06 + 0.10 * dayLuma);
+          waterCol += mix(uLandSkyHorizon, vec3(1.0, 0.96, 0.88), dayLuma) * (sheen + glint + shoreRipple);
           diffuseColor.rgb = waterCol;
         } else {
           // Multi-octave organic grass and soil micro-detail noise
@@ -314,7 +330,7 @@ function buildMaterial(timeUniform, growUniforms) {
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v5";
+  mat.customProgramCacheKey = () => "zoning-land-v6";
   return mat;
 }
 
@@ -372,7 +388,9 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
     uLandWildColor: { value: new THREE.Color(LAND_STYLE.meadow) },
   };
   const growTarget = { city: 1, districts: new Array(MAX_GROW_DISTRICTS).fill(1) };
-  const material = buildMaterial(time, growUniforms);
+  const skyHorizon = { value: new THREE.Color(LAND_STYLE.fogDay) };
+  const skyTop = { value: new THREE.Color("#4e84c4") };
+  const material = buildMaterial(time, growUniforms, skyHorizon, skyTop);
   // Start with room for the near ring and a usual far ring; grow when the view
   // reaches further, so building a city uploads far less empty room.
   let capacity = Math.min(maxVerts, landStartCapacity(nearSlots, farSlots));
@@ -384,7 +402,7 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
   mesh.sortObjects = false;
   group.add(mesh);
 
-  const sky = buildSky(time);
+  const sky = buildSky(time, skyHorizon, skyTop);
   group.add(sky);
 
   // Horizon skirt fills distant corners smoothly while outer terrain chunks stream in.

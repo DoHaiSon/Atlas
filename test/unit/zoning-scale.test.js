@@ -261,29 +261,32 @@ function mountCity(atlas) {
 }
 
 describe("zoning at every scale", () => {
-  it("frames a hamlet island close with outskirts mountains and scales out for towns", () => {
+  it("names each house of a hamlet and opens close", () => {
     const atlas = fixture("atlas-hamlet.json");
     const city = mountCity(atlas);
     expect(city.stats.tier).toBe("hamlet");
     expect(city.picks).toBe(3);
-    expect(city.signs.length).toBeGreaterThanOrEqual(1);
+    for (const n of atlas.nodes) expect(city.signs.some((s) => s.title === n.repoName)).toBe(true);
+    // House names only: no area sign sits on top of them.
+    expect(city.signs).toHaveLength(atlas.nodes.length);
     expect(city.names.has("zoning-outskirts")).toBe(true);
     const town = mountCity(sample("DoHaiSon"));
     expect(town.stats.tier).toBe("town");
     expect(city.camDist).toBeLessThan(town.camDist);
+    expect(town.signs.every((s) => !atlas.nodes.some((n) => n.repoName === s.title))).toBe(true);
   });
 
-  it("builds a small archipelago and a 300-repo metropolis with every repo pickable", () => {
+  it("builds a village and a 300-repo metropolis with every repo pickable", () => {
     const village = mountCity(fixture("atlas-village.json"));
-    expect(village.stats.tier).toBe("hamlet");
+    expect(village.stats.tier).toBe("village");
     expect(village.picks).toBe(12);
-    expect(village.signs.length).toBeGreaterThanOrEqual(1);
+    expect(village.signs).toHaveLength(12);
 
     const big = makeBigAtlas(300);
     const metro = mountCity(big);
     expect(metro.stats.tier).toBe("metropolis");
     expect(metro.picks).toBe(300);
     expect([...metro.names].some((n) => n.startsWith("zoning-detail-"))).toBe(true);
-    expect(metro.signs.length).toBeGreaterThanOrEqual(1);
+    expect(metro.signs.length).toBeLessThan(big.clusters.length);
   });
 });

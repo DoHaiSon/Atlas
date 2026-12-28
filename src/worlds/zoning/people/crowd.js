@@ -13,8 +13,29 @@ export const RESIDENT_HEIGHT = 0.52;
 
 export const SKINS = ["#f1c7a4", "#e3b08a", "#c98e66", "#a46b4a", "#7b4b33", "#f6d8c2"];
 export const HAIRS = ["#1d1815", "#3a281d", "#6a462b", "#a77a4c", "#d9c08c", "#8e8b86"];
-export const TOPS = ["#e11d48", "#2563eb", "#f8fafc", "#d97706", "#059669", "#7c3aed", "#334155", "#f59e0b", "#0ea5e9", "#9f1239"];
-export const BOTTOMS = ["#34507a", "#2b2f36", "#5b4a3c", "#7a7f88", "#c9b79c", "#1e3a5f"];
+export const TOPS = [
+  "#6e2c36", // burgundy
+  "#2b3e54", // deep navy
+  "#e7e1d5", // warm cream
+  "#4e5c42", // olive
+  "#343a40", // charcoal
+  "#b89872", // camel oat
+  "#4f667a", // slate blue
+  "#9c4e38", // terracotta rust
+  "#314d3d", // forest green
+  "#5b4252", // muted plum
+  "#7d8186", // heather grey
+  "#9a8f82", // stone taupe
+];
+export const BOTTOMS = [
+  "#3b516e", // classic denim
+  "#283342", // dark indigo
+  "#2f3338", // charcoal wool
+  "#4e3e33", // espresso brown
+  "#626870", // slate grey
+  "#a8977e", // warm chino
+  "#485140", // olive twill
+];
 
 /**
  * Plan the residents of each district.
@@ -53,7 +74,7 @@ export function planResidents(districts, rng) {
         halfD,
         phase: (edge * 0.25 + rng() * 0.22) % 1,
         // Walking pace in units per second (a person is 0.52 tall), as a share of the round.
-        speed: ((0.34 + (d.recency ?? 0) * 0.12 + rng() * 0.1) / (4 * (halfW + halfD))) * (rng() > 0.5 ? 1 : -1),
+        speed: ((0.32 + (d.recency ?? 0) * 0.14 + rng() * 0.12) / (4 * (halfW + halfD))) * (rng() > 0.5 ? 1 : -1),
         stride: rng() * Math.PI * 2,
         skin: pick(SKINS),
         hair: pick(HAIRS),
@@ -121,7 +142,7 @@ export function createResidents(districts, rng) {
   if (walkers.length === 0) return { group, update: () => {}, setDistricts: () => {}, dispose: () => {} };
 
   // Two meshes: trousers and skirts, each one draw call.
-  const material = patchFigureMaterial(new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 }));
+  const material = patchFigureMaterial(new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0 }));
   const c = new THREE.Color();
   const meshes = [false, true].map((dress) => {
     const list = walkers.filter((w) => w.dress === dress);

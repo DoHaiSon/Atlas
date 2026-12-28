@@ -56,6 +56,17 @@ test.describe("Atlas core product e2e", () => {
     await page.waitForTimeout(1000);
     await page.screenshot({ path: "docs/screens/zoning-pbr-1280-dark.png" });
 
+    // Capture the earliest timeline year showing the forest clearing into the first settlement
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "light";
+      const years = window.__atlasDebug.timelineYears?.() ?? [];
+      if (years.length > 0) {
+        window.__atlasDebug.openView({ year: years[0] });
+      }
+    });
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: "docs/screens/zoning-forest-early-1280.png" });
+
     // Reload at portrait phone size so hero camera uses portrait aspect ratio
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });

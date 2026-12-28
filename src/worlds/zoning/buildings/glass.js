@@ -36,9 +36,9 @@ export function applySkyGlass(group, amount = 0.5) {
     if (!o.isMesh || !o.userData.growLit || !o.material || done.has(o.material)) return;
     const mat = o.material;
     done.add(mat);
-    mat.roughness = 0.08;
-    mat.metalness = 0.34;
-    mat.envMapIntensity = 1.65;
+    mat.roughness = 0.06;
+    mat.metalness = 0.42;
+    mat.envMapIntensity = 1.95;
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, renderer) => {
       if (typeof prev === "function") prev(shader, renderer);
@@ -63,27 +63,34 @@ export function applySkyGlass(group, amount = 0.5) {
   vec3 gEye = normalize(vViewPosition);
   vec3 gN = normalize(normal);
   float gNoV = clamp(dot(gN, gEye), 0.0, 1.0);
-  float gFres = 0.06 + 0.94 * pow(1.0 - gNoV, 3.0);
+  float gFres = 0.08 + 0.92 * pow(1.0 - gNoV, 3.2);
   vec3 gWorld = inverseTransformDirection(reflect(-gEye, gN), viewMatrix);
-  vec3 gSky = mix(uGlassHorizon, uGlassTop, smoothstep(-0.08, 0.55, gWorld.y));
-  float gHorizSpec = smoothstep(0.06, 0.0, abs(gWorld.y - 0.04)) * 0.22;
-  gSky += uGlassHorizon * gHorizSpec;
+  vec3 gSky = mix(uGlassHorizon, uGlassTop, smoothstep(-0.06, 0.52, gWorld.y));
+  float gHorizSpec = smoothstep(0.055, 0.0, abs(gWorld.y - 0.03)) * 0.28;
+  float gZenithCatch = smoothstep(0.28, 0.85, gWorld.y) * 0.14;
+  float gCloudVar = 0.94 + 0.06 * sin(gWorld.x * 5.0 + gWorld.z * 3.7);
+  gSky = gSky * gCloudVar + uGlassHorizon * gHorizSpec + uGlassTop * gZenithCatch;
 
   float gMullionX = abs(fract((vGlassLocal.x + vGlassLocal.z) * 2.2) - 0.5);
-  float gMullionSheen = smoothstep(0.42, 0.49, gMullionX);
+  float gMullionSheen = smoothstep(0.43, 0.495, gMullionX);
+  float gSpandrelY = abs(fract(vGlassLocal.y * 1.45) - 0.5);
+  float gSpandrelLine = smoothstep(0.44, 0.5, gSpandrelY);
 
   float gSkyLum = dot(uGlassHorizon, vec3(0.299, 0.587, 0.114));
-  float gNight = 1.0 - smoothstep(0.18, 0.52, gSkyLum);
-  float gFloorBand = smoothstep(0.2, 0.65, abs(fract(vGlassLocal.y * 1.45) - 0.5) * 2.0);
+  float gDusk = 1.0 - smoothstep(0.22, 0.62, gSkyLum);
+  float gNight = 1.0 - smoothstep(0.16, 0.46, gSkyLum);
+  float gFloorBand = smoothstep(0.18, 0.62, gSpandrelY * 2.0);
   float gRoomHash = fract(sin(floor(vGlassLocal.y * 1.45) * 19.7 + floor((vGlassLocal.x + vGlassLocal.z) * 2.2) * 37.3) * 43758.5453);
-  float gRoomLit = step(0.32, gRoomHash) * (0.55 + 0.45 * gRoomHash);
-  vec3 gWarmGlow = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.88, 0.66), gRoomHash);
+  float gRoomLit = step(0.30, gRoomHash) * (0.52 + 0.48 * gRoomHash);
+  vec3 gWarmGlow = mix(vec3(1.0, 0.70, 0.36), vec3(0.98, 0.89, 0.72), gRoomHash);
   float gGlow = clamp(dot(totalEmissiveRadiance, vec3(0.333)) * 2.0, 0.0, 1.0);
 
-  float gK = (0.14 + 0.62 * gFres + 0.06 * gMullionSheen) * uGlassAmount * (1.0 - 0.68 * gGlow);
-  outgoingLight = mix(outgoingLight, gSky, clamp(gK, 0.0, 0.88));
-  outgoingLight += gSky * gMullionSheen * (0.04 + 0.08 * gFres) * uGlassAmount;
-  outgoingLight += gWarmGlow * gNight * (1.0 - gFloorBand * 0.55) * gRoomLit * (0.28 + 0.42 * gGlow);
+  float gK = (0.18 + 0.72 * gFres + 0.08 * gMullionSheen) * uGlassAmount * (1.0 - 0.64 * gGlow);
+  outgoingLight = mix(outgoingLight, gSky, clamp(gK, 0.0, 0.92));
+  outgoingLight += gSky * gMullionSheen * (0.05 + 0.10 * gFres) * uGlassAmount;
+  outgoingLight *= 1.0 - gSpandrelLine * 0.12 * uGlassAmount;
+  float gInteriorGain = mix(0.16 * gDusk, 0.34, gNight) + 0.40 * gGlow * gDusk;
+  outgoingLight += gWarmGlow * (1.0 - gFloorBand * 0.52) * gRoomLit * gInteriorGain;
 }
 #include <opaque_fragment>`,
         );
