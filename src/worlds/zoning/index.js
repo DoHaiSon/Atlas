@@ -20,6 +20,7 @@ import { signFitDistance } from "../kit/framing.js";
 import { pageIsDark, watchPageTheme } from "../kit/scene-theme.js";
 import { buildRelations, buildTimeline, profileSeed } from "../../semantic/index.js";
 import { createEndlessLand } from "./land/index.js";
+import { WATER_LEVEL } from "./land/field.js";
 import { createCityLife } from "./life/index.js";
 import { createAmbient } from "./ambient/index.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
@@ -3394,6 +3395,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     buildingFootprints,
     cityRadius: cityR,
     heightAt,
+    sampleLand: (x, z) => land.field.sample(x, z),
+    waterLevel: WATER_LEVEL,
     seed: worldSeed,
   });
   renderer.scene.add(bustlingFabric.group);
@@ -3404,7 +3407,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     roadPolylines: bustlingFabric.roadPolylines,
     buildingFootprints,
     heightAt,
-    waterLevel: -0.35,
+    waterLevel: WATER_LEVEL,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
     onReady: () => {
@@ -3743,9 +3746,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     // district's buildings; with none, it hides rather than cover them.
     placeLabels();
     vehicles.setRush(rushAt(life.phase()));
-    vehicles.update(dt);
-    pedestrians.update(dt);
-    clouds.update(dt);
+    vehicles.update(dt * 3);
+    pedestrians.update(dt * 3);
+    clouds.update(dt * 2);
     grassTufts.update(dt, Boolean(renderer.reducedMotion));
     life.update(dt, renderer.controls?.target ?? ORIGIN);
     ambient.update(dt, renderer.controls?.target ?? ORIGIN);

@@ -281,8 +281,8 @@ export class SharedRenderer {
     this.camera = new THREE.PerspectiveCamera(
       options.fov ?? 48,
       this.width / Math.max(1, this.height),
-      // 0.3 rather than 0.1: three times the depth precision, and the camera never gets that close.
-      options.near ?? 0.3,
+      // 0.8 rather than 0.3 for ~2.7x finer depth precision across the city.
+      options.near ?? 0.8,
       options.far ?? 450,
     );
     this.camera.position.set(0, 12, 22);

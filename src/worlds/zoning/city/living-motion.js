@@ -1220,7 +1220,7 @@ export function createLivingCityMotion(options = {}) {
         y: p.y,
         z: p.z,
         angle: rng() * Math.PI * 2,
-        speed: 3.2 + rng() * 2.8,
+        speed: (3.2 + rng() * 2.8) * 2.5,
         scale: 0.72 + rng() * 0.45,
       });
     }
@@ -1616,7 +1616,7 @@ export function createLivingCityMotion(options = {}) {
       direction,
       offset: 0.56 + (rng() * 0.16),
       dist: rng() * wrapLen,
-      speed: 2.3 + rng() * 2.5,
+      speed: (2.3 + rng() * 2.5) * 3,
       sx,
       sy,
       sz,
@@ -1638,7 +1638,7 @@ export function createLivingCityMotion(options = {}) {
       direction,
       offset: 0.64,
       dist: ((i / BUS_COUNT) * wrapLen + rng() * 2.5) % wrapLen,
-      speed: 1.45 + rng() * 0.85,
+      speed: (1.45 + rng() * 0.85) * 3,
       scale: 0.98 + rng() * 0.06,
     });
   }
@@ -1659,8 +1659,8 @@ export function createLivingCityMotion(options = {}) {
       direction,
       laneOffset: (rng() - 0.5) * 0.72,
       dist: rng() * wrapLen,
-      speed: 0.48 + rng() * 0.44,
-      strideFreq: 4.5 + rng() * 2.0,
+      speed: (0.48 + rng() * 0.44) * 3,
+      strideFreq: (4.5 + rng() * 2.0) * 2.4,
       phase: rng() * Math.PI * 2,
       scale: 0.88 + rng() * 0.24,
     });
@@ -1673,7 +1673,7 @@ export function createLivingCityMotion(options = {}) {
     droplets.push({
       angle: (i / FOUNTAIN_DROP_COUNT) * Math.PI * 2 + (rng() - 0.5) * 0.2,
       phase: rng(),
-      speed: 0.58 + rng() * 0.22,
+      speed: (0.58 + rng() * 0.22) * 2.4,
       reach: 0.85 + rng() * 0.95,
       height: 1.3 + rng() * 1.15,
     });
@@ -1688,7 +1688,7 @@ export function createLivingCityMotion(options = {}) {
       orbitRadius: 9 + rng() * (radius * 0.42),
       altitude: 16 + rng() * 13,
       angle: rng() * Math.PI * 2,
-      angularSpeed: (0.1 + rng() * 0.14) * (flock % 2 === 0 ? 1 : -1),
+      angularSpeed: (0.1 + rng() * 0.14) * 3 * (flock % 2 === 0 ? 1 : -1),
       bobPhase: rng() * Math.PI * 2,
       scale: 0.9 + rng() * 0.55,
     });
@@ -1877,11 +1877,11 @@ export function createLivingCityMotion(options = {}) {
    * elapsed
    *     Optional total elapsed time in seconds.
    * reducedMotion
-   *     When true, scales motion gracefully to 0.25x instead of stopping.
+   *     When true, scales motion gracefully to 0.2x instead of stopping.
    */
   function update(dt = 0.016, elapsed = 0, reducedMotion = initialReduced) {
     const safeDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
-    const speedScale = reducedMotion ? 0.25 : 1.0;
+    const speedScale = reducedMotion ? 0.2 : 1.0;
     const step = safeDt * speedScale;
     simTime += step;
     const timeRef = Number.isFinite(Number(elapsed)) && Number(elapsed) > 0 ? Number(elapsed) : simTime;
@@ -2000,7 +2000,7 @@ export function createLivingCityMotion(options = {}) {
     if (metroActive && metroLoop && metroBodies && metroWindows) {
       const trainSpan = (METRO_CAR_COUNT - 1) * METRO_CAR_SPACING;
       const travelSpan = Math.max(0, metroLoop.totalLen - trainSpan);
-      const speedNorm = travelSpan > 1 ? (7.8 / travelSpan) : 0.08;
+      const speedNorm = travelSpan > 1 ? ((7.8 * 3) / travelSpan) : 0.24;
       metroPhase += step * speedNorm;
       const pingPong = metroPhase % 2;
       const goingForward = pingPong <= 1;
@@ -2187,7 +2187,7 @@ export function createLivingCityMotion(options = {}) {
 
     // High-altitude skyline helicopter sweeping above downtown
     if (heliGroup.visible) {
-      heliAngle += step * 0.14;
+      heliAngle += step * 0.42;
       const rx = radius * 0.68;
       const rz = radius * 0.48;
       const hx = Math.cos(heliAngle) * rx;
@@ -2201,7 +2201,7 @@ export function createLivingCityMotion(options = {}) {
       heliGroup.position.set(hx, hy, hz);
       heliGroup.rotation.order = "YXZ";
       heliGroup.rotation.set(0.08, hYaw, -0.18 + Math.sin(heliAngle) * 0.05);
-      heliRotor.rotation.y += step * 18.0;
+      heliRotor.rotation.y += step * 36.0;
 
       // Blinking port red, starboard green, and tail beacon strobes
       const navCycle = simTime * 2.2;
@@ -2229,7 +2229,7 @@ export function createLivingCityMotion(options = {}) {
 
     // Rotating Ferris wheel frame, upright gondolas, and shared HDR rim lights
     if (ferrisActive && ferris && ferrisWheelMesh && ferrisGondolaMesh) {
-      ferrisAngle += step * 0.22;
+      ferrisAngle += step * 0.66;
       ferrisWheelMesh.rotation.z = ferrisAngle;
 
       for (let i = 0; i < FERRIS_GONDOLA_COUNT; i += 1) {
@@ -2246,17 +2246,17 @@ export function createLivingCityMotion(options = {}) {
       ferrisGondolaMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Cycling intersection traffic lights (12s cycle, N-S vs E-W offset by 6s)
+    // Cycling intersection traffic lights (6s cycle, N-S vs E-W offset by 3s)
     if (trafficLightMesh && (activeTrafficLights > 0 || ferrisActive)) {
       const nightGain = 0.85 + nightLevel * 0.45;
       for (let i = 0; i < activeTrafficLights; i += 1) {
         const tl = trafficLights[i];
         const isEW = tl.axis === "ew" || tl.axis === "e-w" || tl.axis === "x";
-        const phase = (timeRef + (isEW ? 6.0 : 0.0)) % 12.0;
+        const phase = (timeRef + (isEW ? 3.0 : 0.0)) % 6.0;
 
-        if (phase < 4.8) {
+        if (phase < 2.4) {
           tmpColor.setRGB(0.18 * nightGain, 0.92 * nightGain, 0.42 * nightGain);
-        } else if (phase < 6.0) {
+        } else if (phase < 3.0) {
           tmpColor.setRGB(1.0 * nightGain, 0.74 * nightGain, 0.16 * nightGain);
         } else {
           tmpColor.setRGB(1.0 * nightGain, 0.18 * nightGain, 0.18 * nightGain);

@@ -234,6 +234,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Build: clean (`zoning` chunk `331.73 kB` / `124.36 kB` gzip)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
 
+## River safety, anti-Z-fighting, 3x speed, and connected city fabric (2026-12-28)
+
+Resolved river/water overlap, terrace Z-fighting flicker, movement speed, and hero-to-city integration:
+- `src/worlds/zoning/city/bustling-fabric.js`: enforced `isDryLand` / `isBoxDry` / `isSegmentDry` using `land.field.sample` and `WATER_LEVEL` across every road, intersection, block, infill building, park, Ferris wheel, and metro viaduct pier (verified `0` structures in mock river `x > 10`); lowered all surrounding non-repo infill buildings strictly to `2.2m-5.6m` (`maxBuildingHeightAboveSidewalk: 5.6`) so `11m-24.5m` GitHub repo skyscrapers dominate 3x-5x taller; added paved granite pedestrian connectors/crosswalks linking every hero district to the nearest avenue, district-perimeter pedestrian loops, and `26` curbside parked cars (`2` draw calls).
+- `src/worlds/zoning/buildings/facade.js` & `src/worlds/kit/renderer.js`: eliminated coplanar horizontal faces on setback tier joins (`Z_EPS = 0.04`), cornices, flat roofs/parapets, helipads, and hero skyscraper balconies/loggias/crowns (clamped to active tier footprints); increased default `camera.near` from `0.3` to `0.8` (~2.7x finer depth buffer precision).
+- `src/worlds/zoning/city/living-motion.js` & `src/worlds/zoning/index.js`: tripled (`3x`) base speeds for cars, buses, pedestrians, metro train, Ferris wheel, helicopter, birds, fountain spray (`2.4x`), HVAC fans (`2.5x`), legacy `vehicles`/`pedestrians` (`dt * 3`), and clouds (`dt * 2`), tightened traffic light cycle to `6s`, and passed `sampleLand` + `WATER_LEVEL` into `bustlingFabric` and `ezForest`.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `115`, geometries: `86`, textures: `39`
+- Fabric: `123` low-rise infill buildings (`2.2m-5.6m`), `65` dry-land road segments, `130` lamps, `36` blocks
+- Motion: `56` cars, `10` buses, `160` pedestrians, `40` traffic lights (`6s` cycle), `43` HVAC fans, `24` birds, `metroActive: true`, `ferrisActive: true`, `1` helicopter
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `338.21 kB` / `126.83 kB` gzip)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
+
+
 
 
 

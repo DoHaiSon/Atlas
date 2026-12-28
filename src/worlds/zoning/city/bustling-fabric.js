@@ -485,6 +485,48 @@ function rotateBatchSlice(list, fromIndex, px, pz, rotY) {
 }
 
 /**
+ * Clamp the vertical extent of a collector slice above baseY so decorative
+ * spires, parapets, and crowns never push a low-rise infill building taller
+ * than maxHeight.
+ *
+ * Parameters
+ * ----------
+ * lists
+ *     Array of geometry slice descriptors { list, start }
+ * baseY
+ *     Ground elevation where the building base rests
+ * maxHeight
+ *     Maximum allowed height above baseY
+ */
+function capBatchSliceHeight(lists, baseY, maxHeight) {
+  let maxY = baseY;
+  for (let l = 0; l < lists.length; l += 1) {
+    const { list, start } = lists[l];
+    for (let i = start; i < list.length; i += 1) {
+      const pos = list[i].getAttribute("position");
+      if (!pos) continue;
+      for (let k = 0; k < pos.count; k += 1) {
+        const y = pos.getY(k);
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  const actualH = maxY - baseY;
+  if (actualH <= maxHeight || actualH < 1e-4) return;
+  const scaleY = maxHeight / actualH;
+  const t1 = new THREE.Matrix4().makeTranslation(0, -baseY, 0);
+  const sc = new THREE.Matrix4().makeScale(1, scaleY, 1);
+  const t2 = new THREE.Matrix4().makeTranslation(0, baseY, 0);
+  const m = new THREE.Matrix4().multiplyMatrices(t2, sc).multiply(t1);
+  for (let l = 0; l < lists.length; l += 1) {
+    const { list, start } = lists[l];
+    for (let i = start; i < list.length; i += 1) {
+      list[i].applyMatrix4(m);
+    }
+  }
+}
+
+/**
  * Create a batch collector compatible with Atlas's addStyledBuilding().
  *
  * Parameters
@@ -950,15 +992,15 @@ class GeometryBatch {
 }
 
 /**
- * Add a dark mid-rise boutique office or architectural brick-and-slate
- * apartment block into the provided styled collector.
+ * Add a charming 2-3 story commercial or mixed-use corner building strictly
+ * bounded to low-rise height (2.2m-5.6m) into the provided styled collector.
  *
  * Parameters
  * ----------
  * col
  *     Styled geometry collector
  * params
- *     Tower placement { x, y, z, w, d, h, styleKind, seed, rng, rooftopSpots }
+ *     Building placement { x, y, z, w, d, h, styleKind, seed, rng, rooftopSpots }
  */
 function addMonumentalSkyscraper(col, params) {
   const { x, y, z, w, d, h, styleKind, rng, rooftopSpots } = params;
@@ -973,26 +1015,40 @@ function addMonumentalSkyscraper(col, params) {
   const glassColor = isArtDeco ? "#26384b" : "#1f3246";
   const crownLedColor = LED_CROWN_PALETTE[Math.floor(rng() * LED_CROWN_PALETTE.length)];
 
-  // Ground podium plinth
-  const podiumH = Math.min(1.9, h * 0.22);
-  col.addBox(col.solid, w + 0.16, 0.24, d + 0.16, x, y + 0.12, z, plinthColor, 0, 0, 0, true);
-  col.addBox(col.solid, w, podiumH, d, x, y + 0.24 + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
-  col.addBox(col.windowsActive, w + 0.04, podiumH * 0.62, d + 0.04, x, y + 0.24 + podiumH * 0.44, z, glassColor);
-  col.addBox(col.accent, w + 0.14, 0.09, d + 0.14, x, y + 0.24 + podiumH, z, trimColor);
+  // Strictly clamp total height into [2.2, 5.6] so hero repo towers stay 3x-5x taller
+  const targetH = clamp(h, 2.2, 5.6);
+  const seamGap = 0.03;
+  const plinthH = 0.2;
+  const corniceH = 0.09;
+  const ledH = 0.07;
+  const pentH = targetH >= 4.4 ? Math.min(0.38, 0.24 + rng() * 0.14) : 0.2;
+  const roofCapH = 0.05;
+  const fixedOverhead = plinthH + seamGap + corniceH * 2 + seamGap * 2 + ledH + pentH + roofCapH + seamGap;
 
-  // Build compact mid-rise stepped tiers
-  const tiers = isArtDeco
+  const usableH = Math.max(1.2, targetH - fixedOverhead);
+  const podiumH = clamp(usableH * 0.36, 0.55, 1.35);
+  const shaftTotal = Math.max(0.65, usableH - podiumH);
+
+  // Ground podium plinth with +0.03 vertical separation to prevent Z-fighting
+  let curY = y;
+  col.addBox(col.solid, w + 0.14, plinthH, d + 0.14, x, curY + plinthH * 0.5, z, plinthColor, 0, 0, 0, true);
+  curY += plinthH + seamGap;
+
+  col.addBox(col.solid, w, podiumH, d, x, curY + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
+  col.addBox(col.windowsActive, w + 0.04, Math.max(0.3, podiumH * 0.62), d + 0.04, x, curY + podiumH * 0.48, z, glassColor);
+  curY += podiumH;
+
+  col.addBox(col.accent, w + 0.14, corniceH, d + 0.14, x, curY + corniceH * 0.5, z, trimColor);
+  curY += corniceH + seamGap;
+
+  // Build 1-2 compact upper commercial or townhome stories
+  const tiers = targetH >= 4.3
     ? [
-        { scale: 0.94, share: 0.58 },
-        { scale: 0.82, share: 0.34 },
+        { scale: 0.94, share: 0.6 },
+        { scale: 0.84, share: 0.4 },
       ]
-    : [
-        { scale: 0.92, share: 0.62 },
-        { scale: 0.78, share: 0.3 },
-      ];
+    : [{ scale: 0.93, share: 1.0 }];
 
-  const shaftTotal = Math.max(2.2, h - podiumH - 0.85);
-  let curY = y + 0.24 + podiumH;
   let topW = w;
   let topD = d;
 
@@ -1004,53 +1060,40 @@ function addMonumentalSkyscraper(col, params) {
 
     col.addBox(col.solid, tw, th, td, x, curY + th * 0.5, z, bodyColor, 0, 0, 0, true);
 
-    // Glazed curtain wall with subtle dark spandrel floor bands
-    col.addBox(col.windowsActive, tw + 0.04, th - 0.1, td + 0.04, x, curY + th * 0.5, z, glassColor);
-    const floorStep = 1.15;
-    const floors = Math.max(2, Math.floor(th / floorStep));
-    const stepH = th / floors;
-    const bandOverhang = 0.08;
-    for (let f = 0; f < floors; f += 1) {
-      const slabY = curY + stepH * (f + 0.1);
-      col.addBox(
-        col.accent,
-        tw + bandOverhang * 2,
-        0.06,
-        td + bandOverhang * 2,
-        x,
-        slabY,
-        z,
-        balconyColor,
-      );
-    }
+    // Glazed facade with horizontal spandrel band
+    col.addBox(col.windowsActive, tw + 0.04, Math.max(0.25, th - 0.1), td + 0.04, x, curY + th * 0.5, z, glassColor);
+    const slabY = curY + th * 0.18;
+    col.addBox(col.accent, tw + 0.12, 0.05, td + 0.12, x, slabY, z, balconyColor);
 
     // Vertical corner pilasters framing the facade
-    const pilasterW = isArtDeco ? 0.14 : 0.09;
-    const px = tw * 0.5 + 0.03;
-    const pz = td * 0.5 + 0.03;
+    const pilasterW = isArtDeco ? 0.12 : 0.08;
+    const px = tw * 0.5 + 0.025;
+    const pz = td * 0.5 + 0.025;
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z - pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z - pz, trimColor);
 
-    // Dark parapet cornice ledge
-    col.addBox(col.solid, tw + 0.16, 0.11, td + 0.16, x, curY + th + 0.055, z, trimColor);
-    curY += th + 0.11;
+    curY += th;
+    if (i === tiers.length - 1) {
+      col.addBox(col.solid, tw + 0.14, corniceH, td + 0.14, x, curY + corniceH * 0.5, z, trimColor);
+      curY += corniceH + seamGap;
+    }
     topW = tw;
     topD = td;
   }
 
   // Subtle architectural LED roofline accent strip
-  col.addBox(col.ledCrowns, topW + 0.1, 0.12, topD + 0.1, x, curY + 0.06, z, crownLedColor);
-  curY += 0.12;
+  col.addBox(col.ledCrowns, topW + 0.08, ledH, topD + 0.08, x, curY + ledH * 0.5, z, crownLedColor);
+  curY += ledH + seamGap;
 
-  // Compact rooftop mechanical penthouse
-  const pentW = topW * 0.52;
-  const pentD = topD * 0.52;
-  const pentH = Math.min(0.55, 0.32 + rng() * 0.22);
+  // Compact rooftop mechanical penthouse and cap
+  const pentW = topW * 0.48;
+  const pentD = topD * 0.48;
   col.addBox(col.solid, pentW, pentH, pentD, x, curY + pentH * 0.5, z, metalColor, 0, 0, 0, true);
-  col.addBox(col.accent, pentW + 0.1, 0.06, pentD + 0.1, x, curY + pentH + 0.03, z, trimColor);
-  curY += pentH + 0.06;
+  curY += pentH + seamGap;
+  col.addBox(col.accent, pentW + 0.08, roofCapH, pentD + 0.08, x, curY + roofCapH * 0.5, z, trimColor);
+  curY += roofCapH;
 
   if (rooftopSpots) {
     rooftopSpots.push({ x, y: curY, z, height: curY - y, kind: "hvac" });
@@ -1500,6 +1543,175 @@ function addFerrisWheelAFrame(concreteBatch, steelBatch, glowBatch, cx, baseY, c
   glowBatch.addBox(hubGlowB.x, hubY - 0.32, hubGlowB.z, 0.64, 0.64, 0.12, yaw, "#5ce8ff", 0.2);
 }
 
+const PARKED_CAR_COLORS = Object.freeze([
+  "#3a4450",
+  "#6b727a",
+  "#2c3238",
+  "#5a4a42",
+  "#3b4d5a",
+  "#7c7870",
+  "#4a3538",
+  "#3f4f46",
+]);
+
+/**
+ * Append a sleek muted-color parked sedan into two shared geometry batches
+ * so all curbside parked cars render in only two draw calls.
+ *
+ * Parameters
+ * ----------
+ * bodyBatch
+ *     GeometryBatch for car chassis, cabin shell, and dark tires
+ * glassBatch
+ *     GeometryBatch for tinted cabin glazing and subtle trim
+ * x
+ *     Center X coordinate on the roadway
+ * y
+ *     Asphalt top elevation Y
+ * z
+ *     Center Z coordinate on the roadway
+ * rotY
+ *     Heading angle around Y in radians (0 aligns length along Z)
+ * colorHex
+ *     Muted body paint hex string
+ */
+function addParkedCar(bodyBatch, glassBatch, x, y, z, rotY, colorHex) {
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const bodyLen = 2.08;
+  const bodyW = 0.94;
+  const bodyH = 0.38;
+  const wheelY = y + 0.14;
+
+  // Lower body shell slightly above ground for clear wheels
+  bodyBatch.addBox(x, y + 0.15, z, bodyW, bodyH, bodyLen, rotY, colorHex, 0.4);
+  // Subtle roofed cabin set slightly toward the rear
+  const cabOff = -0.14;
+  const cx = x + sin * cabOff;
+  const cz = z + cos * cabOff;
+  bodyBatch.addBox(cx, y + 0.53, cz, bodyW - 0.14, 0.31, 1.06, rotY, colorHex, 0.4);
+  glassBatch.addBox(cx, y + 0.56, cz, bodyW - 0.1, 0.2, 0.96, rotY, "#1e2936", 0.3);
+
+  // Four low-profile dark tires tucked beneath body corners
+  const wxOff = bodyW * 0.44;
+  const wzOff = bodyLen * 0.31;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const lx = sx * wxOff;
+      const lz = sz * wzOff;
+      const wx = x + lx * cos + lz * sin;
+      const wz = z - lx * sin + lz * cos;
+      bodyBatch.addBox(wx, wheelY - 0.13, wz, 0.16, 0.26, 0.34, rotY, "#181b20", 0.3);
+    }
+  }
+}
+
+/**
+ * Append a paved granite pedestrian connector promenade between a hero
+ * district pad edge and the nearest open boulevard sidewalk.
+ *
+ * Parameters
+ * ----------
+ * sidewalkBatch
+ *     GeometryBatch for granite promenade slab and curb trims
+ * markingBatch
+ *     GeometryBatch for crosswalk stripes when meeting a roadway margin
+ * poleBatch
+ *     GeometryBatch for flanking dark steel bollards
+ * lampGlowBatch
+ *     GeometryBatch for warm pedestrian bollard/lamp glow lenses
+ * ax
+ *     Start X coordinate at district pad edge
+ * az
+ *     Start Z coordinate at district pad edge
+ * bx
+ *     End X coordinate at boulevard sidewalk edge
+ * bz
+ *     End Z coordinate at boulevard sidewalk edge
+ * addCrosswalk
+ *     When true, paint subtle zebra stripes at the boulevard end
+ * isDryLand
+ *     Dry-land predicate preventing placement over water
+ */
+function addConnectorPromenade(
+  sidewalkBatch,
+  markingBatch,
+  poleBatch,
+  lampGlowBatch,
+  ax,
+  az,
+  bx,
+  bz,
+  addCrosswalk,
+  isDryLand,
+) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.45) return;
+
+  const ux = dx / len;
+  const uz = dz / len;
+  const nx = -uz;
+  const nz = ux;
+  const rotY = Math.atan2(ux, uz);
+  const mx = (ax + bx) * 0.5;
+  const mz = (az + bz) * 0.5;
+  const promW = 2.4;
+
+  // Main granite slab with raised curb trims on both flanks
+  sidewalkBatch.addBox(mx, 0.0, mz, promW, SIDEWALK_THICKNESS - 0.01, len + 0.3, rotY, "#cfc9bf", 0.26);
+  const curbOff = promW * 0.5 + 0.09;
+  sidewalkBatch.addBox(
+    mx + nx * curbOff,
+    0.03,
+    mz + nz * curbOff,
+    0.18,
+    SIDEWALK_THICKNESS - 0.01,
+    len + 0.3,
+    rotY,
+    "#a8a39b",
+    0.26,
+  );
+  sidewalkBatch.addBox(
+    mx - nx * curbOff,
+    0.03,
+    mz - nz * curbOff,
+    0.18,
+    SIDEWALK_THICKNESS - 0.01,
+    len + 0.3,
+    rotY,
+    "#a8a39b",
+    0.26,
+  );
+
+  // Subtle zebra stripes at the curb end when bridging into a road margin
+  if (addCrosswalk && len >= 1.2) {
+    const stripeCount = 4;
+    for (let s = 0; s < stripeCount; s += 1) {
+      const lateral = -0.82 + (1.64 * s) / (stripeCount - 1);
+      const sx = bx - ux * 0.55 + nx * lateral;
+      const sz = bz - uz * 0.55 + nz * lateral;
+      if (isDryLand(sx, sz)) {
+        markingBatch.addBox(sx, MARKING_Y + 0.005, sz, 0.22, 0.012, 0.78, rotY, "#ebe9e2", 1);
+      }
+    }
+  }
+
+  // Flanking dark steel bollards spaced along the promenade edges
+  const step = Math.max(2.6, len / Math.max(2, Math.floor(len / 3.2)));
+  const bollardOff = promW * 0.5 - 0.14;
+  for (let dist = 0.8; dist <= len - 0.6; dist += step) {
+    for (const side of [-1, 1]) {
+      const px = ax + ux * dist + nx * bollardOff * side;
+      const pz = az + uz * dist + nz * bollardOff * side;
+      if (!isDryLand(px, pz)) continue;
+      poleBatch.addCylinder(px, SIDEWALK_TOP_Y - 0.01, pz, 0.055, 0.06, 0.54, 6, "#2c3138");
+      lampGlowBatch.addCylinder(px, SIDEWALK_TOP_Y + 0.44, pz, 0.05, 0.05, 0.06, 6, "#ffd890");
+    }
+  }
+}
+
 /**
  * Create the complete monumental 90-degree orthogonal metropolis fabric.
  *
@@ -1523,8 +1735,103 @@ export function createBustlingCityFabric(options = {}) {
     buildingFootprints = [],
     cityRadius = 42,
     heightAt = () => 0,
+    sampleLand = null,
+    waterLevel = -0.7,
     seed = 42,
   } = options;
+
+  /**
+   * Test whether a single world (x, z) point sits safely on dry land above
+   * the water level and outside river, lake, and coastal margins.
+   *
+   * Parameters
+   * ----------
+   * x
+   *     World X coordinate
+   * z
+   *     World Z coordinate
+   *
+   * Returns
+   * -------
+   * dry
+   *     True when the location is safe for roads, parks, and buildings
+   */
+  function isDryLand(x, z) {
+    if (typeof sampleLand === "function") {
+      const s = sampleLand(x, z);
+      return Boolean(
+        s &&
+          s.height > waterLevel + 0.45 &&
+          (s.river ?? 0) < 0.02 &&
+          (s.lake ?? 0) < 0.04 &&
+          (s.coast ?? -99) < -10,
+      );
+    }
+    return heightAt(x, z) > waterLevel + 0.45;
+  }
+
+  /**
+   * Test whether an axis-aligned 2D box is strictly on dry land by sampling
+   * its center and all four corners.
+   *
+   * Parameters
+   * ----------
+   * minX
+   *     Minimum X bound
+   * maxX
+   *     Maximum X bound
+   * minZ
+   *     Minimum Z bound
+   * maxZ
+   *     Maximum Z bound
+   *
+   * Returns
+   * -------
+   * dry
+   *     True when center and all corners are dry land
+   */
+  function isBoxDry(minX, maxX, minZ, maxZ) {
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    return (
+      isDryLand(cx, cz) &&
+      isDryLand(minX, minZ) &&
+      isDryLand(maxX, minZ) &&
+      isDryLand(minX, maxZ) &&
+      isDryLand(maxX, maxZ)
+    );
+  }
+
+  /**
+   * Test whether samples along a horizontal segment remain on dry land.
+   *
+   * Parameters
+   * ----------
+   * ax
+   *     Start X coordinate
+   * az
+   *     Start Z coordinate
+   * bx
+   *     End X coordinate
+   * bz
+   *     End Z coordinate
+   * steps
+   *     Number of interpolation steps along the segment
+   *
+   * Returns
+   * -------
+   * dry
+   *     True when every sample along the segment is dry land
+   */
+  function isSegmentDry(ax, az, bx, bz, steps = 6) {
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      if (!isDryLand(ax + (bx - ax) * t, az + (bz - az) * t)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   const rng = createRng(Number.isFinite(seed) ? seed : 42);
   const obstacles = buildObstacles(buildingFootprints, districtPositions);
@@ -1537,10 +1844,14 @@ export function createBustlingCityFabric(options = {}) {
   roadGroup.name = "metro-road-grid";
   const sidewalkGroup = new THREE.Group();
   sidewalkGroup.name = "metro-sidewalks";
+  const connectorGroup = new THREE.Group();
+  connectorGroup.name = "metro-district-connectors";
   const parkGroup = new THREE.Group();
   parkGroup.name = "metro-central-park";
   const fixtureGroup = new THREE.Group();
   fixtureGroup.name = "metro-street-fixtures";
+  const parkedCarGroup = new THREE.Group();
+  parkedCarGroup.name = "metro-parked-cars";
   const metroViaductGroup = new THREE.Group();
   metroViaductGroup.name = "metro-elevated-viaduct";
   const ferrisGroup = new THREE.Group();
@@ -1550,7 +1861,18 @@ export function createBustlingCityFabric(options = {}) {
   const buildingRoot = new THREE.Group();
   buildingRoot.name = "metro-buildings";
 
-  group.add(roadGroup, sidewalkGroup, parkGroup, fixtureGroup, metroViaductGroup, ferrisGroup, ledCrownGroup, buildingRoot);
+  group.add(
+    roadGroup,
+    sidewalkGroup,
+    connectorGroup,
+    parkGroup,
+    fixtureGroup,
+    parkedCarGroup,
+    metroViaductGroup,
+    ferrisGroup,
+    ledCrownGroup,
+    buildingRoot,
+  );
 
   const ownedGeometries = [];
   const ownedMaterials = [];
@@ -1973,12 +2295,15 @@ varying vec3 vWorldPos;`,
   const asphaltBatch = new GeometryBatch(true);
   const markingBatch = new GeometryBatch(true);
   const sidewalkBatch = new GeometryBatch(true);
+  const connectorSidewalkBatch = new GeometryBatch(true);
   const grassBatch = new GeometryBatch(true);
   const parkSolidBatch = new GeometryBatch(true);
   const waterBatch = new GeometryBatch(true);
   const poleBatch = new GeometryBatch(true);
   const lampGlowBatch = new GeometryBatch(true);
   const signalLensBatch = new GeometryBatch(true);
+  const parkedCarBodyBatch = new GeometryBatch(true);
+  const parkedCarGlassBatch = new GeometryBatch(true);
 
   const trafficLoops = [];
   const sidewalkPaths = [];
@@ -2014,6 +2339,9 @@ varying vec3 vWorldPos;`,
       if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
         continue;
       }
+      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) {
+        continue;
+      }
 
       openNS[ix][iz] = true;
       roadSegments += 1;
@@ -2032,15 +2360,17 @@ varying vec3 vWorldPos;`,
           addLaneArrow(markingBatch, cx + hw * 0.52, z0 + 3.0, 0, -1);
           addLaneArrow(markingBatch, cx - hw * 0.52, z1 - 3.0, 0, 1);
         }
-        if (gantryCount < 4 && segLen >= 10.0 && ix === midIdx) {
+        if (gantryCount < 4 && segLen >= 10.0 && ix === midIdx && isDryLand(cx, cz + segLen * 0.24)) {
           addOverheadGantry(poleBatch, lampGlowBatch, cx, cz + segLen * 0.24, w, true);
           gantryCount += 1;
         }
         if (busShelterCount < 6 && segLen >= 9.5 && iz % 2 === 1) {
           const shelterX = cx + hw + 0.56;
           const shelterZ = cz - segLen * 0.24;
-          addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, true, -1);
-          busShelterCount += 1;
+          if (isDryLand(shelterX, shelterZ)) {
+            addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, true, -1);
+            busShelterCount += 1;
+          }
         }
       } else {
         const dashLen = 1.6;
@@ -2062,15 +2392,19 @@ varying vec3 vWorldPos;`,
         halfWidth: hw + 0.4,
       });
 
-      // Streetlamps along avenue sides
+      // Streetlamps along dry avenue sides
       const lampOffset = hw + 0.58;
       const midZ = cz;
-      const groundL = heightAt(cx - lampOffset, midZ);
-      const groundR = heightAt(cx + lampOffset, midZ);
-      addStreetLamp(poleBatch, lampGlowBatch, cx - lampOffset, SIDEWALK_TOP_Y, midZ, 1, 0);
-      lampPositions.push({ x: cx - lampOffset, y: groundL + 3.8, z: midZ });
-      addStreetLamp(poleBatch, lampGlowBatch, cx + lampOffset, SIDEWALK_TOP_Y, midZ, -1, 0);
-      lampPositions.push({ x: cx + lampOffset, y: groundR + 3.8, z: midZ });
+      if (isDryLand(cx - lampOffset, midZ)) {
+        const groundL = heightAt(cx - lampOffset, midZ);
+        addStreetLamp(poleBatch, lampGlowBatch, cx - lampOffset, SIDEWALK_TOP_Y, midZ, 1, 0);
+        lampPositions.push({ x: cx - lampOffset, y: groundL + 3.8, z: midZ });
+      }
+      if (isDryLand(cx + lampOffset, midZ)) {
+        const groundR = heightAt(cx + lampOffset, midZ);
+        addStreetLamp(poleBatch, lampGlowBatch, cx + lampOffset, SIDEWALK_TOP_Y, midZ, -1, 0);
+        lampPositions.push({ x: cx + lampOffset, y: groundR + 3.8, z: midZ });
+      }
     }
   }
 
@@ -2091,6 +2425,9 @@ varying vec3 vWorldPos;`,
       if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
         continue;
       }
+      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) {
+        continue;
+      }
 
       openEW[iz][ix] = true;
       roadSegments += 1;
@@ -2109,15 +2446,17 @@ varying vec3 vWorldPos;`,
           addLaneArrow(markingBatch, x0 + 3.0, cz - hd * 0.52, -1, 0);
           addLaneArrow(markingBatch, x1 - 3.0, cz + hd * 0.52, 1, 0);
         }
-        if (gantryCount < 4 && segLen >= 10.0 && iz === midIdx) {
+        if (gantryCount < 4 && segLen >= 10.0 && iz === midIdx && isDryLand(cx + segLen * 0.24, cz)) {
           addOverheadGantry(poleBatch, lampGlowBatch, cx + segLen * 0.24, cz, d, false);
           gantryCount += 1;
         }
         if (busShelterCount < 8 && segLen >= 9.5 && ix % 2 === 0 && iz === midIdx) {
           const shelterX = cx - segLen * 0.24;
           const shelterZ = cz + hd + 0.56;
-          addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, false, -1);
-          busShelterCount += 1;
+          if (isDryLand(shelterX, shelterZ)) {
+            addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, false, -1);
+            busShelterCount += 1;
+          }
         }
       } else {
         const dashLen = 1.6;
@@ -2139,14 +2478,18 @@ varying vec3 vWorldPos;`,
         halfWidth: hd + 0.4,
       });
 
-      // Streetlamps along street sides
+      // Streetlamps along dry street sides
       const lampOffset = hd + 0.58;
-      const groundT = heightAt(cx, cz - lampOffset);
-      const groundB = heightAt(cx, cz + lampOffset);
-      addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz - lampOffset, 0, 1);
-      lampPositions.push({ x: cx, y: groundT + 3.8, z: cz - lampOffset });
-      addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz + lampOffset, 0, -1);
-      lampPositions.push({ x: cx, y: groundB + 3.8, z: cz + lampOffset });
+      if (isDryLand(cx, cz - lampOffset)) {
+        const groundT = heightAt(cx, cz - lampOffset);
+        addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz - lampOffset, 0, 1);
+        lampPositions.push({ x: cx, y: groundT + 3.8, z: cz - lampOffset });
+      }
+      if (isDryLand(cx, cz + lampOffset)) {
+        const groundB = heightAt(cx, cz + lampOffset);
+        addStreetLamp(poleBatch, lampGlowBatch, cx, SIDEWALK_TOP_Y, cz + lampOffset, 0, -1);
+        lampPositions.push({ x: cx, y: groundB + 3.8, z: cz + lampOffset });
+      }
     }
   }
 
@@ -2169,6 +2512,7 @@ varying vec3 vWorldPos;`,
 
       const intBox = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
       if (hitsObstacle(intBox, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
+      if (!isBoxDry(intBox.minX, intBox.maxX, intBox.minZ, intBox.maxZ)) continue;
 
       asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#20242c", 0.25);
 
@@ -2210,19 +2554,21 @@ varying vec3 vWorldPos;`,
         markingBatch.addFlatRect(xBand + stripeDepth * 0.5 + 0.36, MARKING_Y + 0.003, cz - hd * 0.48, stopBarThick, hd * 0.82, "#f0eee6", 1);
       }
 
-      // Traffic light poles at major open intersections
+      // Traffic light poles at major open dry intersections
       const isMajor = (w > 5.0 || d > 5.0) && degree >= 3;
       if (isMajor) {
         const ax = cx - hw - 0.48;
         const az = cz - hd - 0.48;
         const bx = cx + hw + 0.48;
         const bz = cz + hd + 0.48;
-        addTrafficLight(poleBatch, signalLensBatch, ax, SIDEWALK_TOP_Y, az, 0);
-        addTrafficLight(poleBatch, signalLensBatch, bx, SIDEWALK_TOP_Y, bz, Math.PI);
-        trafficLightPositions.push(
-          { x: ax, y: SIDEWALK_TOP_Y + 3.05, z: az, axis: "z" },
-          { x: bx, y: SIDEWALK_TOP_Y + 3.05, z: bz, axis: "z" },
-        );
+        if (isDryLand(ax, az)) {
+          addTrafficLight(poleBatch, signalLensBatch, ax, SIDEWALK_TOP_Y, az, 0);
+          trafficLightPositions.push({ x: ax, y: SIDEWALK_TOP_Y + 3.05, z: az, axis: "z" });
+        }
+        if (isDryLand(bx, bz)) {
+          addTrafficLight(poleBatch, signalLensBatch, bx, SIDEWALK_TOP_Y, bz, Math.PI);
+          trafficLightPositions.push({ x: bx, y: SIDEWALK_TOP_Y + 3.05, z: bz, axis: "z" });
+        }
       }
     }
   }
@@ -2318,11 +2664,12 @@ varying vec3 vWorldPos;`,
       const cx = (minX + maxX) * 0.5;
       const cz = (minZ + maxZ) * 0.5;
       const blockBox = { minX, maxX, minZ, maxZ };
-      const blocked = hitsObstacle(blockBox, obstacles, BUILDING_CLEARANCE_MARGIN);
+      const isWet = !isBoxDry(minX, maxX, minZ, maxZ);
+      const blocked = isWet || hitsObstacle(blockBox, obstacles, BUILDING_CLEARANCE_MARGIN);
       const distCenter = Math.hypot(cx, cz);
 
       const idx = blocks.length;
-      blocks.push({ bx, bz, minX, maxX, minZ, maxZ, bw, bd, cx, cz, blocked, distCenter });
+      blocks.push({ bx, bz, minX, maxX, minZ, maxZ, bw, bd, cx, cz, blocked, isWet, distCenter });
 
       if (!blocked && distCenter < bestParkDist) {
         bestParkDist = distCenter;
@@ -2473,9 +2820,11 @@ varying vec3 vWorldPos;`,
     const halfD = d * 0.5;
     const box = { minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD };
 
+    if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) return false;
     if (hitsObstacle(box, obstacles, BUILDING_CLEARANCE_MARGIN)) return false;
     if (hitsObstacle(box, placedBoxes, 0.25)) return false;
 
+    const lotH = clamp(h, 2.2, 5.6);
     const tierIdx = pickTier(x, z);
     const col = tierCollectors[tierIdx];
     const baseY = SIDEWALK_TOP_Y;
@@ -2494,7 +2843,7 @@ varying vec3 vWorldPos;`,
         z,
         w,
         d,
-        h,
+        h: lotH,
         styleKind: rng() < 0.42 ? "artdeco" : "curtain",
         seed,
         rng,
@@ -2518,7 +2867,7 @@ varying vec3 vWorldPos;`,
           y: baseY,
           z,
           width: w,
-          height: h,
+          height: lotH,
           depth: d,
           isDormant: false,
           node: { repoName: repoTag },
@@ -2533,10 +2882,24 @@ varying vec3 vWorldPos;`,
         },
       );
 
-      if (h >= 5.0) {
-        rooftopSpots.push({ x, y: baseY + h, z, height: h, kind: "hvac" });
+      if (lotH >= 4.2) {
+        rooftopSpots.push({ x, y: baseY + lotH, z, height: lotH, kind: "hvac" });
       }
     }
+
+    // Cap total emitted height (including decorative spires/crowns) strictly to 5.6m
+    capBatchSliceHeight(
+      [
+        { list: col.solid, start: sStart },
+        { list: col.accent, start: aStart },
+        { list: col.windowsActive, start: waStart },
+        { list: col.windowsDormant, start: wdStart },
+        { list: col.ledCrowns, start: lcStart },
+        { list: col.edges, start: eStart },
+      ],
+      baseY,
+      5.6,
+    );
 
     // Rotate building chunks around its own lot center so entrances face the street
     rotateBatchSlice(col.solid, sStart, x, z, rotY);
@@ -2551,14 +2914,14 @@ varying vec3 vWorldPos;`,
     return true;
   }
 
-  // Pack open rectangular blocks with granite sidewalks and dense lots
+  // Pack open rectangular blocks with granite sidewalks and low-rise lots (2.2m-5.6m)
   let skyscraperCount = 0;
 
   for (let i = 0; i < blocks.length; i += 1) {
     const b = blocks[i];
     if (b.isPark) continue;
 
-    // Only pave a full block sidewalk slab if the block itself is obstacle-free
+    // Only pave a full block sidewalk slab if the block itself is obstacle-free and dry
     if (!b.blocked) {
       sidewalkBatch.addBox(b.cx, 0, b.cz, b.bw, SIDEWALK_THICKNESS, b.bd, 0, "#c8c5bd", 0.22);
       sidewalkPaths.push({
@@ -2613,19 +2976,177 @@ varying vec3 vWorldPos;`,
           isDowntown && isCorner && skyscraperCount < 14 && rng() < 0.45 && w >= 2.8 && d >= 2.8;
 
         if (wantsSkyscraper) {
-          const h = 6.4 + rng() * 3.1;
+          const h = 3.8 + rng() * 1.8;
           if (tryPlaceLot(lx, lz, w, d, h, rotY, true)) {
             skyscraperCount += 1;
           }
         } else {
           const h = isDowntown
-            ? 5.6 + rng() * 3.8
+            ? 3.8 + rng() * 1.8
             : isMidtown
-              ? 4.2 + rng() * 3.6
-              : 3.2 + rng() * 2.8;
+              ? 3.0 + rng() * 1.9
+              : 2.2 + rng() * 1.6;
           tryPlaceLot(lx, lz, w, d, h, rotY, false);
         }
       }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2b. Hero GitHub District Pedestrian Connectors & Perimeter Sidewalk Loops
+  // -------------------------------------------------------------------------
+  if (Array.isArray(districts)) {
+    for (let i = 0; i < districts.length; i += 1) {
+      const dist = districts[i];
+      if (!dist || !Number.isFinite(dist.x) || !Number.isFinite(dist.z)) continue;
+      const padW = Number.isFinite(dist.padWidth) ? dist.padWidth : 8;
+      const padD = Number.isFinite(dist.padDepth) ? dist.padDepth : 8;
+      const pMinX = dist.x - padW * 0.5;
+      const pMaxX = dist.x + padW * 0.5;
+      const pMinZ = dist.z - padD * 0.5;
+      const pMaxZ = dist.z + padD * 0.5;
+
+      // Push dry district-perimeter pedestrian loop so walkers circle hero towers
+      if (isBoxDry(pMinX - 0.5, pMaxX + 0.5, pMinZ - 0.5, pMaxZ + 0.5)) {
+        sidewalkPaths.push({
+          points: [
+            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
+            { x: pMaxX + 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
+            { x: pMaxX + 0.5, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.5 },
+            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.5 },
+            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
+          ],
+        });
+      }
+
+      const edgeMidpoints = [
+        { x: dist.x, z: pMinZ },
+        { x: dist.x, z: pMaxZ },
+        { x: pMinX, z: dist.z },
+        { x: pMaxX, z: dist.z },
+      ];
+
+      let bestConn = null;
+      let bestDist = Infinity;
+
+      for (let e = 0; e < edgeMidpoints.length; e += 1) {
+        const em = edgeMidpoints[e];
+        if (!isDryLand(em.x, em.z)) continue;
+
+        // Check nearest open NS avenue sidewalk
+        for (let ix = 0; ix < numLines; ix += 1) {
+          const rcx = gridX[ix];
+          const hw = roadWidthsX[ix] * 0.5;
+          const sideX = em.x < rcx ? rcx - hw - 0.55 : rcx + hw + 0.55;
+          for (let iz = 0; iz < numBlocks; iz += 1) {
+            if (!openNS[ix][iz]) continue;
+            const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+            const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+            const targetZ = clamp(em.z, z0 + 0.4, z1 - 0.4);
+            const dLen = Math.hypot(sideX - em.x, targetZ - em.z);
+            if (dLen >= 0.5 && dLen < bestDist && dLen <= 38) {
+              if (isSegmentDry(em.x, em.z, sideX, targetZ, 6)) {
+                bestDist = dLen;
+                bestConn = { ax: em.x, az: em.z, bx: sideX, bz: targetZ };
+              }
+            }
+          }
+        }
+
+        // Check nearest open EW street sidewalk
+        for (let iz = 0; iz < numLines; iz += 1) {
+          const rcz = gridZ[iz];
+          const hd = roadWidthsZ[iz] * 0.5;
+          const sideZ = em.z < rcz ? rcz - hd - 0.55 : rcz + hd + 0.55;
+          for (let ix = 0; ix < numBlocks; ix += 1) {
+            if (!openEW[iz][ix]) continue;
+            const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+            const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+            const targetX = clamp(em.x, x0 + 0.4, x1 - 0.4);
+            const dLen = Math.hypot(targetX - em.x, sideZ - em.z);
+            if (dLen >= 0.5 && dLen < bestDist && dLen <= 38) {
+              if (isSegmentDry(em.x, em.z, targetX, sideZ, 6)) {
+                bestDist = dLen;
+                bestConn = { ax: em.x, az: em.z, bx: targetX, bz: sideZ };
+              }
+            }
+          }
+        }
+      }
+
+      if (bestConn) {
+        addConnectorPromenade(
+          connectorSidewalkBatch,
+          markingBatch,
+          poleBatch,
+          lampGlowBatch,
+          bestConn.ax,
+          bestConn.az,
+          bestConn.bx,
+          bestConn.bz,
+          bestDist > 1.2,
+          isDryLand,
+        );
+        sidewalkPaths.push({
+          points: [
+            { x: bestConn.ax, y: SIDEWALK_TOP_Y, z: bestConn.az },
+            { x: bestConn.bx, y: SIDEWALK_TOP_Y, z: bestConn.bz },
+          ],
+        });
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2c. Curbside Parked Cars Along Open Dry Boulevards (2 Merged Draw Calls)
+  // -------------------------------------------------------------------------
+  const maxParkedCars = 26;
+  let parkedCarCount = 0;
+
+  for (let ix = 0; ix < numLines && parkedCarCount < maxParkedCars; ix += 1) {
+    const cx = gridX[ix];
+    const hw = roadWidthsX[ix] * 0.5;
+    if (hw < 2.0) continue;
+    for (let iz = 0; iz < numBlocks && parkedCarCount < maxParkedCars; iz += 1) {
+      if (!openNS[ix][iz]) continue;
+      if ((ix + iz) % 2 !== 0 && parkedCarCount > 10) continue;
+      const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+      const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+      if (z1 - z0 < 7.8) continue;
+      const side = (ix + iz) % 2 === 0 ? 1 : -1;
+      const carX = cx + side * (hw - 0.62);
+      const carZ = (z0 + z1) * 0.5 + (rng() - 0.5) * 2.2;
+      if (!isDryLand(carX, carZ)) continue;
+      const carColor = PARKED_CAR_COLORS[Math.floor(rng() * PARKED_CAR_COLORS.length)];
+      addParkedCar(parkedCarBodyBatch, parkedCarGlassBatch, carX, ASPHALT_Y, carZ, side > 0 ? 0 : Math.PI, carColor);
+      parkedCarCount += 1;
+    }
+  }
+
+  for (let iz = 0; iz < numLines && parkedCarCount < maxParkedCars; iz += 1) {
+    const cz = gridZ[iz];
+    const hd = roadWidthsZ[iz] * 0.5;
+    if (hd < 2.0) continue;
+    for (let ix = 0; ix < numBlocks && parkedCarCount < maxParkedCars; ix += 1) {
+      if (!openEW[iz][ix]) continue;
+      const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+      const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+      if (x1 - x0 < 7.8) continue;
+      const side = (ix + iz) % 2 === 0 ? 1 : -1;
+      const carX = (x0 + x1) * 0.5 + (rng() - 0.5) * 2.2;
+      const carZ = cz + side * (hd - 0.62);
+      if (!isDryLand(carX, carZ)) continue;
+      const carColor = PARKED_CAR_COLORS[Math.floor(rng() * PARKED_CAR_COLORS.length)];
+      addParkedCar(
+        parkedCarBodyBatch,
+        parkedCarGlassBatch,
+        carX,
+        ASPHALT_Y,
+        carZ,
+        side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+        carColor,
+      );
+      parkedCarCount += 1;
     }
   }
 
@@ -2637,6 +3158,15 @@ varying vec3 vWorldPos;`,
 
   const sidewalkMesh = registerBatchMesh(sidewalkBatch, sidewalkMat, "metro_sidewalks", false, true);
   if (sidewalkMesh) sidewalkGroup.add(sidewalkMesh);
+
+  const connectorSidewalkMesh = registerBatchMesh(
+    connectorSidewalkBatch,
+    sidewalkMat,
+    "metro_district_connectors",
+    false,
+    true,
+  );
+  if (connectorSidewalkMesh) connectorGroup.add(connectorSidewalkMesh);
 
   const grassMesh = registerBatchMesh(grassBatch, grassMat, "metro_park_grass", false, true);
   const parkSolidMesh = registerBatchMesh(parkSolidBatch, sidewalkMat, "metro_park_furniture", true, true);
@@ -2651,6 +3181,23 @@ varying vec3 vWorldPos;`,
   if (poleMesh) fixtureGroup.add(poleMesh);
   if (lampGlowMesh) fixtureGroup.add(lampGlowMesh);
   if (signalLensMesh) fixtureGroup.add(signalLensMesh);
+
+  const parkedCarBodyMesh = registerBatchMesh(
+    parkedCarBodyBatch,
+    accentBuildingMat,
+    "metro_parked_car_bodies",
+    true,
+    true,
+  );
+  const parkedCarGlassMesh = registerBatchMesh(
+    parkedCarGlassBatch,
+    winDormantMat,
+    "metro_parked_car_glass",
+    false,
+    false,
+  );
+  if (parkedCarBodyMesh) parkedCarGroup.add(parkedCarBodyMesh);
+  if (parkedCarGlassMesh) parkedCarGroup.add(parkedCarGlassMesh);
 
   // Merge each growth tier into draw-call-efficient meshes
   const tierGroups = [];
@@ -2718,53 +3265,72 @@ varying vec3 vWorldPos;`,
   }
 
   // -------------------------------------------------------------------------
-  // 4. Elevated Metro Rail Viaduct & Warm-Lit Central Station
+  // 4. Elevated Metro Rail Viaduct & Warm-Lit Central Station (Dry-Safe)
   // -------------------------------------------------------------------------
   const viaductCandidates = [1, numLines - 2, 0, numLines - 1].filter((idx) => idx >= 0 && idx < numLines);
   let metroZIdx = viaductCandidates[0] ?? 1;
   let bestOpenCount = -1;
+  let bestSpanStart = 0;
+  let bestSpanEnd = 0;
+
   for (let i = 0; i < viaductCandidates.length; i += 1) {
     const idx = viaductCandidates[i];
-    let count = 0;
-    for (let ix = 0; ix < numBlocks; ix += 1) {
-      if (openEW[idx][ix]) count += 1;
-    }
-    if (count > bestOpenCount) {
-      bestOpenCount = count;
-      metroZIdx = idx;
-    }
-  }
-  const metroZ = gridZ[metroZIdx];
-  const metroStartX = gridX[0];
-  const metroEndX = gridX[numLines - 1];
-  const pierXs = [];
-  for (let ix = 0; ix < numLines; ix += 1) {
-    const px = gridX[ix];
-    const pierBox = { minX: px - 0.6, maxX: px + 0.6, minZ: metroZ - 0.6, maxZ: metroZ + 0.6 };
-    if (!hitsObstacle(pierBox, obstacles, 0.8)) {
-      pierXs.push(px);
+    const cz = gridZ[idx];
+    let runStart = -1;
+    for (let ix = 0; ix <= numBlocks; ix += 1) {
+      const segDry =
+        ix < numBlocks &&
+        openEW[idx][ix] &&
+        isBoxDry(gridX[ix], gridX[ix + 1], cz - 1.4, cz + 1.4);
+      if (segDry && runStart < 0) runStart = ix;
+      if (!segDry && runStart >= 0) {
+        const count = ix - runStart;
+        if (count > bestOpenCount) {
+          bestOpenCount = count;
+          metroZIdx = idx;
+          bestSpanStart = runStart;
+          bestSpanEnd = ix;
+        }
+        runStart = -1;
+      }
     }
   }
 
-  const viaductConcreteBatch = new GeometryBatch(true);
-  const viaductSteelBatch = new GeometryBatch(true);
-  const stationGlowBatch = new GeometryBatch(true);
-  addElevatedMetroViaduct(
-    viaductConcreteBatch,
-    viaductSteelBatch,
-    stationGlowBatch,
-    metroZ,
-    metroStartX,
-    metroEndX,
-    pierXs,
-    METRO_VIADUCT_Y,
-  );
-  const vConcMesh = registerBatchMesh(viaductConcreteBatch, viaductConcreteMat, "metro_viaduct_concrete", true, true);
-  const vSteelMesh = registerBatchMesh(viaductSteelBatch, steelSupportMat, "metro_viaduct_steel", true, true);
-  const vGlowMesh = registerBatchMesh(stationGlowBatch, stationGlowMat, "metro_station_glow", false, false);
-  if (vConcMesh) metroViaductGroup.add(vConcMesh);
-  if (vSteelMesh) metroViaductGroup.add(vSteelMesh);
-  if (vGlowMesh) metroViaductGroup.add(vGlowMesh);
+  const metroZ = gridZ[metroZIdx];
+  const metroStartX = bestOpenCount > 0 ? gridX[bestSpanStart] : gridX[0];
+  const metroEndX = bestOpenCount > 0 ? gridX[bestSpanEnd] : gridX[0];
+  const pierXs = [];
+  if (bestOpenCount > 0 && metroEndX - metroStartX >= 10) {
+    for (let ix = bestSpanStart; ix <= bestSpanEnd; ix += 1) {
+      const px = gridX[ix];
+      const pierBox = { minX: px - 0.65, maxX: px + 0.65, minZ: metroZ - 0.65, maxZ: metroZ + 0.65 };
+      if (!hitsObstacle(pierBox, obstacles, 0.8) && isBoxDry(pierBox.minX, pierBox.maxX, pierBox.minZ, pierBox.maxZ)) {
+        pierXs.push(px);
+      }
+    }
+  }
+
+  if (bestOpenCount > 0 && metroEndX - metroStartX >= 10 && pierXs.length >= 2) {
+    const viaductConcreteBatch = new GeometryBatch(true);
+    const viaductSteelBatch = new GeometryBatch(true);
+    const stationGlowBatch = new GeometryBatch(true);
+    addElevatedMetroViaduct(
+      viaductConcreteBatch,
+      viaductSteelBatch,
+      stationGlowBatch,
+      metroZ,
+      metroStartX,
+      metroEndX,
+      pierXs,
+      METRO_VIADUCT_Y,
+    );
+    const vConcMesh = registerBatchMesh(viaductConcreteBatch, viaductConcreteMat, "metro_viaduct_concrete", true, true);
+    const vSteelMesh = registerBatchMesh(viaductSteelBatch, steelSupportMat, "metro_viaduct_steel", true, true);
+    const vGlowMesh = registerBatchMesh(stationGlowBatch, stationGlowMat, "metro_station_glow", false, false);
+    if (vConcMesh) metroViaductGroup.add(vConcMesh);
+    if (vSteelMesh) metroViaductGroup.add(vSteelMesh);
+    if (vGlowMesh) metroViaductGroup.add(vGlowMesh);
+  }
 
   const metroTrack = {
     points: [
@@ -2789,16 +3355,27 @@ varying vec3 vWorldPos;`,
     ferrisYaw = 0;
   }
   const ferrisHubY = ferrisBaseY + 7.2;
-  const ferrisConcreteBatch = new GeometryBatch(true);
-  const ferrisSteelBatch = new GeometryBatch(true);
-  const ferrisGlowBatch = new GeometryBatch(true);
-  addFerrisWheelAFrame(ferrisConcreteBatch, ferrisSteelBatch, ferrisGlowBatch, ferrisX, ferrisBaseY, ferrisZ, ferrisHubY, ferrisYaw);
-  const fConcMesh = registerBatchMesh(ferrisConcreteBatch, viaductConcreteMat, "metro_ferris_plinth", true, true);
-  const fSteelMesh = registerBatchMesh(ferrisSteelBatch, steelSupportMat, "metro_ferris_steel", true, true);
-  const fGlowMesh = registerBatchMesh(ferrisGlowBatch, ledCrownMat, "metro_ferris_hub_glow", false, false);
-  if (fConcMesh) ferrisGroup.add(fConcMesh);
-  if (fSteelMesh) ferrisGroup.add(fSteelMesh);
-  if (fGlowMesh) ferrisGroup.add(fGlowMesh);
+  if (isBoxDry(ferrisX - 3.6, ferrisX + 3.6, ferrisZ - 1.6, ferrisZ + 1.6)) {
+    const ferrisConcreteBatch = new GeometryBatch(true);
+    const ferrisSteelBatch = new GeometryBatch(true);
+    const ferrisGlowBatch = new GeometryBatch(true);
+    addFerrisWheelAFrame(
+      ferrisConcreteBatch,
+      ferrisSteelBatch,
+      ferrisGlowBatch,
+      ferrisX,
+      ferrisBaseY,
+      ferrisZ,
+      ferrisHubY,
+      ferrisYaw,
+    );
+    const fConcMesh = registerBatchMesh(ferrisConcreteBatch, viaductConcreteMat, "metro_ferris_plinth", true, true);
+    const fSteelMesh = registerBatchMesh(ferrisSteelBatch, steelSupportMat, "metro_ferris_steel", true, true);
+    const fGlowMesh = registerBatchMesh(ferrisGlowBatch, ledCrownMat, "metro_ferris_hub_glow", false, false);
+    if (fConcMesh) ferrisGroup.add(fConcMesh);
+    if (fSteelMesh) ferrisGroup.add(fSteelMesh);
+    if (fGlowMesh) ferrisGroup.add(fGlowMesh);
+  }
 
   const ferrisPos = {
     x: ferrisX,
@@ -2830,6 +3407,9 @@ varying vec3 vWorldPos;`,
     sidewalkGroup.visible = swScale > 0.005;
     sidewalkGroup.scale.set(1, Math.max(0.01, swScale), 1);
 
+    connectorGroup.visible = swScale > 0.005;
+    connectorGroup.scale.set(1, Math.max(0.01, swScale), 1);
+
     const parkScale = smoothstep(0.08, 0.34, g);
     parkGroup.visible = parkScale > 0.005;
     parkGroup.scale.set(1, Math.max(0.01, parkScale), 1);
@@ -2837,6 +3417,9 @@ varying vec3 vWorldPos;`,
     const fixScale = smoothstep(0.2, 0.52, g);
     fixtureGroup.visible = fixScale > 0.005;
     fixtureGroup.scale.set(1, Math.max(0.01, fixScale), 1);
+
+    parkedCarGroup.visible = fixScale > 0.005;
+    parkedCarGroup.scale.set(1, Math.max(0.01, fixScale), 1);
 
     const viaductScale = smoothstep(0.18, 0.5, g);
     metroViaductGroup.visible = viaductScale > 0.005;
@@ -2929,9 +3512,6 @@ varying vec3 vWorldPos;`,
     }
     ownedMaterials.length = 0;
   }
-
-  // Keep reference to districts parameter for deterministic telemetry consistency
-  void districts;
 
   setGrowth(1.0);
 

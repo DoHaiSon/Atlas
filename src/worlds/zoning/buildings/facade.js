@@ -10,6 +10,7 @@ import { bakeWeather, floorTint, groundStorey, hash3, rooftopPlan } from "./weat
 import { getZoningPbrTextures } from "../pbr-textures.js";
 
 const PLINTH = 0.22;
+const Z_EPS = 0.04;
 const GREY = new THREE.Color("#8b949e");
 const ARCHIVE_GREY = new THREE.Color("#9a9a94");
 const MAT = new THREE.Matrix4();
@@ -120,6 +121,34 @@ function compose(x, y, z, rotY = 0, sx = 1, sy = 1, sz = 1) {
   POS.set(x, y, z);
   SCALE.set(sx, sy, sz);
   return MAT.compose(POS, QUAT, SCALE);
+}
+
+/**
+ * Push a horizontal elevation away from any tier join height so slabs do
+ * not share a coplanar face with a setback terrace or roof.
+ *
+ * Parameters
+ * ----------
+ * targetY
+ *     Desired vertical coordinate.
+ * joins
+ *     List of tier boundary Y coordinates to clear.
+ * clearance
+ *     Minimum vertical separation from each join height.
+ *
+ * Returns
+ * -------
+ * y
+ *     Adjusted vertical coordinate cleared from every join.
+ */
+function nudgeFromJoins(targetY, joins, clearance = Z_EPS) {
+  let y = targetY;
+  for (const jy of joins) {
+    if (Math.abs(y - jy) < clearance) {
+      y = y >= jy ? jy + clearance : jy - clearance;
+    }
+  }
+  return y;
 }
 
 /**
@@ -674,15 +703,15 @@ function addIndustrialBays(col, x, z, tw, td, startY, y1, colors, level) {
  */
 function addCornice(col, cx, y1, cz, tw, td, colors, level, heritage) {
   if (level !== "low") {
-    col.addBox(col.solid, tw + 0.16, 0.05, td + 0.16, cx, y1 - 0.092, cz, colors.trim);
+    col.addBox(col.solid, tw + 0.16, 0.05, td + 0.16, cx, y1 - 0.066, cz, colors.trim);
   }
-  col.addBox(col.solid, tw + 0.08, 0.068, td + 0.08, cx, y1 - 0.034, cz, heritage ? colors.trim : colors.accent);
+  col.addBox(col.solid, tw + 0.08, 0.068, td + 0.08, cx, y1 + 0.002, cz, heritage ? colors.trim : colors.accent);
   if (heritage && level === "full") {
     for (const f of frontFaces(cx, cz, tw, td)) {
       const count = Math.max(4, Math.round(f.len / 0.14));
       for (let k = 0; k < count; k += 1) {
         const u = -f.len / 2 + (f.len * (k + 0.5)) / count;
-        faceBox(col, col.solid, f, u, y1 - 0.135, 0.048, 0.048, 0.042, 0.055, colors.trim);
+        faceBox(col, col.solid, f, u, y1 - 0.118, 0.048, 0.048, 0.042, 0.055, colors.trim);
       }
     }
   }
@@ -720,21 +749,21 @@ function addPlanterStrip(col, cx, y, cz, tw, td, prevW, prevD, colors, grey, arc
   if (gapZ > 0.14) {
     const stripD = Math.min(0.18, gapZ * 0.72);
     const sz = cz + td / 2 + gapZ * 0.5;
-    col.addBox(col.solid, prevW - 0.08, 0.05, stripD + 0.04, cx, y + 0.025, sz, colors.trim);
-    col.addBox(col.solid, prevW - 0.14, 0.07, stripD, cx, y + 0.055, sz, planterC);
+    col.addBox(col.solid, prevW - 0.08, 0.08, stripD + 0.04, cx, y + 0.01, sz, colors.trim);
+    col.addBox(col.solid, prevW - 0.14, 0.07, stripD, cx, y + 0.058, sz, planterC);
     if (level === "full") {
       const shrubs = Math.max(2, Math.round(prevW / 0.36));
       for (let k = 0; k < shrubs; k += 1) {
         const sx = cx - (prevW - 0.32) / 2 + ((prevW - 0.32) * (k + 0.5)) / shrubs;
-        col.addBox(col.solid, 0.12, 0.08, 0.1, sx, y + 0.12, sz, k % 2 ? shrubC : planterC);
+        col.addBox(col.solid, 0.12, 0.08, 0.1, sx, y + 0.128, sz, k % 2 ? shrubC : planterC);
       }
     }
   }
   if (gapX > 0.14) {
     const stripW = Math.min(0.18, gapX * 0.72);
     const sx = cx + tw / 2 + gapX * 0.5;
-    col.addBox(col.solid, stripW + 0.04, 0.05, prevD - 0.08, sx, y + 0.025, cz, colors.trim);
-    col.addBox(col.solid, stripW, 0.07, prevD - 0.14, sx, y + 0.055, cz, planterC);
+    col.addBox(col.solid, stripW + 0.04, 0.08, prevD - 0.08, sx, y + 0.016, cz, colors.trim);
+    col.addBox(col.solid, stripW, 0.07, prevD - 0.14, sx, y + 0.064, cz, planterC);
   }
 }
 
@@ -1006,22 +1035,26 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
   const level = colors.level ?? "full";
   const flatSlab = (color = "#6e737a") => {
     if (level === "low") {
-      col.addBox(col.solid, tw * 0.94, 0.12, td * 0.94, x, topY + 0.06, z, shade(color, 0, grey, archived), 0, 0, 0, true);
+      col.addBox(col.solid, tw * 0.94, 0.15, td * 0.94, x, topY + 0.045, z, shade(color, 0, grey, archived), 0, 0, 0, true);
       return topY + 0.12;
     }
     const pt = 0.055;
     const ph = 0.16;
-    col.addBox(col.solid, tw - pt, 0.04, td - pt, x, topY + 0.02, z, shade(color, 0, grey, archived));
-    for (const [sx, sz, lw, ld] of [
-      [0, td / 2 - pt / 2, tw, pt],
-      [0, -td / 2 + pt / 2, tw, pt],
-      [tw / 2 - pt / 2, 0, pt, td - pt * 2],
-      [-tw / 2 + pt / 2, 0, pt, td - pt * 2],
+    const slabTop = topY + 0.07;
+    col.addBox(col.solid, tw - pt, 0.04, td - pt, x, slabTop - 0.02, z, shade(color, 0, grey, archived));
+    for (const [sx, sz, lw, ld, alongZ] of [
+      [0, td / 2 - pt / 2, tw, pt, false],
+      [0, -td / 2 + pt / 2, tw, pt, false],
+      [tw / 2 - pt / 2, 0, pt, td - pt * 2, true],
+      [-tw / 2 + pt / 2, 0, pt, td - pt * 2, true],
     ]) {
-      col.addBox(col.solid, lw, ph, ld, x + sx, topY + ph / 2, z + sz, colors.body);
-      col.addBox(col.solid, lw + 0.03, 0.028, ld + 0.03, x + sx, topY + ph + 0.014, z + sz, colors.trim);
+      const wallH = ph + 0.08;
+      col.addBox(col.solid, lw, wallH, ld, x + sx, topY + ph - wallH / 2 + 0.03, z + sz, colors.body);
+      const capW = alongZ ? lw + 0.03 : lw + 0.03;
+      const capD = alongZ ? Math.max(0.02, ld - 0.03) : ld + 0.03;
+      col.addBox(col.solid, capW, 0.028, capD, x + sx, topY + ph + 0.044, z + sz, colors.trim);
     }
-    return topY + 0.04;
+    return slabTop;
   };
   const clutter = (deck) => addRoofClutter(col, rooftopPlan(colors.seed ?? 0, tw - 0.12, td - 0.12, familyKey, level), x, deck, z, colors);
   const chimney = (rh) => {
@@ -1030,7 +1063,7 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
     const cx = x + side * tw * 0.28;
     const cz = z - td * 0.14;
     const ch = rh * 0.78 + 0.3;
-    col.addBox(col.solid, 0.15, ch, 0.15, cx, topY + ch / 2, cz, shade(BRICK_CHIMNEY, 0, grey, archived), 0, 0, 0, true);
+    col.addBox(col.solid, 0.15, ch + 0.03, 0.15, cx, topY + (ch - 0.03) / 2, cz, shade(BRICK_CHIMNEY, 0, grey, archived), 0, 0, 0, true);
     col.addBox(col.solid, 0.19, 0.04, 0.19, cx, topY + ch + 0.02, cz, colors.trim);
     if (level === "full") {
       col.addCylinder(col.solid, 0.026, 0.032, 0.08, 6, cx - 0.035, topY + ch + 0.07, cz, shade("#5b4a42", 0, grey, archived));
@@ -1046,40 +1079,41 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
   switch (kind) {
     case "gable": {
       const rh = Math.min(0.86, m * 0.45);
-      col.addBox(col.solid, tw * 1.07, 0.045, td * 1.07, x, topY + 0.022, z, colors.trim);
+      col.addBox(col.solid, tw * 1.07, 0.09, td * 1.07, x, topY + 0.022, z, colors.trim);
       const geo = gableGeometry(tw * 1.05, rh, td * 1.05);
-      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.035, z));
+      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.055, z));
       col.addEdges(geo, MAT, 20);
       geo.dispose();
       chimney(rh);
-      return topY + 0.035 + rh;
+      return topY + 0.055 + rh;
     }
     case "hip": {
       const rh = Math.min(0.82, m * 0.43);
-      col.addBox(col.solid, tw * 1.08, 0.045, td * 1.08, x, topY + 0.022, z, colors.trim);
+      col.addBox(col.solid, tw * 1.08, 0.09, td * 1.08, x, topY + 0.022, z, colors.trim);
       const geo = new THREE.ConeGeometry(Math.SQRT1_2, rh, 4);
       const k = 1.05;
-      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.035 + rh / 2, z, Math.PI / 4, tw * k, 1, td * k));
+      col.addGeo(col.solid, geo, roofColor, compose(x, topY + 0.055 + rh / 2, z, Math.PI / 4, tw * k, 1, td * k));
       geo.dispose();
-      if (traditional && level === "full") addDormers(col, x, topY + 0.04, z, tw, td, rh, colors, roofColor);
+      if (traditional && level === "full") addDormers(col, x, topY + 0.06, z, tw, td, rh, colors, roofColor);
       chimney(rh);
-      return topY + 0.035 + rh;
+      return topY + 0.055 + rh;
     }
     case "mansard": {
       const rh = Math.min(0.64, m * 0.34);
       const slateC = shade(ROOF_SLATE, 0, grey, archived);
+      const base = topY + 0.03;
       const geo = new THREE.CylinderGeometry(0.62 * Math.SQRT1_2, Math.SQRT1_2, rh, 4);
-      col.addGeo(col.solid, geo, slateC, compose(x, topY + rh / 2, z, Math.PI / 4, tw * 1.04, 1, td * 1.04));
+      col.addGeo(col.solid, geo, slateC, compose(x, base + rh / 2, z, Math.PI / 4, tw * 1.04, 1, td * 1.04));
       geo.dispose();
-      col.addBox(col.solid, tw * 0.64, 0.055, td * 0.64, x, topY + rh + 0.027, z, colors.trim);
-      col.addBox(col.solid, tw * 0.58, 0.035, td * 0.58, x, topY + rh + 0.068, z, shade(ROOF_ZINC, 0, grey, archived));
-      if (level !== "low") addDormers(col, x, topY + 0.02, z, tw, td, rh, colors, slateC);
+      col.addBox(col.solid, tw * 0.64, 0.055, td * 0.64, x, base + rh + 0.015, z, colors.trim);
+      col.addBox(col.solid, tw * 0.58, 0.035, td * 0.58, x, base + rh + 0.058, z, shade(ROOF_ZINC, 0, grey, archived));
+      if (level !== "low") addDormers(col, x, base + 0.02, z, tw, td, rh, colors, slateC);
       chimney(rh);
-      return topY + rh + 0.09;
+      return base + rh + 0.08;
     }
     case "dome": {
       const r = m * 0.36;
-      col.addCylinder(col.solid, r * 1.08, r * 1.08, 0.22, 14, x, topY + 0.11, z, colors.trim);
+      col.addCylinder(col.solid, r * 1.08, r * 1.08, 0.25, 14, x, topY + 0.095, z, colors.trim);
       if (level === "full") {
         col.addCylinder(colors.windowTarget, r * 1.09, r * 1.09, 0.08, 12, x, topY + 0.12, z, colors.glass);
       }
@@ -1097,7 +1131,7 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
       const phW = tw * 0.62;
       const phD = td * 0.62;
       const phH = Math.min(0.42, m * 0.28);
-      col.addBox(col.solid, phW, phH, phD, x, top + phH / 2, z, colors.bodyDark, 0, 0, 0, true);
+      col.addBox(col.solid, phW, phH + 0.02, phD, x, top + (phH - 0.02) / 2, z, colors.bodyDark, 0, 0, 0, true);
       col.addBox(col.solid, phW + 0.06, 0.036, phD + 0.06, x, top + phH + 0.018, z, colors.metal);
       if (level !== "low") {
         col.addBox(col.accent, phW + 0.018, phH * 0.42, phD + 0.018, x, top + phH * 0.52, z, colors.steel);
@@ -1114,7 +1148,7 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
       // Landscaped terrace with concrete planters, layered foliage and glass skylight.
       const deckW = tw * 0.84;
       const deckD = td * 0.84;
-      col.addBox(col.solid, deckW, 0.05, deckD, x, top + 0.025, z, shade(PLANTER_GREEN, 0, grey, archived));
+      col.addBox(col.solid, deckW, 0.07, deckD, x, top + 0.015, z, shade(PLANTER_GREEN, 0, grey, archived));
       col.addBox(col.solid, deckW * 0.36, 0.07, deckD * 0.34, x, top + 0.06, z, shade(CONCRETE_LIGHT, 0, grey, archived));
       if (level !== "low") {
         col.addBox(colors.windowTarget, deckW * 0.3, 0.09, deckD * 0.28, x, top + 0.11, z, colors.glass);
@@ -1129,16 +1163,16 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
     }
     case "helipad": {
       const top = flatSlab("#464d56");
-      col.addCylinder(col.solid, m * 0.35, m * 0.35, 0.032, 16, x, top + 0.016, z, "#cbd5e1");
-      col.addCylinder(col.accent, m * 0.28, m * 0.28, 0.036, 16, x, top + 0.019, z, shade("#475569", 0, grey, archived));
-      col.addCylinder(col.accent, m * 0.22, m * 0.22, 0.04, 16, x, top + 0.022, z, shade("#e2e8f0", 0, grey, archived));
-      col.addCylinder(col.solid, m * 0.18, m * 0.18, 0.043, 16, x, top + 0.023, z, shade("#334155", 0, grey, archived));
+      col.addCylinder(col.solid, m * 0.35, m * 0.35, 0.02, 16, x, top + 0.02, z, "#cbd5e1");
+      col.addCylinder(col.accent, m * 0.28, m * 0.28, 0.02, 16, x, top + 0.032, z, shade("#475569", 0, grey, archived));
+      col.addCylinder(col.accent, m * 0.22, m * 0.22, 0.02, 16, x, top + 0.044, z, shade("#e2e8f0", 0, grey, archived));
+      col.addCylinder(col.solid, m * 0.18, m * 0.18, 0.02, 16, x, top + 0.056, z, shade("#334155", 0, grey, archived));
       // Subtle H marking bars.
       const hw = m * 0.08;
-      col.addBox(col.accent, 0.032, 0.048, m * 0.18, x - hw, top + 0.024, z, "#f8fafc");
-      col.addBox(col.accent, 0.032, 0.048, m * 0.18, x + hw, top + 0.024, z, "#f8fafc");
-      col.addBox(col.accent, hw * 2, 0.048, 0.032, x, top + 0.024, z, "#f8fafc");
-      return top + 0.055;
+      col.addBox(col.accent, 0.032, 0.016, m * 0.18, x - hw, top + 0.076, z, "#f8fafc");
+      col.addBox(col.accent, 0.032, 0.016, m * 0.18, x + hw, top + 0.076, z, "#f8fafc");
+      col.addBox(col.accent, hw * 2, 0.016, 0.032, x, top + 0.076, z, "#f8fafc");
+      return top + 0.095;
     }
     case "tanks": {
       const top = flatSlab("#63676d");
@@ -1146,13 +1180,13 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
       const tx = x + tw * 0.2;
       const tz = z - td * 0.16;
       for (const [lx, lz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        col.addBox(col.solid, 0.028, 0.22, 0.028, tx + lx * tr * 0.6, top + 0.11, tz + lz * tr * 0.6, colors.steel);
+        col.addBox(col.solid, 0.028, 0.24, 0.028, tx + lx * tr * 0.6, top + 0.1, tz + lz * tr * 0.6, colors.steel);
       }
       col.addCylinder(col.solid, tr, tr, 0.36, 10, tx, top + 0.4, tz, shade("#6b7480", 0, grey, archived));
       col.addCylinder(col.accent, tr * 1.08, tr * 1.08, 0.03, 10, tx, top + 0.24, tz, colors.steel);
       col.addCone(col.solid, tr * 1.08, 0.14, 10, tx, top + 0.65, tz, shade("#4b535e", 0, grey, archived));
       // Cooling duct box and twin exhaust stacks.
-      col.addBox(col.solid, tw * 0.32, 0.22, td * 0.22, x - tw * 0.18, top + 0.11, z + td * 0.18, colors.metal);
+      col.addBox(col.solid, tw * 0.32, 0.24, td * 0.22, x - tw * 0.18, top + 0.1, z + td * 0.18, colors.metal);
       col.addCylinder(col.accent, 0.036, 0.036, 0.32, 8, x - tw * 0.24, top + 0.34, z - td * 0.14, colors.steel);
       col.addCylinder(col.accent, 0.036, 0.036, 0.24, 8, x - tw * 0.1, top + 0.3, z - td * 0.14, colors.metal);
       return top + 0.72;
@@ -1161,17 +1195,18 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
       const bays = td >= 1.35 ? 3 : 2;
       const bd = (td * 0.96) / bays;
       const rh = Math.min(0.42, bd * 0.68);
+      const base = topY + 0.03;
       const quads = [];
       for (let i = 0; i < bays; i += 1) {
         const bz = z - td * 0.48 + bd * (i + 0.5);
         const geo = sawGeometry(tw * 0.96, rh, bd);
-        col.addGeo(col.solid, geo, roofColor, compose(x, topY, bz));
+        col.addGeo(col.solid, geo, roofColor, compose(x, base, bz));
         col.addEdges(geo, MAT, 20);
         geo.dispose();
-        quads.push({ x, y: topY + rh * 0.5, z: bz + bd / 2 + 0.014, w: tw * 0.88, h: rh * 0.74, face: "+z" });
+        quads.push({ x, y: base + rh * 0.5, z: bz + bd / 2 + 0.014, w: tw * 0.88, h: rh * 0.74, face: "+z" });
         if (level !== "low") {
           // Gutter divider beam between north-light bays.
-          col.addBox(col.accent, tw * 0.98, 0.03, 0.05, x, topY + 0.02, bz - bd / 2, colors.steel);
+          col.addBox(col.accent, tw * 0.98, 0.03, 0.05, x, base + 0.02, bz - bd / 2, colors.steel);
         }
       }
       const glass = quadsGeometry(quads);
@@ -1179,16 +1214,16 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
       glass.dispose();
       if (level !== "low") {
         // Cylindrical factory exhaust vent beside the skylight bays.
-        col.addCylinder(col.solid, 0.06, 0.06, 0.26, 8, x + tw * 0.34, topY + rh * 0.65, z - td * 0.34, colors.steel);
-        col.addCylinder(col.accent, 0.082, 0.082, 0.035, 8, x + tw * 0.34, topY + rh * 0.65 + 0.13, z - td * 0.34, colors.metal);
+        col.addCylinder(col.solid, 0.06, 0.06, 0.26, 8, x + tw * 0.34, base + rh * 0.65, z - td * 0.34, colors.steel);
+        col.addCylinder(col.accent, 0.082, 0.082, 0.035, 8, x + tw * 0.34, base + rh * 0.65 + 0.13, z - td * 0.34, colors.metal);
       }
-      return topY + rh + 0.04;
+      return base + rh + 0.04;
     }
     case "clock": {
       const top = flatSlab();
       const ts = Math.min(0.5, m * 0.34);
       const th = 0.78;
-      col.addBox(col.solid, ts, th, ts, x, top + th / 2, z, colors.body, 0, 0, 0, true);
+      col.addBox(col.solid, ts, th + 0.02, ts, x, top + (th - 0.02) / 2, z, colors.body, 0, 0, 0, true);
       col.addBox(col.solid, ts + 0.08, 0.045, ts + 0.08, x, top + th + 0.022, z, colors.trim);
       const face = quadsGeometry([
         { x, y: top + th * 0.68, z: z + ts / 2 + 0.014, w: ts * 0.66, h: ts * 0.66, face: "+z" },
@@ -1209,7 +1244,7 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
         const pw = tw * 0.48;
         const pd = td * 0.44;
         const ph = 0.28;
-        col.addBox(col.solid, pw, ph, pd, x - tw * 0.12, top + ph / 2, z - td * 0.14, shade(ROOF_SLATE, 0.04, grey, archived), 0, 0, 0, true);
+        col.addBox(col.solid, pw, ph + 0.02, pd, x - tw * 0.12, top + (ph - 0.02) / 2, z - td * 0.14, shade(ROOF_SLATE, 0.04, grey, archived), 0, 0, 0, true);
         col.addBox(col.solid, pw + 0.045, 0.03, pd + 0.045, x - tw * 0.12, top + ph + 0.015, z - td * 0.14, colors.metal);
       } else {
         clutter(top);
@@ -1244,13 +1279,16 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
  *     Deterministic building hash seed.
  * level
  *     Detail level ("low", "medium", "full").
+ * tiers
+ *     Optional tier bounds array of { y0, y1, tw, td } used to keep ledges
+ *     and bands clear of setback terraces.
  *
  * Returns
  * -------
  * crownPeakY
  *     Highest Y reached by the hero articulation, or bodyTopY when skipped.
  */
-function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level) {
+function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level, tiers = []) {
   if (level === "low") return bodyTopY;
   const bronze = "#343946";
   const charcoal = "#22262e";
@@ -1261,6 +1299,14 @@ function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, to
   const shaftStartY = y + PLINTH + gh + 0.15;
   const shaftH = bodyTopY - shaftStartY;
   if (shaftH < 2.0) return bodyTopY;
+  const joins = tiers.slice(0, -1).map((t) => t.y1);
+  joins.push(bodyTopY);
+  const tierAt = (fy) => {
+    for (const t of tiers) {
+      if (fy >= t.y0 && fy <= t.y1) return t;
+    }
+    return { tw: Math.min(w, topW), td: Math.min(d, topD) };
+  };
 
   if (isBalconyTower) {
     // Dark charcoal-slate core vertical accent strips on front faces
@@ -1272,54 +1318,65 @@ function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, to
       }
     }
 
-    // Thin dark-bronze wrap-around horizontal balcony ledges every ~1.35m
+    // Thin dark-bronze wrap-around horizontal balcony ledges every ~1.35m,
+    // clamped to the active tier footprint and stopped below the sky-loggia
     const ledgeStep = 1.35;
-    for (let fy = shaftStartY + 0.45; fy < bodyTopY - 0.9; fy += ledgeStep) {
-      col.addBox(col.solid, w + 0.22, 0.045, d + 0.22, x, fy, z, bronze);
+    for (let fy = shaftStartY + 0.45; fy < bodyTopY - 2.6; fy += ledgeStep) {
+      const ledgeY = nudgeFromJoins(fy + Z_EPS, joins, 0.14);
+      if (ledgeY >= bodyTopY - 2.55) break;
+      const t = tierAt(ledgeY);
+      const lw = t.tw;
+      const ld = t.td;
+      col.addBox(col.solid, lw + 0.22, 0.045, ld + 0.22, x, ledgeY, z, bronze);
       if (level === "full") {
-        col.addBox(col.accent, w + 0.23, 0.022, d + 0.23, x, fy + 0.065, z, charcoal);
+        col.addBox(col.accent, lw + 0.23, 0.022, ld + 0.23, x, ledgeY + 0.065, z, charcoal);
       }
     }
 
     // Recessed double-height sky-loggia near the top
-    const loggiaBottom = bodyTopY - 2.35;
+    const loggiaBottom = nudgeFromJoins(bodyTopY - 2.35, joins, 0.08);
     const loggiaH = 1.25;
+    const loggiaTop = loggiaBottom + loggiaH;
     const loggiaMidY = loggiaBottom + loggiaH / 2;
     col.addBox(col.solid, topW + 0.05, loggiaH, topD + 0.05, x, loggiaMidY, z, smokedGlass);
-    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaBottom, z, bronze);
-    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaBottom + loggiaH, z, bronze);
+    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaBottom - Z_EPS, z, bronze);
+    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaTop + Z_EPS, z, bronze);
     if (level === "full") {
       for (const f of frontFaces(x, z, topW, topD)) {
         for (const frac of [-0.36, -0.12, 0.12, 0.36]) {
           faceBox(col, col.accent, f, f.len * frac, loggiaMidY, 0.075, 0.045, loggiaH, 0.06, bronze);
         }
       }
-      col.addBox(colors.windowTarget, topW + 0.09, 0.045, topD + 0.09, x, loggiaBottom + loggiaH - 0.06, z, crownGlow);
+      col.addBox(colors.windowTarget, topW + 0.09, 0.045, topD + 0.09, x, loggiaTop - 0.06, z, crownGlow);
     }
 
-    // Sleek illuminated architectural crown rim
-    col.addBox(col.solid, topW + 0.20, 0.10, topD + 0.20, x, bodyTopY + 0.05, z, charcoal);
-    col.addBox(colors.windowTarget, topW + 0.23, 0.036, topD + 0.23, x, bodyTopY + 0.02, z, crownGlow);
-    return bodyTopY + 0.10;
+    // Sleek illuminated architectural crown rim cleared above bodyTopY and cornice
+    const crownRimBottom = bodyTopY + 0.08;
+    col.addBox(col.solid, topW + 0.20, 0.10, topD + 0.20, x, crownRimBottom + 0.05, z, charcoal);
+    col.addBox(colors.windowTarget, topW + 0.23, 0.036, topD + 0.23, x, crownRimBottom + 0.05, z, crownGlow);
+    return crownRimBottom + 0.10;
   }
 
   // Sculpted corner-fin corporate tower
   // Multi-story louvered concrete base podium
   const podiumH = Math.min(2.15, Math.max(1.2, gh + 0.95));
   const podiumBase = y + PLINTH;
-  const podiumMidY = podiumBase + podiumH / 2;
-  col.addBox(col.solid, w + 0.16, 0.09, d + 0.16, x, podiumBase + podiumH, z, bronze);
+  const podiumTopY = nudgeFromJoins(podiumBase + podiumH, joins, 0.08);
+  const podiumSpan = podiumTopY - podiumBase;
+  const podiumMidY = podiumBase + podiumSpan / 2;
+  col.addBox(col.solid, w + 0.16, 0.09, d + 0.16, x, podiumTopY, z, bronze);
   for (const f of frontFaces(x, z, w, d)) {
     const louverCount = Math.max(4, Math.round(f.len / (level === "full" ? 0.18 : 0.30)));
     for (let k = 1; k < louverCount; k += 1) {
       const u = -f.len / 2 + (f.len * k) / louverCount;
-      faceBox(col, col.accent, f, u, podiumMidY, 0.065, 0.028, podiumH - 0.12, 0.095, slateWeb);
+      faceBox(col, col.accent, f, u, podiumMidY, 0.065, 0.028, podiumSpan - 0.12, 0.095, slateWeb);
     }
   }
 
   // Bold sweeping vertical corner buttress fins rising up the full height
-  const finH = bodyTopY - podiumBase + 0.18;
-  const finMidY = podiumBase + finH / 2;
+  const finBottom = podiumBase + Z_EPS;
+  const finH = bodyTopY - finBottom + 0.18;
+  const finMidY = finBottom + finH / 2;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const fx = x + sx * (w / 2 + 0.04);
@@ -1331,8 +1388,8 @@ function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, to
   }
 
   // Deep recessed dark smoked-glass bay framing mullions on front faces
-  const bayMidY = (podiumBase + podiumH + bodyTopY) / 2;
-  const bayH = bodyTopY - (podiumBase + podiumH) - 0.08;
+  const bayMidY = (podiumTopY + bodyTopY) / 2;
+  const bayH = bodyTopY - podiumTopY - 0.08;
   if (bayH > 0.5) {
     for (const f of frontFaces(x, z, w, d)) {
       const bays = level === "full" ? 3 : 2;
@@ -1343,14 +1400,15 @@ function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, to
     }
   }
 
-  // Rooftop mechanical crown and antenna spire
+  // Rooftop mechanical crown and antenna spire cleared above bodyTopY
   const crownW = topW * 0.72;
   const crownD = topD * 0.72;
   const crownH = 0.56;
-  col.addBox(col.solid, crownW, crownH, crownD, x, bodyTopY + crownH / 2, z, charcoal, 0, 0, 0, true);
-  col.addBox(col.accent, crownW + 0.08, 0.06, crownD + 0.08, x, bodyTopY + crownH, z, bronze);
-  col.addBox(colors.windowTarget, crownW + 0.03, 0.032, crownD + 0.03, x, bodyTopY + crownH - 0.08, z, crownGlow);
-  const spireBase = bodyTopY + crownH + 0.03;
+  const crownBase = bodyTopY + 0.04;
+  col.addBox(col.solid, crownW, crownH, crownD, x, crownBase + crownH / 2, z, charcoal, 0, 0, 0, true);
+  col.addBox(col.accent, crownW + 0.08, 0.06, crownD + 0.08, x, crownBase + crownH + 0.01, z, bronze);
+  col.addBox(colors.windowTarget, crownW + 0.03, 0.032, crownD + 0.03, x, crownBase + crownH - 0.08, z, crownGlow);
+  const spireBase = crownBase + crownH + 0.04;
   const spireH = Math.min(2.1, h * 0.18);
   col.addCylinder(col.solid, 0.035, 0.06, spireH * 0.35, 8, x, spireBase + spireH * 0.175, z, bronze);
   col.addCylinder(col.accent, 0.012, 0.028, spireH * 0.65, 6, x, spireBase + spireH * 0.675, z, colors.metal);
@@ -1439,6 +1497,7 @@ export function addStyledBuilding(col, p, look) {
   const windows = [];
   let frontWindows = [];
   let ground = null;
+  const tierBounds = [];
 
   plan.forEach((tier, i) => {
     const th = bodyH * tier.share;
@@ -1446,7 +1505,11 @@ export function addStyledBuilding(col, p, look) {
     const td = d * tier.scale;
     const y0 = base;
     const y1 = base + th;
+    const tierEmbed = i > 0 ? Z_EPS : 0;
+    const tierBottom = y0 - tierEmbed;
+    const tierH = th + tierEmbed;
     const startY = i === 0 ? y0 + gh : y0;
+    tierBounds.push({ y0, y1, tw, td });
 
     if (i > 0 && !fam.round) {
       addPlanterStrip(col, x, y0, z, tw, td, topW, topD, colors, grey, archived, level);
@@ -1454,8 +1517,8 @@ export function addStyledBuilding(col, p, look) {
 
     if (fam.round) {
       const r = tw / 2;
-      const geo = new THREE.CylinderGeometry(r, r, th, 14, Math.max(1, Math.min(12, Math.round(th / variant.floorStep))));
-      col.addGeo(col.solid, geo, colors.body, compose(x, y0 + th / 2, z));
+      const geo = new THREE.CylinderGeometry(r, r, tierH, 14, Math.max(1, Math.min(12, Math.round(th / variant.floorStep))));
+      col.addGeo(col.solid, geo, colors.body, compose(x, tierBottom + tierH / 2, z));
       col.addEdges(geo, MAT, 40);
       geo.dispose();
       const step = variant.floorStep;
@@ -1480,12 +1543,12 @@ export function addStyledBuilding(col, p, look) {
           col.addBox(col.accent, 0.025, th - 0.14, 0.025, rx, y0 + th / 2, rz, colors.metal, 0, -ang, 0);
         }
       }
-      col.addCylinder(col.solid, r + 0.1, r + 0.1, 0.045, 14, x, y1 - 0.085, z, colors.trim);
-      col.addCylinder(col.solid, r + 0.05, r + 0.05, 0.068, 14, x, y1 - 0.034, z, colors.accent);
+      col.addCylinder(col.solid, r + 0.1, r + 0.1, 0.045, 14, x, y1 - 0.065, z, colors.trim);
+      col.addCylinder(col.solid, r + 0.05, r + 0.05, 0.068, 14, x, y1 + 0.002, z, colors.accent);
     } else {
       const segs = level === "low" ? 1 : Math.max(1, Math.min(16, Math.round(th / variant.floorStep)));
-      const geo = new THREE.BoxGeometry(tw, th, td, 1, segs, 1);
-      col.addGeo(col.solid, geo, colors.body, compose(x, y0 + th / 2, z));
+      const geo = new THREE.BoxGeometry(tw, tierH, td, 1, segs, 1);
+      col.addGeo(col.solid, geo, colors.body, compose(x, tierBottom + tierH / 2, z));
       col.addEdges(geo, MAT, 28);
       geo.dispose();
       const added = col.solid[col.solid.length - 1];
@@ -1589,7 +1652,7 @@ export function addStyledBuilding(col, p, look) {
   const roofKind = fam.round && !["dome", "flat", "spire", "garden"].includes(variant.roof) ? "dome" : variant.roof;
   const roofPeakY = addRoof(col, roofKind, look.family, x, bodyTopY, z, topW, topD, colors, grey, archived);
   const heroPeakY = h >= 10.5 && !fam.round
-    ? addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level)
+    ? addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level, tierBounds)
     : bodyTopY;
   const peakY = Math.max(roofPeakY, heroPeakY);
 
