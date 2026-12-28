@@ -219,6 +219,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Build: clean (`zoning` chunk `326.61 kB` / `122.74 kB` gzip)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-forest-early-1280.png`
 
+## Hero repo skyscrapers and upgraded metropolitan boulevards (2026-12-28)
+
+Made GitHub repository buildings the tallest, most prominent landmarks in the city, eliminated bright white facade bands, and upgraded metropolitan boulevards:
+- `src/worlds/zoning/index.js`: scaled hero repo building heights (`2.15x` active, `1.85x` dormant, capped at `24.5`) in `computeBuildingDimensions` while keeping `buildingSize()` in `styles.js` untouched (`<= 11.2` unit test contract). Updated district sign anchors and `frameCity` skyline boost automatically from `d.maxBuildingHeight`.
+- `src/worlds/zoning/buildings/{glass,styles,facade}.js`: upgraded curtain-wall window grid to `2.4 x 1.45` fine vertical mullions with ~28% selective lit night rooms (`72%` deep dark reflective twilight glass); deepened all 9 `STYLE_FAMILIES` to charcoal-bronze, smoked slate, warm travertine, and deep terracotta; added `addHeroSkyscraperArticulation` for tall hero towers (`h >= 10.5`), alternating cantilevered dark-bronze balcony towers with sky-loggias and sculpted corner-fin corporate towers with louvered podiums.
+- `src/worlds/zoning/city/bustling-fabric.js`: capped all surrounding infill buildings at `3.2m-9.5m` (`127` placed) with dark architectural palettes and `2.2 x 1.4` fine window panes (~26% selective lit night rooms); upgraded boulevards with dark wet-sheen asphalt (`roughness: 0.42`, `metalness: 0.08`, `envMapIntensity: 1.55`), raised concrete center medians with shrub planters, white stop bars, lane arrows, overhead dark-steel gantry signs, and warm-lit glass bus-stop shelters.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `112`, geometries: `84`, textures: `39`
+- Fabric: `127` mid-rise infill buildings, `13` dark-palette commercial landmarks, `70` road segments, `140` lamps, `36` blocks
+- Motion: `56` cars, `10` buses, `160` pedestrians, `48` traffic lights, `84` HVAC fans, `24` birds, `metroActive: true`, `ferrisActive: true`, `1` helicopter
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `331.73 kB` / `124.36 kB` gzip)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
+
+
 
 
 

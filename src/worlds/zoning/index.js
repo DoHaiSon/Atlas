@@ -659,12 +659,20 @@ function resolveDistrictArchetype(cluster, clusterNodes) {
  *     Object with width, height, depth, and prominence score.
  */
 function computeBuildingDimensions(node, archetype, isBridge, isDormant, rng) {
-  return buildingSize(node, familyFor(node.language), {
+  const rawSize = buildingSize(node, familyFor(node.language), {
     isBridge,
     isDormant,
     jitterX: rng(),
     jitterZ: rng(),
   });
+  // Elevate hero GitHub repo towers into the tallest skyline landmarks
+  // while keeping dormant repos distinctly shorter than active ones
+  const heroScale = isDormant ? 1.85 : 2.15;
+  const height = +Math.min(24.5, rawSize.height * heroScale).toFixed(3);
+  return {
+    ...rawSize,
+    height,
+  };
 }
 
 /**
@@ -759,7 +767,9 @@ function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
     );
     for (const s of sized) {
       if (!s.node.look?.startHere) continue;
-      s.height = +startHereHeight(s.height, ordinaryMax).toFixed(3);
+      // Preserve start-here prominence above the taller hero skyline (cap at 24.5)
+      const landmarkH = startHereHeight(s.height, ordinaryMax);
+      s.height = +Math.min(24.5, Math.max(landmarkH, s.height * 1.15, ordinaryMax + 1.8)).toFixed(3);
       s.prominence += 1000;
     }
 

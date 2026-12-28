@@ -108,76 +108,77 @@ varying vec3 vGlassWorld;`,
   float gSunDot = max(dot(normalize(gWorld), gSunDir), 0.0);
   float gSunGlint = pow(gSunDot, 28.0) * 0.42 + pow(gSunDot, 96.0) * 0.65;
 
-  // Curtain-wall mullion and spandrel cues with crisp individual pane mask
-  float gPaneU = fract((vGlassWorld.x + vGlassWorld.z) * 1.15);
-  float gPaneV = fract(vGlassWorld.y * 0.85);
-  float gMaskU = smoothstep(0.11, 0.16, gPaneU) * (1.0 - smoothstep(0.84, 0.89, gPaneU));
-  float gMaskV = smoothstep(0.16, 0.21, gPaneV) * (1.0 - smoothstep(0.81, 0.86, gPaneV));
+  // Fine skyscraper curtain-wall mullion and spandrel cues with narrow crisp panes
+  float gPaneU = fract((vGlassWorld.x + vGlassWorld.z) * 2.4);
+  float gPaneV = fract(vGlassWorld.y * 1.45);
+  float gMaskU = smoothstep(0.08, 0.13, gPaneU) * (1.0 - smoothstep(0.87, 0.92, gPaneU));
+  float gMaskV = smoothstep(0.14, 0.19, gPaneV) * (1.0 - smoothstep(0.83, 0.88, gPaneV));
   float gPaneMask = gMaskU * gMaskV;
   float gFrameMask = 1.0 - gPaneMask;
 
   // Fine mullion sheen along dark vertical frames
-  float gMullionX = abs(fract((vGlassLocal.x + vGlassLocal.z) * 2.2) - 0.5);
-  float gMullionSheen = smoothstep(0.43, 0.495, gMullionX);
+  float gMullionX = abs(fract((vGlassLocal.x + vGlassLocal.z) * 2.4) - 0.5);
+  float gMullionSheen = smoothstep(0.44, 0.495, gMullionX);
   float gSpandrelY = abs(fract(vGlassLocal.y * 1.45) - 0.5);
-  float gSpandrelLine = smoothstep(0.44, 0.5, gSpandrelY);
+  float gSpandrelLine = smoothstep(0.42, 0.5, gSpandrelY);
 
-  // Discrete world-space apartment cell hashing
-  vec3 gCell = floor(vec3(vGlassWorld.x * 1.15, vGlassWorld.y * 0.85, vGlassWorld.z * 1.15));
+  // Discrete world-space skyscraper bay hashing
+  vec3 gCell = floor(vec3(vGlassWorld.x * 2.4, vGlassWorld.y * 1.45, vGlassWorld.z * 2.4));
   float gCellHash = fract(sin(dot(gCell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
   float gCellHash2 = fract(sin(dot(gCell + vec3(17.3, 5.9, 29.1), vec3(269.5, 183.3, 41.9))) * 43758.5453123);
 
   // Subtle daytime interior room depth tint so glass is never a flat slab
-  float gRoomDepth = 0.72 + 0.28 * gCellHash2;
-  vec3 gInteriorTint = mix(vec3(0.11, 0.16, 0.22), vec3(0.24, 0.28, 0.33), gCellHash) * gRoomDepth;
+  float gRoomDepth = 0.65 + 0.35 * gCellHash2;
+  vec3 gInteriorTint = mix(vec3(0.06, 0.09, 0.14), vec3(0.15, 0.19, 0.25), gCellHash) * gRoomDepth;
 
   // Sky luminance drives dusk and night transition
   float gSkyLum = dot(uGlassHorizon, vec3(0.299, 0.587, 0.114));
   float gDusk = 1.0 - smoothstep(0.22, 0.62, gSkyLum);
   float gNight = 1.0 - smoothstep(0.16, 0.46, gSkyLum);
 
-  // Randomized per-apartment light palette:
-  // ~48% dark reflective glass, ~30% warm gold, ~12% cool white, ~6% amber, ~4% accent
+  // Selective per-room night palette:
+  // ~72% deep dark twilight reflective glass, ~28% lit rooms
+  // (~12% warm gold, ~8% crisp white, ~5% warm amber, ~3% rare magenta/cyan accent)
   vec3 gWarmGold = vec3(1.0, 0.824, 0.502);
-  vec3 gCoolWhite = vec3(0.859, 0.918, 1.0);
+  vec3 gCoolWhite = vec3(0.894, 0.937, 1.0);
   vec3 gAmber = vec3(1.0, 0.612, 0.259);
   vec3 gAccentMag = vec3(0.95, 0.45, 0.88);
   vec3 gAccentCyan = vec3(0.361, 0.910, 1.0);
   vec3 gRoomCol = vec3(0.0);
   float gIsLit = 0.0;
-  if (gCellHash >= 0.96) {
+  if (gCellHash >= 0.97) {
     gRoomCol = mix(gAccentCyan, gAccentMag, step(0.5, gCellHash2));
     gIsLit = 1.0;
-  } else if (gCellHash >= 0.90) {
+  } else if (gCellHash >= 0.92) {
     gRoomCol = gAmber;
     gIsLit = 1.0;
-  } else if (gCellHash >= 0.78) {
+  } else if (gCellHash >= 0.84) {
     gRoomCol = gCoolWhite;
     gIsLit = 1.0;
-  } else if (gCellHash >= 0.48) {
+  } else if (gCellHash >= 0.72) {
     gRoomCol = gWarmGold;
     gIsLit = 1.0;
   }
 
-  // Slow living room switching over uTime for a subtle subset of apartments
+  // Slow living room switching over uTime for a subtle subset of rooms
   float gSwitchRate = 0.06 + 0.10 * gCellHash2;
   float gSwitchWave = sin(uTime * gSwitchRate + gCellHash2 * 62.8318);
   float gDynamicRoom = step(0.82, gCellHash2);
   float gLiveSwitch = mix(1.0, smoothstep(-0.3, 0.3, gSwitchWave), gDynamicRoom);
 
   // Subtle vertical blind gradient inside each lit window pane
-  float gBlind = mix(0.68, 1.0, smoothstep(0.18, 0.82, gPaneV));
-  float gHdrLevel = mix(1.5, 2.2, gCellHash2);
+  float gBlind = mix(0.64, 1.0, smoothstep(0.16, 0.82, gPaneV));
+  float gHdrLevel = mix(1.75, 2.55, gCellHash2);
   float gRoomGain = gHdrLevel * gBlind * gLiveSwitch;
 
-  float gReflMix = clamp((0.20 + 0.76 * gFres + 0.08 * gMullionSheen) * uGlassAmount, 0.0, 0.94);
-  vec3 gBasePane = mix(outgoingLight, gInteriorTint, 0.28 * (1.0 - gNight));
+  float gReflMix = clamp((0.20 + 0.78 * gFres + 0.08 * gMullionSheen) * uGlassAmount, 0.0, 0.94);
+  vec3 gBasePane = mix(outgoingLight, gInteriorTint, 0.38 * (1.0 - gNight));
   outgoingLight = mix(gBasePane, gSky, gReflMix);
-  outgoingLight += gSky * gMullionSheen * (0.05 + 0.10 * gFres) * uGlassAmount;
+  outgoingLight += gSky * gMullionSheen * (0.06 + 0.11 * gFres) * uGlassAmount;
   outgoingLight += mix(uGlassHorizon, vec3(1.0, 0.97, 0.90), 0.6) * gSunGlint * (0.35 + 0.65 * gFres) * (1.0 - gNight * 0.85);
-  // Darken concrete slabs and mullions between crisp panes
-  outgoingLight *= 1.0 - gSpandrelLine * 0.16 * uGlassAmount;
-  outgoingLight *= mix(1.0, 0.28, gFrameMask * mix(0.45, 0.82, gNight));
+  // Darken floor spandrels and thin mullions between crisp panes
+  outgoingLight *= 1.0 - gSpandrelLine * 0.22 * uGlassAmount;
+  outgoingLight *= mix(1.0, 0.20, gFrameMask * mix(0.55, 0.88, gNight));
 
   float gNightGain = mix(0.32 * gDusk, 1.0, gNight);
   outgoingLight += gRoomCol * gIsLit * gPaneMask * gRoomGain * gNightGain;

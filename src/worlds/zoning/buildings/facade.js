@@ -1220,6 +1220,144 @@ function addRoof(col, kind, familyKey, x, topY, z, tw, td, colors, grey, archive
 }
 
 /**
+ * Add signature twilight ArchViz articulation to tall hero skyscrapers
+ * (h >= 10.5), alternating deterministically between a cantilevered
+ * dark-balcony high-rise and a sculpted corner-fin corporate tower.
+ *
+ * Parameters
+ * ----------
+ * col
+ *     Batch collector.
+ * x, y, z
+ *     Building base center coordinates.
+ * w, h, d
+ *     Base footprint width, total height and depth.
+ * bodyTopY
+ *     World Y coordinate of the top of the highest tier.
+ * topW, topD
+ *     Width and depth of the highest tier.
+ * gh
+ *     Ground storey height.
+ * colors
+ *     Resolved building colour dictionary.
+ * seed
+ *     Deterministic building hash seed.
+ * level
+ *     Detail level ("low", "medium", "full").
+ *
+ * Returns
+ * -------
+ * crownPeakY
+ *     Highest Y reached by the hero articulation, or bodyTopY when skipped.
+ */
+function addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level) {
+  if (level === "low") return bodyTopY;
+  const bronze = "#343946";
+  const charcoal = "#22262e";
+  const slateWeb = "#2a303b";
+  const smokedGlass = "#19212c";
+  const crownGlow = "#ffcf86";
+  const isBalconyTower = (seed & 1) === 0;
+  const shaftStartY = y + PLINTH + gh + 0.15;
+  const shaftH = bodyTopY - shaftStartY;
+  if (shaftH < 2.0) return bodyTopY;
+
+  if (isBalconyTower) {
+    // Dark charcoal-slate core vertical accent strips on front faces
+    const coreH = shaftH - 0.18;
+    const coreMidY = shaftStartY + coreH / 2;
+    for (const f of frontFaces(x, z, w, d)) {
+      for (const frac of [-0.28, 0.28]) {
+        faceBox(col, col.solid, f, f.len * frac, coreMidY, 0.028, 0.09, coreH, 0.06, charcoal);
+      }
+    }
+
+    // Thin dark-bronze wrap-around horizontal balcony ledges every ~1.35m
+    const ledgeStep = 1.35;
+    for (let fy = shaftStartY + 0.45; fy < bodyTopY - 0.9; fy += ledgeStep) {
+      col.addBox(col.solid, w + 0.22, 0.045, d + 0.22, x, fy, z, bronze);
+      if (level === "full") {
+        col.addBox(col.accent, w + 0.23, 0.022, d + 0.23, x, fy + 0.065, z, charcoal);
+      }
+    }
+
+    // Recessed double-height sky-loggia near the top
+    const loggiaBottom = bodyTopY - 2.35;
+    const loggiaH = 1.25;
+    const loggiaMidY = loggiaBottom + loggiaH / 2;
+    col.addBox(col.solid, topW + 0.05, loggiaH, topD + 0.05, x, loggiaMidY, z, smokedGlass);
+    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaBottom, z, bronze);
+    col.addBox(col.solid, topW + 0.24, 0.055, topD + 0.24, x, loggiaBottom + loggiaH, z, bronze);
+    if (level === "full") {
+      for (const f of frontFaces(x, z, topW, topD)) {
+        for (const frac of [-0.36, -0.12, 0.12, 0.36]) {
+          faceBox(col, col.accent, f, f.len * frac, loggiaMidY, 0.075, 0.045, loggiaH, 0.06, bronze);
+        }
+      }
+      col.addBox(colors.windowTarget, topW + 0.09, 0.045, topD + 0.09, x, loggiaBottom + loggiaH - 0.06, z, crownGlow);
+    }
+
+    // Sleek illuminated architectural crown rim
+    col.addBox(col.solid, topW + 0.20, 0.10, topD + 0.20, x, bodyTopY + 0.05, z, charcoal);
+    col.addBox(colors.windowTarget, topW + 0.23, 0.036, topD + 0.23, x, bodyTopY + 0.02, z, crownGlow);
+    return bodyTopY + 0.10;
+  }
+
+  // Sculpted corner-fin corporate tower
+  // Multi-story louvered concrete base podium
+  const podiumH = Math.min(2.15, Math.max(1.2, gh + 0.95));
+  const podiumBase = y + PLINTH;
+  const podiumMidY = podiumBase + podiumH / 2;
+  col.addBox(col.solid, w + 0.16, 0.09, d + 0.16, x, podiumBase + podiumH, z, bronze);
+  for (const f of frontFaces(x, z, w, d)) {
+    const louverCount = Math.max(4, Math.round(f.len / (level === "full" ? 0.18 : 0.30)));
+    for (let k = 1; k < louverCount; k += 1) {
+      const u = -f.len / 2 + (f.len * k) / louverCount;
+      faceBox(col, col.accent, f, u, podiumMidY, 0.065, 0.028, podiumH - 0.12, 0.095, slateWeb);
+    }
+  }
+
+  // Bold sweeping vertical corner buttress fins rising up the full height
+  const finH = bodyTopY - podiumBase + 0.18;
+  const finMidY = podiumBase + finH / 2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const fx = x + sx * (w / 2 + 0.04);
+      const fz = z + sz * (d / 2 + 0.04);
+      col.addBox(col.solid, 0.16, finH, 0.16, fx, finMidY, fz, charcoal);
+      col.addBox(col.accent, 0.08, finH + 0.16, 0.24, fx + sx * 0.03, finMidY + 0.08, fz, bronze);
+      col.addBox(col.accent, 0.24, finH + 0.16, 0.08, fx, finMidY + 0.08, fz + sz * 0.03, bronze);
+    }
+  }
+
+  // Deep recessed dark smoked-glass bay framing mullions on front faces
+  const bayMidY = (podiumBase + podiumH + bodyTopY) / 2;
+  const bayH = bodyTopY - (podiumBase + podiumH) - 0.08;
+  if (bayH > 0.5) {
+    for (const f of frontFaces(x, z, w, d)) {
+      const bays = level === "full" ? 3 : 2;
+      for (let k = 1; k < bays; k += 1) {
+        const u = -f.len / 2 + (f.len * k) / bays;
+        faceBox(col, col.solid, f, u, bayMidY, 0.045, 0.055, bayH, 0.09, smokedGlass);
+      }
+    }
+  }
+
+  // Rooftop mechanical crown and antenna spire
+  const crownW = topW * 0.72;
+  const crownD = topD * 0.72;
+  const crownH = 0.56;
+  col.addBox(col.solid, crownW, crownH, crownD, x, bodyTopY + crownH / 2, z, charcoal, 0, 0, 0, true);
+  col.addBox(col.accent, crownW + 0.08, 0.06, crownD + 0.08, x, bodyTopY + crownH, z, bronze);
+  col.addBox(colors.windowTarget, crownW + 0.03, 0.032, crownD + 0.03, x, bodyTopY + crownH - 0.08, z, crownGlow);
+  const spireBase = bodyTopY + crownH + 0.03;
+  const spireH = Math.min(2.1, h * 0.18);
+  col.addCylinder(col.solid, 0.035, 0.06, spireH * 0.35, 8, x, spireBase + spireH * 0.175, z, bronze);
+  col.addCylinder(col.accent, 0.012, 0.028, spireH * 0.65, 6, x, spireBase + spireH * 0.675, z, colors.metal);
+  return spireBase + spireH;
+}
+
+/**
  * Draw a styled building into the collector.
  *
  * Parameters
@@ -1449,7 +1587,11 @@ export function addStyledBuilding(col, p, look) {
 
   const bodyTopY = base;
   const roofKind = fam.round && !["dome", "flat", "spire", "garden"].includes(variant.roof) ? "dome" : variant.roof;
-  const peakY = addRoof(col, roofKind, look.family, x, bodyTopY, z, topW, topD, colors, grey, archived);
+  const roofPeakY = addRoof(col, roofKind, look.family, x, bodyTopY, z, topW, topD, colors, grey, archived);
+  const heroPeakY = h >= 10.5 && !fam.round
+    ? addHeroSkyscraperArticulation(col, x, y, z, w, h, d, bodyTopY, topW, topD, gh, colors, seed, level)
+    : bodyTopY;
+  const peakY = Math.max(roofPeakY, heroPeakY);
 
   for (const [list, from] of [[col.solid, solidStart], [col.accent, accentStart]]) {
     for (let k = from; k < list.length; k += 1) {

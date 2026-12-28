@@ -50,12 +50,12 @@ const SKYSCRAPER_GLASS_COLORS = Object.freeze([
 ]);
 
 const SKYSCRAPER_STONE_COLORS = Object.freeze([
-  "#c4bdb0",
-  "#b8b2a6",
-  "#cfc7b8",
-  "#a9a49c",
-  "#d2cab9",
-  "#9fa3a8",
+  "#383e4a",
+  "#4c525e",
+  "#7c5649",
+  "#8d857b",
+  "#5c4d46",
+  "#3e4652",
 ]);
 
 const LED_CROWN_PALETTE = Object.freeze([
@@ -67,7 +67,7 @@ const LED_CROWN_PALETTE = Object.freeze([
 
 const METRO_VIADUCT_Y = 4.8;
 const FERRIS_RADIUS = 6.2;
-const MAX_INFILL_BUILDINGS = 160;
+const MAX_INFILL_BUILDINGS = 140;
 
 const TIER_RANGES = Object.freeze([
   [0.06, 0.3],
@@ -950,8 +950,8 @@ class GeometryBatch {
 }
 
 /**
- * Add a monumental GTA-style glass curtain-wall high-rise or Art Deco setback
- * tower into the provided styled collector.
+ * Add a dark mid-rise boutique office or architectural brick-and-slate
+ * apartment block into the provided styled collector.
  *
  * Parameters
  * ----------
@@ -966,35 +966,33 @@ function addMonumentalSkyscraper(col, params) {
   const bodyColor = isArtDeco
     ? SKYSCRAPER_STONE_COLORS[Math.floor(rng() * SKYSCRAPER_STONE_COLORS.length)]
     : SKYSCRAPER_GLASS_COLORS[Math.floor(rng() * SKYSCRAPER_GLASS_COLORS.length)];
-  const trimColor = isArtDeco ? "#e4ddd0" : "#9ba7b4";
-  const balconyColor = isArtDeco ? "#cfc7b8" : "#c5ced8";
-  const metalColor = "#2a333e";
-  const plinthColor = isArtDeco ? "#5a554c" : "#3a424c";
-  const glassColor = isArtDeco ? "#2e4860" : "#224360";
+  const trimColor = isArtDeco ? "#8d857b" : "#4c525e";
+  const balconyColor = isArtDeco ? "#7c5649" : "#383e4a";
+  const metalColor = "#2a303a";
+  const plinthColor = isArtDeco ? "#383e4a" : "#2f3540";
+  const glassColor = isArtDeco ? "#26384b" : "#1f3246";
   const crownLedColor = LED_CROWN_PALETTE[Math.floor(rng() * LED_CROWN_PALETTE.length)];
 
   // Ground podium plinth
-  const podiumH = Math.min(2.6, h * 0.16);
-  col.addBox(col.solid, w + 0.28, 0.28, d + 0.28, x, y + 0.14, z, plinthColor, 0, 0, 0, true);
-  col.addBox(col.solid, w, podiumH, d, x, y + 0.28 + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
-  col.addBox(col.windowsActive, w + 0.04, podiumH * 0.56, d + 0.04, x, y + 0.28 + podiumH * 0.42, z, glassColor);
-  col.addBox(col.accent, w + 0.24, 0.12, d + 0.24, x, y + 0.28 + podiumH, z, trimColor);
+  const podiumH = Math.min(1.9, h * 0.22);
+  col.addBox(col.solid, w + 0.16, 0.24, d + 0.16, x, y + 0.12, z, plinthColor, 0, 0, 0, true);
+  col.addBox(col.solid, w, podiumH, d, x, y + 0.24 + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
+  col.addBox(col.windowsActive, w + 0.04, podiumH * 0.62, d + 0.04, x, y + 0.24 + podiumH * 0.44, z, glassColor);
+  col.addBox(col.accent, w + 0.14, 0.09, d + 0.14, x, y + 0.24 + podiumH, z, trimColor);
 
-  // Build stepped tiers tapering toward the crown
+  // Build compact mid-rise stepped tiers
   const tiers = isArtDeco
     ? [
-        { scale: 0.9, share: 0.44 },
-        { scale: 0.72, share: 0.28 },
-        { scale: 0.5, share: 0.18 },
+        { scale: 0.94, share: 0.58 },
+        { scale: 0.82, share: 0.34 },
       ]
     : [
-        { scale: 0.88, share: 0.56 },
-        { scale: 0.7, share: 0.26 },
-        { scale: 0.54, share: 0.12 },
+        { scale: 0.92, share: 0.62 },
+        { scale: 0.78, share: 0.3 },
       ];
 
-  const shaftTotal = h - podiumH - 0.28;
-  let curY = y + 0.28 + podiumH;
+  const shaftTotal = Math.max(2.2, h - podiumH - 0.85);
+  let curY = y + 0.24 + podiumH;
   let topW = w;
   let topD = d;
 
@@ -1006,20 +1004,19 @@ function addMonumentalSkyscraper(col, params) {
 
     col.addBox(col.solid, tw, th, td, x, curY + th * 0.5, z, bodyColor, 0, 0, 0, true);
 
-    // Continuous glazed curtain wall with deep cantilevered balcony slabs every floor
-    col.addBox(col.windowsActive, tw + 0.04, th - 0.12, td + 0.04, x, curY + th * 0.5, z, glassColor);
-    const floorStep = 0.88;
+    // Glazed curtain wall with subtle dark spandrel floor bands
+    col.addBox(col.windowsActive, tw + 0.04, th - 0.1, td + 0.04, x, curY + th * 0.5, z, glassColor);
+    const floorStep = 1.15;
     const floors = Math.max(2, Math.floor(th / floorStep));
     const stepH = th / floors;
-    const balconyOverhang = 0.28;
+    const bandOverhang = 0.08;
     for (let f = 0; f < floors; f += 1) {
-      const slabY = curY + stepH * (f + 0.12);
-      // Deep horizontal wrap-around cantilevered balcony slab trim
+      const slabY = curY + stepH * (f + 0.1);
       col.addBox(
         col.accent,
-        tw + balconyOverhang * 2,
-        0.075,
-        td + balconyOverhang * 2,
+        tw + bandOverhang * 2,
+        0.06,
+        td + bandOverhang * 2,
         x,
         slabY,
         z,
@@ -1027,50 +1024,35 @@ function addMonumentalSkyscraper(col, params) {
       );
     }
 
-    // Vertical corner pilasters framing the cantilevered floors
-    const pilasterW = isArtDeco ? 0.16 : 0.1;
-    const px = tw * 0.5 + 0.04;
-    const pz = td * 0.5 + 0.04;
+    // Vertical corner pilasters framing the facade
+    const pilasterW = isArtDeco ? 0.14 : 0.09;
+    const px = tw * 0.5 + 0.03;
+    const pz = td * 0.5 + 0.03;
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z - pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z - pz, trimColor);
 
-    // Setback cornice ledge with subtle LED rim on top setback
-    col.addBox(col.solid, tw + 0.34, 0.14, td + 0.34, x, curY + th + 0.07, z, trimColor);
-    if (i === 0 && !isArtDeco) {
-      col.addBox(col.ledCrowns, tw + 0.38, 0.08, td + 0.38, x, curY + th + 0.16, z, crownLedColor);
-    }
-    curY += th + 0.14;
+    // Dark parapet cornice ledge
+    col.addBox(col.solid, tw + 0.16, 0.11, td + 0.16, x, curY + th + 0.055, z, trimColor);
+    curY += th + 0.11;
     topW = tw;
     topD = td;
   }
 
-  // HDR glowing LED crown band around the roofline
-  col.addBox(col.ledCrowns, topW + 0.14, 0.24, topD + 0.14, x, curY + 0.12, z, crownLedColor);
-  curY += 0.24;
+  // Subtle architectural LED roofline accent strip
+  col.addBox(col.ledCrowns, topW + 0.1, 0.12, topD + 0.1, x, curY + 0.06, z, crownLedColor);
+  curY += 0.12;
 
-  // Rooftop mechanical penthouse
-  const pentW = topW * 0.56;
-  const pentD = topD * 0.56;
-  const pentH = Math.min(1.4, 0.65 + rng() * 0.65);
+  // Compact rooftop mechanical penthouse
+  const pentW = topW * 0.52;
+  const pentD = topD * 0.52;
+  const pentH = Math.min(0.55, 0.32 + rng() * 0.22);
   col.addBox(col.solid, pentW, pentH, pentD, x, curY + pentH * 0.5, z, metalColor, 0, 0, 0, true);
-  col.addBox(col.accent, pentW + 0.14, 0.08, pentD + 0.14, x, curY + pentH + 0.04, z, trimColor);
-  curY += pentH + 0.08;
+  col.addBox(col.accent, pentW + 0.1, 0.06, pentD + 0.1, x, curY + pentH + 0.03, z, trimColor);
+  curY += pentH + 0.06;
 
-  // Architectural spire or twin antenna mast
-  if (isArtDeco || rng() < 0.65) {
-    const spireBaseH = 1.4 + rng() * 1.1;
-    col.addCone(col.accent, Math.min(pentW, pentD) * 0.36, spireBaseH, 4, x, curY + spireBaseH * 0.5, z, trimColor, Math.PI * 0.25);
-    const mastH = 2.1 + rng() * 2.4;
-    col.addCylinder(col.accent, 0.03, 0.08, mastH, 6, x, curY + spireBaseH + mastH * 0.5, z, "#9aa5b1");
-    // HDR beacon tip
-    const beaconY = curY + spireBaseH + mastH + 0.08;
-    col.addBox(col.ledCrowns, 0.2, 0.2, 0.2, x, beaconY, z, "#ff4d5a");
-    if (rooftopSpots) {
-      rooftopSpots.push({ x, y: beaconY, z, height: beaconY - y, kind: "beacon" });
-    }
-  } else if (rooftopSpots) {
+  if (rooftopSpots) {
     rooftopSpots.push({ x, y: curY, z, height: curY - y, kind: "hvac" });
   }
 }
@@ -1169,6 +1151,177 @@ function addTrafficLight(poleBatch, lensBatch, x, y, z, rotY) {
   lensBatch.addBox(lx, y + h - 0.22, lz, 0.11, 0.11, 0.04, rotY, "#ff3b30", 0.2);
   lensBatch.addBox(lx, y + h - 0.4, lz, 0.11, 0.11, 0.04, rotY, "#ffcc00", 0.2);
   lensBatch.addBox(lx, y + h - 0.58, lz, 0.11, 0.11, 0.04, rotY, "#34c759", 0.2);
+}
+
+/**
+ * Add a painted white lane directional arrow flat on the boulevard asphalt.
+ *
+ * Parameters
+ * ----------
+ * markingBatch
+ *     Batch accumulator for flat road markings
+ * x
+ *     Center X coordinate of the arrow
+ * z
+ *     Center Z coordinate of the arrow
+ * dirX
+ *     X component of travel direction unit vector
+ * dirZ
+ *     Z component of travel direction unit vector
+ */
+function addLaneArrow(markingBatch, x, z, dirX, dirZ) {
+  const y = MARKING_Y + 0.003;
+  const sideX = -dirZ;
+  const sideZ = dirX;
+  // Shaft segment
+  const sx = x - dirX * 0.28;
+  const sz = z - dirZ * 0.28;
+  if (Math.abs(dirZ) > 0.5) {
+    markingBatch.addFlatRect(sx, y, sz, 0.14, 0.85, "#e6e4dc", 1);
+    // Arrowhead bars tapering forward
+    markingBatch.addFlatRect(x + dirX * 0.2, y, z + dirZ * 0.2, 0.54, 0.18, "#e6e4dc", 1);
+    markingBatch.addFlatRect(x + dirX * 0.38, y, z + dirZ * 0.38, 0.34, 0.18, "#e6e4dc", 1);
+    markingBatch.addFlatRect(x + dirX * 0.54, y, z + dirZ * 0.54, 0.16, 0.16, "#e6e4dc", 1);
+  } else {
+    markingBatch.addFlatRect(sx, y, sz, 0.85, 0.14, "#e6e4dc", 1);
+    markingBatch.addFlatRect(x + dirX * 0.2, y, z + dirZ * 0.2, 0.18, 0.54, "#e6e4dc", 1);
+    markingBatch.addFlatRect(x + dirX * 0.38, y, z + dirZ * 0.38, 0.18, 0.34, "#e6e4dc", 1);
+    markingBatch.addFlatRect(x + dirX * 0.54, y, z + dirZ * 0.54, 0.16, 0.16, "#e6e4dc", 1);
+  }
+  void sideX;
+  void sideZ;
+}
+
+/**
+ * Add a raised concrete center median island with stone curbs and manicured
+ * dark-green shrub planters along a wide main boulevard segment.
+ *
+ * Parameters
+ * ----------
+ * curbBatch
+ *     Batch accumulator for raised concrete curb slabs
+ * shrubBatch
+ *     Batch accumulator for dark-green shrub planter beds
+ * x
+ *     Center X coordinate
+ * z
+ *     Center Z coordinate
+ * length
+ *     Length of the median island along the boulevard axis
+ * alongZ
+ *     True when the boulevard runs North-South, false for East-West
+ */
+function addMedianIsland(curbBatch, shrubBatch, x, z, length, alongZ) {
+  const islandW = 0.65;
+  const curbH = 0.16;
+  const w = alongZ ? islandW : length;
+  const d = alongZ ? length : islandW;
+  curbBatch.addBox(x, ASPHALT_Y, z, w, curbH, d, 0, "#686e78", 0.35);
+
+  const planterLen = Math.max(1.2, length - 0.7);
+  const planterW = 0.42;
+  const pw = alongZ ? planterW : planterLen;
+  const pd = alongZ ? planterLen : planterW;
+  shrubBatch.addBox(x, ASPHALT_Y + curbH, z, pw, 0.18, pd, 0, "#26472c", 0.4);
+
+  const bushCount = Math.max(2, Math.floor(planterLen / 1.45));
+  for (let i = 0; i < bushCount; i += 1) {
+    const t = bushCount === 1 ? 0 : i / (bushCount - 1) - 0.5;
+    const off = t * (planterLen - 0.65);
+    const bx = alongZ ? x : x + off;
+    const bz = alongZ ? z + off : z;
+    const bushCol = i % 2 === 0 ? "#2e5432" : "#38633b";
+    shrubBatch.addBox(bx, ASPHALT_Y + curbH + 0.12, bz, 0.34, 0.24, 0.34, 0, bushCol, 0.45);
+  }
+}
+
+/**
+ * Add an overhead dark-steel avenue gantry sign spanning a main boulevard.
+ *
+ * Parameters
+ * ----------
+ * poleBatch
+ *     Batch accumulator for dark steel columns and overhead truss
+ * glowBatch
+ *     Batch accumulator for subtle overhead sign illumination strips
+ * x
+ *     Center X coordinate of the boulevard cross-section
+ * z
+ *     Center Z coordinate of the boulevard cross-section
+ * spanWidth
+ *     Full roadway width to span between curb-side columns
+ * alongZ
+ *     True when the roadway runs North-South, false for East-West
+ */
+function addOverheadGantry(poleBatch, glowBatch, x, z, spanWidth, alongZ) {
+  const clearY = 3.65;
+  const postOff = spanWidth * 0.5 + 0.42;
+  const trussLen = spanWidth + 1.05;
+  const signPanelW = Math.min(3.2, spanWidth * 0.58);
+
+  if (alongZ) {
+    poleBatch.addCylinder(x - postOff, SIDEWALK_TOP_Y, z, 0.1, 0.13, clearY + 0.55, 8, "#232830");
+    poleBatch.addCylinder(x + postOff, SIDEWALK_TOP_Y, z, 0.1, 0.13, clearY + 0.55, 8, "#232830");
+    poleBatch.addBox(x, clearY, z, trussLen, 0.22, 0.24, 0, "#262c36", 0.3);
+    poleBatch.addBox(x, clearY + 0.24, z, signPanelW, 0.68, 0.12, 0, "#1d4234", 0.3);
+    glowBatch.addBox(x, clearY + 0.18, z + 0.08, signPanelW - 0.22, 0.06, 0.04, 0, "#d8f0ff", 0.2);
+    glowBatch.addBox(x, clearY + 0.18, z - 0.08, signPanelW - 0.22, 0.06, 0.04, 0, "#d8f0ff", 0.2);
+  } else {
+    poleBatch.addCylinder(x, SIDEWALK_TOP_Y, z - postOff, 0.1, 0.13, clearY + 0.55, 8, "#232830");
+    poleBatch.addCylinder(x, SIDEWALK_TOP_Y, z + postOff, 0.1, 0.13, clearY + 0.55, 8, "#232830");
+    poleBatch.addBox(x, clearY, z, 0.24, 0.22, trussLen, 0, "#262c36", 0.3);
+    poleBatch.addBox(x, clearY + 0.24, z, 0.12, 0.68, signPanelW, 0, "#1d4234", 0.3);
+    glowBatch.addBox(x + 0.08, clearY + 0.18, z, 0.04, 0.06, signPanelW - 0.22, 0, "#d8f0ff", 0.2);
+    glowBatch.addBox(x - 0.08, clearY + 0.18, z, 0.04, 0.06, signPanelW - 0.22, 0, "#d8f0ff", 0.2);
+  }
+}
+
+/**
+ * Add a warm-lit glass bus-stop shelter aligned cleanly along an avenue sidewalk.
+ *
+ * Parameters
+ * ----------
+ * poleBatch
+ *     Batch accumulator for dark steel shelter frame and bench
+ * glowBatch
+ *     Batch accumulator for warm interior light strips and glowing ad panel
+ * x
+ *     Shelter center X coordinate
+ * y
+ *     Sidewalk top elevation Y
+ * z
+ *     Shelter center Z coordinate
+ * alongZ
+ *     True when the shelter runs parallel to the Z axis, false for X axis
+ * faceSign
+ *     +1 or -1 indicating which side faces the roadway
+ */
+function addBusStopShelter(poleBatch, glowBatch, x, y, z, alongZ, faceSign) {
+  const len = 2.45;
+  const depth = 0.72;
+  const roofH = 1.85;
+  const rotY = alongZ ? 0 : Math.PI * 0.5;
+  const backOff = -faceSign * (depth * 0.44);
+
+  if (alongZ) {
+    poleBatch.addBox(x, y + roofH, z, depth + 0.18, 0.08, len + 0.16, 0, "#252b34", 0.3);
+    poleBatch.addBox(x + backOff, y, z - len * 0.42, 0.07, roofH, 0.07, 0, "#2a313b", 0.3);
+    poleBatch.addBox(x + backOff, y, z + len * 0.42, 0.07, roofH, 0.07, 0, "#2a313b", 0.3);
+    poleBatch.addBox(x + backOff, y + 0.12, z, 0.04, roofH - 0.16, len * 0.8, 0, "#465a6e", 0.3);
+    poleBatch.addBox(x + backOff * 0.55, y + 0.36, z, 0.26, 0.07, len * 0.58, 0, "#6d4c32", 0.35);
+    // Warm-lit shelter ceiling strip and illuminated transit ad box
+    glowBatch.addBox(x, y + roofH - 0.06, z, 0.22, 0.05, len - 0.32, 0, "#ffd890", 0.2);
+    glowBatch.addBox(x + backOff, y + 0.34, z - len * 0.42 + 0.16, 0.06, 1.12, 0.28, 0, "#ffcf7c", 0.2);
+  } else {
+    poleBatch.addBox(x, y + roofH, z, len + 0.16, 0.08, depth + 0.18, 0, "#252b34", 0.3);
+    poleBatch.addBox(x - len * 0.42, y, z + backOff, 0.07, roofH, 0.07, 0, "#2a313b", 0.3);
+    poleBatch.addBox(x + len * 0.42, y, z + backOff, 0.07, roofH, 0.07, 0, "#2a313b", 0.3);
+    poleBatch.addBox(x, y + 0.12, z + backOff, len * 0.8, roofH - 0.16, 0.04, 0, "#465a6e", 0.3);
+    poleBatch.addBox(x, y + 0.36, z + backOff * 0.55, len * 0.58, 0.07, 0.26, 0, "#6d4c32", 0.35);
+    glowBatch.addBox(x, y + roofH - 0.06, z, len - 0.32, 0.05, 0.22, 0, "#ffd890", 0.2);
+    glowBatch.addBox(x - len * 0.42 + 0.16, y + 0.34, z + backOff, 0.28, 1.12, 0.06, 0, "#ffcf7c", 0.2);
+  }
+  void rotY;
 }
 
 /**
@@ -1484,8 +1637,9 @@ export function createBustlingCityFabric(options = {}) {
       vertexColors: true,
       map: textures?.asphaltMap ?? null,
       normalMap: textures?.asphaltNormal ?? null,
-      roughness: 0.9,
-      metalness: 0.04,
+      roughness: 0.42,
+      metalness: 0.08,
+      envMapIntensity: 1.55,
       side: THREE.DoubleSide,
     }),
   );
@@ -1672,27 +1826,27 @@ varying vec3 vWorldPos;`,
   float aHorizBand = smoothstep(0.06, 0.0, abs(aRefl.y - 0.03)) * 0.26;
   aSky += aSkyH * aHorizBand;
 
-  // Crisp individual apartment window pane mask framed by dark mullions and slabs
-  float aPaneU = fract((vWorldPos.x + vWorldPos.z) * 0.95);
-  float aPaneV = fract(vWorldPos.y * 0.72);
-  float aMaskU = smoothstep(0.11, 0.15, aPaneU) * (1.0 - smoothstep(0.85, 0.89, aPaneU));
-  float aMaskV = smoothstep(0.16, 0.20, aPaneV) * (1.0 - smoothstep(0.82, 0.86, aPaneV));
+  // Fine narrow vertical window panes framed by dark mullions and slabs
+  float aPaneU = fract((vWorldPos.x + vWorldPos.z) * 2.2);
+  float aPaneV = fract(vWorldPos.y * 1.4);
+  float aMaskU = smoothstep(0.16, 0.22, aPaneU) * (1.0 - smoothstep(0.78, 0.84, aPaneU));
+  float aMaskV = smoothstep(0.15, 0.21, aPaneV) * (1.0 - smoothstep(0.80, 0.86, aPaneV));
   float aPaneMask = aMaskU * aMaskV;
   float aFrameMask = 1.0 - aPaneMask;
 
-  // Discrete world-space apartment cell hashing
-  vec3 aCell = floor(vec3(vWorldPos.x * 0.95, vWorldPos.y * 0.72, vWorldPos.z * 0.95));
+  // Discrete world-space window cell hashing
+  vec3 aCell = floor(vec3(vWorldPos.x * 2.2, vWorldPos.y * 1.4, vWorldPos.z * 2.2));
   float aHash = fract(sin(dot(aCell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
   float aHash2 = fract(sin(dot(aCell + vec3(19.7, 7.3, 31.1), vec3(269.5, 183.3, 41.9))) * 43758.5453123);
 
   // Subtle interior parallax depth tint for daytime glazing
   vec2 aParallax = (aEye.xy / max(0.35, abs(aEye.z) + 0.35)) * 0.14;
-  vec2 aCellUv = fract(vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * 0.95 + aParallax);
+  vec2 aCellUv = fract(vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * vec2(2.2, 1.4) + aParallax);
   float aDepthShade = mix(0.66, 1.0, smoothstep(0.0, 0.85, aCellUv.y));
   vec3 aInteriorDay = mix(vec3(0.10, 0.15, 0.21), vec3(0.22, 0.27, 0.33), aHash2) * aDepthShade;
 
-  // Randomized per-apartment night lighting palette:
-  // ~48% dark reflective glass, ~30% warm gold, ~12% cool white, ~6% amber, ~4% magenta/cyan accent
+  // Selective per-room night lighting palette:
+  // ~74% dark reflective glass, ~14% warm gold, ~6% crisp white, ~4% amber, ~2% magenta/cyan accent
   vec3 aWarmGold = vec3(1.0, 0.824, 0.502);
   vec3 aCoolWhite = vec3(0.859, 0.918, 1.0);
   vec3 aAmber = vec3(1.0, 0.612, 0.259);
@@ -1700,16 +1854,16 @@ varying vec3 vWorldPos;`,
   vec3 aCyan = vec3(0.361, 0.910, 1.0);
   vec3 aRoomCol = vec3(0.0);
   float aRoomLit = 0.0;
-  if (aHash >= 0.96) {
+  if (aHash >= 0.98) {
     aRoomCol = mix(aCyan, aMagenta, step(0.5, aHash2));
     aRoomLit = 1.0;
-  } else if (aHash >= 0.90) {
+  } else if (aHash >= 0.94) {
     aRoomCol = aAmber;
     aRoomLit = 1.0;
-  } else if (aHash >= 0.78) {
+  } else if (aHash >= 0.88) {
     aRoomCol = aCoolWhite;
     aRoomLit = 1.0;
-  } else if (aHash >= 0.48) {
+  } else if (aHash >= 0.74) {
     aRoomCol = aWarmGold;
     aRoomLit = 1.0;
   }
@@ -1721,10 +1875,10 @@ varying vec3 vWorldPos;`,
   float aLiveToggle = mix(1.0, smoothstep(-0.28, 0.28, aWave), aCanSwitch);
 
   float aBlind = mix(0.66, 1.0, smoothstep(0.18, 0.82, aPaneV));
-  float aHdrIntensity = mix(0.95, 1.45, aHash2);
-  float aReflMix = clamp(0.22 + 0.72 * aFres, 0.0, 0.94);
+  float aHdrIntensity = mix(1.05, 1.55, aHash2);
+  float aReflMix = clamp(0.24 + 0.72 * aFres, 0.0, 0.94);
 
-  vec3 aPaneBase = mix(aInteriorDay, vec3(0.025, 0.035, 0.055), uNight);
+  vec3 aPaneBase = mix(aInteriorDay, vec3(0.02, 0.03, 0.05), uNight);
   outgoingLight = mix(aPaneBase, aSky, aReflMix);
 
   // Subtle daytime sun glint
@@ -1732,15 +1886,15 @@ varying vec3 vWorldPos;`,
   float aSunGlint = pow(max(dot(aRefl, aSunDir), 0.0), 36.0) * 0.55;
   outgoingLight += vec3(1.0, 0.96, 0.88) * aSunGlint * (1.0 - uNight) * (0.35 + 0.65 * aFres);
 
-  // Darken mullions and concrete floor slabs so panes read sharply
-  outgoingLight *= mix(1.0, 0.22, aFrameMask * mix(0.55, 0.88, uNight));
+  // Darken mullions and spandrels so narrow panes read sharply
+  outgoingLight *= mix(1.0, 0.18, aFrameMask * mix(0.6, 0.9, uNight));
 
   outgoingLight += aRoomCol * aRoomLit * aPaneMask * aBlind * aLiveToggle * aHdrIntensity * uNight;
 }
 #include <opaque_fragment>`,
       );
   };
-  winActiveMat.customProgramCacheKey = () => "metro-apt-glass-v2";
+  winActiveMat.customProgramCacheKey = () => "metro-apt-glass-v3";
 
   const ledCrownMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -1840,12 +1994,15 @@ varying vec3 vWorldPos;`,
   const openNS = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
   const openEW = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
 
+  let gantryCount = 0;
+  let busShelterCount = 0;
+
   // Build North-South Avenue segments
   for (let ix = 0; ix < numLines; ix += 1) {
     const cx = gridX[ix];
     const w = roadWidthsX[ix];
     const hw = w * 0.5;
-    const isMain = w > 5.0;
+    const isMain = w >= 5.0;
 
     for (let iz = 0; iz < numBlocks; iz += 1) {
       const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
@@ -1862,12 +2019,29 @@ varying vec3 vWorldPos;`,
       roadSegments += 1;
 
       const cz = (z0 + z1) * 0.5;
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#343940", 0.25);
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#242830", 0.25);
 
-      // Lane markings strictly parallel to the avenue (along Z)
+      // Lane markings, medians, directional arrows, gantries, and bus shelters
       if (isMain) {
-        markingBatch.addFlatRect(cx - 0.1, MARKING_Y, cz, 0.08, segLen - 0.5, "#d8b24c", 1);
-        markingBatch.addFlatRect(cx + 0.1, MARKING_Y, cz, 0.08, segLen - 0.5, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx - 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx + 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
+        if (segLen >= 7.0) {
+          addMedianIsland(sidewalkBatch, grassBatch, cx, cz, segLen - 2.6, true);
+        }
+        if (segLen >= 9.0) {
+          addLaneArrow(markingBatch, cx + hw * 0.52, z0 + 3.0, 0, -1);
+          addLaneArrow(markingBatch, cx - hw * 0.52, z1 - 3.0, 0, 1);
+        }
+        if (gantryCount < 4 && segLen >= 10.0 && ix === midIdx) {
+          addOverheadGantry(poleBatch, lampGlowBatch, cx, cz + segLen * 0.24, w, true);
+          gantryCount += 1;
+        }
+        if (busShelterCount < 6 && segLen >= 9.5 && iz % 2 === 1) {
+          const shelterX = cx + hw + 0.56;
+          const shelterZ = cz - segLen * 0.24;
+          addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, true, -1);
+          busShelterCount += 1;
+        }
       } else {
         const dashLen = 1.6;
         const dashGap = 1.4;
@@ -1905,7 +2079,7 @@ varying vec3 vWorldPos;`,
     const cz = gridZ[iz];
     const d = roadWidthsZ[iz];
     const hd = d * 0.5;
-    const isMain = d > 5.0;
+    const isMain = d >= 5.0;
 
     for (let ix = 0; ix < numBlocks; ix += 1) {
       const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
@@ -1922,12 +2096,29 @@ varying vec3 vWorldPos;`,
       roadSegments += 1;
 
       const cx = (x0 + x1) * 0.5;
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#343940", 0.25);
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#242830", 0.25);
 
-      // Lane markings strictly parallel to the street (along X)
+      // Lane markings, medians, directional arrows, gantries, and bus shelters
       if (isMain) {
-        markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.1, segLen - 0.5, 0.08, "#d8b24c", 1);
-        markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.1, segLen - 0.5, 0.08, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
+        if (segLen >= 7.0) {
+          addMedianIsland(sidewalkBatch, grassBatch, cx, cz, segLen - 2.6, false);
+        }
+        if (segLen >= 9.0) {
+          addLaneArrow(markingBatch, x0 + 3.0, cz - hd * 0.52, -1, 0);
+          addLaneArrow(markingBatch, x1 - 3.0, cz + hd * 0.52, 1, 0);
+        }
+        if (gantryCount < 4 && segLen >= 10.0 && iz === midIdx) {
+          addOverheadGantry(poleBatch, lampGlowBatch, cx + segLen * 0.24, cz, d, false);
+          gantryCount += 1;
+        }
+        if (busShelterCount < 8 && segLen >= 9.5 && ix % 2 === 0 && iz === midIdx) {
+          const shelterX = cx - segLen * 0.24;
+          const shelterZ = cz + hd + 0.56;
+          addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, false, -1);
+          busShelterCount += 1;
+        }
       } else {
         const dashLen = 1.6;
         const dashGap = 1.4;
@@ -1959,7 +2150,7 @@ varying vec3 vWorldPos;`,
     }
   }
 
-  // Build open intersections with zebra crosswalks and traffic light poles
+  // Build open intersections with zebra crosswalks, white stop bars, and traffic light poles
   for (let ix = 0; ix < numLines; ix += 1) {
     for (let iz = 0; iz < numLines; iz += 1) {
       const cx = gridX[ix];
@@ -1979,18 +2170,20 @@ varying vec3 vWorldPos;`,
       const intBox = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd };
       if (hitsObstacle(intBox, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
 
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#30353c", 0.25);
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#20242c", 0.25);
 
-      // Zebra crosswalks on connected arms
+      // Zebra crosswalks and white stop bars on connected arms
       const stripeCount = Math.max(4, Math.floor(Math.min(w, d) / 0.72));
       const stripeDepth = 1.05;
       const stripeThick = 0.28;
+      const stopBarThick = 0.22;
       if (hasN) {
         const zBand = cz - hd - stripeDepth * 0.5 - 0.15;
         for (let s = 0; s < stripeCount; s += 1) {
           const sx = cx - hw + 0.45 + ((w - 0.9) * s) / Math.max(1, stripeCount - 1);
           markingBatch.addFlatRect(sx, MARKING_Y + 0.002, zBand, stripeThick, stripeDepth, "#eceae2", 1);
         }
+        markingBatch.addFlatRect(cx - hw * 0.48, MARKING_Y + 0.003, zBand - stripeDepth * 0.5 - 0.36, hw * 0.82, stopBarThick, "#f0eee6", 1);
       }
       if (hasS) {
         const zBand = cz + hd + stripeDepth * 0.5 + 0.15;
@@ -1998,6 +2191,7 @@ varying vec3 vWorldPos;`,
           const sx = cx - hw + 0.45 + ((w - 0.9) * s) / Math.max(1, stripeCount - 1);
           markingBatch.addFlatRect(sx, MARKING_Y + 0.002, zBand, stripeThick, stripeDepth, "#eceae2", 1);
         }
+        markingBatch.addFlatRect(cx + hw * 0.48, MARKING_Y + 0.003, zBand + stripeDepth * 0.5 + 0.36, hw * 0.82, stopBarThick, "#f0eee6", 1);
       }
       if (hasW) {
         const xBand = cx - hw - stripeDepth * 0.5 - 0.15;
@@ -2005,6 +2199,7 @@ varying vec3 vWorldPos;`,
           const sz = cz - hd + 0.45 + ((d - 0.9) * s) / Math.max(1, stripeCount - 1);
           markingBatch.addFlatRect(xBand, MARKING_Y + 0.002, sz, stripeDepth, stripeThick, "#eceae2", 1);
         }
+        markingBatch.addFlatRect(xBand - stripeDepth * 0.5 - 0.36, MARKING_Y + 0.003, cz + hd * 0.48, stopBarThick, hd * 0.82, "#f0eee6", 1);
       }
       if (hasE) {
         const xBand = cx + hw + stripeDepth * 0.5 + 0.15;
@@ -2012,6 +2207,7 @@ varying vec3 vWorldPos;`,
           const sz = cz - hd + 0.45 + ((d - 0.9) * s) / Math.max(1, stripeCount - 1);
           markingBatch.addFlatRect(xBand, MARKING_Y + 0.002, sz, stripeDepth, stripeThick, "#eceae2", 1);
         }
+        markingBatch.addFlatRect(xBand + stripeDepth * 0.5 + 0.36, MARKING_Y + 0.003, cz - hd * 0.48, stopBarThick, hd * 0.82, "#f0eee6", 1);
       }
 
       // Traffic light poles at major open intersections
@@ -2417,16 +2613,16 @@ varying vec3 vWorldPos;`,
           isDowntown && isCorner && skyscraperCount < 14 && rng() < 0.45 && w >= 2.8 && d >= 2.8;
 
         if (wantsSkyscraper) {
-          const h = 12.2 + rng() * 11.4;
+          const h = 6.4 + rng() * 3.1;
           if (tryPlaceLot(lx, lz, w, d, h, rotY, true)) {
             skyscraperCount += 1;
           }
         } else {
           const h = isDowntown
-            ? 5.2 + rng() * 6.2
+            ? 5.6 + rng() * 3.8
             : isMidtown
-              ? 3.2 + rng() * 4.4
-              : 2.0 + rng() * 3.1;
+              ? 4.2 + rng() * 3.6
+              : 3.2 + rng() * 2.8;
           tryPlaceLot(lx, lz, w, d, h, rotY, false);
         }
       }
@@ -2464,14 +2660,14 @@ varying vec3 vWorldPos;`,
     tg.name = `metro_tier_${i}`;
 
     const mSolid = registerGeoMesh(
-      safeMergeGeometries(col.solid, "#c8c4bc"),
+      safeMergeGeometries(col.solid, "#8d857b"),
       solidBuildingMat,
       `metro_tier_${i}_solid`,
       true,
       true,
     );
     const mAccent = registerGeoMesh(
-      safeMergeGeometries(col.accent, "#9aa2ac"),
+      safeMergeGeometries(col.accent, "#4c525e"),
       accentBuildingMat,
       `metro_tier_${i}_accent`,
       false,
@@ -2612,7 +2808,7 @@ varying vec3 vWorldPos;`,
     yaw: ferrisYaw,
   };
 
-  // winActiveMat uses its dedicated metro-apt-glass-v2 shader above
+  // winActiveMat uses its dedicated metro-apt-glass-v3 shader above
 
   /**
    * Drive outward urban growth animation from pure forest (0) to dense city (1).
