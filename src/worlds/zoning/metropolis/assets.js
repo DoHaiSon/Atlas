@@ -73,7 +73,9 @@ function loadSharedTexture(loader, filename, { isColor = false, clamp = false } 
     const wrapMode = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping
     texture.wrapS = wrapMode
     texture.wrapT = wrapMode
-    texture.anisotropy = 4
+    texture.anisotropy = 16
+    texture.minFilter = THREE.LinearMipmapLinearFilter
+    texture.magFilter = THREE.LinearFilter
     texture.userData = { shared: true }
     texture.needsUpdate = true
     return texture

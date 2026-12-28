@@ -287,6 +287,9 @@ function finishTexture(canvas, repeat = 1, colorSpace = THREE.NoColorSpace, clam
     tex.repeat.set(repeat, repeat);
   }
   tex.colorSpace = colorSpace;
+  tex.anisotropy = 16;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.userData = { shared: true };
   tex.needsUpdate = true;
   return tex;
@@ -710,8 +713,9 @@ export function getZoningPbrTextures() {
   if (cached) return cached;
 
   const size = 512;
-  const facadeCanvases = buildFacadeCanvases(size);
-  const asphaltCanvases = facadeCanvases ? buildAsphaltCanvases(size) : null;
+  const detailSize = isRealBrowser() ? 1024 : 512;
+  const facadeCanvases = buildFacadeCanvases(detailSize);
+  const asphaltCanvases = facadeCanvases ? buildAsphaltCanvases(detailSize) : null;
   const barkCanvas = asphaltCanvases ? buildBarkNormalCanvas(size) : null;
   const foliageCanvases = barkCanvas ? buildFoliageCanvases(size) : null;
   const leafCardCanvas = foliageCanvases ? buildLeafCardCanvas(256) : null;

@@ -98,7 +98,7 @@ export const ZONING_STYLE = Object.freeze({
       curb: "#6c747e",
       inlay: "#9097a0",
       accent: "#0ea5e9",
-      elevation: 0.08,
+      elevation: 0.25,
     }),
     campus: Object.freeze({
       label: "Campus",
@@ -106,7 +106,7 @@ export const ZONING_STYLE = Object.freeze({
       curb: "#6e6e68",
       inlay: "#869482",
       accent: "#4f46e5",
-      elevation: 0.09,
+      elevation: 0.26,
     }),
     workshop: Object.freeze({
       label: "Workshop",
@@ -114,7 +114,7 @@ export const ZONING_STYLE = Object.freeze({
       curb: "#656d77",
       inlay: "#8c939c",
       accent: "#f59e0b",
-      elevation: 0.08,
+      elevation: 0.25,
     }),
     archive: Object.freeze({
       label: "Archive",
@@ -122,7 +122,7 @@ export const ZONING_STYLE = Object.freeze({
       curb: "#66707a",
       inlay: "#899692",
       accent: "#059669",
-      elevation: 0.09,
+      elevation: 0.25,
     }),
     museum: Object.freeze({
       label: "Museum",
@@ -130,7 +130,7 @@ export const ZONING_STYLE = Object.freeze({
       curb: "#6f6b64",
       inlay: "#948f87",
       accent: "#78716c",
-      elevation: 0.28,
+      elevation: 0.24,
     }),
   }),
   // Bloom off: at 0.04 it was barely visible, yet the extra passes cost most of each frame.

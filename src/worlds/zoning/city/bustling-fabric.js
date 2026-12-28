@@ -20,12 +20,12 @@ const REUSABLE_EULER = new THREE.Euler();
 
 const ROAD_CLEARANCE_MARGIN = 1.4;
 const BUILDING_CLEARANCE_MARGIN = 0.85;
-const CONCRETE_GROUND_Y = 0.06;
-const ASPHALT_Y = 0.12;
-const MARKING_Y = 0.142;
-const SIDEWALK_TOP_Y = 0.22;
+const CONCRETE_GROUND_Y = 0.08;
+const ASPHALT_Y = 0.14;
+const MARKING_Y = 0.165;
+const SIDEWALK_TOP_Y = 0.24;
 const SIDEWALK_THICKNESS = SIDEWALK_TOP_Y;
-const PARK_TOP_Y = 0.24;
+const PARK_TOP_Y = 0.26;
 const CONCRETE_DAY_COLOR = "#6c727c";
 const CONCRETE_NIGHT_COLOR = "#2b313c";
 const MAX_INFILL_HEIGHT = 2.8;
@@ -74,11 +74,25 @@ const METRO_VIADUCT_Y = 4.8;
 const FERRIS_RADIUS = 6.2;
 const MAX_INFILL_BUILDINGS = 140;
 
+const GROUND_ROAD_RANGES = Object.freeze([
+  [0.04, 0.18],
+  [0.22, 0.36],
+  [0.40, 0.54],
+  [0.58, 0.72],
+]);
+
 const TIER_RANGES = Object.freeze([
-  [0.06, 0.3],
-  [0.28, 0.56],
-  [0.52, 0.78],
-  [0.74, 0.98],
+  [0.16, 0.32],
+  [0.34, 0.50],
+  [0.52, 0.68],
+  [0.70, 0.88],
+]);
+
+const FIXTURE_RANGES = Object.freeze([
+  [0.18, 0.30],
+  [0.36, 0.48],
+  [0.54, 0.66],
+  [0.72, 0.84],
 ]);
 
 /**
@@ -1665,7 +1679,7 @@ function addConnectorPromenade(
   const promW = 2.4;
 
   // Main granite slab with raised curb trims on both flanks
-  sidewalkBatch.addBox(mx, 0.0, mz, promW, SIDEWALK_THICKNESS - 0.01, len + 0.3, rotY, "#cfc9bf", 0.26);
+  sidewalkBatch.addBox(mx, 0.0, mz, promW, SIDEWALK_THICKNESS - 0.01, len + 0.3, rotY, "#cfc9bf", 0.52);
   const curbOff = promW * 0.5 + 0.09;
   sidewalkBatch.addBox(
     mx + nx * curbOff,
@@ -1676,7 +1690,7 @@ function addConnectorPromenade(
     len + 0.3,
     rotY,
     "#a8a39b",
-    0.26,
+    0.52,
   );
   sidewalkBatch.addBox(
     mx - nx * curbOff,
@@ -1687,18 +1701,18 @@ function addConnectorPromenade(
     len + 0.3,
     rotY,
     "#a8a39b",
-    0.26,
+    0.52,
   );
 
-  // Subtle zebra stripes at the curb end when bridging into a road margin
+  // Subtle zebra stripes placed outside the promenade slab on the asphalt edge
   if (addCrosswalk && len >= 1.2) {
     const stripeCount = 4;
     for (let s = 0; s < stripeCount; s += 1) {
       const lateral = -0.82 + (1.64 * s) / (stripeCount - 1);
-      const sx = bx - ux * 0.55 + nx * lateral;
-      const sz = bz - uz * 0.55 + nz * lateral;
+      const sx = bx + ux * 0.56 + nx * lateral;
+      const sz = bz + uz * 0.56 + nz * lateral;
       if (isDryLand(sx, sz)) {
-        markingBatch.addBox(sx, MARKING_Y + 0.005, sz, 0.22, 0.012, 0.78, rotY, "#ebe9e2", 1);
+        markingBatch.addBox(sx, MARKING_Y + 0.004, sz, 0.22, 0.012, 0.78, rotY, "#ebe9e2", 1);
       }
     }
   }
@@ -1845,20 +1859,18 @@ export function createBustlingCityFabric(options = {}) {
   const group = new THREE.Group();
   group.name = "bustling-city-fabric";
 
-  const concreteGroundGroup = new THREE.Group();
-  concreteGroundGroup.name = "metro-concrete-ground";
-  const roadGroup = new THREE.Group();
-  roadGroup.name = "metro-road-grid";
-  const sidewalkGroup = new THREE.Group();
-  sidewalkGroup.name = "metro-sidewalks";
-  const connectorGroup = new THREE.Group();
-  connectorGroup.name = "metro-district-connectors";
+  const ringGroundGroups = Array.from({ length: 4 }, (_, i) => {
+    const g = new THREE.Group();
+    g.name = `metro-ring-ground-${i}`;
+    return g;
+  });
+  const ringFixtureGroups = Array.from({ length: 4 }, (_, i) => {
+    const g = new THREE.Group();
+    g.name = `metro-ring-fixtures-${i}`;
+    return g;
+  });
   const parkGroup = new THREE.Group();
   parkGroup.name = "metro-central-park";
-  const fixtureGroup = new THREE.Group();
-  fixtureGroup.name = "metro-street-fixtures";
-  const parkedCarGroup = new THREE.Group();
-  parkedCarGroup.name = "metro-parked-cars";
   const metroViaductGroup = new THREE.Group();
   metroViaductGroup.name = "metro-elevated-viaduct";
   const ferrisGroup = new THREE.Group();
@@ -1869,13 +1881,9 @@ export function createBustlingCityFabric(options = {}) {
   buildingRoot.name = "metro-buildings";
 
   group.add(
-    concreteGroundGroup,
-    roadGroup,
-    sidewalkGroup,
-    connectorGroup,
+    ...ringGroundGroups,
+    ...ringFixtureGroups,
     parkGroup,
-    fixtureGroup,
-    parkedCarGroup,
     metroViaductGroup,
     ferrisGroup,
     ledCrownGroup,
@@ -1968,7 +1976,10 @@ export function createBustlingCityFabric(options = {}) {
       normalMap: textures?.concreteNormal ?? null,
       roughness: 0.88,
       metalness: 0.04,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
     }),
   );
 
@@ -1981,7 +1992,10 @@ export function createBustlingCityFabric(options = {}) {
       roughness: 0.42,
       metalness: 0.08,
       envMapIntensity: 1.55,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: 0,
     }),
   );
 
@@ -1991,9 +2005,10 @@ export function createBustlingCityFabric(options = {}) {
       vertexColors: true,
       roughness: 0.72,
       metalness: 0.02,
+      side: THREE.FrontSide,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
   );
 
@@ -2311,19 +2326,64 @@ varying vec3 vWorldPos;`,
     roadWidthsZ.push(isMain ? 5.4 : 4.2);
   }
 
-  const concreteGroundBatch = new GeometryBatch(false);
-  const asphaltBatch = new GeometryBatch(true);
-  const markingBatch = new GeometryBatch(true);
-  const sidewalkBatch = new GeometryBatch(true);
-  const connectorSidewalkBatch = new GeometryBatch(true);
+  const maxCityR = Math.max(1, halfExtent * 1.15);
+
+  /**
+   * Compute radial ring index (0..3) from distance to city center.
+   *
+   * Parameters
+   * ----------
+   * x
+   *     World X coordinate
+   * z
+   *     World Z coordinate
+   *
+   * Returns
+   * -------
+   * ring
+   *     Integer ring index in [0, 3]
+   */
+  function ringFor(x, z) {
+    const rNorm = Math.hypot(x, z) / maxCityR;
+    if (rNorm < 0.34) return 0;
+    if (rNorm < 0.56) return 1;
+    if (rNorm < 0.78) return 2;
+    return 3;
+  }
+
+  /**
+   * Return the growth threshold at which trees should clear at (x, z),
+   * right before that concentric ring paves concrete ground and roads.
+   *
+   * Parameters
+   * ----------
+   * x
+   *     World X coordinate
+   * z
+   *     World Z coordinate
+   *
+   * Returns
+   * -------
+   * threshold
+   *     Normalized growth threshold in [0, 1]
+   */
+  function clearAt(x, z) {
+    return GROUND_ROAD_RANGES[ringFor(x, z)][0];
+  }
+
+  const concreteGroundBatches = Array.from({ length: 4 }, () => new GeometryBatch(false));
+  const asphaltBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const markingBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const sidewalkBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const connectorSidewalkBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
   const grassBatch = new GeometryBatch(true);
   const parkSolidBatch = new GeometryBatch(true);
   const waterBatch = new GeometryBatch(true);
-  const poleBatch = new GeometryBatch(true);
-  const lampGlowBatch = new GeometryBatch(true);
-  const signalLensBatch = new GeometryBatch(true);
-  const parkedCarBodyBatch = new GeometryBatch(true);
-  const parkedCarGlassBatch = new GeometryBatch(true);
+  const poleBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const lampGlowBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const signalLensBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const parkedCarBodyBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
+  const parkedCarGlassBatches = Array.from({ length: 4 }, () => new GeometryBatch(true));
 
   const trafficLoops = [];
   const sidewalkPaths = [];
@@ -2367,7 +2427,13 @@ varying vec3 vWorldPos;`,
       roadSegments += 1;
 
       const cz = (z0 + z1) * 0.5;
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#242830", 0.25);
+      const rIdx = ringFor(cx, cz);
+      const asphaltBatch = asphaltBatches[rIdx];
+      const markingBatch = markingBatches[rIdx];
+      const sidewalkBatch = sidewalkBatches[rIdx];
+      const poleBatch = poleBatches[rIdx];
+      const lampGlowBatch = lampGlowBatches[rIdx];
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#242830", 0.48);
 
       // Lane markings, medians, directional arrows, gantries, and bus shelters
       if (isMain) {
@@ -2451,7 +2517,13 @@ varying vec3 vWorldPos;`,
       roadSegments += 1;
 
       const cx = (x0 + x1) * 0.5;
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#242830", 0.25);
+      const rIdx = ringFor(cx, cz);
+      const asphaltBatch = asphaltBatches[rIdx];
+      const markingBatch = markingBatches[rIdx];
+      const sidewalkBatch = sidewalkBatches[rIdx];
+      const poleBatch = poleBatches[rIdx];
+      const lampGlowBatch = lampGlowBatches[rIdx];
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#242830", 0.48);
 
       // Lane markings, medians, directional arrows, gantries, and bus shelters
       if (isMain) {
@@ -2530,7 +2602,12 @@ varying vec3 vWorldPos;`,
       if (hitsObstacle(intBox, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
       if (!isBoxDry(intBox.minX, intBox.maxX, intBox.minZ, intBox.maxZ)) continue;
 
-      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#20242c", 0.25);
+      const rIdx = ringFor(cx, cz);
+      const asphaltBatch = asphaltBatches[rIdx];
+      const markingBatch = markingBatches[rIdx];
+      const poleBatch = poleBatches[rIdx];
+      const signalLensBatch = signalLensBatches[rIdx];
+      asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, d, "#20242c", 0.48);
 
       // Zebra crosswalks and white stop bars on connected arms
       const stripeCount = Math.max(4, Math.floor(Math.min(w, d) / 0.72));
@@ -2602,6 +2679,7 @@ varying vec3 vWorldPos;`,
         const z0 = gridZ[runStart] + ROAD_END_TRIM;
         const z1 = gridZ[iz] - ROAD_END_TRIM;
         if (z1 - z0 >= gridSpacing * 0.9 - ROAD_END_TRIM * 2) {
+          const loopRing = Math.max(ringFor(cx, z0), ringFor(cx, z1), ringFor(cx, (z0 + z1) * 0.5));
           trafficLoops.push({
             points: [
               { x: cx, y: ASPHALT_Y + 0.06, z: z0 },
@@ -2609,6 +2687,7 @@ varying vec3 vWorldPos;`,
             ],
             width: w,
             twoWay: true,
+            unlockGrowth: GROUND_ROAD_RANGES[loopRing][1] + 0.04,
           });
         }
         runStart = -1;
@@ -2627,6 +2706,7 @@ varying vec3 vWorldPos;`,
         const x0 = gridX[runStart] + ROAD_END_TRIM;
         const x1 = gridX[ix] - ROAD_END_TRIM;
         if (x1 - x0 >= gridSpacing * 0.9 - ROAD_END_TRIM * 2) {
+          const loopRing = Math.max(ringFor(x0, cz), ringFor(x1, cz), ringFor((x0 + x1) * 0.5, cz));
           trafficLoops.push({
             points: [
               { x: x0, y: ASPHALT_Y + 0.06, z: cz },
@@ -2634,6 +2714,7 @@ varying vec3 vWorldPos;`,
             ],
             width: d,
             twoWay: true,
+            unlockGrowth: GROUND_ROAD_RANGES[loopRing][1] + 0.04,
           });
         }
         runStart = -1;
@@ -2647,6 +2728,10 @@ varying vec3 vWorldPos;`,
   const outerClearW = openNS[0].every(Boolean);
   const outerClearE = openNS[numLines - 1].every(Boolean);
   if (outerClearN && outerClearS && outerClearW && outerClearE) {
+    const outerRing = Math.max(
+      ringFor(gridX[0], gridZ[0]),
+      ringFor(gridX[numLines - 1], gridZ[numLines - 1]),
+    );
     trafficLoops.unshift({
       points: [
         { x: gridX[0], y: ASPHALT_Y + 0.06, z: gridZ[0] },
@@ -2657,6 +2742,7 @@ varying vec3 vWorldPos;`,
       ],
       width: 5.4,
       twoWay: true,
+      unlockGrowth: GROUND_ROAD_RANGES[outerRing][1] + 0.04,
     });
   }
 
@@ -2724,6 +2810,9 @@ varying vec3 vWorldPos;`,
       const tMaxZ = tMinZ + tileD;
       const tcz = (tMinZ + tMaxZ) * 0.5;
       if (!isBoxDry(tMinX, tMaxX, tMinZ, tMaxZ)) continue;
+      if (hitsObstacle({ minX: tMinX, maxX: tMaxX, minZ: tMinZ, maxZ: tMaxZ }, obstacles, 0)) {
+        continue;
+      }
       if (
         parkLawnBox &&
         tMinX >= parkLawnBox.minX &&
@@ -2733,7 +2822,7 @@ varying vec3 vWorldPos;`,
       ) {
         continue;
       }
-      concreteGroundBatch.addFlatRect(tcx, CONCRETE_GROUND_Y, tcz, tileW + 0.04, tileD + 0.04, "#ffffff", 0.14);
+      concreteGroundBatches[ringFor(tcx, tcz)].addFlatRect(tcx, CONCRETE_GROUND_Y, tcz, tileW, tileD, "#ffffff", 0.42);
     }
   }
 
@@ -2742,18 +2831,21 @@ varying vec3 vWorldPos;`,
 
   if (parkBlockIndex >= 0) {
     const pb = blocks[parkBlockIndex];
+    const parkRing = ringFor(pb.cx, pb.cz);
+    const parkSidewalkBatch = sidewalkBatches[parkRing];
+    const parkPoleBatch = poleBatches[parkRing];
     pb.isPark = true;
     fountainPos = new THREE.Vector3(pb.cx, PARK_TOP_Y + 0.25, pb.cz);
 
     // Granite sidewalk surround + recessed park lawn
-    sidewalkBatch.addBox(pb.cx, 0, pb.cz, pb.bw, SIDEWALK_THICKNESS, pb.bd, 0, "#c8c4bc", 0.22);
+    parkSidewalkBatch.addBox(pb.cx, 0, pb.cz, pb.bw, SIDEWALK_THICKNESS, pb.bd, 0, "#c8c4bc", 0.52);
     const lawnW = Math.max(4, pb.bw - 2.4);
     const lawnD = Math.max(4, pb.bd - 2.4);
     grassBatch.addBox(pb.cx, SIDEWALK_TOP_Y - 0.02, pb.cz, lawnW, 0.04, lawnD, 0, "#5e8c4c", 0.28);
 
     // Cross stone promenade paths
-    sidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, pb.bw - 0.4, 0.035, 1.85, 0, "#d4cfc6", 0.3);
-    sidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, 1.85, 0.035, pb.bd - 0.4, 0, "#d4cfc6", 0.3);
+    parkSidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, pb.bw - 0.4, 0.035, 1.85, 0, "#d4cfc6", 0.52);
+    parkSidewalkBatch.addBox(pb.cx, SIDEWALK_TOP_Y, pb.cz, 1.85, 0.035, pb.bd - 0.4, 0, "#d4cfc6", 0.52);
 
     // Central rectangular reflecting pool and tiered fountain
     const poolW = Math.min(5.2, lawnW * 0.56);
@@ -2778,12 +2870,12 @@ varying vec3 vWorldPos;`,
     const bxCoords = [-bOffX, -bOffX * 0.5, 0, bOffX * 0.5, bOffX];
     const bzCoords = [-bOffZ, -bOffZ * 0.5, 0, bOffZ * 0.5, bOffZ];
     for (let i = 0; i < bxCoords.length; i += 1) {
-      poleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz - bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
-      poleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz + bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
+      parkPoleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz - bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
+      parkPoleBatch.addCylinder(pb.cx + bxCoords[i], SIDEWALK_TOP_Y, pb.cz + bOffZ, 0.06, 0.06, 0.52, 6, "#2c3138");
     }
     for (let i = 1; i < bzCoords.length - 1; i += 1) {
-      poleBatch.addCylinder(pb.cx - bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
-      poleBatch.addCylinder(pb.cx + bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
+      parkPoleBatch.addCylinder(pb.cx - bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
+      parkPoleBatch.addCylinder(pb.cx + bOffX, SIDEWALK_TOP_Y, pb.cz + bzCoords[i], 0.06, 0.06, 0.52, 6, "#2c3138");
     }
 
     // Cafe umbrellas at two lawn corners
@@ -2794,7 +2886,7 @@ varying vec3 vWorldPos;`,
     ];
     for (let i = 0; i < umbOffsets.length; i += 1) {
       const [ux, uz] = umbOffsets[i];
-      poleBatch.addCylinder(pb.cx + ux, PARK_TOP_Y, pb.cz + uz, 0.035, 0.04, 1.55, 6, "#3a4048");
+      parkPoleBatch.addCylinder(pb.cx + ux, PARK_TOP_Y, pb.cz + uz, 0.035, 0.04, 1.55, 6, "#3a4048");
       parkSolidBatch.addCylinder(pb.cx + ux, PARK_TOP_Y + 1.48, pb.cz + uz, 0.14, 1.05, 0.42, 8, umbColors[i]);
     }
 
@@ -2807,6 +2899,7 @@ varying vec3 vWorldPos;`,
         { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.maxZ - 0.85 },
         { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
       ],
+      unlockGrowth: GROUND_ROAD_RANGES[parkRing][1] + 0.04,
     });
   }
 
@@ -2839,11 +2932,7 @@ varying vec3 vWorldPos;`,
    *     Integer in [0, 3]
    */
   function pickTier(x, z) {
-    const r = Math.hypot(x, z) / Math.max(1, halfExtent * 1.15);
-    if (r < 0.34) return 0;
-    if (r < 0.56) return 1;
-    if (r < 0.78) return 2;
-    return 3;
+    return ringFor(x, z);
   }
 
   let familyCursor = 0;
@@ -2982,7 +3071,8 @@ varying vec3 vWorldPos;`,
 
     // Only pave a full block sidewalk slab if the block itself is obstacle-free and dry
     if (!b.blocked) {
-      sidewalkBatch.addBox(b.cx, 0, b.cz, b.bw, SIDEWALK_THICKNESS, b.bd, 0, "#c8c5bd", 0.22);
+      const bRing = ringFor(b.cx, b.cz);
+      sidewalkBatches[bRing].addBox(b.cx, 0, b.cz, b.bw, SIDEWALK_THICKNESS, b.bd, 0, "#c8c5bd", 0.52);
       sidewalkPaths.push({
         points: [
           { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
@@ -2991,6 +3081,7 @@ varying vec3 vWorldPos;`,
           { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.6 },
           { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
         ],
+        unlockGrowth: GROUND_ROAD_RANGES[bRing][1] + 0.04,
       });
     }
 
@@ -3067,6 +3158,7 @@ varying vec3 vWorldPos;`,
 
       // Push dry district-perimeter pedestrian loop so walkers circle hero towers
       if (isBoxDry(pMinX - 0.5, pMaxX + 0.5, pMinZ - 0.5, pMaxZ + 0.5)) {
+        const dRing = ringFor(dist.x, dist.z);
         sidewalkPaths.push({
           points: [
             { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
@@ -3075,6 +3167,7 @@ varying vec3 vWorldPos;`,
             { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.5 },
             { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
           ],
+          unlockGrowth: GROUND_ROAD_RANGES[dRing][1] + 0.04,
         });
       }
 
@@ -3134,11 +3227,12 @@ varying vec3 vWorldPos;`,
       }
 
       if (bestConn) {
+        const cRing = ringFor((bestConn.ax + bestConn.bx) * 0.5, (bestConn.az + bestConn.bz) * 0.5);
         addConnectorPromenade(
-          connectorSidewalkBatch,
-          markingBatch,
-          poleBatch,
-          lampGlowBatch,
+          connectorSidewalkBatches[cRing],
+          markingBatches[cRing],
+          poleBatches[cRing],
+          lampGlowBatches[cRing],
           bestConn.ax,
           bestConn.az,
           bestConn.bx,
@@ -3146,18 +3240,24 @@ varying vec3 vWorldPos;`,
           bestDist > 1.2,
           isDryLand,
         );
+        const pathRing = Math.max(
+          ringFor(bestConn.ax, bestConn.az),
+          ringFor(bestConn.bx, bestConn.bz),
+          cRing,
+        );
         sidewalkPaths.push({
           points: [
             { x: bestConn.ax, y: SIDEWALK_TOP_Y, z: bestConn.az },
             { x: bestConn.bx, y: SIDEWALK_TOP_Y, z: bestConn.bz },
           ],
+          unlockGrowth: GROUND_ROAD_RANGES[pathRing][1] + 0.04,
         });
       }
     }
   }
 
   // -------------------------------------------------------------------------
-  // 2c. Curbside Parked Cars Along Open Dry Boulevards (2 Merged Draw Calls)
+  // 2c. Curbside Parked Cars Along Open Dry Boulevards (Per-Ring Batches)
   // -------------------------------------------------------------------------
   const maxParkedCars = 26;
   let parkedCarCount = 0;
@@ -3177,7 +3277,16 @@ varying vec3 vWorldPos;`,
       const carZ = (z0 + z1) * 0.5 + (rng() - 0.5) * 2.2;
       if (!isDryLand(carX, carZ)) continue;
       const carColor = PARKED_CAR_COLORS[Math.floor(rng() * PARKED_CAR_COLORS.length)];
-      addParkedCar(parkedCarBodyBatch, parkedCarGlassBatch, carX, ASPHALT_Y, carZ, side > 0 ? 0 : Math.PI, carColor);
+      const carRing = ringFor(carX, carZ);
+      addParkedCar(
+        parkedCarBodyBatches[carRing],
+        parkedCarGlassBatches[carRing],
+        carX,
+        ASPHALT_Y,
+        carZ,
+        side > 0 ? 0 : Math.PI,
+        carColor,
+      );
       parkedCarCount += 1;
     }
   }
@@ -3196,9 +3305,10 @@ varying vec3 vWorldPos;`,
       const carZ = cz + side * (hd - 0.62);
       if (!isDryLand(carX, carZ)) continue;
       const carColor = PARKED_CAR_COLORS[Math.floor(rng() * PARKED_CAR_COLORS.length)];
+      const carRing = ringFor(carX, carZ);
       addParkedCar(
-        parkedCarBodyBatch,
-        parkedCarGlassBatch,
+        parkedCarBodyBatches[carRing],
+        parkedCarGlassBatches[carRing],
         carX,
         ASPHALT_Y,
         carZ,
@@ -3209,32 +3319,61 @@ varying vec3 vWorldPos;`,
     }
   }
 
-  // Build static infrastructure meshes
-  const concreteGroundMesh = registerBatchMesh(
-    concreteGroundBatch,
-    concreteMat,
-    "metro_concrete_ground",
-    false,
-    true,
-  );
-  if (concreteGroundMesh) concreteGroundGroup.add(concreteGroundMesh);
+  // Build static infrastructure meshes partitioned by radial ring
+  for (let r = 0; r < 4; r += 1) {
+    const gGroup = ringGroundGroups[r];
+    const fGroup = ringFixtureGroups[r];
 
-  const asphaltMesh = registerBatchMesh(asphaltBatch, asphaltMat, "metro_asphalt", false, true);
-  const markingMesh = registerBatchMesh(markingBatch, markingMat, "metro_markings", false, false);
-  if (asphaltMesh) roadGroup.add(asphaltMesh);
-  if (markingMesh) roadGroup.add(markingMesh);
+    const concreteGroundMesh = registerBatchMesh(
+      concreteGroundBatches[r],
+      concreteMat,
+      `metro_concrete_ground_r${r}`,
+      false,
+      true,
+    );
+    if (concreteGroundMesh) gGroup.add(concreteGroundMesh);
 
-  const sidewalkMesh = registerBatchMesh(sidewalkBatch, sidewalkMat, "metro_sidewalks", false, true);
-  if (sidewalkMesh) sidewalkGroup.add(sidewalkMesh);
+    const asphaltMesh = registerBatchMesh(asphaltBatches[r], asphaltMat, `metro_asphalt_r${r}`, false, true);
+    const markingMesh = registerBatchMesh(markingBatches[r], markingMat, `metro_markings_r${r}`, false, false);
+    if (asphaltMesh) gGroup.add(asphaltMesh);
+    if (markingMesh) gGroup.add(markingMesh);
 
-  const connectorSidewalkMesh = registerBatchMesh(
-    connectorSidewalkBatch,
-    sidewalkMat,
-    "metro_district_connectors",
-    false,
-    true,
-  );
-  if (connectorSidewalkMesh) connectorGroup.add(connectorSidewalkMesh);
+    const sidewalkMesh = registerBatchMesh(sidewalkBatches[r], sidewalkMat, `metro_sidewalks_r${r}`, false, true);
+    if (sidewalkMesh) gGroup.add(sidewalkMesh);
+
+    const connectorSidewalkMesh = registerBatchMesh(
+      connectorSidewalkBatches[r],
+      sidewalkMat,
+      `metro_district_connectors_r${r}`,
+      false,
+      true,
+    );
+    if (connectorSidewalkMesh) gGroup.add(connectorSidewalkMesh);
+
+    const poleMesh = registerBatchMesh(poleBatches[r], fixtureMat, `metro_poles_r${r}`, true, true);
+    const lampGlowMesh = registerBatchMesh(lampGlowBatches[r], lampGlowMat, `metro_lamp_glow_r${r}`, false, false);
+    const signalLensMesh = registerBatchMesh(signalLensBatches[r], signalLensMat, `metro_signal_lenses_r${r}`, false, false);
+    if (poleMesh) fGroup.add(poleMesh);
+    if (lampGlowMesh) fGroup.add(lampGlowMesh);
+    if (signalLensMesh) fGroup.add(signalLensMesh);
+
+    const parkedCarBodyMesh = registerBatchMesh(
+      parkedCarBodyBatches[r],
+      accentBuildingMat,
+      `metro_parked_car_bodies_r${r}`,
+      true,
+      true,
+    );
+    const parkedCarGlassMesh = registerBatchMesh(
+      parkedCarGlassBatches[r],
+      winDormantMat,
+      `metro_parked_car_glass_r${r}`,
+      false,
+      false,
+    );
+    if (parkedCarBodyMesh) fGroup.add(parkedCarBodyMesh);
+    if (parkedCarGlassMesh) fGroup.add(parkedCarGlassMesh);
+  }
 
   const grassMesh = registerBatchMesh(grassBatch, grassMat, "metro_park_grass", false, true);
   const parkSolidMesh = registerBatchMesh(parkSolidBatch, sidewalkMat, "metro_park_furniture", true, true);
@@ -3242,30 +3381,6 @@ varying vec3 vWorldPos;`,
   if (grassMesh) parkGroup.add(grassMesh);
   if (parkSolidMesh) parkGroup.add(parkSolidMesh);
   if (waterMesh) parkGroup.add(waterMesh);
-
-  const poleMesh = registerBatchMesh(poleBatch, fixtureMat, "metro_poles", true, true);
-  const lampGlowMesh = registerBatchMesh(lampGlowBatch, lampGlowMat, "metro_lamp_glow", false, false);
-  const signalLensMesh = registerBatchMesh(signalLensBatch, signalLensMat, "metro_signal_lenses", false, false);
-  if (poleMesh) fixtureGroup.add(poleMesh);
-  if (lampGlowMesh) fixtureGroup.add(lampGlowMesh);
-  if (signalLensMesh) fixtureGroup.add(signalLensMesh);
-
-  const parkedCarBodyMesh = registerBatchMesh(
-    parkedCarBodyBatch,
-    accentBuildingMat,
-    "metro_parked_car_bodies",
-    true,
-    true,
-  );
-  const parkedCarGlassMesh = registerBatchMesh(
-    parkedCarGlassBatch,
-    winDormantMat,
-    "metro_parked_car_glass",
-    false,
-    false,
-  );
-  if (parkedCarBodyMesh) parkedCarGroup.add(parkedCarBodyMesh);
-  if (parkedCarGlassMesh) parkedCarGroup.add(parkedCarGlassMesh);
 
   // Merge each growth tier into draw-call-efficient meshes
   const tierGroups = [];
@@ -3467,46 +3582,36 @@ varying vec3 vWorldPos;`,
     const g = clamp(Number.isFinite(t) ? t : 0, 0, 1);
     group.visible = g > 0.005;
 
-    const roadScale = smoothstep(0.02, 0.24, g);
-    concreteGroundGroup.visible = roadScale > 0.005;
-    concreteGroundGroup.scale.set(1, Math.max(0.01, roadScale), 1);
-    roadGroup.visible = roadScale > 0.005;
-    roadGroup.scale.set(1, Math.max(0.01, roadScale), 1);
+    for (let i = 0; i < 4; i += 1) {
+      const [g0, g1] = GROUND_ROAD_RANGES[i];
+      const groundScale = smoothstep(g0, g1, g);
+      ringGroundGroups[i].visible = groundScale > 0.005;
+      ringGroundGroups[i].scale.set(1, Math.max(0.01, groundScale), 1);
 
-    const swScale = smoothstep(0.05, 0.28, g);
-    sidewalkGroup.visible = swScale > 0.005;
-    sidewalkGroup.scale.set(1, Math.max(0.01, swScale), 1);
+      const [t0, t1] = TIER_RANGES[i];
+      const tierScale = smoothstep(t0, t1, g);
+      tierGroups[i].visible = tierScale > 0.005;
+      tierGroups[i].scale.set(1, Math.max(0.01, tierScale), 1);
 
-    connectorGroup.visible = swScale > 0.005;
-    connectorGroup.scale.set(1, Math.max(0.01, swScale), 1);
+      const [f0, f1] = FIXTURE_RANGES[i];
+      const fixScale = smoothstep(f0, f1, g);
+      ringFixtureGroups[i].visible = fixScale > 0.005;
+      ringFixtureGroups[i].scale.set(1, Math.max(0.01, fixScale), 1);
+    }
 
     const parkScale = smoothstep(0.08, 0.34, g);
     parkGroup.visible = parkScale > 0.005;
     parkGroup.scale.set(1, Math.max(0.01, parkScale), 1);
 
-    const fixScale = smoothstep(0.2, 0.52, g);
-    fixtureGroup.visible = fixScale > 0.005;
-    fixtureGroup.scale.set(1, Math.max(0.01, fixScale), 1);
-
-    parkedCarGroup.visible = fixScale > 0.005;
-    parkedCarGroup.scale.set(1, Math.max(0.01, fixScale), 1);
-
-    const viaductScale = smoothstep(0.18, 0.5, g);
+    const viaductScale = smoothstep(0.55, 0.85, g);
     metroViaductGroup.visible = viaductScale > 0.005;
     metroViaductGroup.scale.set(1, Math.max(0.01, viaductScale), 1);
 
-    const ferrisScale = smoothstep(0.24, 0.58, g);
+    const ferrisScale = smoothstep(0.42, 0.72, g);
     ferrisGroup.visible = ferrisScale > 0.005;
     ferrisGroup.scale.set(1, Math.max(0.01, ferrisScale), 1);
 
-    ledCrownGroup.visible = g > 0.35;
-
-    for (let i = 0; i < tierGroups.length; i += 1) {
-      const [e0, e1] = TIER_RANGES[i];
-      const s = smoothstep(e0, e1, g);
-      tierGroups[i].visible = s > 0.005;
-      tierGroups[i].scale.set(1, Math.max(0.01, s), 1);
-    }
+    ledCrownGroup.visible = g > 0.85;
   }
 
   /**
@@ -3598,6 +3703,7 @@ varying vec3 vWorldPos;`,
     metroTrack,
     ferrisPos,
     setGrowth,
+    clearAt,
     setNight,
     update,
     stats,

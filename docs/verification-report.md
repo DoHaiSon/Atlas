@@ -265,6 +265,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Motion: `500` cars, `60` buses, `1600` pedestrians, `48` traffic lights (`4s` cycle), `42` HVAC fans, `24` birds, `metroActive: true`, `ferrisActive: true`
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
 
+## Anti-flicker roads, 8-class vehicles, sharp zoom-in, and forest-to-city timeline (2026-12-28)
+
+Resolved road Z-fighting around hero districts, diversified the vehicle fleet into eight distinct classes, sharpened close-up zoom rendering, and converted the timeline into a true forest-to-city progression:
+- `src/worlds/zoning/style.js`, `src/worlds/zoning/index.js`, `src/worlds/zoning/city/bustling-fabric.js`: raised hero repo district pads flush with sidewalks (`0.24-0.26`), removed duplicate legacy road/lane strips around repo districts (preserving `populateBridges` and exported helpers for unit tests), tightened the sun shadow frustum to `+-68m`, separated Y layers (`CONCRETE_GROUND_Y = 0.08`, `ASPHALT_Y = 0.14`, `MARKING_Y = 0.165`, `SIDEWALK_TOP_Y = 0.24`, `PARK_TOP_Y = 0.26`), removed concrete tile overlap and skipped tiles under hero district pads, applied `FrontSide` and tiered `polygonOffset` ordering (`concrete: 2`, `asphalt: 0`, `marking: -2`), moved connector crosswalks outside granite promenade slabs, and partitioned ground/roads, buildings, fixtures, and LED crowns into 4 concentric chronological rings (`GROUND_ROAD_RANGES` before `TIER_RANGES` before `FIXTURE_RANGES`, `ledCrownGroup` gated at `g > 0.85`, metro viaduct `0.55-0.85`, Ferris wheel `0.42-0.72`).
+- `src/worlds/zoning/forest/ez-forest.js`: added a `160`-tree `clearing` forest layer across the entire future city footprint (`totalSlots: 580`), cleared ahead of each ring's concrete/roads via `clearAt(x, z)`, while keeping `340` permanent outer-valley trees and delaying `80` urban street/park trees until after paving.
+- `src/worlds/zoning/city/living-motion.js`: replaced generic boxes with 8 multi-part `InstancedMesh` vehicle classes (`180` motorcycles with riders, `120` 4-seat sedans, `100` 5-seat hatchbacks, `80` 7-seat SUVs, `28` police cruisers with animated red/blue lightbars, `14` fire trucks with ladders and flashing beacons, `35` delivery vans, `55` coach/city buses) plus `1600` pedestrians, gated per road/sidewalk via `unlockGrowth` and per radial ring for streetlamps/light pools, clearing stale road `vehicleLights` slots on growth changes.
+- `src/worlds/kit/renderer.js`, `src/worlds/zoning/pbr-textures.js`, `src/worlds/zoning/metropolis/assets.js`: kept `renderPreset()` and `composerSamplesFor()` unchanged, scaled `UnrealBloomPass` and composer buffers by DPR on create/resize, set `controls.minDistance = 4`, raised `anisotropy` to `16` with trilinear mipmap filtering, and upgraded browser `facade`/`asphalt` procedural textures to `1024px`.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `349.61 kB` / `130.68 kB` gzip)
+- Draw calls: `161`, geometries: `126`, textures: `27`
+- Forest: `580` total slots (`160` clearing, `340` wild, `80` urban)
+- Motion: `557` non-bus vehicles (`180` motorcycles, `120` sedans, `100` hatchbacks, `80` SUVs, `28` police, `14` fire trucks, `35` vans), `55` coach/city buses, `1600` pedestrians
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-forest-early-1280.png`, `docs/screens/zoning-timeline-mid-1280.png`
+
 
 
 

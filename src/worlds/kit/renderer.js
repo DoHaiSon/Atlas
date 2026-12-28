@@ -425,7 +425,7 @@ export class SharedRenderer {
       this.controls = new OrbitControls(this.camera, canvas);
       this.controls.enableDamping = true;
       this.controls.dampingFactor = 0.06;
-      this.controls.minDistance = 3;
+      this.controls.minDistance = 4;
       this.controls.maxDistance = 85;
       this.controls.maxPolarAngle = Math.PI * 0.49;
       this.controls.addEventListener("change", this.handleControlsChange);
@@ -452,7 +452,10 @@ export class SharedRenderer {
     );
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(this.width, this.height),
+      new THREE.Vector2(
+        Math.round(this.width * preset.pixelRatio),
+        Math.round(this.height * preset.pixelRatio),
+      ),
       preset.bloomStrength,
       0.4,
       0.55,
@@ -831,12 +834,15 @@ export class SharedRenderer {
     this.camera.updateProjectionMatrix();
 
     if (!this.fallback && this.renderer) {
+      const dpr = renderPreset().pixelRatio;
+      this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(safeWidth, safeHeight, false);
       if (this.composer) {
+        this.composer.setPixelRatio(dpr);
         this.composer.setSize(safeWidth, safeHeight);
       }
       if (this.bloomPass) {
-        this.bloomPass.setSize(safeWidth, safeHeight);
+        this.bloomPass.setSize(Math.round(safeWidth * dpr), Math.round(safeHeight * dpr));
       }
       this.labelRenderer?.setSize(safeWidth, safeHeight);
       // Worlds re-frame after a resize; labels take their size from the new view.

@@ -41,13 +41,18 @@ const SPECIES_DEFS = [
 
 const URBAN_SPECIES_KEYS = ["aspen", "oak", "aspen", "oak", "bush"]
 
+const DEFAULT_TARGET_CLEARING = 160
 const DEFAULT_TARGET_WILD = 340
 const DEFAULT_TARGET_URBAN = 80
+const DEFAULT_CITY_RADIUS = 48
 const MAX_VALLEY_RADIUS = 145
 const WATER_CLEARANCE = 0.35
 const ROAD_CLEARANCE = 3.2
 const FOOTPRINT_CLEARANCE = 2.4
-const GROWTH_BAND = 0.085
+const CLEAR_LEAD = 0.04
+const CLEAR_LAG = 0.02
+const URBAN_GROW_DELAY = 0.14
+const URBAN_GROW_SPAN = 0.12
 
 const SPECIES_CACHE = new Map()
 let ezTreeModulePromise = null
@@ -570,12 +575,42 @@ async function loadSpecies() {
 }
 
 /**
- * Generate deterministic placement slots for wild valley groves and urban avenues.
+ * Evaluate the clearing growth threshold at a world coordinate with a radial fallback.
+ *
+ * Parameters
+ * ----------
+ * clearAtFn
+ *     Callback mapping (x, z) world coordinates to a clearing threshold in [0, 1].
+ * x
+ *     World x coordinate.
+ * z
+ *     World z coordinate.
+ * cityRadius
+ *     Reference city radius used for the fallback radial formula.
+ *
+ * Returns
+ * -------
+ * number
+ *     Clamped clearing threshold in [0, 1].
+ */
+function evalClearThreshold(clearAtFn, x, z, cityRadius) {
+  if (typeof clearAtFn === "function") {
+    const raw = clearAtFn(x, z)
+    if (Number.isFinite(raw)) {
+      return clamp(raw, 0, 1)
+    }
+  }
+  const dist = Math.hypot(x, z)
+  return 0.04 + 0.54 * clamp(dist / Math.max(cityRadius, 1), 0, 1)
+}
+
+/**
+ * Generate deterministic placement slots for clearing groves, outer wild valley, and urban avenues.
  *
  * Parameters
  * ----------
  * config
- *     Placement configuration including terrain callback, roads, and footprints.
+ *     Placement configuration including terrain callback, clearAt callback, roads, and footprints.
  *
  * Returns
  * -------
@@ -589,6 +624,7 @@ function buildPlacementSlots(config) {
     roadPolylines,
     buildingFootprints,
     heightAt,
+    clearAt,
     waterLevel,
     seed,
   } = config
@@ -597,16 +633,17 @@ function buildPlacementSlots(config) {
   const slots = []
   const minLandY = waterLevel + WATER_CLEARANCE
   const citySiteRadius = cityRadius * 1.15
-  const innerValleyRadius = cityRadius * 0.45
+  const innerValleyRadius = cityRadius * 1.02
 
+  const clearingTarget = DEFAULT_TARGET_CLEARING
   const wildTarget = DEFAULT_TARGET_WILD
-  const cityGroveTarget = 95
-  const maxAttempts = 4200
+  const maxClearingAttempts = 2600
+  const maxWildAttempts = 4200
+  let clearingCount = 0
   let wildCount = 0
-  let cityGroveCount = 0
 
-  // Dense organic groves inside the future city footprint that clear progressively
-  for (let attempt = 0; attempt < 1600 && cityGroveCount < cityGroveTarget; attempt++) {
+  // Dense dry-land forest across the entire future city footprint, cleared ahead of concrete
+  for (let attempt = 0; attempt < maxClearingAttempts && clearingCount < clearingTarget; attempt++) {
     const angle = rng() * Math.PI * 2
     const r = Math.sqrt(rng()) * citySiteRadius
     const x = Math.cos(angle) * r
@@ -614,14 +651,13 @@ function buildPlacementSlots(config) {
     const y = heightAt(x, z)
     if (!Number.isFinite(y) || y < minLandY) continue
 
-    const radialRatio = clamp(r / Math.max(citySiteRadius, 1), 0, 1)
-    const clearThreshold = clamp(0.06 + radialRatio * 0.69 + (rng() - 0.5) * 0.14, 0.06, 0.85)
+    const clearThreshold = evalClearThreshold(clearAt, x, z, cityRadius)
     const def = pickWildSpecies(rng())
     const scale = def.minHeight + rng() * (def.maxHeight - def.minHeight)
 
     slots.push({
       species: def.key,
-      kind: "wild",
+      kind: "clearing",
       x,
       y: y - 0.06,
       z,
@@ -631,12 +667,11 @@ function buildPlacementSlots(config) {
       growThreshold: null,
       phase: rng() * Math.PI * 2,
     })
-    cityGroveCount++
-    wildCount++
+    clearingCount++
   }
 
-  // Surrounding wild valley forest extending from mid-city edge out to 145 units
-  for (let attempt = 0; attempt < maxAttempts && wildCount < wildTarget; attempt++) {
+  // Permanent surrounding wild valley forest outside the city core out to MAX_VALLEY_RADIUS
+  for (let attempt = 0; attempt < maxWildAttempts && wildCount < wildTarget; attempt++) {
     const angle = rng() * Math.PI * 2
     const bias = Math.pow(rng(), 0.72)
     const r = innerValleyRadius + bias * (MAX_VALLEY_RADIUS - innerValleyRadius)
@@ -655,11 +690,6 @@ function buildPlacementSlots(config) {
     const def = pickWildSpecies(rng())
     const distanceBoost = r > cityRadius * 1.4 ? 1.0 + rng() * 0.22 : 1.0
     const scale = (def.minHeight + rng() * (def.maxHeight - def.minHeight)) * distanceBoost
-    const insideSite = r < citySiteRadius
-    const radialRatio = clamp(r / Math.max(citySiteRadius, 1), 0, 1)
-    const clearThreshold = insideSite
-      ? clamp(0.18 + radialRatio * 0.6 + (rng() - 0.5) * 0.12, 0.06, 0.85)
-      : null
 
     slots.push({
       species: def.key,
@@ -669,7 +699,7 @@ function buildPlacementSlots(config) {
       z,
       rotY: rng() * Math.PI * 2,
       scale,
-      clearThreshold,
+      clearThreshold: null,
       growThreshold: null,
       phase: rng() * Math.PI * 2,
     })
@@ -710,6 +740,9 @@ function buildPlacementSlots(config) {
           const speciesKey = URBAN_SPECIES_KEYS[urbanCount % URBAN_SPECIES_KEYS.length]
           const def = getSpeciesDef(speciesKey)
           const scale = (def.minHeight + rng() * (def.maxHeight - def.minHeight)) * 0.78
+          const clearThreshold = evalClearThreshold(clearAt, x, z, cityRadius)
+          const minGrow = clearThreshold + URBAN_GROW_DELAY
+          const growThreshold = minGrow + rng() * Math.max(0.02, 0.86 - minGrow)
 
           slots.push({
             species: speciesKey,
@@ -719,8 +752,8 @@ function buildPlacementSlots(config) {
             z,
             rotY: rng() * Math.PI * 2,
             scale,
-            clearThreshold: null,
-            growThreshold: 0.25 + rng() * 0.65,
+            clearThreshold,
+            growThreshold,
             phase: rng() * Math.PI * 2,
           })
           urbanCount++
@@ -755,6 +788,9 @@ function buildPlacementSlots(config) {
     const speciesKey = URBAN_SPECIES_KEYS[urbanCount % URBAN_SPECIES_KEYS.length]
     const def = getSpeciesDef(speciesKey)
     const scale = (def.minHeight + rng() * (def.maxHeight - def.minHeight)) * 0.82
+    const clearThreshold = evalClearThreshold(clearAt, x, z, cityRadius)
+    const minGrow = clearThreshold + URBAN_GROW_DELAY
+    const growThreshold = minGrow + rng() * Math.max(0.02, 0.86 - minGrow)
 
     slots.push({
       species: speciesKey,
@@ -764,8 +800,8 @@ function buildPlacementSlots(config) {
       z,
       rotY: rng() * Math.PI * 2,
       scale,
-      clearThreshold: null,
-      growThreshold: 0.25 + rng() * 0.65,
+      clearThreshold,
+      growThreshold,
       phase: rng() * Math.PI * 2,
     })
     urbanCount++
@@ -790,12 +826,17 @@ function buildPlacementSlots(config) {
  *     Scale multiplier in [0, 1].
  */
 function computeSlotFactor(slot, growth) {
-  if (slot.kind === "urban") {
-    const th = slot.growThreshold ?? 0.5
-    return smoothstep(th - GROWTH_BAND, th + GROWTH_BAND, growth)
+  if (slot.kind === "clearing") {
+    const th = slot.clearThreshold ?? 0.5
+    if (growth < th - CLEAR_LEAD) return 1
+    if (growth >= th + CLEAR_LAG) return 0
+    return 1 - smoothstep(th - CLEAR_LEAD, th + CLEAR_LAG, growth)
   }
-  if (slot.clearThreshold !== null) {
-    return 1 - smoothstep(slot.clearThreshold - GROWTH_BAND, slot.clearThreshold + GROWTH_BAND, growth)
+  if (slot.kind === "urban") {
+    const minGrowth = (slot.clearThreshold ?? 0) + URBAN_GROW_DELAY
+    if (growth <= minGrowth) return 0
+    const start = Math.max(minGrowth, slot.growThreshold ?? minGrowth)
+    return smoothstep(start, start + URBAN_GROW_SPAN, growth)
   }
   return 1
 }
@@ -807,7 +848,7 @@ function computeSlotFactor(slot, growth) {
  * ----------
  * options
  *     Configuration object containing districts, cityRadius, roadPolylines,
- *     buildingFootprints, heightAt, waterLevel, seed, reducedMotion, and onReady.
+ *     buildingFootprints, heightAt, clearAt, waterLevel, seed, reducedMotion, and onReady.
  *
  * Returns
  * -------
@@ -817,10 +858,11 @@ function computeSlotFactor(slot, growth) {
 export function createEzForest(options = {}) {
   const {
     districts = [],
-    cityRadius = 40,
+    cityRadius = DEFAULT_CITY_RADIUS,
     roadPolylines = [],
     buildingFootprints = [],
     heightAt = () => 0,
+    clearAt = null,
     waterLevel = -0.35,
     seed = 42,
     reducedMotion = false,
@@ -832,6 +874,11 @@ export function createEzForest(options = {}) {
 
   const normalizedRoads = normalizeRoadPolylines(roadPolylines)
   const normalizedFootprints = normalizeFootprints(buildingFootprints)
+  const safeCityRadius = Math.max(cityRadius, 1)
+  const resolveClearAt =
+    typeof clearAt === "function"
+      ? clearAt
+      : (x, z) => 0.04 + 0.54 * clamp(Math.hypot(x, z) / safeCityRadius, 0, 1)
 
   const slots = buildPlacementSlots({
     districts,
@@ -839,9 +886,17 @@ export function createEzForest(options = {}) {
     roadPolylines: normalizedRoads,
     buildingFootprints: normalizedFootprints,
     heightAt,
+    clearAt: resolveClearAt,
     waterLevel,
     seed,
   })
+
+  let clearingSlots = 0
+  for (let i = 0; i < slots.length; i++) {
+    if (slots[i].kind === "clearing") {
+      clearingSlots++
+    }
+  }
 
   const slotsBySpecies = new Map()
   for (let i = 0; i < slots.length; i++) {
@@ -959,12 +1014,13 @@ export function createEzForest(options = {}) {
    * Returns
    * -------
    * Object
-   *     Snapshot containing totalSlots, visibleTrees, ready, and speciesLoaded.
+   *     Snapshot containing totalSlots, visibleTrees, clearingSlots, ready, and speciesLoaded.
    */
   function stats() {
     return {
       totalSlots: slots.length,
       visibleTrees,
+      clearingSlots,
       ready: isReady,
       speciesLoaded,
     }

@@ -1,20 +1,28 @@
 /**
  * Continuous living city motion layer for Atlas Zoning.
  *
- * Drives urban traffic (compact hatchbacks, sedans, low wide sports coupes,
- * tall SUVs, classic yellow taxis, delivery vans, patrol cruisers, transit
- * and express buses, HDR headlights and taillights), walking pedestrians,
- * Central Park fountain spray, streetlamp glow globes and additive asphalt
- * light-pools, cycling intersection traffic lights, pulsing rooftop aviation
- * beacons, spinning HVAC cooling fans, high-altitude circling bird flocks, a
- * skyline patrol helicopter, an optional 4-car illuminated elevated metro
- * train, and an optional rotating Ferris wheel within twenty draw calls.
+ * Drives urban traffic across 8 distinct multi-part InstancedMesh archetypes
+ * (motorcycles/scooters, 4-seat sedans/coupes, 5-seat hatchbacks/crossovers,
+ * 7-seat large SUVs/MPVs, police cruisers with flashing red/blue lightbars,
+ * fire trucks with roof ladders and red/amber beacons, coach/city buses, and
+ * cab-over delivery vans), paired HDR headlights and taillights, walking
+ * pedestrians, Central Park fountain spray, streetlamp glow globes and
+ * additive asphalt light-pools, cycling intersection traffic lights, pulsing
+ * rooftop aviation beacons, spinning HVAC cooling fans, high-altitude circling
+ * bird flocks, a skyline patrol helicopter, an optional 4-car illuminated
+ * elevated metro train, and an optional rotating Ferris wheel.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const CAR_COUNT = 500;
-const BUS_COUNT = 60;
+const MOTO_COUNT = 180;
+const SEDAN_COUNT = 120;
+const HATCH_COUNT = 100;
+const SUV7_COUNT = 80;
+const POLICE_COUNT = 28;
+const FIRE_COUNT = 14;
+const VAN_COUNT = 35;
+const BUS_COUNT = 55;
 const PED_COUNT = 1600;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
@@ -22,22 +30,35 @@ const METRO_CAR_COUNT = 4;
 const METRO_CAR_SPACING = 3.55;
 const FERRIS_GONDOLA_COUNT = 16;
 const FERRIS_RIM_LIGHT_COUNT = 32;
-const GROWTH_START = 0.08;
+const DEFAULT_UNLOCK_GROWTH = 0.22;
+const UNLOCK_RAMP_SPAN = 0.05;
 const HELI_GROWTH_START = 0.35;
-const METRO_GROWTH_START = 0.25;
-const FERRIS_GROWTH_START = 0.2;
+const METRO_GROWTH_START = 0.62;
+const FERRIS_GROWTH_START = 0.5;
 
-const CAR_PALETTE = [
+const MOTO_PALETTE = [
+  "#d9463e",
+  "#2f6fa3",
+  "#e6b635",
+  "#48525c",
+  "#e8ecee",
+  "#3d8068",
+  "#cf7638",
+  "#5a4c78",
+];
+const SEDAN_PALETTE = [
   "#e6e4de",
   "#bfc5cc",
   "#4c637a",
   "#3e444c",
   "#44594d",
   "#6e3a3e",
-  "#8e969e",
+  "#b82e2e",
+  "#1e4d7b",
+  "#d4a026",
   "#5a6570",
 ];
-const HATCHBACK_PALETTE = [
+const HATCH_PALETTE = [
   "#c85a4b",
   "#4c7a96",
   "#7a9668",
@@ -47,16 +68,7 @@ const HATCHBACK_PALETTE = [
   "#8b6b8e",
   "#e4e1d9",
 ];
-const SPORTS_PALETTE = [
-  "#b82e2e",
-  "#1e4d7b",
-  "#eceae4",
-  "#262b30",
-  "#c86d28",
-  "#346a52",
-  "#9ea6b0",
-];
-const SUV_PALETTE = [
+const SUV7_PALETTE = [
   "#2d3238",
   "#48534a",
   "#dad6cc",
@@ -71,15 +83,8 @@ const VAN_PALETTE = [
   "#7e8892",
   "#59636e",
   "#cfd6dc",
+  "#e0d8c8",
 ];
-const PATROL_PALETTE = [
-  "#1d2c42",
-  "#22344d",
-  "#e6eaef",
-  "#1a2536",
-];
-const TAXI_COLOR = "#d4a026";
-
 const BUS_PALETTE = [
   "#3b5949",
   "#415b75",
@@ -141,6 +146,26 @@ function clamp01(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.min(1, n));
+}
+
+/**
+ * Compute a smooth scale gate in [0, 1] from current growth and unlock threshold.
+ *
+ * Parameters
+ * ----------
+ * currentGrowth
+ *     Normalized city growth value from 0 (forest) to 1 (full city).
+ * unlockGrowth
+ *     Growth threshold at which the road or sidewalk becomes active.
+ *
+ * Returns
+ * -------
+ * scale
+ *     Zero when growth is zero or below unlockGrowth, otherwise ramps 0 to 1.
+ */
+function computeUnlockScale(currentGrowth, unlockGrowth) {
+  if (currentGrowth <= 0 || currentGrowth < unlockGrowth) return 0;
+  return clamp01((currentGrowth - unlockGrowth) / UNLOCK_RAMP_SPAN);
 }
 
 /**
@@ -308,7 +333,7 @@ function extractPoints(entry) {
  * ----------
  * rawEntry
  *     Sequence of loop waypoints or descriptor object with points, isClosed,
- *     closed, and optional width.
+ *     closed, width, and optional unlockGrowth.
  * defaultY
  *     Default height for 2D waypoints.
  * cornerRadius
@@ -325,6 +350,9 @@ function buildClosedLoop(rawEntry, defaultY = 0.04, cornerRadius = 0) {
 
   const isObj = rawEntry && typeof rawEntry === "object" && !Array.isArray(rawEntry);
   const width = isObj && Number.isFinite(Number(rawEntry.width)) ? Number(rawEntry.width) : null;
+  const unlockGrowth = isObj && Number.isFinite(Number(rawEntry.unlockGrowth))
+    ? clamp01(rawEntry.unlockGrowth)
+    : DEFAULT_UNLOCK_GROWTH;
   const explicitClosed = isObj
     ? (rawEntry.isClosed === false || rawEntry.closed === false
       ? false
@@ -367,7 +395,7 @@ function buildClosedLoop(rawEntry, defaultY = 0.04, cornerRadius = 0) {
     cumLen.push(totalLen);
   }
   if (totalLen < 0.5) return null;
-  return { points, cumLen, totalLen, open, width };
+  return { points, cumLen, totalLen, open, width, unlockGrowth };
 }
 
 /**
@@ -569,119 +597,630 @@ function mergeParts(parts) {
 }
 
 /**
- * Build a sculpted multi-part car body geometry facing positive Z.
+ * Build a motorcycle or scooter chassis and rider torso geometry facing positive Z.
  *
  * Returns
  * -------
  * geometry
- *     Merged car chassis, fenders, hood, trunk, bumpers, and wheels geometry.
+ *     Merged slim chassis fairing, rear seat cowl, rider torso, and arms.
  */
-function createCarBodyGeometry() {
+function createMotoBodyGeometry() {
   const parts = [];
 
-  const main = new THREE.BoxGeometry(0.56, 0.2, 1.24);
-  main.translate(0, 0.21, 0);
-  parts.push(normalizePart(main));
+  const fairing = new THREE.BoxGeometry(0.14, 0.14, 0.44);
+  fairing.translate(0, 0.21, 0.02);
+  parts.push(normalizePart(fairing));
 
-  const hood = new THREE.BoxGeometry(0.5, 0.06, 0.34);
-  hood.translate(0, 0.31, 0.38);
-  parts.push(normalizePart(hood));
+  const tail = new THREE.BoxGeometry(0.13, 0.1, 0.22);
+  tail.translate(0, 0.28, -0.14);
+  parts.push(normalizePart(tail));
 
-  const trunk = new THREE.BoxGeometry(0.5, 0.055, 0.24);
-  trunk.translate(0, 0.305, -0.44);
-  parts.push(normalizePart(trunk));
+  const torso = new THREE.BoxGeometry(0.18, 0.22, 0.11);
+  torso.rotateX(0.18);
+  torso.translate(0, 0.42, -0.05);
+  parts.push(normalizePart(torso));
 
-  const frontBumper = new THREE.BoxGeometry(0.58, 0.08, 0.08);
-  frontBumper.translate(0, 0.14, 0.62);
-  parts.push(normalizePart(frontBumper));
-
-  const rearBumper = new THREE.BoxGeometry(0.58, 0.08, 0.08);
-  rearBumper.translate(0, 0.14, -0.62);
-  parts.push(normalizePart(rearBumper));
-
-  const wheelOffsets = [
-    [-0.27, 0.11, 0.38],
-    [0.27, 0.11, 0.38],
-    [-0.27, 0.11, -0.38],
-    [0.27, 0.11, -0.38],
-  ];
-  for (let i = 0; i < wheelOffsets.length; i += 1) {
-    const [wx, wy, wz] = wheelOffsets[i];
-    const wheel = new THREE.CylinderGeometry(0.11, 0.11, 0.08, 8);
-    wheel.rotateZ(Math.PI * 0.5);
-    wheel.translate(wx, wy, wz);
-    parts.push(normalizePart(wheel));
+  for (const side of [-1, 1]) {
+    const arm = new THREE.BoxGeometry(0.055, 0.055, 0.22);
+    arm.rotateX(-0.22);
+    arm.translate(side * 0.1, 0.43, 0.05);
+    parts.push(normalizePart(arm));
   }
 
   return mergeParts(parts);
 }
 
 /**
- * Build a car greenhouse cabin geometry matching the car body.
+ * Build vertex-colored motorcycle wheels, fork, handlebars, exhaust, and rider helmet.
  *
  * Returns
  * -------
  * geometry
- *     Tapered cabin glass and roof geometry.
+ *     Merged dark tires, silver handlebars, exhaust pipe, rider legs, and helmet.
  */
-function createCarCabinGeometry() {
+function createMotoTrimGeometry() {
+  const parts = [];
+  const tireColor = "#1b1f24";
+  const metalColor = "#aab4c0";
+  const seatColor = "#242930";
+  const helmetColor = "#eaedf2";
+  const visorColor = "#182430";
+  const legColor = "#2d3540";
+
+  const frontWheel = new THREE.CylinderGeometry(0.1, 0.1, 0.055, 8);
+  frontWheel.rotateZ(Math.PI * 0.5);
+  frontWheel.translate(0, 0.1, 0.24);
+  parts.push(normalizePart(frontWheel, tireColor));
+
+  const rearWheel = new THREE.CylinderGeometry(0.1, 0.1, 0.068, 8);
+  rearWheel.rotateZ(Math.PI * 0.5);
+  rearWheel.translate(0, 0.1, -0.22);
+  parts.push(normalizePart(rearWheel, tireColor));
+
+  const fork = new THREE.BoxGeometry(0.08, 0.24, 0.05);
+  fork.rotateX(-0.24);
+  fork.translate(0, 0.22, 0.19);
+  parts.push(normalizePart(fork, metalColor));
+
+  const bar = new THREE.BoxGeometry(0.28, 0.032, 0.035);
+  bar.translate(0, 0.37, 0.15);
+  parts.push(normalizePart(bar, metalColor));
+
+  const exhaust = new THREE.CylinderGeometry(0.022, 0.028, 0.26, 6);
+  exhaust.rotateX(Math.PI * 0.5);
+  exhaust.translate(0.09, 0.15, -0.17);
+  parts.push(normalizePart(exhaust, metalColor));
+
+  const seat = new THREE.BoxGeometry(0.13, 0.04, 0.22);
+  seat.translate(0, 0.3, -0.09);
+  parts.push(normalizePart(seat, seatColor));
+
+  for (const side of [-1, 1]) {
+    const leg = new THREE.BoxGeometry(0.06, 0.2, 0.075);
+    leg.rotateX(0.16);
+    leg.translate(side * 0.085, 0.22, -0.02);
+    parts.push(normalizePart(leg, legColor));
+  }
+
+  const helmet = new THREE.SphereGeometry(0.08, 8, 7);
+  helmet.translate(0, 0.57, -0.03);
+  parts.push(normalizePart(helmet, helmetColor));
+
+  const visor = new THREE.BoxGeometry(0.11, 0.042, 0.04);
+  visor.translate(0, 0.57, 0.035);
+  parts.push(normalizePart(visor, visorColor));
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a sculpted 4-seat sedan and coupe body geometry facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged lower hull, low hood, notched trunk, bumpers, wheel wells, mirrors, and wheels.
+ */
+function createSedanBodyGeometry() {
   const parts = [];
 
-  const lower = new THREE.BoxGeometry(0.49, 0.17, 0.66);
-  lower.translate(0, 0.39, -0.05);
+  const main = new THREE.BoxGeometry(0.56, 0.18, 1.24);
+  main.translate(0, 0.2, 0);
+  parts.push(normalizePart(main));
+
+  const hood = new THREE.BoxGeometry(0.51, 0.06, 0.38);
+  hood.rotateX(0.08);
+  hood.translate(0, 0.3, 0.38);
+  parts.push(normalizePart(hood));
+
+  const trunk = new THREE.BoxGeometry(0.51, 0.065, 0.26);
+  trunk.translate(0, 0.305, -0.44);
+  parts.push(normalizePart(trunk));
+
+  const frontBumper = new THREE.BoxGeometry(0.58, 0.075, 0.08);
+  frontBumper.translate(0, 0.13, 0.63);
+  parts.push(normalizePart(frontBumper));
+
+  const rearBumper = new THREE.BoxGeometry(0.58, 0.075, 0.08);
+  rearBumper.translate(0, 0.13, -0.63);
+  parts.push(normalizePart(rearBumper));
+
+  for (const side of [-1, 1]) {
+    const mirror = new THREE.BoxGeometry(0.06, 0.035, 0.05);
+    mirror.translate(side * 0.3, 0.33, 0.15);
+    parts.push(normalizePart(mirror));
+
+    for (const wz of [0.38, -0.38]) {
+      const well = new THREE.BoxGeometry(0.04, 0.1, 0.28);
+      well.translate(side * 0.28, 0.19, wz);
+      parts.push(normalizePart(well));
+
+      const wheel = new THREE.CylinderGeometry(0.105, 0.105, 0.08, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.27, 0.105, wz);
+      parts.push(normalizePart(wheel));
+    }
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a sleek sedan greenhouse cabin geometry matching the sedan body.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged tapered glass greenhouse, sloped windshields, and roof panel.
+ */
+function createSedanCabinGeometry() {
+  const parts = [];
+
+  const lower = new THREE.BoxGeometry(0.49, 0.16, 0.6);
+  lower.translate(0, 0.37, -0.05);
   parts.push(normalizePart(lower));
 
-  const roof = new THREE.BoxGeometry(0.44, 0.05, 0.48);
-  roof.translate(0, 0.49, -0.07);
+  const frontGlass = new THREE.BoxGeometry(0.47, 0.15, 0.12);
+  frontGlass.rotateX(-0.42);
+  frontGlass.translate(0, 0.38, 0.25);
+  parts.push(normalizePart(frontGlass));
+
+  const rearGlass = new THREE.BoxGeometry(0.46, 0.15, 0.12);
+  rearGlass.rotateX(0.42);
+  rearGlass.translate(0, 0.38, -0.34);
+  parts.push(normalizePart(rearGlass));
+
+  const roof = new THREE.BoxGeometry(0.45, 0.045, 0.44);
+  roof.translate(0, 0.46, -0.05);
   parts.push(normalizePart(roof));
 
   return mergeParts(parts);
 }
 
 /**
- * Build an elongated city transit bus geometry facing positive Z.
+ * Build a compact 5-seat hatchback or crossover body geometry facing positive Z.
  *
  * Returns
  * -------
  * geometry
- *     Sculpted bus body, roof HVAC pod, bumpers, and wheels geometry.
+ *     Merged compact lower body, hood, bumpers, roof rails, and wheels.
+ */
+function createHatchBodyGeometry() {
+  const parts = [];
+
+  const main = new THREE.BoxGeometry(0.56, 0.21, 1.04);
+  main.translate(0, 0.215, 0);
+  parts.push(normalizePart(main));
+
+  const hood = new THREE.BoxGeometry(0.51, 0.06, 0.28);
+  hood.rotateX(0.1);
+  hood.translate(0, 0.32, 0.33);
+  parts.push(normalizePart(hood));
+
+  const frontBumper = new THREE.BoxGeometry(0.58, 0.08, 0.075);
+  frontBumper.translate(0, 0.14, 0.53);
+  parts.push(normalizePart(frontBumper));
+
+  const rearBumper = new THREE.BoxGeometry(0.58, 0.08, 0.075);
+  rearBumper.translate(0, 0.14, -0.53);
+  parts.push(normalizePart(rearBumper));
+
+  for (const side of [-1, 1]) {
+    const rail = new THREE.BoxGeometry(0.032, 0.035, 0.56);
+    rail.translate(side * 0.2, 0.535, -0.14);
+    parts.push(normalizePart(rail));
+
+    for (const wz of [0.32, -0.32]) {
+      const wheel = new THREE.CylinderGeometry(0.11, 0.11, 0.08, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.27, 0.11, wz);
+      parts.push(normalizePart(wheel));
+    }
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a compact hatchback greenhouse cabin geometry with sloped rear hatch.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged tall cabin glass, sloped rear hatch window, and roof cap.
+ */
+function createHatchCabinGeometry() {
+  const parts = [];
+
+  const lower = new THREE.BoxGeometry(0.5, 0.2, 0.66);
+  lower.translate(0, 0.41, -0.14);
+  parts.push(normalizePart(lower));
+
+  const rearHatch = new THREE.BoxGeometry(0.47, 0.2, 0.12);
+  rearHatch.rotateX(0.26);
+  rearHatch.translate(0, 0.4, -0.45);
+  parts.push(normalizePart(rearHatch));
+
+  const roof = new THREE.BoxGeometry(0.47, 0.04, 0.58);
+  roof.translate(0, 0.515, -0.14);
+  parts.push(normalizePart(roof));
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a long tall 7-seat SUV or MPV body geometry facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged squared hull, tall hood, bumpers, roof rack, wheel arches, and large wheels.
+ */
+function createSuv7BodyGeometry() {
+  const parts = [];
+
+  const main = new THREE.BoxGeometry(0.66, 0.26, 1.46);
+  main.translate(0, 0.26, 0);
+  parts.push(normalizePart(main));
+
+  const hood = new THREE.BoxGeometry(0.62, 0.08, 0.38);
+  hood.translate(0, 0.4, 0.5);
+  parts.push(normalizePart(hood));
+
+  const frontBumper = new THREE.BoxGeometry(0.68, 0.1, 0.09);
+  frontBumper.translate(0, 0.17, 0.74);
+  parts.push(normalizePart(frontBumper));
+
+  const rearBumper = new THREE.BoxGeometry(0.68, 0.1, 0.09);
+  rearBumper.translate(0, 0.17, -0.74);
+  parts.push(normalizePart(rearBumper));
+
+  for (const side of [-1, 1]) {
+    const rackBar = new THREE.BoxGeometry(0.036, 0.04, 0.92);
+    rackBar.translate(side * 0.24, 0.68, -0.16);
+    parts.push(normalizePart(rackBar));
+
+    for (const wz of [0.46, -0.46]) {
+      const flare = new THREE.BoxGeometry(0.045, 0.13, 0.34);
+      flare.translate(side * 0.33, 0.23, wz);
+      parts.push(normalizePart(flare));
+
+      const wheel = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.32, 0.14, wz);
+      parts.push(normalizePart(wheel));
+    }
+  }
+
+  for (const rz of [-0.52, -0.16, 0.2]) {
+    const cross = new THREE.BoxGeometry(0.48, 0.025, 0.04);
+    cross.translate(0, 0.695, rz);
+    parts.push(normalizePart(cross));
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a tall squared 7-seat SUV panoramic cabin glass geometry.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged tinted panoramic side glass greenhouse and flat roof slab.
+ */
+function createSuv7CabinGeometry() {
+  const parts = [];
+
+  const glass = new THREE.BoxGeometry(0.6, 0.24, 0.98);
+  glass.translate(0, 0.51, -0.16);
+  parts.push(normalizePart(glass));
+
+  const roof = new THREE.BoxGeometry(0.56, 0.045, 0.94);
+  roof.translate(0, 0.645, -0.16);
+  parts.push(normalizePart(roof));
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a vertex-colored black-and-white police cruiser geometry facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged black-and-white cruiser body, push bar, tinted cabin, wheels, and lightbar base.
+ */
+function createPoliceBodyGeometry() {
+  const parts = [];
+  const black = "#171c22";
+  const white = "#f2f5f8";
+  const glass = "#1d2a38";
+  const barBase = "#252c34";
+
+  const midBody = new THREE.BoxGeometry(0.58, 0.2, 0.62);
+  midBody.translate(0, 0.22, -0.02);
+  parts.push(normalizePart(midBody, white));
+
+  const frontClip = new THREE.BoxGeometry(0.58, 0.2, 0.42);
+  frontClip.translate(0, 0.22, 0.46);
+  parts.push(normalizePart(frontClip, black));
+
+  const rearClip = new THREE.BoxGeometry(0.58, 0.2, 0.34);
+  rearClip.translate(0, 0.22, -0.49);
+  parts.push(normalizePart(rearClip, black));
+
+  const pushBar = new THREE.BoxGeometry(0.42, 0.14, 0.05);
+  pushBar.translate(0, 0.2, 0.71);
+  parts.push(normalizePart(pushBar, black));
+
+  const cabin = new THREE.BoxGeometry(0.51, 0.17, 0.64);
+  cabin.translate(0, 0.4, -0.05);
+  parts.push(normalizePart(cabin, glass));
+
+  const roof = new THREE.BoxGeometry(0.48, 0.05, 0.52);
+  roof.translate(0, 0.5, -0.05);
+  parts.push(normalizePart(roof, white));
+
+  const lightbarBase = new THREE.BoxGeometry(0.36, 0.04, 0.12);
+  lightbarBase.translate(0, 0.54, 0.02);
+  parts.push(normalizePart(lightbarBase, barBase));
+
+  const bumperF = new THREE.BoxGeometry(0.6, 0.075, 0.08);
+  bumperF.translate(0, 0.14, 0.67);
+  parts.push(normalizePart(bumperF, black));
+
+  const bumperR = new THREE.BoxGeometry(0.6, 0.075, 0.08);
+  bumperR.translate(0, 0.14, -0.67);
+  parts.push(normalizePart(bumperR, black));
+
+  for (const side of [-1, 1]) {
+    for (const wz of [0.42, -0.42]) {
+      const wheel = new THREE.CylinderGeometry(0.115, 0.115, 0.085, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.28, 0.115, wz);
+      parts.push(normalizePart(wheel, black));
+    }
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a vertex-colored bright-red fire truck with roof ladder facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged forward cab, equipment body, chrome roll-ups, ladder rails, rungs, and 6 wheels.
+ */
+function createFireTruckBodyGeometry() {
+  const parts = [];
+  const red = "#c82323";
+  const white = "#f2f5f8";
+  const silver = "#bcc5cf";
+  const glass = "#1d2d3b";
+  const tire = "#1b1f24";
+
+  const cab = new THREE.BoxGeometry(0.76, 0.64, 0.72);
+  cab.translate(0, 0.48, 0.88);
+  parts.push(normalizePart(cab, red));
+
+  const windshield = new THREE.BoxGeometry(0.7, 0.24, 0.04);
+  windshield.translate(0, 0.61, 1.24);
+  parts.push(normalizePart(windshield, glass));
+
+  const cabSideGlass = new THREE.BoxGeometry(0.78, 0.22, 0.44);
+  cabSideGlass.translate(0, 0.6, 0.88);
+  parts.push(normalizePart(cabSideGlass, glass));
+
+  const rearBody = new THREE.BoxGeometry(0.76, 0.66, 1.66);
+  rearBody.translate(0, 0.49, -0.34);
+  parts.push(normalizePart(rearBody, red));
+
+  const stripe = new THREE.BoxGeometry(0.785, 0.09, 2.36);
+  stripe.translate(0, 0.36, 0.05);
+  parts.push(normalizePart(stripe, white));
+
+  for (const side of [-1, 1]) {
+    for (const cz of [-0.88, -0.32, 0.22]) {
+      const locker = new THREE.BoxGeometry(0.03, 0.36, 0.42);
+      locker.translate(side * 0.382, 0.56, cz);
+      parts.push(normalizePart(locker, silver));
+    }
+  }
+
+  const grille = new THREE.BoxGeometry(0.54, 0.2, 0.04);
+  grille.translate(0, 0.33, 1.25);
+  parts.push(normalizePart(grille, silver));
+
+  const bumperF = new THREE.BoxGeometry(0.8, 0.13, 0.12);
+  bumperF.translate(0, 0.19, 1.28);
+  parts.push(normalizePart(bumperF, silver));
+
+  const bumperR = new THREE.BoxGeometry(0.8, 0.13, 0.1);
+  bumperR.translate(0, 0.19, -1.2);
+  parts.push(normalizePart(bumperR, silver));
+
+  // Elevated silver metallic roof extension ladder
+  for (const side of [-1, 1]) {
+    const rail = new THREE.BoxGeometry(0.045, 0.06, 2.02);
+    rail.translate(side * 0.16, 0.94, -0.18);
+    parts.push(normalizePart(rail, silver));
+
+    for (const sz of [-0.85, 0.38]) {
+      const mount = new THREE.BoxGeometry(0.05, 0.12, 0.06);
+      mount.translate(side * 0.16, 0.87, sz);
+      parts.push(normalizePart(mount, silver));
+    }
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const rung = new THREE.BoxGeometry(0.3, 0.03, 0.035);
+    rung.translate(0, 0.94, -1.04 + i * 0.25);
+    parts.push(normalizePart(rung, silver));
+  }
+
+  for (const side of [-1, 1]) {
+    for (const wz of [0.84, -0.34, -0.82]) {
+      const wheel = new THREE.CylinderGeometry(0.15, 0.15, 0.11, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.37, 0.15, wz);
+      parts.push(normalizePart(wheel, tire));
+    }
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build an elongated coach or city transit bus body facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged tall bus hull, roof cap, twin roof AC units, bumpers, and wheels.
  */
 function createBusBodyGeometry() {
   const parts = [];
 
-  const hull = new THREE.BoxGeometry(0.74, 0.64, 2.58);
-  hull.translate(0, 0.46, 0);
+  const hull = new THREE.BoxGeometry(0.76, 0.68, 2.66);
+  hull.translate(0, 0.49, 0);
   parts.push(normalizePart(hull));
 
-  const roof = new THREE.BoxGeometry(0.68, 0.08, 2.46);
-  roof.translate(0, 0.81, 0);
+  const roof = new THREE.BoxGeometry(0.7, 0.08, 2.54);
+  roof.translate(0, 0.86, 0);
   parts.push(normalizePart(roof));
 
-  const hvac = new THREE.BoxGeometry(0.46, 0.08, 0.72);
-  hvac.translate(0, 0.87, -0.15);
-  parts.push(normalizePart(hvac));
+  for (const hz of [-0.58, 0.48]) {
+    const hvac = new THREE.BoxGeometry(0.46, 0.08, 0.56);
+    hvac.translate(0, 0.92, hz);
+    parts.push(normalizePart(hvac));
+  }
 
-  const bumperF = new THREE.BoxGeometry(0.76, 0.12, 0.09);
-  bumperF.translate(0, 0.19, 1.3);
+  const bumperF = new THREE.BoxGeometry(0.78, 0.12, 0.09);
+  bumperF.translate(0, 0.19, 1.35);
   parts.push(normalizePart(bumperF));
 
-  const bumperR = new THREE.BoxGeometry(0.76, 0.12, 0.09);
-  bumperR.translate(0, 0.19, -1.3);
+  const bumperR = new THREE.BoxGeometry(0.78, 0.12, 0.09);
+  bumperR.translate(0, 0.19, -1.35);
   parts.push(normalizePart(bumperR));
 
-  const wheelOffsets = [
-    [-0.36, 0.14, 0.82],
-    [0.36, 0.14, 0.82],
-    [-0.36, 0.14, -0.82],
-    [0.36, 0.14, -0.82],
-  ];
-  for (let i = 0; i < wheelOffsets.length; i += 1) {
-    const [wx, wy, wz] = wheelOffsets[i];
-    const wheel = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8);
-    wheel.rotateZ(Math.PI * 0.5);
-    wheel.translate(wx, wy, wz);
-    parts.push(normalizePart(wheel));
+  for (const side of [-1, 1]) {
+    for (const wz of [0.86, -0.86]) {
+      const wheel = new THREE.CylinderGeometry(0.145, 0.145, 0.11, 8);
+      wheel.rotateZ(Math.PI * 0.5);
+      wheel.translate(side * 0.37, 0.145, wz);
+      parts.push(normalizePart(wheel));
+    }
   }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build vertex-colored bus panoramic upper windows and lower luggage bay panels.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged side window strips, windshields, and recessed luggage bay doors.
+ */
+function createBusGlassGeometry() {
+  const parts = [];
+  const glass = "#1b2836";
+  const bay = "#2c343d";
+
+  const sideWin = new THREE.BoxGeometry(0.78, 0.28, 2.38);
+  sideWin.translate(0, 0.63, 0);
+  parts.push(normalizePart(sideWin, glass));
+
+  const frontWin = new THREE.BoxGeometry(0.68, 0.3, 0.04);
+  frontWin.translate(0, 0.62, 1.335);
+  parts.push(normalizePart(frontWin, glass));
+
+  const rearWin = new THREE.BoxGeometry(0.64, 0.24, 0.04);
+  rearWin.translate(0, 0.65, -1.335);
+  parts.push(normalizePart(rearWin, glass));
+
+  for (const side of [-1, 1]) {
+    for (const bz of [-0.34, 0.34]) {
+      const luggage = new THREE.BoxGeometry(0.03, 0.2, 0.62);
+      luggage.translate(side * 0.382, 0.29, bz);
+      parts.push(normalizePart(luggage, bay));
+    }
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a cab-over-engine tall delivery van or box truck body facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged cargo box, forward cab, frame rail, bumpers, and wheels.
+ */
+function createVanBodyGeometry() {
+  const parts = [];
+
+  const cargo = new THREE.BoxGeometry(0.68, 0.64, 1.24);
+  cargo.translate(0, 0.52, -0.28);
+  parts.push(normalizePart(cargo));
+
+  const cab = new THREE.BoxGeometry(0.6, 0.46, 0.5);
+  cab.translate(0, 0.39, 0.62);
+  parts.push(normalizePart(cab));
+
+  const frame = new THREE.BoxGeometry(0.56, 0.1, 1.56);
+  frame.translate(0, 0.18, 0);
+  parts.push(normalizePart(frame));
+
+  const bumperF = new THREE.BoxGeometry(0.64, 0.09, 0.08);
+  bumperF.translate(0, 0.17, 0.89);
+  parts.push(normalizePart(bumperF));
+
+  const bumperR = new THREE.BoxGeometry(0.7, 0.09, 0.08);
+  bumperR.translate(0, 0.17, -0.92);
+  parts.push(normalizePart(bumperR));
+
+  for (const side of [-1, 1]) {
+    const frontWheel = new THREE.CylinderGeometry(0.125, 0.125, 0.095, 8);
+    frontWheel.rotateZ(Math.PI * 0.5);
+    frontWheel.translate(side * 0.3, 0.125, 0.56);
+    parts.push(normalizePart(frontWheel));
+
+    const rearWheel = new THREE.CylinderGeometry(0.125, 0.125, 0.095, 8);
+    rearWheel.rotateZ(Math.PI * 0.5);
+    rearWheel.translate(side * 0.32, 0.125, -0.52);
+    parts.push(normalizePart(rearWheel));
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build cab-over delivery van glass and front grille geometry.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged cab windshield, side glass, and front grille strip.
+ */
+function createVanCabinGeometry() {
+  const parts = [];
+
+  const windshield = new THREE.BoxGeometry(0.54, 0.22, 0.04);
+  windshield.translate(0, 0.47, 0.86);
+  parts.push(normalizePart(windshield));
+
+  const sideGlass = new THREE.BoxGeometry(0.62, 0.2, 0.3);
+  sideGlass.translate(0, 0.47, 0.64);
+  parts.push(normalizePart(sideGlass));
+
+  const grille = new THREE.BoxGeometry(0.46, 0.1, 0.03);
+  grille.translate(0, 0.28, 0.875);
+  parts.push(normalizePart(grille));
 
   return mergeParts(parts);
 }
@@ -1317,11 +1856,23 @@ export function createLivingCityMotion(options = {}) {
     return t;
   };
 
-  // Vehicle geometries and materials (draw calls 1 to 4)
-  const carBodyGeo = trackGeo(createCarBodyGeometry());
-  const carCabinGeo = trackGeo(createCarCabinGeometry());
+  // Vehicle geometries and materials for 8 distinct archetypes (16 draw calls total)
+  const motoBodyGeo = trackGeo(createMotoBodyGeometry());
+  const motoTrimGeo = trackGeo(createMotoTrimGeometry());
+  const sedanBodyGeo = trackGeo(createSedanBodyGeometry());
+  const sedanCabinGeo = trackGeo(createSedanCabinGeometry());
+  const hatchBodyGeo = trackGeo(createHatchBodyGeometry());
+  const hatchCabinGeo = trackGeo(createHatchCabinGeometry());
+  const suv7BodyGeo = trackGeo(createSuv7BodyGeometry());
+  const suv7CabinGeo = trackGeo(createSuv7CabinGeometry());
+  const policeBodyGeo = trackGeo(createPoliceBodyGeometry());
+  const fireBodyGeo = trackGeo(createFireTruckBodyGeometry());
   const busBodyGeo = trackGeo(createBusBodyGeometry());
+  const busGlassGeo = trackGeo(createBusGlassGeometry());
+  const vanBodyGeo = trackGeo(createVanBodyGeometry());
+  const vanCabinGeo = trackGeo(createVanCabinGeometry());
   const lensGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.06, 0.05));
+  const beaconBarGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.08, 0.11));
 
   const carBodyMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#ffffff",
@@ -1329,38 +1880,111 @@ export function createLivingCityMotion(options = {}) {
     metalness: 0.3,
   }));
   const carCabinMat = trackMat(new THREE.MeshStandardMaterial({
-    color: "#222c36",
-    roughness: 0.18,
-    metalness: 0.65,
+    color: "#1e2935",
+    roughness: 0.16,
+    metalness: 0.68,
   }));
   const busBodyMat = trackMat(new THREE.MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.45,
+    roughness: 0.44,
     metalness: 0.18,
+  }));
+  const vertexTrimMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.38,
+    metalness: 0.36,
+  }));
+  const emergencyBodyMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.3,
+    metalness: 0.34,
+  }));
+  const busGlassMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.2,
+    metalness: 0.6,
   }));
   const vehicleLightMat = trackMat(new THREE.MeshBasicMaterial({
     color: "#b8b8b8",
     toneMapped: false,
   }));
+  const emergencyLightMat = trackMat(new THREE.MeshBasicMaterial({
+    color: "#ffffff",
+    toneMapped: false,
+  }));
 
-  const carBodies = new THREE.InstancedMesh(carBodyGeo, carBodyMat, CAR_COUNT);
-  const carCabins = new THREE.InstancedMesh(carCabinGeo, carCabinMat, CAR_COUNT);
+  const motoBodies = new THREE.InstancedMesh(motoBodyGeo, carBodyMat, MOTO_COUNT);
+  const motoTrims = new THREE.InstancedMesh(motoTrimGeo, vertexTrimMat, MOTO_COUNT);
+  const sedanBodies = new THREE.InstancedMesh(sedanBodyGeo, carBodyMat, SEDAN_COUNT);
+  const sedanCabins = new THREE.InstancedMesh(sedanCabinGeo, carCabinMat, SEDAN_COUNT);
+  const hatchBodies = new THREE.InstancedMesh(hatchBodyGeo, carBodyMat, HATCH_COUNT);
+  const hatchCabins = new THREE.InstancedMesh(hatchCabinGeo, carCabinMat, HATCH_COUNT);
+  const suv7Bodies = new THREE.InstancedMesh(suv7BodyGeo, carBodyMat, SUV7_COUNT);
+  const suv7Cabins = new THREE.InstancedMesh(suv7CabinGeo, carCabinMat, SUV7_COUNT);
+  const policeBodies = new THREE.InstancedMesh(policeBodyGeo, emergencyBodyMat, POLICE_COUNT);
+  const fireBodies = new THREE.InstancedMesh(fireBodyGeo, emergencyBodyMat, FIRE_COUNT);
   const busBodies = new THREE.InstancedMesh(busBodyGeo, busBodyMat, BUS_COUNT);
-  const totalVehicles = CAR_COUNT + BUS_COUNT;
+  const busGlass = new THREE.InstancedMesh(busGlassGeo, busGlassMat, BUS_COUNT);
+  const vanBodies = new THREE.InstancedMesh(vanBodyGeo, busBodyMat, VAN_COUNT);
+  const vanCabins = new THREE.InstancedMesh(vanCabinGeo, carCabinMat, VAN_COUNT);
+
+  const motoLightBase = 0;
+  const sedanLightBase = motoLightBase + MOTO_COUNT * 2;
+  const hatchLightBase = sedanLightBase + SEDAN_COUNT * 4;
+  const suv7LightBase = hatchLightBase + HATCH_COUNT * 4;
+  const policeLightBase = suv7LightBase + SUV7_COUNT * 4;
+  const fireLightBase = policeLightBase + POLICE_COUNT * 4;
+  const vanLightBase = fireLightBase + FIRE_COUNT * 4;
+  const busLightBase = vanLightBase + VAN_COUNT * 4;
+  const metroLightBase = busLightBase + BUS_COUNT * 4;
   const metroLightSlots = metroLoop ? 4 : 0;
-  const vehicleLights = new THREE.InstancedMesh(lensGeo, vehicleLightMat, totalVehicles * 4 + metroLightSlots);
+  const totalLightSlots = metroLightBase + metroLightSlots;
+  const vehicleLights = new THREE.InstancedMesh(lensGeo, vehicleLightMat, totalLightSlots);
 
-  carBodies.name = "living-cars-body";
-  carCabins.name = "living-cars-cabin";
-  busBodies.name = "living-buses";
+  const policeEmergencyBase = 0;
+  const fireEmergencyBase = POLICE_COUNT * 2;
+  const totalEmergencySlots = (POLICE_COUNT + FIRE_COUNT) * 2;
+  const emergencyLights = new THREE.InstancedMesh(beaconBarGeo, emergencyLightMat, totalEmergencySlots);
+
+  motoBodies.name = "living-motorcycles-body";
+  motoTrims.name = "living-motorcycles-trim";
+  sedanBodies.name = "living-sedans-body";
+  sedanCabins.name = "living-sedans-cabin";
+  hatchBodies.name = "living-hatchbacks-body";
+  hatchCabins.name = "living-hatchbacks-cabin";
+  suv7Bodies.name = "living-suv7-body";
+  suv7Cabins.name = "living-suv7-cabin";
+  policeBodies.name = "living-police";
+  fireBodies.name = "living-fire-trucks";
+  busBodies.name = "living-buses-body";
+  busGlass.name = "living-buses-glass";
+  vanBodies.name = "living-vans-body";
+  vanCabins.name = "living-vans-cabin";
   vehicleLights.name = "living-vehicle-lights";
+  emergencyLights.name = "living-emergency-lights";
 
-  carBodies.frustumCulled = false;
-  carCabins.frustumCulled = false;
-  busBodies.frustumCulled = false;
-  vehicleLights.frustumCulled = false;
-
-  group.add(carBodies, carCabins, busBodies, vehicleLights);
+  const vehicleMeshes = [
+    motoBodies,
+    motoTrims,
+    sedanBodies,
+    sedanCabins,
+    hatchBodies,
+    hatchCabins,
+    suv7Bodies,
+    suv7Cabins,
+    policeBodies,
+    fireBodies,
+    busBodies,
+    busGlass,
+    vanBodies,
+    vanCabins,
+    vehicleLights,
+    emergencyLights,
+  ];
+  for (let i = 0; i < vehicleMeshes.length; i += 1) {
+    vehicleMeshes[i].frustumCulled = false;
+    group.add(vehicleMeshes[i]);
+  }
 
   // Pedestrian geometries and materials (draw calls 5 and 6)
   const pedUpperGeo = trackGeo(createPedUpperGeometry());
@@ -1612,110 +2236,84 @@ export function createLivingCityMotion(options = {}) {
     group.add(ferrisGroup);
   }
 
-  // Build deterministic agent states
-  const cars = [];
-  for (let i = 0; i < CAR_COUNT; i += 1) {
-    const loop = loops[i % loops.length];
-    const direction = i % 2 === 0 ? 1 : -1;
-    const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
-    const minLane = Math.min(maxLane * 0.55, 0.34);
-    let colorHex;
-    let sx = 1.0;
-    let sy = 1.0;
-    let sz = 1.0;
-    let speed = 21 + rng() * 15;
-
-    const archetypeRoll = i % 20;
-    if (archetypeRoll === 0) {
-      // Dark-navy or white patrol cruiser
-      colorHex = PATROL_PALETTE[Math.floor(rng() * PATROL_PALETTE.length)];
-      sx = 1.04;
-      sy = 1.04;
-      sz = 1.08;
-      speed = 28 + rng() * 8;
-    } else if (archetypeRoll === 1 || archetypeRoll === 2) {
-      // White or slate delivery van
-      colorHex = VAN_PALETTE[Math.floor(rng() * VAN_PALETTE.length)];
-      sx = 1.12;
-      sy = 1.48;
-      sz = 1.28;
-      speed = 21 + rng() * 7;
-    } else if (archetypeRoll === 3 || archetypeRoll === 4) {
-      // Classic yellow taxi
-      colorHex = TAXI_COLOR;
-      sx = 1.0;
-      sy = 1.04;
-      sz = 1.02;
-      speed = 24 + rng() * 9;
-    } else if (archetypeRoll === 5 || archetypeRoll === 6 || archetypeRoll === 7) {
-      // Tall urban SUV
-      colorHex = SUV_PALETTE[Math.floor(rng() * SUV_PALETTE.length)];
-      sx = 1.1;
-      sy = 1.28;
-      sz = 1.12;
-      speed = 22 + rng() * 10;
-    } else if (archetypeRoll === 8 || archetypeRoll === 9) {
-      // Low wide sports coupe
-      colorHex = SPORTS_PALETTE[Math.floor(rng() * SPORTS_PALETTE.length)];
-      sx = 1.12;
-      sy = 0.78;
-      sz = 1.1;
-      speed = 30 + rng() * 6;
-    } else if (archetypeRoll >= 10 && archetypeRoll <= 13) {
-      // Compact hatchback
-      colorHex = HATCHBACK_PALETTE[Math.floor(rng() * HATCHBACK_PALETTE.length)];
-      sx = 0.9;
-      sy = 0.96;
-      sz = 0.84;
-      speed = 22 + rng() * 10;
-    } else {
-      // Standard urban sedan
-      colorHex = CAR_PALETTE[Math.floor(rng() * CAR_PALETTE.length)];
-      const baseScale = 0.94 + rng() * 0.12;
-      sx = baseScale;
-      sy = baseScale;
-      sz = baseScale;
-      speed = 23 + rng() * 11;
+  /**
+   * Create deterministic road vehicle agents assigned across available traffic loops.
+   *
+   * Parameters
+   * ----------
+   * count
+   *     Number of agents to generate for this archetype.
+   * speedMin
+   *     Minimum cruising speed in meters per second.
+   * speedSpan
+   *     Random speed range added above speedMin.
+   * laneRatioMin
+   *     Minimum fraction of clamped lane width for lateral offset.
+   * laneRatioMax
+   *     Maximum fraction of clamped lane width for lateral offset.
+   * scaleBase
+   *     Base uniform scale factor.
+   * scaleSpan
+   *     Random uniform scale variation added above scaleBase.
+   * bodyMesh
+   *     Optional InstancedMesh receiving per-instance body colors.
+   * palette
+   *     Optional hex color array used when bodyMesh is provided.
+   *
+   * Returns
+   * -------
+   * agents
+   *     Array of vehicle state descriptors.
+   */
+  function buildFleet(
+    count,
+    speedMin,
+    speedSpan,
+    laneRatioMin,
+    laneRatioMax,
+    scaleBase,
+    scaleSpan,
+    bodyMesh = null,
+    palette = null,
+  ) {
+    const list = [];
+    for (let i = 0; i < count; i += 1) {
+      const loop = loops[i % loops.length];
+      const direction = i % 2 === 0 ? 1 : -1;
+      const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
+      const lo = Math.min(maxLane, Math.max(0.14, maxLane * laneRatioMin));
+      const hi = Math.min(maxLane, Math.max(lo, maxLane * laneRatioMax));
+      const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
+      const scale = scaleBase + rng() * scaleSpan;
+      if (bodyMesh && palette && palette.length > 0) {
+        tmpColor.set(palette[Math.floor(rng() * palette.length)]);
+        bodyMesh.setColorAt(i, tmpColor);
+      }
+      list.push({
+        loop,
+        direction,
+        offset: lo + rng() * (hi - lo),
+        dist: ((i / Math.max(1, count)) * wrapLen + rng() * 3.0) % wrapLen,
+        speed: speedMin + rng() * speedSpan,
+        sx: scale,
+        sy: scale,
+        sz: scale,
+        phase: rng() * Math.PI * 2,
+      });
     }
-
-    tmpColor.set(colorHex);
-    carBodies.setColorAt(i, tmpColor);
-
-    const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
-    cars.push({
-      loop,
-      direction,
-      offset: minLane + rng() * (maxLane - minLane),
-      dist: rng() * wrapLen,
-      speed,
-      sx,
-      sy,
-      sz,
-    });
+    if (bodyMesh && bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    return list;
   }
-  if (carBodies.instanceColor) carBodies.instanceColor.needsUpdate = true;
 
-  const buses = [];
-  for (let i = 0; i < BUS_COUNT; i += 1) {
-    const loop = loops[i % loops.length];
-    const direction = i % 2 === 0 ? 1 : -1;
-    const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
-    const isExpress = i % 3 === 0;
-    const colorHex = BUS_PALETTE[i % BUS_PALETTE.length];
-    tmpColor.set(colorHex);
-    busBodies.setColorAt(i, tmpColor);
-
-    const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
-    buses.push({
-      loop,
-      direction,
-      offset: Math.min(maxLane, Math.max(0.2, maxLane * 0.92)),
-      dist: ((i / BUS_COUNT) * wrapLen + rng() * 2.5) % wrapLen,
-      speed: isExpress ? (19.5 + rng() * 4.5) : (15.0 + rng() * 5.0),
-      scale: isExpress ? (1.0 + rng() * 0.06) : (0.94 + rng() * 0.06),
-    });
-  }
-  if (busBodies.instanceColor) busBodies.instanceColor.needsUpdate = true;
+  // Build deterministic agent states for all 8 vehicle archetypes
+  const motos = buildFleet(MOTO_COUNT, 28, 14, 0.3, 0.92, 0.95, 0.14, motoBodies, MOTO_PALETTE);
+  const sedans = buildFleet(SEDAN_COUNT, 23, 13, 0.55, 0.96, 0.94, 0.12, sedanBodies, SEDAN_PALETTE);
+  const hatchbacks = buildFleet(HATCH_COUNT, 21, 11, 0.55, 0.96, 0.94, 0.12, hatchBodies, HATCH_PALETTE);
+  const suvs7 = buildFleet(SUV7_COUNT, 22, 11, 0.58, 0.96, 0.96, 0.1, suv7Bodies, SUV7_PALETTE);
+  const police = buildFleet(POLICE_COUNT, 29, 7, 0.55, 0.96, 0.98, 0.06);
+  const fireTrucks = buildFleet(FIRE_COUNT, 22, 10, 0.72, 0.96, 0.96, 0.06);
+  const vans = buildFleet(VAN_COUNT, 21, 8, 0.65, 0.96, 0.96, 0.08, vanBodies, VAN_PALETTE);
+  const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, busBodies, BUS_PALETTE);
 
   const peds = [];
   for (let i = 0; i < PED_COUNT; i += 1) {
@@ -1769,17 +2367,34 @@ export function createLivingCityMotion(options = {}) {
     });
   }
 
-  // Pre-assign headlight and taillight colors in the merged light mesh
+  // Pre-assign headlight and taillight colors in fixed per-archetype slots
   const headCol = new THREE.Color(HEADLIGHT_COLOR);
   const tailCol = new THREE.Color(TAILLIGHT_COLOR);
   const ferrisWarmCol = new THREE.Color(FERRIS_LIGHT_WARM);
   const ferrisCyanCol = new THREE.Color(FERRIS_LIGHT_CYAN);
-  for (let i = 0; i < totalVehicles; i += 1) {
-    const base = i * 4;
+  for (let i = 0; i < MOTO_COUNT; i += 1) {
+    const base = motoLightBase + i * 2;
     vehicleLights.setColorAt(base, headCol);
-    vehicleLights.setColorAt(base + 1, headCol);
-    vehicleLights.setColorAt(base + 2, tailCol);
-    vehicleLights.setColorAt(base + 3, tailCol);
+    vehicleLights.setColorAt(base + 1, tailCol);
+  }
+  const fourLightFleets = [
+    [sedanLightBase, SEDAN_COUNT],
+    [hatchLightBase, HATCH_COUNT],
+    [suv7LightBase, SUV7_COUNT],
+    [policeLightBase, POLICE_COUNT],
+    [fireLightBase, FIRE_COUNT],
+    [vanLightBase, VAN_COUNT],
+    [busLightBase, BUS_COUNT],
+  ];
+  for (let f = 0; f < fourLightFleets.length; f += 1) {
+    const [offset, count] = fourLightFleets[f];
+    for (let i = 0; i < count; i += 1) {
+      const base = offset + i * 4;
+      vehicleLights.setColorAt(base, headCol);
+      vehicleLights.setColorAt(base + 1, headCol);
+      vehicleLights.setColorAt(base + 2, tailCol);
+      vehicleLights.setColorAt(base + 3, tailCol);
+    }
   }
   if (vehicleLights.instanceColor) vehicleLights.instanceColor.needsUpdate = true;
 
@@ -1794,7 +2409,13 @@ export function createLivingCityMotion(options = {}) {
   let heliAngle = rng() * Math.PI * 2;
   let metroPhase = 0.25;
   let ferrisAngle = 0;
-  let activeCars = CAR_COUNT;
+  let activeMotos = MOTO_COUNT;
+  let activeSedans = SEDAN_COUNT;
+  let activeHatchbacks = HATCH_COUNT;
+  let activeSuvs7 = SUV7_COUNT;
+  let activePolice = POLICE_COUNT;
+  let activeFire = FIRE_COUNT;
+  let activeVans = VAN_COUNT;
   let activeBuses = BUS_COUNT;
   let activePeds = PED_COUNT;
   let activeDrops = fountain ? FOUNTAIN_DROP_COUNT : 0;
@@ -1806,31 +2427,65 @@ export function createLivingCityMotion(options = {}) {
   let ferrisActive = Boolean(ferris);
 
   /**
+   * Hide one instance matrix cleanly by setting scale to zero.
+   *
+   * Parameters
+   * ----------
+   * mesh
+   *     Target InstancedMesh.
+   * index
+   *     Instance slot index to hide.
+   */
+  function hideInstance(mesh, index) {
+    dummy.position.set(0, -10, 0);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+  }
+
+  /**
    * Place static streetlamp glow globes and asphalt light-pools for active lamps.
    */
   function syncLampMatrices() {
+    const maxLampR = 48;
+    const isLampUnlocked = (lp) => {
+      if (growth <= 0.14) return false;
+      const rNorm = Math.min(1, Math.hypot(lp.x, lp.z) / maxLampR);
+      const ring = rNorm < 0.25 ? 0 : (rNorm < 0.5 ? 1 : (rNorm < 0.75 ? 2 : 3));
+      const thresholds = [0.20, 0.38, 0.56, 0.74];
+      return growth >= thresholds[ring];
+    };
     if (lampMesh) {
-      for (let i = 0; i < activeLamps; i += 1) {
+      for (let i = 0; i < lamps.length; i += 1) {
         const lp = lamps[i];
+        if (!isLampUnlocked(lp)) {
+          hideInstance(lampMesh, i);
+          continue;
+        }
         dummy.position.set(lp.x, lp.y, lp.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         lampMesh.setMatrixAt(i, dummy.matrix);
       }
-      lampMesh.count = activeLamps;
+      lampMesh.count = activeLamps > 0 ? lamps.length : 0;
       lampMesh.instanceMatrix.needsUpdate = true;
     }
     if (lampPoolMesh) {
-      for (let i = 0; i < activeLamps; i += 1) {
+      for (let i = 0; i < lamps.length; i += 1) {
         const lp = lamps[i];
-        dummy.position.set(lp.x, 0.08, lp.z);
+        if (!isLampUnlocked(lp)) {
+          hideInstance(lampPoolMesh, i);
+          continue;
+        }
+        dummy.position.set(lp.x, 0.15, lp.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         lampPoolMesh.setMatrixAt(i, dummy.matrix);
       }
-      lampPoolMesh.count = activeLamps;
+      lampPoolMesh.count = activeLamps > 0 ? lamps.length : 0;
       lampPoolMesh.instanceMatrix.needsUpdate = true;
       lampPoolMesh.visible = activeLamps > 0 && nightLevel > 0.02;
     }
@@ -1868,7 +2523,33 @@ export function createLivingCityMotion(options = {}) {
   }
 
   /**
-   * Set the city growth progress controlling entity population.
+   * Count how many agents in a list are unlocked at the current city growth.
+   *
+   * Parameters
+   * ----------
+   * list
+   *     Array of vehicle or pedestrian state descriptors.
+   * pathField
+   *     Property name storing the path descriptor ("loop" or "path").
+   *
+   * Returns
+   * -------
+   * count
+   *     Number of agents with unlock scale strictly greater than zero.
+   */
+  function countUnlocked(list, pathField) {
+    if (growth <= 0) return 0;
+    let total = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      if (computeUnlockScale(growth, list[i][pathField].unlockGrowth) > 0) {
+        total += 1;
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Set the city growth progress controlling entity population and road gating.
    *
    * Parameters
    * ----------
@@ -1877,25 +2558,31 @@ export function createLivingCityMotion(options = {}) {
    */
   function setGrowth(t) {
     growth = clamp01(t);
-    if (growth <= GROWTH_START) {
-      activeCars = 0;
-      activeBuses = 0;
-      activePeds = 0;
+
+    activeMotos = countUnlocked(motos, "loop");
+    activeSedans = countUnlocked(sedans, "loop");
+    activeHatchbacks = countUnlocked(hatchbacks, "loop");
+    activeSuvs7 = countUnlocked(suvs7, "loop");
+    activePolice = countUnlocked(police, "loop");
+    activeFire = countUnlocked(fireTrucks, "loop");
+    activeVans = countUnlocked(vans, "loop");
+    activeBuses = countUnlocked(buses, "loop");
+    activePeds = countUnlocked(peds, "path");
+
+    const propStart = 0.20;
+    if (growth <= propStart) {
       activeDrops = 0;
       activeLamps = 0;
       activeTrafficLights = 0;
       activeBeacons = 0;
       activeHvacFans = 0;
     } else {
-      const u = (growth - GROWTH_START) / (1 - GROWTH_START);
-      activeCars = Math.round(CAR_COUNT * Math.min(1, u * 1.15));
-      activeBuses = Math.round(BUS_COUNT * Math.min(1, Math.max(0, (u - 0.08) / 0.92)));
-      activePeds = Math.round(PED_COUNT * Math.min(1, u * 1.05));
+      const u = (growth - propStart) / (1 - propStart);
       activeDrops = fountain
-        ? Math.round(FOUNTAIN_DROP_COUNT * Math.min(1, Math.max(0, (u - 0.08) / 0.45)))
+        ? Math.round(FOUNTAIN_DROP_COUNT * Math.min(1, Math.max(0, (u - 0.05) / 0.45)))
         : 0;
-      activeLamps = Math.round(lamps.length * Math.min(1, Math.max(0, (u - 0.04) / 0.5)));
-      activeTrafficLights = Math.round(trafficLights.length * Math.min(1, Math.max(0, (u - 0.05) / 0.5)));
+      activeLamps = Math.round(lamps.length * Math.min(1, Math.max(0, u / 0.72)));
+      activeTrafficLights = Math.round(trafficLights.length * Math.min(1, Math.max(0, u / 0.75)));
       activeBeacons = Math.round(beacons.length * Math.min(1, Math.max(0, (u - 0.18) / 0.6)));
       activeHvacFans = Math.round(hvacFans.length * Math.min(1, Math.max(0, (u - 0.15) / 0.65)));
     }
@@ -1903,12 +2590,42 @@ export function createLivingCityMotion(options = {}) {
     metroActive = Boolean(metroLoop) && growth > METRO_GROWTH_START;
     ferrisActive = Boolean(ferris) && growth > FERRIS_GROWTH_START;
 
-    carBodies.count = activeCars;
-    carCabins.count = activeCars;
-    busBodies.count = activeBuses;
-    vehicleLights.count = (activeCars + activeBuses) * 4 + (metroActive ? 4 : 0);
-    pedUpper.count = activePeds;
-    pedLower.count = activePeds;
+    const anyRoadVehicle = (
+      activeMotos
+      + activeSedans
+      + activeHatchbacks
+      + activeSuvs7
+      + activePolice
+      + activeFire
+      + activeVans
+      + activeBuses
+    ) > 0;
+    const anyEmergency = (activePolice + activeFire) > 0;
+
+    motoBodies.count = activeMotos > 0 ? MOTO_COUNT : 0;
+    motoTrims.count = activeMotos > 0 ? MOTO_COUNT : 0;
+    sedanBodies.count = activeSedans > 0 ? SEDAN_COUNT : 0;
+    sedanCabins.count = activeSedans > 0 ? SEDAN_COUNT : 0;
+    hatchBodies.count = activeHatchbacks > 0 ? HATCH_COUNT : 0;
+    hatchCabins.count = activeHatchbacks > 0 ? HATCH_COUNT : 0;
+    suv7Bodies.count = activeSuvs7 > 0 ? SUV7_COUNT : 0;
+    suv7Cabins.count = activeSuvs7 > 0 ? SUV7_COUNT : 0;
+    policeBodies.count = activePolice > 0 ? POLICE_COUNT : 0;
+    fireBodies.count = activeFire > 0 ? FIRE_COUNT : 0;
+    busBodies.count = activeBuses > 0 ? BUS_COUNT : 0;
+    busGlass.count = activeBuses > 0 ? BUS_COUNT : 0;
+    vanBodies.count = activeVans > 0 ? VAN_COUNT : 0;
+    vanCabins.count = activeVans > 0 ? VAN_COUNT : 0;
+    vehicleLights.count = (anyRoadVehicle || metroActive) ? totalLightSlots : 0;
+    if (vehicleLights.count > 0) {
+      for (let k = 0; k < metroLightBase; k += 1) {
+        hideInstance(vehicleLights, k);
+      }
+      vehicleLights.instanceMatrix.needsUpdate = true;
+    }
+    emergencyLights.count = anyEmergency ? totalEmergencySlots : 0;
+    pedUpper.count = activePeds > 0 ? PED_COUNT : 0;
+    pedLower.count = activePeds > 0 ? PED_COUNT : 0;
     if (fountainMesh) fountainMesh.count = activeDrops;
     if (trafficLightMesh) {
       trafficLightMesh.count = activeTrafficLights + (ferrisActive ? FERRIS_RIM_LIGHT_COUNT : 0);
@@ -1967,109 +2684,303 @@ export function createLivingCityMotion(options = {}) {
       syncEmissives();
     }
 
-    // Cars, SUVs, sports sedans, and taxis plus paired headlights and taillights
-    let lightIdx = 0;
-    for (let i = 0; i < activeCars; i += 1) {
-      const car = cars[i];
-      const carWrap = car.loop.open ? car.loop.totalLen * 2 : car.loop.totalLen;
-      car.dist = (car.dist + car.speed * step * car.direction) % carWrap;
-      if (car.dist < 0) car.dist += carWrap;
-      sampleLoop(car.loop, car.dist, car.direction, sample);
+    /**
+     * Advance and write matrices for a four-light road vehicle archetype.
+     *
+     * Parameters
+     * ----------
+     * list
+     *     Array of vehicle state objects.
+     * bodyMesh
+     *     Primary vehicle body InstancedMesh.
+     * trimMesh
+     *     Optional cabin, glass, or trim InstancedMesh matching bodyMesh.
+     * lightBase
+     *     Starting slot index inside vehicleLights.
+     * frontZ
+     *     Local forward distance to headlights.
+     * rearZ
+     *     Local backward distance to taillights.
+     * spreadX
+     *     Half lateral spacing between paired lamps.
+     * lampHeight
+     *     Local vertical height of lamps above ground.
+     * lampScale
+     *     Scale multiplier applied to headlight and taillight lenses.
+     * onPose
+     *     Optional callback invoked for unlocked emergency vehicles to update beacons.
+     */
+    function updateFourLightFleet(
+      list,
+      bodyMesh,
+      trimMesh,
+      lightBase,
+      frontZ,
+      rearZ,
+      spreadX,
+      lampHeight,
+      lampScale,
+      onPose = null,
+    ) {
+      for (let i = 0; i < list.length; i += 1) {
+        const v = list[i];
+        const gateScale = computeUnlockScale(growth, v.loop.unlockGrowth);
+        const lBase = lightBase + i * 4;
+        if (gateScale <= 0) {
+          hideInstance(bodyMesh, i);
+          if (trimMesh) hideInstance(trimMesh, i);
+          for (let k = 0; k < 4; k += 1) hideInstance(vehicleLights, lBase + k);
+          if (onPose) onPose(i, 0, 0, 0, 0, 1, 1, 0, 0, v, 0);
+          continue;
+        }
 
-      const px = sample.x + sample.rx * car.offset;
-      const pz = sample.z + sample.rz * car.offset;
-      const py = sample.y;
-      const yaw = Math.atan2(sample.tx, sample.tz);
+        const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
+        v.dist = (v.dist + v.speed * step * v.direction) % wrap;
+        if (v.dist < 0) v.dist += wrap;
+        sampleLoop(v.loop, v.dist, v.direction, sample);
 
-      dummy.position.set(px, py, pz);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(car.sx, car.sy, car.sz);
-      dummy.updateMatrix();
-      carBodies.setMatrixAt(i, dummy.matrix);
-      carCabins.setMatrixAt(i, dummy.matrix);
+        const px = sample.x + sample.rx * v.offset;
+        const pz = sample.z + sample.rz * v.offset;
+        const py = sample.y;
+        const yaw = Math.atan2(sample.tx, sample.tz);
+        const sx = v.sx * gateScale;
+        const sy = v.sy * gateScale;
+        const sz = v.sz * gateScale;
 
-      const front = 0.65 * car.sz;
-      const rear = -0.65 * car.sz;
-      const spread = 0.18 * car.sx;
-      const lampY = py + 0.21 * car.sy;
-
-      for (const side of [-1, 1]) {
-        dummy.position.set(
-          px + sample.tx * front + sample.rx * (spread * side),
-          lampY,
-          pz + sample.tz * front + sample.rz * (spread * side),
-        );
+        dummy.position.set(px, py, pz);
         dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(car.sx, car.sy, car.sz);
+        dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        lightIdx += 1;
-      }
+        bodyMesh.setMatrixAt(i, dummy.matrix);
+        if (trimMesh) trimMesh.setMatrixAt(i, dummy.matrix);
 
-      for (const side of [-1, 1]) {
-        dummy.position.set(
-          px + sample.tx * rear + sample.rx * (spread * side),
-          lampY,
-          pz + sample.tz * rear + sample.rz * (spread * side),
-        );
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(car.sx, car.sy, car.sz);
-        dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        lightIdx += 1;
+        const fDist = frontZ * sz;
+        const rDist = rearZ * sz;
+        const sDist = spreadX * sx;
+        const ly = py + lampHeight * sy;
+        const ls = lampScale * gateScale;
+
+        for (let s = 0; s < 2; s += 1) {
+          const side = s === 0 ? -1 : 1;
+          dummy.position.set(
+            px + sample.tx * fDist + sample.rx * (sDist * side),
+            ly,
+            pz + sample.tz * fDist + sample.rz * (sDist * side),
+          );
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(sx * ls, sy * ls, sz * ls);
+          dummy.updateMatrix();
+          vehicleLights.setMatrixAt(lBase + s, dummy.matrix);
+        }
+
+        for (let s = 0; s < 2; s += 1) {
+          const side = s === 0 ? -1 : 1;
+          dummy.position.set(
+            px + sample.tx * rDist + sample.rx * (sDist * side),
+            ly,
+            pz + sample.tz * rDist + sample.rz * (sDist * side),
+          );
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(sx * ls, sy * ls, sz * ls);
+          dummy.updateMatrix();
+          vehicleLights.setMatrixAt(lBase + 2 + s, dummy.matrix);
+        }
+
+        if (onPose) {
+          onPose(i, px, py, pz, sample.tx, sample.tz, sample.rx, sample.rz, yaw, v, gateScale);
+        }
       }
+      bodyMesh.instanceMatrix.needsUpdate = true;
+      if (trimMesh) trimMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Transit buses plus paired headlights and taillights
-    for (let i = 0; i < activeBuses; i += 1) {
-      const bus = buses[i];
-      const busWrap = bus.loop.open ? bus.loop.totalLen * 2 : bus.loop.totalLen;
-      bus.dist = (bus.dist + bus.speed * step * bus.direction) % busWrap;
-      if (bus.dist < 0) bus.dist += busWrap;
-      sampleLoop(bus.loop, bus.dist, bus.direction, sample);
+    // 1. Motorcycles and scooters (1 headlight + 1 taillight each)
+    if (activeMotos > 0) {
+      for (let i = 0; i < MOTO_COUNT; i += 1) {
+        const v = motos[i];
+        const gateScale = computeUnlockScale(growth, v.loop.unlockGrowth);
+        const lBase = motoLightBase + i * 2;
+        if (gateScale <= 0) {
+          hideInstance(motoBodies, i);
+          hideInstance(motoTrims, i);
+          hideInstance(vehicleLights, lBase);
+          hideInstance(vehicleLights, lBase + 1);
+          continue;
+        }
+        const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
+        v.dist = (v.dist + v.speed * step * v.direction) % wrap;
+        if (v.dist < 0) v.dist += wrap;
+        sampleLoop(v.loop, v.dist, v.direction, sample);
 
-      const px = sample.x + sample.rx * bus.offset;
-      const pz = sample.z + sample.rz * bus.offset;
-      const py = sample.y;
-      const yaw = Math.atan2(sample.tx, sample.tz);
+        const px = sample.x + sample.rx * v.offset;
+        const pz = sample.z + sample.rz * v.offset;
+        const py = sample.y;
+        const yaw = Math.atan2(sample.tx, sample.tz);
+        const lean = Math.sin(timeRef * 2.2 + v.phase) * 0.04;
+        const sx = v.sx * gateScale;
+        const sy = v.sy * gateScale;
+        const sz = v.sz * gateScale;
 
-      dummy.position.set(px, py, pz);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.setScalar(bus.scale);
-      dummy.updateMatrix();
-      busBodies.setMatrixAt(i, dummy.matrix);
-
-      const front = 1.32 * bus.scale;
-      const rear = -1.32 * bus.scale;
-      const spread = 0.25 * bus.scale;
-      const lampY = py + 0.27 * bus.scale;
-
-      for (const side of [-1, 1]) {
-        dummy.position.set(
-          px + sample.tx * front + sample.rx * (spread * side),
-          lampY,
-          pz + sample.tz * front + sample.rz * (spread * side),
-        );
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.setScalar(bus.scale * 1.25);
+        dummy.position.set(px, py, pz);
+        dummy.rotation.set(0, yaw, lean);
+        dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        lightIdx += 1;
-      }
+        motoBodies.setMatrixAt(i, dummy.matrix);
+        motoTrims.setMatrixAt(i, dummy.matrix);
 
-      for (const side of [-1, 1]) {
-        dummy.position.set(
-          px + sample.tx * rear + sample.rx * (spread * side),
-          lampY,
-          pz + sample.tz * rear + sample.rz * (spread * side),
-        );
+        dummy.position.set(px + sample.tx * (0.29 * sz), py + 0.31 * sy, pz + sample.tz * (0.29 * sz));
         dummy.rotation.set(0, yaw, 0);
-        dummy.scale.setScalar(bus.scale * 1.25);
+        dummy.scale.set(0.85 * sx, 0.9 * sy, 0.85 * sz);
         dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        lightIdx += 1;
+        vehicleLights.setMatrixAt(lBase, dummy.matrix);
+
+        dummy.position.set(px - sample.tx * (0.27 * sz), py + 0.28 * sy, pz - sample.tz * (0.27 * sz));
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(0.8 * sx, 0.85 * sy, 0.8 * sz);
+        dummy.updateMatrix();
+        vehicleLights.setMatrixAt(lBase + 1, dummy.matrix);
       }
+      motoBodies.instanceMatrix.needsUpdate = true;
+      motoTrims.instanceMatrix.needsUpdate = true;
     }
+
+    // 2. Four-seat sedans and coupes
+    if (activeSedans > 0) {
+      updateFourLightFleet(sedans, sedanBodies, sedanCabins, sedanLightBase, 0.65, -0.65, 0.18, 0.2, 1.0);
+    }
+
+    // 3. Five-seat hatchbacks and crossovers
+    if (activeHatchbacks > 0) {
+      updateFourLightFleet(hatchbacks, hatchBodies, hatchCabins, hatchLightBase, 0.56, -0.56, 0.18, 0.22, 0.98);
+    }
+
+    // 4. Seven-seat large SUVs and MPVs
+    if (activeSuvs7 > 0) {
+      updateFourLightFleet(suvs7, suv7Bodies, suv7Cabins, suv7LightBase, 0.77, -0.77, 0.22, 0.26, 1.12);
+    }
+
+    const emergencyGain = 1.45 + nightLevel * 1.15;
+    let emergencyDirty = false;
+
+    // 5. Police cruisers with alternating flashing red and blue HDR roof lightbars
+    if (activePolice > 0) {
+      updateFourLightFleet(
+        police,
+        policeBodies,
+        null,
+        policeLightBase,
+        0.69,
+        -0.69,
+        0.19,
+        0.22,
+        1.05,
+        (i, px, py, pz, tx, tz, rx, rz, yaw, v, gateScale) => {
+          const eBase = policeEmergencyBase + i * 2;
+          if (gateScale <= 0) {
+            hideInstance(emergencyLights, eBase);
+            hideInstance(emergencyLights, eBase + 1);
+            return;
+          }
+          const flash = ((timeRef * 5.2 + v.phase) % 1) < 0.5;
+          const redGain = flash ? emergencyGain : 0.14;
+          const blueGain = flash ? 0.14 : emergencyGain;
+          const redScale = (flash ? 1.2 : 0.85) * gateScale * v.sx;
+          const blueScale = (flash ? 0.85 : 1.2) * gateScale * v.sx;
+          const barY = py + 0.58 * v.sy * gateScale;
+          const barSpread = 0.1 * v.sx * gateScale;
+          const barZ = 0.02 * v.sz * gateScale;
+
+          tmpColor.setRGB(1.0 * redGain, 0.08 * redGain, 0.12 * redGain);
+          emergencyLights.setColorAt(eBase, tmpColor);
+          dummy.position.set(px + tx * barZ - rx * barSpread, barY, pz + tz * barZ - rz * barSpread);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.setScalar(redScale);
+          dummy.updateMatrix();
+          emergencyLights.setMatrixAt(eBase, dummy.matrix);
+
+          tmpColor.setRGB(0.1 * blueGain, 0.45 * blueGain, 1.0 * blueGain);
+          emergencyLights.setColorAt(eBase + 1, tmpColor);
+          dummy.position.set(px + tx * barZ + rx * barSpread, barY, pz + tz * barZ + rz * barSpread);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.setScalar(blueScale);
+          dummy.updateMatrix();
+          emergencyLights.setMatrixAt(eBase + 1, dummy.matrix);
+        },
+      );
+      emergencyDirty = true;
+    }
+
+    // 6. Fire trucks with flashing red and amber HDR roof beacons
+    if (activeFire > 0) {
+      updateFourLightFleet(
+        fireTrucks,
+        fireBodies,
+        null,
+        fireLightBase,
+        1.32,
+        -1.24,
+        0.25,
+        0.28,
+        1.22,
+        (i, px, py, pz, tx, tz, rx, rz, yaw, v, gateScale) => {
+          const eBase = fireEmergencyBase + i * 2;
+          if (gateScale <= 0) {
+            hideInstance(emergencyLights, eBase);
+            hideInstance(emergencyLights, eBase + 1);
+            return;
+          }
+          const flash = ((timeRef * 3.8 + v.phase) % 1) < 0.5;
+          const redGain = flash ? emergencyGain : 0.18;
+          const amberGain = flash ? 0.18 : emergencyGain;
+          const beaconY = py + 0.85 * v.sy * gateScale;
+          const beaconSpread = 0.22 * v.sx * gateScale;
+          const cabZ = 0.96 * v.sz * gateScale;
+
+          tmpColor.setRGB(1.0 * redGain, 0.08 * redGain, 0.08 * redGain);
+          emergencyLights.setColorAt(eBase, tmpColor);
+          dummy.position.set(px + tx * cabZ - rx * beaconSpread, beaconY, pz + tz * cabZ - rz * beaconSpread);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.setScalar((flash ? 1.38 : 0.9) * gateScale * v.sx);
+          dummy.updateMatrix();
+          emergencyLights.setMatrixAt(eBase, dummy.matrix);
+
+          tmpColor.setRGB(1.0 * amberGain, 0.62 * amberGain, 0.08 * amberGain);
+          emergencyLights.setColorAt(eBase + 1, tmpColor);
+          dummy.position.set(px + tx * cabZ + rx * beaconSpread, beaconY, pz + tz * cabZ + rz * beaconSpread);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.setScalar((flash ? 0.9 : 1.38) * gateScale * v.sx);
+          dummy.updateMatrix();
+          emergencyLights.setMatrixAt(eBase + 1, dummy.matrix);
+        },
+      );
+      emergencyDirty = true;
+    }
+
+    if (emergencyDirty) {
+      emergencyLights.instanceMatrix.needsUpdate = true;
+      if (emergencyLights.instanceColor) emergencyLights.instanceColor.needsUpdate = true;
+    }
+
+    // 7. Coach buses and city transit buses
+    if (activeBuses > 0) {
+      updateFourLightFleet(buses, busBodies, busGlass, busLightBase, 1.38, -1.38, 0.26, 0.28, 1.24);
+    }
+
+    // 8. Delivery vans and cab-over-engine box trucks
+    if (activeVans > 0) {
+      updateFourLightFleet(vans, vanBodies, vanCabins, vanLightBase, 0.92, -0.94, 0.21, 0.24, 1.08);
+    }
+
+    const anyRoadVehicle = (
+      activeMotos
+      + activeSedans
+      + activeHatchbacks
+      + activeSuvs7
+      + activePolice
+      + activeFire
+      + activeVans
+      + activeBuses
+    ) > 0;
 
     // 4-car articulated elevated metro train gliding back and forth
     if (metroActive && metroLoop && metroBodies && metroWindows) {
@@ -2138,9 +3049,10 @@ export function createLivingCityMotion(options = {}) {
       metroBodies.instanceMatrix.needsUpdate = true;
       metroWindows.instanceMatrix.needsUpdate = true;
 
-      // Reuse 4 slots in vehicleLights for bright front headlights and rear taillights
+      // Write metro headlights and taillights into their dedicated trailing slots
       const frontCol = goingForward ? headCol : tailCol;
       const rearCol = goingForward ? tailCol : headCol;
+      let mLightIdx = metroLightBase;
       for (const side of [-1, 1]) {
         dummy.position.set(
           leadX + leadTx * 1.66 + leadRx * (0.34 * side),
@@ -2150,9 +3062,9 @@ export function createLivingCityMotion(options = {}) {
         dummy.rotation.set(0, leadYaw, 0);
         dummy.scale.set(1.9, 1.5, 1.5);
         dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        vehicleLights.setColorAt(lightIdx, frontCol);
-        lightIdx += 1;
+        vehicleLights.setMatrixAt(mLightIdx, dummy.matrix);
+        vehicleLights.setColorAt(mLightIdx, frontCol);
+        mLightIdx += 1;
       }
       for (const side of [-1, 1]) {
         dummy.position.set(
@@ -2163,53 +3075,57 @@ export function createLivingCityMotion(options = {}) {
         dummy.rotation.set(0, tailYaw, 0);
         dummy.scale.set(1.9, 1.5, 1.5);
         dummy.updateMatrix();
-        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
-        vehicleLights.setColorAt(lightIdx, rearCol);
-        lightIdx += 1;
+        vehicleLights.setMatrixAt(mLightIdx, dummy.matrix);
+        vehicleLights.setColorAt(mLightIdx, rearCol);
+        mLightIdx += 1;
       }
       if (vehicleLights.instanceColor) vehicleLights.instanceColor.needsUpdate = true;
+    } else if (metroLightSlots > 0 && anyRoadVehicle) {
+      for (let k = 0; k < metroLightSlots; k += 1) {
+        hideInstance(vehicleLights, metroLightBase + k);
+      }
     }
 
-    if (activeCars > 0) {
-      carBodies.instanceMatrix.needsUpdate = true;
-      carCabins.instanceMatrix.needsUpdate = true;
-    }
-    if (activeBuses > 0) {
-      busBodies.instanceMatrix.needsUpdate = true;
-    }
-    if (activeCars + activeBuses > 0 || metroActive) {
+    if (anyRoadVehicle || metroActive) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
-    // Walking pedestrians with subtle stride bob and sway
-    for (let i = 0; i < activePeds; i += 1) {
-      const ped = peds[i];
-      const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
-      ped.dist = (ped.dist + ped.speed * step * ped.direction) % pedWrap;
-      if (ped.dist < 0) ped.dist += pedWrap;
-      sampleLoop(ped.path, ped.dist, ped.direction, sample);
-
-      const stride = simTime * ped.strideFreq + ped.phase;
-      const bob = Math.abs(Math.sin(stride)) * 0.045;
-      const sway = Math.sin(stride) * 0.025;
-      const px = sample.x + sample.rx * (ped.laneOffset + sway);
-      const pz = sample.z + sample.rz * (ped.laneOffset + sway);
-      const py = sample.y + bob;
-      const yaw = Math.atan2(sample.tx, sample.tz);
-
-      dummy.position.set(px, py, pz);
-      dummy.rotation.set(0, yaw, Math.sin(stride) * 0.05);
-      dummy.scale.setScalar(ped.scale);
-      dummy.updateMatrix();
-      pedUpper.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(px, sample.y, pz);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.setScalar(ped.scale);
-      dummy.updateMatrix();
-      pedLower.setMatrixAt(i, dummy.matrix);
-    }
+    // Walking pedestrians with strict per-sidewalk unlockGrowth gating
     if (activePeds > 0) {
+      for (let i = 0; i < PED_COUNT; i += 1) {
+        const ped = peds[i];
+        const gateScale = computeUnlockScale(growth, ped.path.unlockGrowth);
+        if (gateScale <= 0) {
+          hideInstance(pedUpper, i);
+          hideInstance(pedLower, i);
+          continue;
+        }
+        const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
+        ped.dist = (ped.dist + ped.speed * step * ped.direction) % pedWrap;
+        if (ped.dist < 0) ped.dist += pedWrap;
+        sampleLoop(ped.path, ped.dist, ped.direction, sample);
+
+        const stride = simTime * ped.strideFreq + ped.phase;
+        const bob = Math.abs(Math.sin(stride)) * 0.045 * gateScale;
+        const sway = Math.sin(stride) * 0.025;
+        const px = sample.x + sample.rx * (ped.laneOffset + sway);
+        const pz = sample.z + sample.rz * (ped.laneOffset + sway);
+        const py = sample.y + bob;
+        const yaw = Math.atan2(sample.tx, sample.tz);
+        const ps = ped.scale * gateScale;
+
+        dummy.position.set(px, py, pz);
+        dummy.rotation.set(0, yaw, Math.sin(stride) * 0.05);
+        dummy.scale.setScalar(ps);
+        dummy.updateMatrix();
+        pedUpper.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px, sample.y, pz);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.setScalar(ps);
+        dummy.updateMatrix();
+        pedLower.setMatrixAt(i, dummy.matrix);
+      }
       pedUpper.instanceMatrix.needsUpdate = true;
       pedLower.instanceMatrix.needsUpdate = true;
     }
@@ -2418,11 +3334,20 @@ export function createLivingCityMotion(options = {}) {
    * info
    *     Snapshot containing movingCars, movingBuses, walkingPeople,
    *     lamps, litLamps, trafficLights, beacons, hvacFans, birds,
-   *     metroActive, ferrisActive, and growth.
+   *     metroActive, ferrisActive, growth, and vehicleBreakdown.
    */
   function stats() {
+    const movingCars = (
+      activeMotos
+      + activeSedans
+      + activeHatchbacks
+      + activeSuvs7
+      + activePolice
+      + activeFire
+      + activeVans
+    );
     return {
-      movingCars: activeCars,
+      movingCars,
       movingBuses: activeBuses,
       walkingPeople: activePeds,
       lamps: activeLamps,
@@ -2434,6 +3359,16 @@ export function createLivingCityMotion(options = {}) {
       metroActive,
       ferrisActive,
       growth,
+      vehicleBreakdown: {
+        motorcycles: activeMotos,
+        sedans: activeSedans,
+        hatchbacks: activeHatchbacks,
+        suvs7: activeSuvs7,
+        police: activePolice,
+        fireTrucks: activeFire,
+        vans: activeVans,
+        buses: activeBuses,
+      },
     };
   }
 

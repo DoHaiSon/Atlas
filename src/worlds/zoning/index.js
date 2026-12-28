@@ -3124,7 +3124,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   sun.position.set(terrainHalf * 0.95, terrainHalf * 1.45, terrainHalf * 0.85);
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = terrainHalf * 5.2;
-  const shadowBound = terrainHalf + 4;
+  const shadowBound = 68;
   sun.shadow.camera.left = -shadowBound;
   sun.shadow.camera.right = shadowBound;
   sun.shadow.camera.top = shadowBound;
@@ -3172,8 +3172,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     Boolean(keepClearBefore?.(x, z)) ||
     (hasCentralPlaza && Math.hypot(x, z) < 3.6) ||
     services.some((it) => Math.hypot(it.x - x, it.z - z) < 2.3);
-  populateRoadsGeometry(network.roadSegments, infraCollector);
-  addLaneGeometry(network.laneSegments, infraCollector, laneLook(tier.id));
+  // Legacy road and lane strips are disabled so they do not overlap the bustling city road grid
+  // populateRoadsGeometry(network.roadSegments, infraCollector);
+  // addLaneGeometry(network.laneSegments, infraCollector, laneLook(tier.id));
   populateBridges(network.bridgeSpans, infraCollector, ZONING_STYLE);
 
   const infraGroup = new THREE.Group();
@@ -3412,6 +3413,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     waterLevel: WATER_LEVEL,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
+    clearAt: bustlingFabric.clearAt,
     onReady: () => {
       renderer.requestShadowUpdate?.();
       renderer.needsRender = true;
@@ -3733,6 +3735,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     else smoothGrowth += (targetGrowth - smoothGrowth) * (1 - Math.exp(-Math.min(0.1, dt) * 8.0));
     if (Math.abs(smoothGrowth - lastGrowth) > 0.0005) {
       lastGrowth = smoothGrowth;
+      infraGroup.visible = smoothGrowth > 0.08;
       bustlingFabric.setGrowth(smoothGrowth);
       ezForest.setGrowth(smoothGrowth);
       livingMotion.setGrowth(smoothGrowth);
