@@ -295,6 +295,20 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Draw calls: `147`, geometries: `134`, textures: `52`
 - Screenshot inspected: `docs/screens/zoning-pbr-1280-dark.png`
 
+## Organic high-res terrain, clean timeline start, repo/group stats cards, and fork grouping (2026-12-28)
+
+Eliminated square terrain patches, cleaned up the empty forest ground at the start of the timeline, added single-repo and summed group stats to cards, and included forks directly inside semantic clusters:
+- `src/worlds/zoning/land/chunk.js`, `src/worlds/zoning/land/index.js`: increased terrain mesh density from `16x8` to `24x12` (`CHUNK_VERTEX_BUDGET = [14500, 3600]`), applied domain-warped fBM contours in `groundColor`, blended farmland smoothly per corner via `farmPatchColor` and `triColors` (eliminating flat square patches), preserved the 2-material `dispose(release)` contract, and added world-space organic micro-detail in the terrain fragment shader (`zoning-land-v7`).
+- `src/worlds/zoning/growth-field.js`, `src/worlds/zoning/index.js`, `src/worlds/zoning/city/bustling-fabric.js`, `test/unit/zoning-buildings.test.js`: collapsed hidden growth-field vertices to `vec3(0.0, -50.0, 0.0)`, gated `infraGroup`, `buildingGroup`, `glowGroup`, `outskirts`, and `signGroup` on `smoothGrowth > 0.05` (`0.08` for signs) with shadow map refreshes on growth deltas/resets, moved boulevard median planters into ring-gated `sidewalkBatch` so no outer bars appear on empty grass, and removed the separate `Forks` suburb so forked repos stay in their semantic cluster districts.
+- `src/ui/repo-card.js`, `src/ui/style.css`, `src/i18n/en.js`, `src/i18n/vi.js`, `test/unit/repo-card.test.js`: added a `.item-card-stats` grid showing only a repo's own stats when clicking a repo (`stars`, `forks`, `commits`, `language`, `size`, `updated`, plus `Fork` badge) and summed group totals when clicking a group (`repos`, `stars`, `forks`, `commits`, `size`, `activeCount`, top 3 `topLanguages`).
+- `src/semantic/input-loader.js`, `src/semantic/fetcher.js`, `src/ui/loader.js`, `src/ui/overlay.js`, `test/unit/loader.test.js`, `test/unit/token-page.test.js`: defaulted `includeForks` to `true` across public, token, and file modes and pre-checked the forks toggle on all three input tabs.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `418/418` tests passed
+- Build: clean (`zoning` chunk `369.66 kB` / `137.37 kB` gzip)
+- Draw calls: `161`, geometries: `126`, textures: `27`, `PAGE_ERRORS: []`
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
+
 
 
 

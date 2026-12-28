@@ -338,17 +338,25 @@ function buildMaterial(timeUniform, growUniforms, skyHorizonUniform, skyTopUnifo
           waterCol += mix(uLandSkyHorizon, vec3(1.0, 0.96, 0.88), dayLuma) * (sheen + glint + shoreRipple);
           diffuseColor.rgb = waterCol;
         } else {
-          // Multi-octave organic grass and soil micro-detail noise
-          float macro = landFbm(vLandXZ * 0.09);
-          float med = landNoise(vLandXZ * 0.48);
-          float fine = landNoise(vLandXZ * 2.15);
-          float shade = 0.90 + 0.12 * macro + 0.05 * med + 0.03 * fine;
-          vec3 warmShift = mix(vec3(0.97, 0.98, 0.95), vec3(1.02, 1.01, 0.96), macro);
-          diffuseColor.rgb *= shade * warmShift;
+          // World-space multi-octave organic micro-detail for grass and earth grain
+          vec2 wp = vLandWorldPos.xz;
+          float camDist = length(cameraPosition - vLandWorldPos);
+          float nearFade = 1.0 - smoothstep(45.0, 175.0, camDist);
+          vec2 warp = vec2(landNoise(wp * 0.045), landNoise(wp * 0.045 + vec2(17.3, 9.1))) - 0.5;
+          vec2 wwp = wp + warp * 3.8;
+          float macro = landFbm(wwp * 0.085);
+          float med = landFbm(wwp * 0.36);
+          float fine = landNoise(wp * 1.85);
+          float micro = landNoise(wp * 5.20);
+          float grain = ((fine - 0.5) * 0.055 + (micro - 0.5) * 0.04) * nearFade;
+          float shade = 0.90 + 0.11 * macro + 0.06 * med + grain;
+          vec3 warmShift = mix(vec3(0.96, 0.98, 0.95), vec3(1.03, 1.01, 0.95), macro);
+          vec3 microTint = mix(vec3(0.97, 0.96, 0.94), vec3(1.02, 1.03, 0.99), med);
+          diffuseColor.rgb *= shade * warmShift * microTint;
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "zoning-land-v6";
+  mat.customProgramCacheKey = () => "zoning-land-v7";
   return mat;
 }
 

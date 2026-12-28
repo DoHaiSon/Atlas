@@ -120,7 +120,7 @@ describe("LoaderController stage wiring", () => {
     const input = root.querySelector('input[type="text"]');
     input.value = "simonw";
     root.querySelector("form.loader-choose-form").dispatchEvent(new Event("submit", { cancelable: true }));
-    expect(onSubmitPublic).toHaveBeenCalledWith({ username: "simonw", includeForks: false });
+    expect(onSubmitPublic).toHaveBeenCalledWith({ username: "simonw", includeForks: true });
 
     const chip = [...root.querySelectorAll(".loader-choose-samples .chip")].find((b) => b.textContent === "@DoHaiSon");
     expect(chip).toBeTruthy();

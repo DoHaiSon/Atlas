@@ -473,7 +473,7 @@ async function fetchPublicListing(username, apiHeaders, fetchImpl, signal) {
  */
 export async function fetchProfileData(username, options = {}) {
   const {
-    includeForks = false,
+    includeForks = true,
     maxRepos = 300,
     readmeRepos = 100,
     concurrency = 6,

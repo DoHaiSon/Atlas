@@ -1001,6 +1001,7 @@ export function OverlayController(root, callbacks = {}) {
       const forksRow = el("label", "check-row");
       const forksCheck = el("input");
       forksCheck.type = "checkbox";
+      forksCheck.checked = true;
       const forksText = el("span");
       bind(forksText, "load.forks_label");
       forksRow.append(forksCheck, forksText);
@@ -1076,6 +1077,7 @@ export function OverlayController(root, callbacks = {}) {
       const forksRow = el("label", "check-row");
       const forksCheck = el("input");
       forksCheck.type = "checkbox";
+      forksCheck.checked = true;
       const forksText = el("span");
       bind(forksText, "load.forks_label");
       forksRow.append(forksCheck, forksText);
@@ -1132,6 +1134,7 @@ export function OverlayController(root, callbacks = {}) {
       const forksRow = el("label", "check-row");
       const forksCheck = el("input");
       forksCheck.type = "checkbox";
+      forksCheck.checked = true;
       const forksText = el("span");
       bind(forksText, "load.forks_label");
       forksRow.append(forksCheck, forksText);

@@ -251,7 +251,7 @@ function stubKit() {
 }
 
 describe("zoning city with varied buildings", () => {
-  it("puts forks in their own suburb and keeps every repo pickable", async () => {
+  it("keeps forks in their semantic group districts and keeps every repo pickable", async () => {
     const { repos } = JSON.parse(readFileSync(join(ROOT, "benchmarks/fixtures/DoHaiSon.json")));
     const atlas = await buildAtlasFromRaw("DoHaiSon", repos, { disableEmbeddings: true, seed: 42 });
     atlas.nodes[0] = { ...atlas.nodes[0], fork: true };
@@ -265,8 +265,8 @@ describe("zoning city with varied buildings", () => {
     kit.renderer.scene.traverse((o) => {
       if (o.userData?.builder === "district-sign") signs.push(o.userData);
     });
-    const forks = signs.find((s) => s.title === "Forks");
-    expect(forks?.subtitle).toBe("2 repos");
+    expect(signs.find((s) => s.title === "Forks")).toBeUndefined();
+    expect(signs.length).toBeGreaterThan(0);
     expect(zoning.pickables()).toHaveLength(atlas.nodes.length);
     zoning.dispose();
   });

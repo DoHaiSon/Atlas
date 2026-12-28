@@ -4,12 +4,11 @@ import { LAND_STYLE } from "./palette.js";
 import { GROW_MODE, farmThreshold, houseThreshold, wildTreeAt } from "./grow.js";
 
 /**
- * Vertex room for one chunk: near (full detail) and far. The biggest chunks seen
- * use about 9,900 and 2,500; the batch holds room for every slot, and all of it
- * goes to the GPU when a city is built, so the room stays close to that.
+ * Vertex room for one chunk: near (full detail) and far. Higher grid density
+ * keeps terrain contours smooth while staying under the batch vertex caps.
  */
-export const CHUNK_VERTEX_BUDGET = Object.freeze([12000, 3000]);
-const GRID = [16, 8];
+export const CHUNK_VERTEX_BUDGET = Object.freeze([14500, 3600]);
+const GRID = [24, 12];
 const TREE_STEP = [3.1, 6.4];
 const EZ_TREE_RADIUS = 145;
 
@@ -303,29 +302,33 @@ function waterColorAt(groundHeight) {
  */
 function groundColor(field, s, x, z, slope) {
   const seed = field.seed;
-  const macro = fbm2(x * 0.018, z * 0.018, seed ^ 0x2f, 3);
-  const detail = valueNoise2(x * 0.085, z * 0.085, seed ^ 0x5b);
+  const warpX = valueNoise2(x * 0.014 + 11.3, z * 0.014 - 7.1, seed ^ 0x31) - 0.5;
+  const warpZ = valueNoise2(x * 0.014 - 5.9, z * 0.014 + 13.7, seed ^ 0x47) - 0.5;
+  const wx = x + warpX * 18.0;
+  const wz = z + warpZ * 18.0;
+  const macro = fbm2(wx * 0.018, wz * 0.018, seed ^ 0x2f, 2);
+  const detail = valueNoise2(wx * 0.085, wz * 0.085, seed ^ 0x5b);
 
-  // Base sunlit meadow blended smoothly across broad and medium scales
+  // Base sunlit meadow blended smoothly across organic warped contours
   let c = mix(COLORS.meadowAlt, COLORS.meadow, smoothstep(0.22, 0.78, macro));
-  c = mix(c, COLORS.meadowDry, smoothstep(0.55, 0.92, detail) * 0.34);
+  c = mix(c, COLORS.meadowDry, smoothstep(0.54, 0.92, detail) * 0.34);
 
-  // Smooth forest floor transition
-  const forestT = smoothstep(0.04, 0.34, s.forest) * smoothstep(0.22, 0.65, s.city);
+  // Smooth forest floor transition with curved edge breakup
+  const forestT = smoothstep(0.04, 0.36, s.forest + (macro - 0.5) * 0.14) * smoothstep(0.22, 0.65, s.city);
   c = mix(c, COLORS.forestFloor, forestT * (0.72 + 0.22 * detail));
 
   // Elevation hills and alpine olive-slate transition
-  const hillT = smoothstep(4.5, 16, s.height) * smoothstep(0.28, 0.62, s.hills + 0.12);
-  const ridge = mix(COLORS.hills, COLORS.hillsHigh, smoothstep(8, 25, s.height));
+  const hillT = smoothstep(4.5, 16, s.height + (macro - 0.5) * 1.8) * smoothstep(0.26, 0.64, s.hills + 0.12 + (detail - 0.5) * 0.1);
+  const ridge = mix(COLORS.hills, COLORS.hillsHigh, smoothstep(8, 25, s.height + (macro - 0.5) * 2.2));
   c = mix(c, ridge, hillT);
 
   // Exposed weathered limestone rock on steeper slopes with darker shadows
-  const rockT = smoothstep(0.30, 0.76, slope) * smoothstep(2.4, 9.5, s.height);
+  const rockT = smoothstep(0.28, 0.74, slope + (detail - 0.5) * 0.1) * smoothstep(2.2, 9.5, s.height + (macro - 0.5) * 1.2);
   const rockCol = mix(COLORS.rockDark, COLORS.rock, smoothstep(0.28, 0.74, detail));
   c = mix(c, rockCol, rockT);
 
   // High mountain snow caps with rock cliff breakup
-  const snowT = smoothstep(26, 34, s.height) * (1 - smoothstep(0.55, 0.95, slope));
+  const snowT = smoothstep(26, 34, s.height + (macro - 0.5) * 1.5) * (1 - smoothstep(0.55, 0.95, slope));
   c = mix(c, COLORS.snow, snowT);
 
   // Gravel riverbank and sandy coastline transition into meadow
@@ -333,7 +336,7 @@ function groundColor(field, s, x, z, slope) {
   const nearCoast = smoothstep(-20, -2, s.coast);
   const nearWater = Math.max(nearCoast, nearRiver);
   const shoreBase = mix(COLORS.beach, COLORS.gravel, nearRiver * (0.45 + 0.35 * detail));
-  const beachT = nearWater * (1 - smoothstep(WATER_LEVEL + 0.2, WATER_LEVEL + 1.5, s.height));
+  const beachT = nearWater * (1 - smoothstep(WATER_LEVEL + 0.18, WATER_LEVEL + 1.55, s.height + (detail - 0.5) * 0.35));
   c = mix(c, shoreBase, beachT * (0.85 + 0.15 * detail));
 
   // Damp darkened edge right along the waterline
@@ -353,6 +356,52 @@ function groundColor(field, s, x, z, slope) {
     Math.min(1, c[0] * tone),
     Math.min(1, c[1] * tone),
     Math.min(1, c[2] * tone),
+  ];
+}
+
+/**
+ * Smoothly blended farmland color using domain-warped multi-tap patch sampling.
+ *
+ * Parameters
+ * ----------
+ * field
+ *     Land field generator providing patch and seed data.
+ * x, z
+ *     World horizontal coordinates.
+ *
+ * Returns
+ * -------
+ * color
+ *     Normalized RGB triplet in [0, 1].
+ */
+function farmPatchColor(field, x, z) {
+  const seed = field.seed;
+  const wx = x + (valueNoise2(x * 0.016 + 5.2, z * 0.016 - 3.8, seed ^ 0x63) - 0.5) * 14.0;
+  const wz = z + (valueNoise2(x * 0.016 - 4.1, z * 0.016 + 7.4, seed ^ 0x79) - 0.5) * 14.0;
+  const r = 4.5;
+  const taps = [
+    [0, 0, 0.4],
+    [r, 0, 0.15],
+    [-r, 0, 0.15],
+    [0, r, 0.15],
+    [0, -r, 0.15],
+  ];
+  let cr = 0;
+  let cg = 0;
+  let cb = 0;
+  for (const [ox, oz, weight] of taps) {
+    const patch = field.fieldPatch(wx + ox, wz + oz);
+    const pick = Math.floor(hash2(patch.pu, patch.pv, seed) * COLORS.fields.length);
+    const col = COLORS.fields[pick];
+    cr += col[0] * weight;
+    cg += col[1] * weight;
+    cb += col[2] * weight;
+  }
+  const shade = 0.91 + 0.14 * valueNoise2(wx * 0.045, wz * 0.045, seed ^ 0x19);
+  return [
+    Math.min(1, cr * shade),
+    Math.min(1, cg * shade),
+    Math.min(1, cb * shade),
   ];
 }
 
@@ -519,11 +568,16 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
   const seed = field.seed;
   const cityHalf = field.cityHalf ?? 30;
 
-  // Ground: heights at the grid corners.
+  // Ground: sample terrain field once at the grid corners and reuse for colors and farm checks.
+  const cornerSamples = new Array((n + 1) * (n + 1));
   const hs = new Float32Array((n + 1) * (n + 1));
   for (let i = 0; i <= n; i += 1) {
+    const px = x0 + i * cell;
     for (let j = 0; j <= n; j += 1) {
-      hs[i * (n + 1) + j] = field.heightAt(x0 + i * cell, z0 + j * cell);
+      const idx = i * (n + 1) + j;
+      const sc = field.sample(px, z0 + j * cell);
+      cornerSamples[idx] = sc;
+      hs[idx] = sc.height;
     }
   }
   // Edge points between every other grid point follow the straight line a far
@@ -531,6 +585,9 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
   if (n > GRID[1]) {
     for (let k = 1; k < n; k += 2) {
       for (const [i, j, di, dj] of [[k, 0, 1, 0], [k, n, 1, 0], [0, k, 0, 1], [n, k, 0, 1]]) {
+        const px = x0 + i * cell;
+        const pz = z0 + j * cell;
+        if (Math.max(Math.abs(px), Math.abs(pz)) <= cityHalf + 2) continue;
         const a = hs[(i - di) * (n + 1) + (j - dj)];
         const b = hs[(i + di) * (n + 1) + (j + dj)];
         hs[i * (n + 1) + j] = (a + b) * 0.5;
@@ -538,9 +595,10 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
     }
   }
   const H = (i, j) => hs[i * (n + 1) + j];
-  // Precompute smooth per-vertex ground colors at grid corners to eliminate checkerboard edges
+  // Precompute smooth per-vertex ground and farmland colors at grid corners to eliminate square patches
   const cornerCols = new Array((n + 1) * (n + 1));
   const cornerWater = new Array((n + 1) * (n + 1));
+  const cornerFarm = new Uint8Array((n + 1) * (n + 1));
   for (let i = 0; i <= n; i += 1) {
     const px = x0 + i * cell;
     for (let j = 0; j <= n; j += 1) {
@@ -552,9 +610,18 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       const hD = j > 0 ? hs[i * (n + 1) + (j - 1)] : field.heightAt(px, pz - cell);
       const hU = j < n ? hs[i * (n + 1) + (j + 1)] : field.heightAt(px, pz + cell);
       const slope = Math.hypot(hR - hL, hU - hD) / (cell * 2);
-      const sCorner = field.sample(px, pz);
-      cornerCols[idx] = toByte(groundColor(field, sCorner, px, pz, slope));
+      const sCorner = cornerSamples[idx];
+      const baseCol = groundColor(field, sCorner, px, pz, slope);
+      const nearWater = Math.max(smoothstep(-18, -2, sCorner.coast), smoothstep(0.0, 0.14, sCorner.river));
+      const dryLand = smoothstep(WATER_LEVEL + 0.08, WATER_LEVEL + 0.85, sCorner.height) * (1 - nearWater * 0.85);
+      const cityClear = smoothstep(0.28, 0.56, sCorner.city);
+      const lowGround = 1 - smoothstep(4.5, 11.5, sCorner.height) * smoothstep(0.32, 0.62, sCorner.hills);
+      const farmWarp = valueNoise2(px * 0.018, pz * 0.018, seed ^ 0x19);
+      const farmMask = smoothstep(0.34, 0.58, sCorner.farm + (farmWarp - 0.5) * 0.16) * dryLand * cityClear * lowGround;
+      const finalCol = farmMask > 0.001 ? mix(baseCol, farmPatchColor(field, px, pz), farmMask * 0.9) : baseCol;
+      cornerCols[idx] = toByte(finalCol);
       cornerWater[idx] = toByte(waterColorAt(h));
+      cornerFarm[idx] = sCorner.farm > 0.25 ? 1 : 0;
     }
   }
   const C = (i, j) => cornerCols[i * (n + 1) + j];
@@ -577,8 +644,11 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       const c11 = C(i + 1, j + 1);
       const mx = ax + cell * 0.5;
       const mz = az + cell * 0.5;
-      const s = field.sample(mx, mz);
-      const isFarm = pickBiome(s) === "farm";
+      const maybeFarm = cornerFarm[i * (n + 1) + j]
+        | cornerFarm[(i + 1) * (n + 1) + j]
+        | cornerFarm[i * (n + 1) + (j + 1)]
+        | cornerFarm[(i + 1) * (n + 1) + (j + 1)];
+      const isFarm = maybeFarm ? pickBiome(field.sample(mx, mz)) === "farm" : false;
       const flip = (i + j) % 2 === 0;
       const tris = flip
         ? [
@@ -592,20 +662,13 @@ export function buildChunk(field, cx, cz, lod = 0, clearings = null) {
       if (isFarm) {
         // Farmland near the city stays wild until the city has grown enough
         const patch = field.fieldPatch(mx, mz);
-        const pick = Math.floor(hash2(patch.pu, patch.pv, seed) * COLORS.fields.length);
-        const farmShade = 0.93 + 0.1 * fbm2(mx * 0.04, mz * 0.04, seed ^ 0x19, 2);
-        const fc = toByte(COLORS.fields[pick], farmShade);
         w.setTag(GROW_MODE.farm, 0, farmThreshold(mx, mz, cityHalf, patch, seed));
-        for (const t of tris) {
-          if (t[1] < WATER_LEVEL - 0.3 && t[5] < WATER_LEVEL - 0.3 && t[9] < WATER_LEVEL - 0.3) continue;
-          w.tri(t[0], t[1], t[2], t[4], t[5], t[6], t[8], t[9], t[10], fc);
-        }
       } else {
         w.setTag();
-        for (const t of tris) {
-          if (t[1] < WATER_LEVEL - 0.3 && t[5] < WATER_LEVEL - 0.3 && t[9] < WATER_LEVEL - 0.3) continue;
-          w.triColors(...t);
-        }
+      }
+      for (const t of tris) {
+        if (t[1] < WATER_LEVEL - 0.3 && t[5] < WATER_LEVEL - 0.3 && t[9] < WATER_LEVEL - 0.3) continue;
+        w.triColors(...t);
       }
       w.setTag();
       if (Math.min(h00, h10, h01, h11) < WATER_LEVEL) {

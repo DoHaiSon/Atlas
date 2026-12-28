@@ -111,3 +111,150 @@ describe("homepage through the pipeline", () => {
     expect(data.links.map((l) => l.key)).toEqual(["card.repo", "card.homepage"]);
   });
 });
+
+describe("item card stats", () => {
+  it("shows only the single repo's own stats in cardData and DOM", () => {
+    const sample = {
+      nodes: [
+        {
+          repoName: "alpha",
+          clusterId: 1,
+          stars: 42,
+          forks: 7,
+          commitCount: 120,
+          language: "Rust",
+          size: 512,
+          pushedAt: "2026-08-19T10:00:00Z",
+          fork: true,
+          archived: false,
+          htmlUrl: "https://github.com/u/alpha",
+          description: "Alpha crate",
+        },
+        {
+          repoName: "beta",
+          clusterId: 1,
+          stars: 900,
+          forks: 300,
+          commitCount: 5000,
+          language: "Python",
+          size: 2048,
+          pushedAt: "2026-09-01T10:00:00Z",
+          fork: false,
+          archived: false,
+          htmlUrl: "https://github.com/u/beta",
+          description: "Beta tool",
+        },
+      ],
+    };
+    const data = cardData({ id: "alpha", kind: "repo" }, sample, null);
+    expect(data.stats).toEqual({
+      stars: 42,
+      forks: 7,
+      commits: 120,
+      language: "Rust",
+      sizeKb: 512,
+      updated: "2026-08",
+      isFork: true,
+    });
+
+    const host = document.createElement("div");
+    const card = RepoCard(host);
+    card.show(data);
+    const statVals = [...host.querySelectorAll(".item-card-stats .item-stat-val")].map((el) => el.textContent);
+    expect(statVals).toEqual(["42", "7", "120", "Rust", "512 KB", "2026-08"]);
+    expect(statVals).not.toContain("942");
+    expect(statVals).not.toContain("Python");
+    const badges = [...host.querySelectorAll(".badge-row .badge")].map((el) => el.textContent);
+    expect(badges).toContain("Fork");
+  });
+
+  it("shows summed group stats and top languages for an area", () => {
+    const sampleAtlas = {
+      nodes: [
+        { repoName: "r1", clusterId: 2, stars: 10, forks: 1, commitCount: 50, language: "Python", size: 200, archived: false },
+        { repoName: "r2", clusterId: 2, stars: 25, forks: 4, commitCount: 30, language: "Python", size: 300, archived: true },
+        { repoName: "r3", clusterId: 2, stars: 5, forks: 2, language: "Go", size: 1500, archived: false },
+        { repoName: "r4", clusterId: 2, stars: 1, forks: 0, language: "Rust", size: 100, archived: false },
+        { repoName: "r5", clusterId: 2, stars: 0, forks: 0, language: "TypeScript", size: 50, archived: false },
+        { repoName: "other", clusterId: 9, stars: 999, forks: 888, language: "Java", size: 9999, archived: false },
+      ],
+    };
+    const sampleAnswers = {
+      areas: [
+        {
+          id: "area-2",
+          name: "Backend",
+          summary: "Services and tools.",
+          bestRepo: "r2",
+          repoCount: 5,
+          repos: ["r1", "r2", "r3", "r4", "r5"],
+          clusterIds: [2],
+        },
+      ],
+      urls: { r2: "https://github.com/u/r2" },
+    };
+    const data = cardData({ id: "area-2", kind: "area" }, sampleAtlas, sampleAnswers);
+    expect(data.stats).toEqual({
+      repos: 5,
+      stars: 41,
+      forks: 7,
+      commits: 80,
+      sizeKb: 2150,
+      activeCount: 4,
+      topLanguages: ["Python", "Go", "Rust"],
+    });
+
+    const host = document.createElement("div");
+    const card = RepoCard(host);
+    card.show(data);
+    const stats = Object.fromEntries(
+      [...host.querySelectorAll(".item-card-stats .item-stat")].map((cell) => [
+        cell.querySelector(".item-stat-label").textContent,
+        cell.querySelector(".item-stat-val").textContent,
+      ]),
+    );
+    expect(stats).toEqual({
+      Repos: "5",
+      Stars: "41",
+      Forks: "7",
+      Commits: "80",
+      Active: "4",
+      Size: "2.1 MB",
+      "Top languages": "Python, Go, Rust",
+    });
+  });
+
+  it("falls back to clusterIds and returns null commits when none are present", () => {
+    const sampleAtlas = {
+      nodes: [
+        { repoName: "a", clusterId: 3, stars: 3, forks: 1, language: "C", size: 100, archived: false },
+        { repoName: "b", clusterId: 3, stars: 7, forks: 2, language: "C", size: 200, archived: false },
+      ],
+    };
+    const sampleAnswers = {
+      areas: [
+        {
+          id: "area-3",
+          name: "Systems",
+          summary: "Low-level code.",
+          bestRepo: "b",
+          repoCount: 2,
+          repos: [],
+          clusterIds: [3],
+        },
+      ],
+      urls: {},
+    };
+    const data = cardData({ id: "area-3", kind: "area" }, sampleAtlas, sampleAnswers);
+    expect(data.stats).toEqual({
+      repos: 2,
+      stars: 10,
+      forks: 3,
+      commits: null,
+      sizeKb: 300,
+      activeCount: 2,
+      topLanguages: ["C"],
+    });
+  });
+});
+

@@ -66,10 +66,6 @@ import {
   buildingSigns,
   createSignBoard,
   familyFor,
-  FORK_DISTRICT_ID,
-  FORK_SUBURB_LABEL,
-  isForkNode,
-  placeForkSuburb,
   buildingSize,
   variantFor,
 } from "./buildings/index.js";
@@ -706,12 +702,7 @@ function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
     grouped.set(cluster.id, []);
   }
   for (const node of nodes) {
-    // Forks of others' repos move to their own suburb at the city edge.
-    const cid = isForkNode(node)
-      ? FORK_DISTRICT_ID
-      : clusterById.has(node.clusterId)
-        ? node.clusterId
-        : -1;
+    const cid = clusterById.has(node.clusterId) ? node.clusterId : -1;
     if (!grouped.has(cid)) {
       grouped.set(cid, []);
     }
@@ -727,8 +718,7 @@ function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
     }
     const cluster = clusterById.get(cid) ?? {
       id: cid,
-      ...(cid === FORK_DISTRICT_ID ? { areaId: "forks" } : {}),
-      label: cid === FORK_DISTRICT_ID ? FORK_SUBURB_LABEL : cid === -1 ? "Outskirts" : `District ${cid + 1}`,
+      label: cid === -1 ? "Outskirts" : `District ${cid + 1}`,
       repoNames: clusterNodes.map((n) => n.repoName),
       centroid: { x: 0, y: 0 },
       isDormant: false,
@@ -876,9 +866,6 @@ function computeCityLayout(atlas, bridgeMap, rng, tier = DEFAULT_TIER) {
   for (const d of districts) {
     d.x = +(d.x - offsetX).toFixed(3);
     d.z = +(d.z - offsetZ).toFixed(3);
-  }
-  if (districts.some((d) => d.id === FORK_DISTRICT_ID)) {
-    placeForkSuburb(districts, rng() * Math.PI * 2);
   }
 
   const districtById = new Map();
@@ -3293,6 +3280,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     };
   };
 
+  const signGroup = new THREE.Group();
+  signGroup.name = "zoning-district-signs";
+  renderer.scene.add(signGroup);
   const signFit = [];
   // Scale hook: a metropolis names only its bigger districts, in bigger type.
   const labelRank = new Map(
@@ -3322,7 +3312,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     if (sign.center) sign.center.set(0.5, -0.15);
     // City hook: tap a district sign for its numbers (city/).
     const subEl = attachDistrictPanel(sign.element, d.buildings.map((b) => b.node), atlas?.nodes ?? []);
-    renderer.scene.add(sign);
+    signGroup.add(sign);
     signFit.push({
       x: d.x,
       y: sign.position.y,
@@ -3716,6 +3706,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   };
 
     let lastGrowth = -1;
+    let lastShadowGrowth = -1;
     let smoothGrowth = -1;
     let simElapsed = 0;
     renderer.setRenderCallback((dt) => {
@@ -3736,10 +3727,22 @@ function mount(sourceAtlas, seed, kit, answers) {
     else smoothGrowth += (targetGrowth - smoothGrowth) * (1 - Math.exp(-Math.min(0.1, dt) * 8.0));
     if (Math.abs(smoothGrowth - lastGrowth) > 0.0005) {
       lastGrowth = smoothGrowth;
-      infraGroup.visible = smoothGrowth > 0.08;
+      const hasCity = smoothGrowth > 0.05;
+      infraGroup.visible = hasCity;
+      buildingGroup.visible = hasCity;
+      glowGroup.visible = hasCity;
+      outskirts.visible = hasCity;
+      signGroup.visible = smoothGrowth > 0.08;
       bustlingFabric.setGrowth(smoothGrowth);
       ezForest.setGrowth(smoothGrowth);
       livingMotion.setGrowth(smoothGrowth);
+      const crossedFloor =
+        lastShadowGrowth >= 0 &&
+        ((lastShadowGrowth <= 0.05 && hasCity) || (lastShadowGrowth > 0.05 && !hasCity));
+      if (lastShadowGrowth < 0 || crossedFloor || Math.abs(smoothGrowth - lastShadowGrowth) > 0.04) {
+        lastShadowGrowth = smoothGrowth;
+        renderer.requestShadowUpdate?.();
+      }
     }
     bustlingFabric.update?.(dt, simElapsed);
     ezForest.update(dt, simElapsed, reduced);

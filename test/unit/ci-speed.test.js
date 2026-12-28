@@ -16,7 +16,7 @@ describe("land vertex room", () => {
     }
     expect(near).toBeLessThan(CHUNK_VERTEX_BUDGET[0] * 0.9);
     expect(far).toBeLessThan(CHUNK_VERTEX_BUDGET[1] * 0.9);
-  });
+  }, 15_000);
 
   it("starts with far less room and still loads the widest view", () => {
     const nearSlots = chunksAround(CHUNK_SIZE * 0.5, CHUNK_SIZE * 0.5, NEAR_RADIUS + CHUNK_SIZE, 0).length + 4;

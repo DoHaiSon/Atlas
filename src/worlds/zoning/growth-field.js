@@ -319,27 +319,31 @@ int growSlot = int(aGrow.x + 0.5);
 ivec2 growAt = ivec2(growSlot % ${ROW}, growSlot / ${ROW});
 ivec2 growShapeAt = ivec2(growAt.x + ${ROW}, growAt.y);
 vec4 growV = texelFetch(uGrowTex, growAt, 0);
-transformed.y = aGrow.y + (transformed.y - aGrow.y) * growV.r;
-if (growV.a < 0.996) {
-  vec4 growS = texelFetch(uGrowTex, growShapeAt, 0);
-  if (growS.a < 0.0) {
-    // Rise: whole floors stand, the next one comes up once the last is done.
-    float growH = growS.r * growV.r;
-    float growF = max(growS.g * growV.r, 0.01);
-    float growC = growV.a * growH / growF;
-    float growK = floor(growC);
-    float growTop = (growK + smoothstep(0.55, 1.0, growC - growK)) * growF;
-    transformed.y = min(transformed.y, aGrow.y + clamp(growTop, 0.04, growH));
-  } else if (growS.a > 0.0) {
-    // Extend: what lies past the front waits at the front.
-    vec2 growDir = vec2(cos(growS.b), sin(growS.b));
-    float growAlong = dot(transformed.xz - growS.rg, growDir);
-    float growFront = growV.a * growS.a;
-    if (growAlong > growFront) transformed.xz -= growDir * (growAlong - growFront);
+growHidden = (growV.b < 0.5 || growV.r <= 0.001) ? 1.0 : 0.0;
+if (growHidden > 0.5) {
+  transformed = vec3(0.0, -50.0, 0.0);
+} else {
+  transformed.y = aGrow.y + (transformed.y - aGrow.y) * growV.r;
+  if (growV.a < 0.996) {
+    vec4 growS = texelFetch(uGrowTex, growShapeAt, 0);
+    if (growS.a < 0.0) {
+      // Rise: whole floors stand, the next one comes up once the last is done.
+      float growH = growS.r * growV.r;
+      float growF = max(growS.g * growV.r, 0.01);
+      float growC = growV.a * growH / growF;
+      float growK = floor(growC);
+      float growTop = (growK + smoothstep(0.55, 1.0, growC - growK)) * growF;
+      transformed.y = min(transformed.y, aGrow.y + clamp(growTop, 0.04, growH));
+    } else if (growS.a > 0.0) {
+      // Extend: what lies past the front waits at the front.
+      vec2 growDir = vec2(cos(growS.b), sin(growS.b));
+      float growAlong = dot(transformed.xz - growS.rg, growDir);
+      float growFront = growV.a * growS.a;
+      if (growAlong > growFront) transformed.xz -= growDir * (growAlong - growFront);
+    }
   }
 }
-vGrowLit = growV.g;
-growHidden = growV.b < 0.5 ? 1.0 : 0.0;`,
+vGrowLit = growV.g;`,
         )
         .replace(
           "#include <project_vertex>",

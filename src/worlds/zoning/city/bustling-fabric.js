@@ -2617,7 +2617,7 @@ varying vec3 vWorldPos;`,
         markingBatch.addFlatRect(cx - 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
         markingBatch.addFlatRect(cx + 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
         if (segLen >= 7.0) {
-          addMedianIsland(sidewalkBatch, grassBatch, cx, cz, segLen - 2.6, true);
+          addMedianIsland(sidewalkBatch, sidewalkBatch, cx, cz, segLen - 2.6, true);
         }
         if (segLen >= 9.0) {
           addLaneArrow(markingBatch, cx + hw * 0.52, z0 + 3.0, 0, -1);
@@ -2707,7 +2707,7 @@ varying vec3 vWorldPos;`,
         markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
         markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
         if (segLen >= 7.0) {
-          addMedianIsland(sidewalkBatch, grassBatch, cx, cz, segLen - 2.6, false);
+          addMedianIsland(sidewalkBatch, sidewalkBatch, cx, cz, segLen - 2.6, false);
         }
         if (segLen >= 9.0) {
           addLaneArrow(markingBatch, x0 + 3.0, cz - hd * 0.52, -1, 0);

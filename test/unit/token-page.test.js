@@ -94,7 +94,7 @@ describe("token page", () => {
     expect(res.atlas.username).toBe("tester");
     const names = res.atlas.nodes.map((n) => n.repoName);
     expect(names).toContain("private-notes");
-    expect(names.some((n) => n.includes("lab-org"))).toBe(false);
+    expect(names.some((n) => n.includes("lab-org"))).toBe(true);
     expect(calls[0].body.query).toContain("viewer");
     expect(JSON.stringify(res.atlas)).not.toContain(SECRET);
   });
@@ -106,37 +106,40 @@ describe("token page", () => {
 
   it("keeps the token out of storage, the URL and the console", () => {
     document.documentElement.dataset.access = "private";
-    const root = document.createElement("div");
-    document.body.appendChild(root);
-    const logs = ["log", "info", "warn", "error", "debug"].map((m) => vi.spyOn(console, m));
-    const requests = [];
-    const overlay = OverlayController(root, { onLoadProfile: (req) => requests.push(req) });
-    overlay.openLoadDrawer("token");
+    try {
+      const root = document.createElement("div");
+      document.body.appendChild(root);
+      const logs = ["log", "info", "warn", "error", "debug"].map((m) => vi.spyOn(console, m));
+      const requests = [];
+      const overlay = OverlayController(root, { onLoadProfile: (req) => requests.push(req) });
+      overlay.openLoadDrawer("token");
 
-    const tabs = [...root.querySelectorAll('[role="tab"]')];
-    expect(tabs).toHaveLength(2);
-    const input = root.querySelector('input[type="password"]');
-    const link = [...root.querySelectorAll("a")].find((a) => a.href.includes("personal-access-tokens"));
-    expect(new URL(link.href).searchParams.get("expires_in")).toBe("1");
+      const tabs = [...root.querySelectorAll('[role="tab"]')];
+      expect(tabs).toHaveLength(2);
+      const input = root.querySelector('input[type="password"]');
+      const link = [...root.querySelectorAll("a")].find((a) => a.href.includes("personal-access-tokens"));
+      expect(new URL(link.href).searchParams.get("expires_in")).toBe("1");
 
-    input.value = SECRET;
-    input.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input.value = SECRET;
+      input.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 
-    expect(input.value).toBe("");
-    expect(requests).toEqual([{ mode: "token", includeForks: false }]);
-    expect(heldTokenValue()).toBe(SECRET);
-    for (const store of [localStorage, sessionStorage]) {
-      for (let i = 0; i < store.length; i += 1) expect(store.getItem(store.key(i))).not.toContain(SECRET);
+      expect(input.value).toBe("");
+      expect(requests).toEqual([{ mode: "token", includeForks: true }]);
+      expect(heldTokenValue()).toBe(SECRET);
+      for (const store of [localStorage, sessionStorage]) {
+        for (let i = 0; i < store.length; i += 1) expect(store.getItem(store.key(i))).not.toContain(SECRET);
+      }
+      expect(location.href).not.toContain(SECRET);
+      expect(document.cookie).not.toContain(SECRET);
+      for (const spy of logs) expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
+
+      overlay.openLoadDrawer("token");
+      const forget = [...root.querySelectorAll("button")].find((b) => b.textContent === "Forget token");
+      forget.click();
+      expect(hasToken()).toBe(false);
+    } finally {
+      delete document.documentElement.dataset.access;
     }
-    expect(location.href).not.toContain(SECRET);
-    expect(document.cookie).not.toContain(SECRET);
-    for (const spy of logs) expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
-
-    overlay.openLoadDrawer("token");
-    const forget = [...root.querySelectorAll("button")].find((b) => b.textContent === "Forget token");
-    forget.click();
-    expect(hasToken()).toBe(false);
-    delete document.documentElement.dataset.access;
   });
 
   it("on the main page the Token tab only links to the token page", () => {

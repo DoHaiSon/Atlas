@@ -445,6 +445,7 @@ export function LoaderController(root) {
         const forksRow = el("label", "check-row");
         const forksCheck = el("input");
         forksCheck.type = "checkbox";
+        forksCheck.checked = true;
         const forksText = el("span");
         bind(forksText, "load.forks_label");
         forksRow.append(forksCheck, forksText);
@@ -519,6 +520,7 @@ export function LoaderController(root) {
           const forksRow = el("label", "check-row");
           const forksCheck = el("input");
           forksCheck.type = "checkbox";
+          forksCheck.checked = true;
           const forksText = el("span");
           bind(forksText, "load.forks_label");
           forksRow.append(forksCheck, forksText);
@@ -577,6 +579,7 @@ export function LoaderController(root) {
         const forksRow = el("label", "check-row");
         const forksCheck = el("input");
         forksCheck.type = "checkbox";
+        forksCheck.checked = true;
         const forksText = el("span");
         bind(forksText, "load.forks_label");
         forksRow.append(forksCheck, forksText);

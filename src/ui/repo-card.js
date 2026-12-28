@@ -50,6 +50,173 @@ function safeUrl(href) {
 }
 
 /**
+ * Format an ISO timestamp as YYYY-MM, or null when missing.
+ *
+ * Parameters
+ * ----------
+ * iso
+ *     ISO date string from a repo node.
+ *
+ * Returns
+ * -------
+ * month
+ *     YYYY-MM string, or null.
+ */
+function formatMonth(iso) {
+  if (typeof iso !== "string") return null;
+  const trimmed = iso.trim();
+  return /^\d{4}-\d{2}/.test(trimmed) ? trimmed.slice(0, 7) : null;
+}
+
+/**
+ * Format a numeric count for display in the card stats grid.
+ *
+ * Parameters
+ * ----------
+ * value
+ *     Finite numeric value.
+ *
+ * Returns
+ * -------
+ * text
+ *     Formatted count string.
+ */
+function formatCount(value) {
+  return Number(value).toLocaleString("en-US");
+}
+
+/**
+ * Format a size in kilobytes for compact display.
+ *
+ * Parameters
+ * ----------
+ * kb
+ *     Size in kilobytes.
+ *
+ * Returns
+ * -------
+ * text
+ *     Formatted KB or MB string, or null when non-finite.
+ */
+function formatSizeKb(kb) {
+  if (!Number.isFinite(kb)) return null;
+  if (kb >= 1024) return `${(kb / 1024).toFixed(1)} MB`;
+  return Number.isInteger(kb) ? `${kb} KB` : `${kb.toFixed(1)} KB`;
+}
+
+/**
+ * Compute display stats for a single repository node.
+ *
+ * Parameters
+ * ----------
+ * node
+ *     One repo node from AtlasData.
+ *
+ * Returns
+ * -------
+ * stats
+ *     { stars, forks, commits, language, sizeKb, updated, isFork }.
+ */
+function repoStatsOf(node) {
+  return {
+    stars: Number(node.stars ?? 0),
+    forks: Number(node.forks ?? 0),
+    commits: Number.isFinite(node.commitCount) ? node.commitCount : null,
+    language: node.language || null,
+    sizeKb: Number.isFinite(node.size) ? node.size : null,
+    updated: formatMonth(node.pushedAt),
+    isFork: Boolean(node.fork),
+  };
+}
+
+/**
+ * Collect all repo nodes belonging to an area.
+ *
+ * Matches area.repos first, falling back to clusterIds or clusterId when no
+ * repo names match.
+ *
+ * Parameters
+ * ----------
+ * area
+ *     Area entry from buildAnswers().
+ * atlas
+ *     Loaded AtlasData.
+ *
+ * Returns
+ * -------
+ * nodes
+ *     Array of matching repo nodes.
+ */
+function groupNodesOf(area, atlas) {
+  const allNodes = atlas?.nodes || [];
+  if (Array.isArray(area?.repos) && area.repos.length) {
+    const names = new Set(area.repos);
+    const matched = allNodes.filter((n) => names.has(n.repoName));
+    if (matched.length) return matched;
+  }
+  if (Array.isArray(area?.clusterIds) && area.clusterIds.length) {
+    const ids = new Set(area.clusterIds);
+    return allNodes.filter((n) => ids.has(n.clusterId));
+  }
+  if (area?.clusterId !== undefined && area?.clusterId !== null) {
+    return allNodes.filter((n) => n.clusterId === area.clusterId);
+  }
+  return [];
+}
+
+/**
+ * Sum stats across all repo nodes in a group.
+ *
+ * Parameters
+ * ----------
+ * nodes
+ *     Repo nodes belonging to the area.
+ *
+ * Returns
+ * -------
+ * stats
+ *     { repos, stars, forks, commits, sizeKb, activeCount, topLanguages }.
+ */
+function groupStatsOf(nodes) {
+  let stars = 0;
+  let forks = 0;
+  let commits = 0;
+  let hasCommits = false;
+  let sizeKb = 0;
+  let activeCount = 0;
+  const langCounts = new Map();
+
+  for (const n of nodes) {
+    stars += Number(n.stars ?? 0);
+    forks += Number(n.forks ?? 0);
+    if (Number.isFinite(n.commitCount)) {
+      commits += n.commitCount;
+      hasCommits = true;
+    }
+    if (Number.isFinite(n.size)) sizeKb += n.size;
+    if (!n.archived) activeCount += 1;
+    if (n.language) {
+      langCounts.set(n.language, (langCounts.get(n.language) || 0) + 1);
+    }
+  }
+
+  const topLanguages = [...langCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([lang]) => lang);
+
+  return {
+    repos: nodes.length,
+    stars,
+    forks,
+    commits: hasCommits ? commits : null,
+    sizeKb,
+    activeCount,
+    topLanguages,
+  };
+}
+
+/**
  * What the card shows for one repo or area.
  *
  * Parameters
@@ -61,14 +228,14 @@ function safeUrl(href) {
  * answers
  *     buildAnswers() result, or null.
  * meta
- *     Optional details from the world; meta.related is
+ *     Optional details from the world. meta.related is
  *     [{ repo, reasons: [plain text] }] in order of closeness.
  *
  * Returns
  * -------
  * data
  *     { kind, id, title, area, activity, startHere, description, count, links,
- *     related }, or null when the item is unknown. related is up to five
+ *     related, stats }, or null when the item is unknown. related is up to five
  *     { repo, reason } for repos in this profile.
  */
 export function cardData(item, atlas, answers, meta = null) {
@@ -78,6 +245,7 @@ export function cardData(item, atlas, answers, meta = null) {
     if (!area) return null;
     const best = area.bestRepo;
     const bestUrl = safeUrl(answers?.urls?.[best]);
+    const nodes = groupNodesOf(area, atlas);
     return {
       kind: "area",
       id: area.id,
@@ -89,6 +257,7 @@ export function cardData(item, atlas, answers, meta = null) {
       count: area.repoCount ?? area.repos?.length ?? 0,
       links: bestUrl ? [{ key: "card.best", href: bestUrl, label: best }] : [],
       related: [],
+      stats: groupStatsOf(nodes),
     };
   }
   const node = (atlas?.nodes || []).find((n) => n.repoName === item.id);
@@ -110,6 +279,7 @@ export function cardData(item, atlas, answers, meta = null) {
     count: null,
     links,
     related: relatedOf(meta, atlas, item.id),
+    stats: repoStatsOf(node),
   };
 }
 
@@ -264,10 +434,42 @@ export function RepoCard(host, { onDetails, onPickRelated, onClose } = {}) {
     if (d.area) badge("card.area", { name: d.area }, "accent");
     if (d.activity) badge(`card.activity.${d.activity}`, {}, d.activity === "active" ? "ok" : "muted");
     if (d.startHere) badge("card.start_here", {}, "region");
+    if (d.stats?.isFork) badge("card.fork", {}, "muted");
     if (d.count !== null) badge("card.repos", { n: d.count });
     if (badges.childElementCount) card.appendChild(badges);
 
     if (d.description) card.appendChild(el("p", "item-card-desc", d.description));
+
+    if (d.stats) {
+      const grid = el("div", "item-card-stats");
+      const addStat = (labelKey, value, wide = false) => {
+        const cell = el("div", wide ? "item-stat item-stat-wide" : "item-stat");
+        const label = el("span", "item-stat-label");
+        bind(label, labelKey);
+        const val = el("span", "item-stat-val", String(value));
+        cell.append(label, val);
+        grid.appendChild(cell);
+      };
+      if (d.kind === "area") {
+        addStat("card.stat.repos", formatCount(d.stats.repos));
+        addStat("card.stat.stars", formatCount(d.stats.stars));
+        addStat("card.stat.forks", formatCount(d.stats.forks));
+        if (d.stats.commits !== null) addStat("card.stat.commits", formatCount(d.stats.commits));
+        addStat("card.stat.active", formatCount(d.stats.activeCount));
+        addStat("card.stat.size", formatSizeKb(d.stats.sizeKb));
+        if (d.stats.topLanguages?.length) {
+          addStat("card.stat.languages", d.stats.topLanguages.join(", "), true);
+        }
+      } else {
+        addStat("card.stat.stars", formatCount(d.stats.stars));
+        addStat("card.stat.forks", formatCount(d.stats.forks));
+        if (d.stats.commits !== null) addStat("card.stat.commits", formatCount(d.stats.commits));
+        if (d.stats.language) addStat("card.stat.language", d.stats.language);
+        if (d.stats.sizeKb !== null) addStat("card.stat.size", formatSizeKb(d.stats.sizeKb));
+        if (d.stats.updated) addStat("card.stat.updated", d.stats.updated);
+      }
+      if (grid.childElementCount) card.appendChild(grid);
+    }
 
     if (d.related?.length) {
       const head2 = el("p", "item-card-sub");
