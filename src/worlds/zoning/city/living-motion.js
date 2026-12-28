@@ -2,10 +2,12 @@
  * Continuous living city motion layer for Atlas Zoning.
  *
  * Drives urban traffic (sculpted sedans, sports sedans, SUVs, yellow taxis,
- * transit buses, headlights, taillights), walking pedestrians, Central Park
- * fountain spray, streetlamp glow globes, cycling intersection traffic lights,
- * pulsing rooftop aviation beacons, spinning HVAC cooling fans, high-altitude
- * circling bird flocks, and a skyline patrol helicopter within fifteen draw calls.
+ * transit buses, HDR headlights and taillights), walking pedestrians, Central
+ * Park fountain spray, streetlamp glow globes and additive asphalt light-pools,
+ * cycling intersection traffic lights, pulsing rooftop aviation beacons,
+ * spinning HVAC cooling fans, high-altitude circling bird flocks, a skyline
+ * patrol helicopter, an optional 4-car illuminated elevated metro train, and
+ * an optional rotating Ferris wheel within twenty draw calls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -15,8 +17,14 @@ const BUS_COUNT = 10;
 const PED_COUNT = 160;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
+const METRO_CAR_COUNT = 4;
+const METRO_CAR_SPACING = 3.55;
+const FERRIS_GONDOLA_COUNT = 16;
+const FERRIS_RIM_LIGHT_COUNT = 32;
 const GROWTH_START = 0.08;
 const HELI_GROWTH_START = 0.35;
+const METRO_GROWTH_START = 0.25;
+const FERRIS_GROWTH_START = 0.2;
 
 const CAR_PALETTE = [
   "#e6e4de",
@@ -69,8 +77,10 @@ const PED_LOWER_PALETTE = [
   "#262b30",
 ];
 
-const HEADLIGHT_COLOR = "#fff3cf";
-const TAILLIGHT_COLOR = "#e0352d";
+const HEADLIGHT_COLOR = "#fff6dc";
+const TAILLIGHT_COLOR = "#ff2a38";
+const FERRIS_LIGHT_WARM = "#ffe3a3";
+const FERRIS_LIGHT_CYAN = "#6ee7ff";
 
 /**
  * Clamp a numeric value into the inclusive unit interval.
@@ -841,6 +851,266 @@ function createHvacFanGeometry() {
 }
 
 /**
+ * Sample a position and forward tangent along an open polyline without ping-pong.
+ *
+ * Parameters
+ * ----------
+ * loop
+ *     Polyline descriptor from buildClosedLoop.
+ * distance
+ *     Arc length clamped into the range [0, loop.totalLen].
+ * out
+ *     Reusable output object to avoid per-frame allocations.
+ */
+function sampleOpenDistance(loop, distance, out) {
+  const { points, cumLen } = loop;
+  const maxLen = loop.totalLen;
+  const d = Math.max(0, Math.min(maxLen, distance));
+  const segCount = points.length - 1;
+  let seg = segCount - 1;
+  for (let i = 0; i < segCount; i += 1) {
+    if (d <= cumLen[i + 1]) {
+      seg = i;
+      break;
+    }
+  }
+  const a = points[seg];
+  const b = points[seg + 1];
+  const segLen = Math.max(0.0001, cumLen[seg + 1] - cumLen[seg]);
+  const t = clamp01((d - cumLen[seg]) / segLen);
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const inv = 1 / Math.max(0.0001, Math.hypot(dx, dz));
+  const tx = dx * inv;
+  const tz = dz * inv;
+
+  out.x = a.x + dx * t;
+  out.y = a.y + (b.y - a.y) * t;
+  out.z = a.z + dz * t;
+  out.tx = tx;
+  out.tz = tz;
+  out.rx = -tz;
+  out.rz = tx;
+}
+
+/**
+ * Build a sleek vertex-colored articulated metro car body facing positive Z.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged metallic slate and blue car shell, livery stripe, roof pods,
+ *     undercarriage, and articulated coupler end caps.
+ */
+function createMetroCarBodyGeometry() {
+  const parts = [];
+  const bodyColor = "#3d5166";
+  const roofColor = "#53677c";
+  const stripeColor = "#6bb4e8";
+  const skirtColor = "#1f2933";
+  const bellowsColor = "#181d22";
+
+  const shell = new THREE.BoxGeometry(1.18, 1.08, 3.24);
+  shell.translate(0, 0.84, 0);
+  parts.push(normalizePart(shell, bodyColor));
+
+  const roof = new THREE.BoxGeometry(1.1, 0.14, 3.16);
+  roof.translate(0, 1.42, 0);
+  parts.push(normalizePart(roof, roofColor));
+
+  const hvacA = new THREE.BoxGeometry(0.68, 0.12, 0.68);
+  hvacA.translate(0, 1.53, -0.78);
+  parts.push(normalizePart(hvacA, roofColor));
+
+  const hvacB = new THREE.BoxGeometry(0.68, 0.12, 0.68);
+  hvacB.translate(0, 1.53, 0.78);
+  parts.push(normalizePart(hvacB, roofColor));
+
+  for (const side of [-1, 1]) {
+    const stripe = new THREE.BoxGeometry(0.04, 0.14, 3.2);
+    stripe.translate(side * 0.59, 0.58, 0);
+    parts.push(normalizePart(stripe, stripeColor));
+  }
+
+  const skirt = new THREE.BoxGeometry(1.06, 0.24, 3.1);
+  skirt.translate(0, 0.26, 0);
+  parts.push(normalizePart(skirt, skirtColor));
+
+  for (const endZ of [-1.67, 1.67]) {
+    const bellows = new THREE.BoxGeometry(0.86, 0.88, 0.12);
+    bellows.translate(0, 0.8, endZ);
+    parts.push(normalizePart(bellows, bellowsColor));
+  }
+
+  for (const bogieZ of [-0.96, 0.96]) {
+    const bogie = new THREE.BoxGeometry(0.92, 0.18, 0.64);
+    bogie.translate(0, 0.12, bogieZ);
+    parts.push(normalizePart(bogie, bellowsColor));
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build HDR glowing passenger window bands matching a metro car body.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged side window strips and end cab windshields.
+ */
+function createMetroCarWindowGeometry() {
+  const parts = [];
+  const winZOffsets = [-1.06, -0.35, 0.35, 1.06];
+
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < winZOffsets.length; i += 1) {
+      const pane = new THREE.BoxGeometry(0.03, 0.34, 0.52);
+      pane.translate(side * 0.592, 0.98, winZOffsets[i]);
+      parts.push(normalizePart(pane));
+    }
+  }
+
+  for (const endZ of [-1.62, 1.62]) {
+    const windshield = new THREE.BoxGeometry(0.82, 0.32, 0.03);
+    windshield.translate(0, 1.0, endZ);
+    parts.push(normalizePart(windshield));
+  }
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a graceful rotating Ferris wheel rim, truss, spokes, and hub geometry.
+ *
+ * Parameters
+ * ----------
+ * wheelRadius
+ *     Outer radius of the Ferris wheel in world units.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged vertex-colored structural frame centered at the axle in the XY plane.
+ */
+function createFerrisWheelFrameGeometry(wheelRadius) {
+  const parts = [];
+  const frameLight = "#d6dde6";
+  const frameMid = "#7f90a3";
+  const hubColor = "#344457";
+  const halfDepth = 0.42;
+
+  for (const side of [-1, 1]) {
+    const z = side * halfDepth;
+
+    const outerRim = new THREE.TorusGeometry(wheelRadius, 0.11, 6, 48);
+    outerRim.translate(0, 0, z);
+    parts.push(normalizePart(outerRim, frameLight));
+
+    const midRim = new THREE.TorusGeometry(wheelRadius * 0.72, 0.08, 6, 36);
+    midRim.translate(0, 0, z * 0.92);
+    parts.push(normalizePart(midRim, frameMid));
+
+    const innerRim = new THREE.TorusGeometry(wheelRadius * 0.34, 0.07, 6, 24);
+    innerRim.translate(0, 0, z * 0.85);
+    parts.push(normalizePart(innerRim, frameMid));
+  }
+
+  for (let i = 0; i < FERRIS_GONDOLA_COUNT; i += 1) {
+    const angle = (i / FERRIS_GONDOLA_COUNT) * Math.PI * 2;
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+
+    for (const side of [-1, 1]) {
+      const spoke = new THREE.BoxGeometry(wheelRadius, 0.065, 0.065);
+      spoke.rotateZ(angle);
+      spoke.translate(ca * wheelRadius * 0.5, sa * wheelRadius * 0.5, side * halfDepth * 0.88);
+      parts.push(normalizePart(spoke, frameLight));
+    }
+
+    const crossbar = new THREE.BoxGeometry(0.08, 0.08, halfDepth * 2.08);
+    crossbar.translate(ca * wheelRadius, sa * wheelRadius, 0);
+    parts.push(normalizePart(crossbar, hubColor));
+  }
+
+  const hub = new THREE.CylinderGeometry(0.72, 0.72, halfDepth * 2.25, 16);
+  hub.rotateX(Math.PI * 0.5);
+  parts.push(normalizePart(hub, hubColor));
+
+  return mergeParts(parts);
+}
+
+/**
+ * Build a hanging Ferris wheel passenger gondola with pivot at the origin.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Vertex-colored hanger, canopy roof, cabin glass band, and floor tub.
+ */
+function createFerrisGondolaGeometry() {
+  const parts = [];
+  const roofColor = "#e8ecf2";
+  const windowColor = "#ffe7ad";
+  const tubColor = "#3b5670";
+
+  const hanger = new THREE.BoxGeometry(0.06, 0.44, 0.06);
+  hanger.translate(0, -0.22, 0);
+  parts.push(normalizePart(hanger, roofColor));
+
+  const roof = new THREE.BoxGeometry(0.84, 0.14, 0.68);
+  roof.translate(0, -0.46, 0);
+  parts.push(normalizePart(roof, roofColor));
+
+  const cabin = new THREE.BoxGeometry(0.76, 0.36, 0.6);
+  cabin.translate(0, -0.71, 0);
+  parts.push(normalizePart(cabin, windowColor));
+
+  const tub = new THREE.BoxGeometry(0.82, 0.28, 0.66);
+  tub.translate(0, -1.03, 0);
+  parts.push(normalizePart(tub, tubColor));
+
+  return mergeParts(parts);
+}
+
+/**
+ * Create a tiny 64x64 additive radial canvas texture for streetlight asphalt pools.
+ *
+ * Returns
+ * -------
+ * texture
+ *     CanvasTexture with warm radial falloff, or null in headless Node environments.
+ */
+function createLampPoolTexture() {
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    return null;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  let ctx = null;
+  try {
+    ctx = canvas.getContext("2d");
+  } catch {
+    return null;
+  }
+  if (!ctx) return null;
+
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0.0, "rgba(255, 224, 150, 0.72)");
+  grad.addColorStop(0.35, "rgba(255, 198, 108, 0.34)");
+  grad.addColorStop(0.7, "rgba(255, 178, 86, 0.10)");
+  grad.addColorStop(1.0, "rgba(255, 165, 70, 0.0)");
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
  * Create the continuous living city motion layer.
  *
  * Parameters
@@ -848,7 +1118,7 @@ function createHvacFanGeometry() {
  * options
  *     Configuration object with optional trafficLoops, sidewalkPaths,
  *     fountainPos, lampPositions, trafficLightPositions, rooftopSpots,
- *     cityRadius, seed, and reducedMotion.
+ *     metroTrack, ferrisPos, cityRadius, seed, and reducedMotion.
  *
  * Returns
  * -------
@@ -863,6 +1133,8 @@ export function createLivingCityMotion(options = {}) {
     lampPositions = [],
     trafficLightPositions = [],
     rooftopSpots = [],
+    metroTrack = null,
+    ferrisPos = null,
     cityRadius = 42,
     seed = 42,
     reducedMotion: initialReduced = false,
@@ -954,8 +1226,41 @@ export function createLivingCityMotion(options = {}) {
     }
   }
 
+  // Elevated metro track descriptor
+  let metroLoop = null;
+  if (metroTrack && Array.isArray(metroTrack.points) && metroTrack.points.length >= 2) {
+    const trackY = Number.isFinite(Number(metroTrack.y)) ? Number(metroTrack.y) : 6.0;
+    const normalizedMetroPts = [];
+    for (let i = 0; i < metroTrack.points.length; i += 1) {
+      const pt = toPoint3(metroTrack.points[i], trackY);
+      if (!pt) continue;
+      if (Number.isFinite(Number(metroTrack.y))) {
+        pt.y = trackY;
+      }
+      normalizedMetroPts.push(pt);
+    }
+    if (normalizedMetroPts.length >= 2) {
+      metroLoop = buildClosedLoop({ points: normalizedMetroPts, isClosed: false }, trackY, 0);
+    }
+  }
+
+  // Ferris wheel placement descriptor
+  let ferris = null;
+  if (ferrisPos && typeof ferrisPos === "object" && ("x" in ferrisPos) && ("z" in ferrisPos)) {
+    const fRadius = Math.max(3, Number(ferrisPos.radius) || 9);
+    const fY = Number.isFinite(Number(ferrisPos.y)) ? Number(ferrisPos.y) : (fRadius + 2.2);
+    ferris = {
+      x: Number(ferrisPos.x) || 0,
+      y: fY,
+      z: Number(ferrisPos.z) || 0,
+      radius: fRadius,
+      yaw: Number(ferrisPos.yaw) || 0,
+    };
+  }
+
   const geometries = [];
   const materials = [];
+  const textures = [];
 
   const trackGeo = (g) => {
     geometries.push(g);
@@ -964,6 +1269,10 @@ export function createLivingCityMotion(options = {}) {
   const trackMat = (m) => {
     materials.push(m);
     return m;
+  };
+  const trackTex = (t) => {
+    if (t) textures.push(t);
+    return t;
   };
 
   // Vehicle geometries and materials (draw calls 1 to 4)
@@ -996,7 +1305,8 @@ export function createLivingCityMotion(options = {}) {
   const carCabins = new THREE.InstancedMesh(carCabinGeo, carCabinMat, CAR_COUNT);
   const busBodies = new THREE.InstancedMesh(busBodyGeo, busBodyMat, BUS_COUNT);
   const totalVehicles = CAR_COUNT + BUS_COUNT;
-  const vehicleLights = new THREE.InstancedMesh(lensGeo, vehicleLightMat, totalVehicles * 4);
+  const metroLightSlots = metroLoop ? 4 : 0;
+  const vehicleLights = new THREE.InstancedMesh(lensGeo, vehicleLightMat, totalVehicles * 4 + metroLightSlots);
 
   carBodies.name = "living-cars-body";
   carCabins.name = "living-cars-cabin";
@@ -1069,6 +1379,31 @@ export function createLivingCityMotion(options = {}) {
     group.add(lampMesh);
   }
 
+  // Asphalt streetlight additive light-pool discs (draw call 9 when texture supported)
+  let lampPoolMesh = null;
+  let lampPoolMat = null;
+  if (lamps.length > 0) {
+    const lampPoolTex = trackTex(createLampPoolTexture());
+    if (lampPoolTex) {
+      const lampPoolGeo = trackGeo(new THREE.PlaneGeometry(3.4, 3.4));
+      lampPoolGeo.rotateX(-Math.PI * 0.5);
+      lampPoolMat = trackMat(new THREE.MeshBasicMaterial({
+        color: "#ffd98a",
+        map: lampPoolTex,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }));
+      lampPoolMesh = new THREE.InstancedMesh(lampPoolGeo, lampPoolMat, lamps.length);
+      lampPoolMesh.name = "living-lamp-pools";
+      lampPoolMesh.frustumCulled = false;
+      lampPoolMesh.visible = false;
+      group.add(lampPoolMesh);
+    }
+  }
+
   // High-altitude bird flock (draw call 9)
   const birdGeo = trackGeo(createBirdGeometry());
   const birdMat = trackMat(new THREE.MeshStandardMaterial({
@@ -1127,21 +1462,22 @@ export function createLivingCityMotion(options = {}) {
   heliGroup.scale.setScalar(1.05);
   group.add(heliGroup);
 
-  // Cycling intersection traffic lights (draw call 13)
+  // Cycling intersection traffic lights plus shared HDR Ferris rim lights
   let trafficLightMesh = null;
-  if (trafficLights.length > 0) {
+  const ferrisLightSlots = ferris ? FERRIS_RIM_LIGHT_COUNT : 0;
+  if (trafficLights.length > 0 || ferrisLightSlots > 0) {
     const tlGeo = trackGeo(new THREE.SphereGeometry(0.16, 8, 6));
     const tlMat = trackMat(new THREE.MeshBasicMaterial({
       color: "#ffffff",
       toneMapped: false,
     }));
-    trafficLightMesh = new THREE.InstancedMesh(tlGeo, tlMat, trafficLights.length);
+    trafficLightMesh = new THREE.InstancedMesh(tlGeo, tlMat, trafficLights.length + ferrisLightSlots);
     trafficLightMesh.name = "living-traffic-lights";
     trafficLightMesh.frustumCulled = false;
     group.add(trafficLightMesh);
   }
 
-  // Pulsing red rooftop aviation obstruction beacons (draw call 14)
+  // Pulsing red rooftop aviation obstruction beacons
   let beaconMesh = null;
   let beaconMat = null;
   if (beacons.length > 0) {
@@ -1156,7 +1492,7 @@ export function createLivingCityMotion(options = {}) {
     group.add(beaconMesh);
   }
 
-  // Spinning rooftop HVAC cooling fans (draw call 15)
+  // Spinning rooftop HVAC cooling fans
   let hvacFanMesh = null;
   if (hvacFans.length > 0) {
     const hvacGeo = trackGeo(createHvacFanGeometry());
@@ -1169,6 +1505,69 @@ export function createLivingCityMotion(options = {}) {
     hvacFanMesh.name = "living-hvac-fans";
     hvacFanMesh.frustumCulled = false;
     group.add(hvacFanMesh);
+  }
+
+  // Moving 4-car illuminated elevated metro train (2 draw calls)
+  let metroBodies = null;
+  let metroWindows = null;
+  let metroWindowMat = null;
+  if (metroLoop) {
+    const metroBodyGeo = trackGeo(createMetroCarBodyGeometry());
+    const metroBodyMat = trackMat(new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.34,
+      metalness: 0.54,
+    }));
+    metroBodies = new THREE.InstancedMesh(metroBodyGeo, metroBodyMat, METRO_CAR_COUNT);
+    metroBodies.name = "living-metro-bodies";
+    metroBodies.frustumCulled = false;
+
+    const metroWindowGeo = trackGeo(createMetroCarWindowGeometry());
+    metroWindowMat = trackMat(new THREE.MeshBasicMaterial({
+      color: "#ffe4a6",
+      toneMapped: false,
+    }));
+    metroWindows = new THREE.InstancedMesh(metroWindowGeo, metroWindowMat, METRO_CAR_COUNT);
+    metroWindows.name = "living-metro-windows";
+    metroWindows.frustumCulled = false;
+
+    group.add(metroBodies, metroWindows);
+  }
+
+  // Rotating illuminated Ferris wheel with 16 upright gondolas (2 draw calls)
+  let ferrisGroup = null;
+  let ferrisWheelMesh = null;
+  let ferrisGondolaMesh = null;
+  let ferrisGondolaMat = null;
+  if (ferris) {
+    ferrisGroup = new THREE.Group();
+    ferrisGroup.name = "living-ferris-wheel";
+    ferrisGroup.position.set(ferris.x, ferris.y, ferris.z);
+    ferrisGroup.rotation.y = ferris.yaw;
+
+    const ferrisFrameGeo = trackGeo(createFerrisWheelFrameGeometry(ferris.radius));
+    const ferrisFrameMat = trackMat(new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.36,
+      metalness: 0.5,
+    }));
+    ferrisWheelMesh = new THREE.Mesh(ferrisFrameGeo, ferrisFrameMat);
+    ferrisWheelMesh.name = "living-ferris-frame";
+
+    const ferrisGondolaGeo = trackGeo(createFerrisGondolaGeometry());
+    ferrisGondolaMat = trackMat(new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.35,
+      metalness: 0.25,
+      emissive: new THREE.Color("#ffd98a"),
+      emissiveIntensity: 0.22,
+    }));
+    ferrisGondolaMesh = new THREE.InstancedMesh(ferrisGondolaGeo, ferrisGondolaMat, FERRIS_GONDOLA_COUNT);
+    ferrisGondolaMesh.name = "living-ferris-gondolas";
+    ferrisGondolaMesh.frustumCulled = false;
+
+    ferrisGroup.add(ferrisWheelMesh, ferrisGondolaMesh);
+    group.add(ferrisGroup);
   }
 
   // Build deterministic agent states
@@ -1298,6 +1697,8 @@ export function createLivingCityMotion(options = {}) {
   // Pre-assign headlight and taillight colors in the merged light mesh
   const headCol = new THREE.Color(HEADLIGHT_COLOR);
   const tailCol = new THREE.Color(TAILLIGHT_COLOR);
+  const ferrisWarmCol = new THREE.Color(FERRIS_LIGHT_WARM);
+  const ferrisCyanCol = new THREE.Color(FERRIS_LIGHT_CYAN);
   for (let i = 0; i < totalVehicles; i += 1) {
     const base = i * 4;
     vehicleLights.setColorAt(base, headCol);
@@ -1316,6 +1717,8 @@ export function createLivingCityMotion(options = {}) {
   let nightLevel = 0;
   let simTime = 0;
   let heliAngle = rng() * Math.PI * 2;
+  let metroPhase = 0.25;
+  let ferrisAngle = 0;
   let activeCars = CAR_COUNT;
   let activeBuses = BUS_COUNT;
   let activePeds = PED_COUNT;
@@ -1324,37 +1727,68 @@ export function createLivingCityMotion(options = {}) {
   let activeTrafficLights = trafficLights.length;
   let activeBeacons = beacons.length;
   let activeHvacFans = hvacFans.length;
+  let metroActive = Boolean(metroLoop);
+  let ferrisActive = Boolean(ferris);
 
   /**
-   * Place static streetlamp glow globes for the currently active lamp count.
+   * Place static streetlamp glow globes and asphalt light-pools for active lamps.
    */
   function syncLampMatrices() {
-    if (!lampMesh) return;
-    for (let i = 0; i < activeLamps; i += 1) {
-      const lp = lamps[i];
-      dummy.position.set(lp.x, lp.y, lp.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      lampMesh.setMatrixAt(i, dummy.matrix);
+    if (lampMesh) {
+      for (let i = 0; i < activeLamps; i += 1) {
+        const lp = lamps[i];
+        dummy.position.set(lp.x, lp.y, lp.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        lampMesh.setMatrixAt(i, dummy.matrix);
+      }
+      lampMesh.count = activeLamps;
+      lampMesh.instanceMatrix.needsUpdate = true;
     }
-    lampMesh.count = activeLamps;
-    lampMesh.instanceMatrix.needsUpdate = true;
+    if (lampPoolMesh) {
+      for (let i = 0; i < activeLamps; i += 1) {
+        const lp = lamps[i];
+        dummy.position.set(lp.x, 0.08, lp.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        lampPoolMesh.setMatrixAt(i, dummy.matrix);
+      }
+      lampPoolMesh.count = activeLamps;
+      lampPoolMesh.instanceMatrix.needsUpdate = true;
+      lampPoolMesh.visible = activeLamps > 0 && nightLevel > 0.02;
+    }
   }
 
   /**
-   * Update emissive intensities for headlights, taillights, lamps, and beacons.
+   * Update emissive intensities for headlights, taillights, lamps, metro, and Ferris wheel.
    */
   function syncEmissives() {
     const n = nightLevel;
-    const lightGain = 0.72 + n * 0.68;
+    const lightGain = 0.78 + n * 1.18;
     vehicleLightMat.color.setRGB(lightGain, lightGain, lightGain);
     if (lampMat) {
       lampMat.emissiveIntensity = 0.2 + n * 1.9;
     }
+    if (lampPoolMat && lampPoolMesh) {
+      lampPoolMat.opacity = n * 0.44;
+      lampPoolMesh.visible = activeLamps > 0 && n > 0.02;
+    }
     if (beaconMat) {
       const beaconGain = 0.85 + n * 0.75;
       beaconMat.color.setRGB(beaconGain, 0.16 * beaconGain, 0.16 * beaconGain);
+    }
+    if (metroWindowMat) {
+      const metroGain = 0.78 + n * 0.92;
+      metroWindowMat.color.setRGB(
+        metroGain * 1.0,
+        metroGain * 0.89,
+        metroGain * 0.65,
+      );
+    }
+    if (ferrisGondolaMat) {
+      ferrisGondolaMat.emissiveIntensity = 0.16 + n * 0.85;
     }
   }
 
@@ -1391,16 +1825,30 @@ export function createLivingCityMotion(options = {}) {
       activeHvacFans = Math.round(hvacFans.length * Math.min(1, Math.max(0, (u - 0.15) / 0.65)));
     }
 
+    metroActive = Boolean(metroLoop) && growth > METRO_GROWTH_START;
+    ferrisActive = Boolean(ferris) && growth > FERRIS_GROWTH_START;
+
     carBodies.count = activeCars;
     carCabins.count = activeCars;
     busBodies.count = activeBuses;
-    vehicleLights.count = (activeCars + activeBuses) * 4;
+    vehicleLights.count = (activeCars + activeBuses) * 4 + (metroActive ? 4 : 0);
     pedUpper.count = activePeds;
     pedLower.count = activePeds;
     if (fountainMesh) fountainMesh.count = activeDrops;
-    if (trafficLightMesh) trafficLightMesh.count = activeTrafficLights;
+    if (trafficLightMesh) {
+      trafficLightMesh.count = activeTrafficLights + (ferrisActive ? FERRIS_RIM_LIGHT_COUNT : 0);
+    }
     if (beaconMesh) beaconMesh.count = activeBeacons;
     if (hvacFanMesh) hvacFanMesh.count = activeHvacFans;
+    if (metroBodies && metroWindows) {
+      metroBodies.visible = metroActive;
+      metroWindows.visible = metroActive;
+      metroBodies.count = metroActive ? METRO_CAR_COUNT : 0;
+      metroWindows.count = metroActive ? METRO_CAR_COUNT : 0;
+    }
+    if (ferrisGroup) {
+      ferrisGroup.visible = ferrisActive;
+    }
     heliGroup.visible = growth > HELI_GROWTH_START;
     syncLampMatrices();
   }
@@ -1548,6 +1996,105 @@ export function createLivingCityMotion(options = {}) {
       }
     }
 
+    // 4-car articulated elevated metro train gliding back and forth
+    if (metroActive && metroLoop && metroBodies && metroWindows) {
+      const trainSpan = (METRO_CAR_COUNT - 1) * METRO_CAR_SPACING;
+      const travelSpan = Math.max(0, metroLoop.totalLen - trainSpan);
+      const speedNorm = travelSpan > 1 ? (7.8 / travelSpan) : 0.08;
+      metroPhase += step * speedNorm;
+      const pingPong = metroPhase % 2;
+      const goingForward = pingPong <= 1;
+      const rawT = goingForward ? pingPong : (2 - pingPong);
+      const smoothT = rawT * rawT * (3 - 2 * rawT);
+      const centerDist = travelSpan > 0
+        ? (trainSpan * 0.5 + smoothT * travelSpan)
+        : (metroLoop.totalLen * 0.5);
+
+      let leadX = 0;
+      let leadY = 0;
+      let leadZ = 0;
+      let leadTx = 0;
+      let leadTz = 1;
+      let leadRx = 1;
+      let leadRz = 0;
+      let leadYaw = 0;
+      let tailX = 0;
+      let tailY = 0;
+      let tailZ = 0;
+      let tailTx = 0;
+      let tailTz = 1;
+      let tailRx = 1;
+      let tailRz = 0;
+      let tailYaw = 0;
+
+      for (let i = 0; i < METRO_CAR_COUNT; i += 1) {
+        const offsetFromCenter = ((METRO_CAR_COUNT - 1) * 0.5 - i) * METRO_CAR_SPACING;
+        sampleOpenDistance(metroLoop, centerDist + offsetFromCenter, sample);
+        const yaw = Math.atan2(sample.tx, sample.tz);
+
+        dummy.position.set(sample.x, sample.y, sample.z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        metroBodies.setMatrixAt(i, dummy.matrix);
+        metroWindows.setMatrixAt(i, dummy.matrix);
+
+        if (i === 0) {
+          leadX = sample.x;
+          leadY = sample.y;
+          leadZ = sample.z;
+          leadTx = sample.tx;
+          leadTz = sample.tz;
+          leadRx = sample.rx;
+          leadRz = sample.rz;
+          leadYaw = yaw;
+        }
+        if (i === METRO_CAR_COUNT - 1) {
+          tailX = sample.x;
+          tailY = sample.y;
+          tailZ = sample.z;
+          tailTx = sample.tx;
+          tailTz = sample.tz;
+          tailRx = sample.rx;
+          tailRz = sample.rz;
+          tailYaw = yaw;
+        }
+      }
+      metroBodies.instanceMatrix.needsUpdate = true;
+      metroWindows.instanceMatrix.needsUpdate = true;
+
+      // Reuse 4 slots in vehicleLights for bright front headlights and rear taillights
+      const frontCol = goingForward ? headCol : tailCol;
+      const rearCol = goingForward ? tailCol : headCol;
+      for (const side of [-1, 1]) {
+        dummy.position.set(
+          leadX + leadTx * 1.66 + leadRx * (0.34 * side),
+          leadY + 0.62,
+          leadZ + leadTz * 1.66 + leadRz * (0.34 * side),
+        );
+        dummy.rotation.set(0, leadYaw, 0);
+        dummy.scale.set(1.9, 1.5, 1.5);
+        dummy.updateMatrix();
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setColorAt(lightIdx, frontCol);
+        lightIdx += 1;
+      }
+      for (const side of [-1, 1]) {
+        dummy.position.set(
+          tailX - tailTx * 1.66 + tailRx * (0.34 * side),
+          tailY + 0.62,
+          tailZ - tailTz * 1.66 + tailRz * (0.34 * side),
+        );
+        dummy.rotation.set(0, tailYaw, 0);
+        dummy.scale.set(1.9, 1.5, 1.5);
+        dummy.updateMatrix();
+        vehicleLights.setMatrixAt(lightIdx, dummy.matrix);
+        vehicleLights.setColorAt(lightIdx, rearCol);
+        lightIdx += 1;
+      }
+      if (vehicleLights.instanceColor) vehicleLights.instanceColor.needsUpdate = true;
+    }
+
     if (activeCars > 0) {
       carBodies.instanceMatrix.needsUpdate = true;
       carCabins.instanceMatrix.needsUpdate = true;
@@ -1555,7 +2102,7 @@ export function createLivingCityMotion(options = {}) {
     if (activeBuses > 0) {
       busBodies.instanceMatrix.needsUpdate = true;
     }
-    if (activeCars + activeBuses > 0) {
+    if (activeCars + activeBuses > 0 || metroActive) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
@@ -1680,8 +2227,27 @@ export function createLivingCityMotion(options = {}) {
       heliStrobes.instanceMatrix.needsUpdate = true;
     }
 
+    // Rotating Ferris wheel frame, upright gondolas, and shared HDR rim lights
+    if (ferrisActive && ferris && ferrisWheelMesh && ferrisGondolaMesh) {
+      ferrisAngle += step * 0.22;
+      ferrisWheelMesh.rotation.z = ferrisAngle;
+
+      for (let i = 0; i < FERRIS_GONDOLA_COUNT; i += 1) {
+        const theta = ferrisAngle + (i / FERRIS_GONDOLA_COUNT) * Math.PI * 2;
+        const gx = Math.cos(theta) * ferris.radius;
+        const gy = Math.sin(theta) * ferris.radius;
+        const sway = Math.sin(simTime * 1.4 + i * 0.8) * 0.04;
+        dummy.position.set(gx, gy, 0);
+        dummy.rotation.set(0, 0, sway);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        ferrisGondolaMesh.setMatrixAt(i, dummy.matrix);
+      }
+      ferrisGondolaMesh.instanceMatrix.needsUpdate = true;
+    }
+
     // Cycling intersection traffic lights (12s cycle, N-S vs E-W offset by 6s)
-    if (trafficLightMesh && activeTrafficLights > 0) {
+    if (trafficLightMesh && (activeTrafficLights > 0 || ferrisActive)) {
       const nightGain = 0.85 + nightLevel * 0.45;
       for (let i = 0; i < activeTrafficLights; i += 1) {
         const tl = trafficLights[i];
@@ -1703,6 +2269,37 @@ export function createLivingCityMotion(options = {}) {
         dummy.updateMatrix();
         trafficLightMesh.setMatrixAt(i, dummy.matrix);
       }
+
+      if (ferrisActive && ferris) {
+        const cosYaw = Math.cos(ferris.yaw);
+        const sinYaw = Math.sin(ferris.yaw);
+        const rimGain = 0.9 + nightLevel * 1.15;
+        const baseIdx = activeTrafficLights;
+        for (let i = 0; i < FERRIS_RIM_LIGHT_COUNT; i += 1) {
+          const theta = ferrisAngle + (i / FERRIS_RIM_LIGHT_COUNT) * Math.PI * 2;
+          const localX = Math.cos(theta) * (ferris.radius + 0.14);
+          const localY = Math.sin(theta) * (ferris.radius + 0.14);
+          const localZ = (i % 2 === 0 ? 1 : -1) * 0.44;
+          const worldX = ferris.x + localX * cosYaw + localZ * sinYaw;
+          const worldY = ferris.y + localY;
+          const worldZ = ferris.z - localX * sinYaw + localZ * cosYaw;
+          const twinkle = 0.88 + 0.12 * Math.sin(timeRef * 3.0 + i * 0.7);
+          const baseCol = i % 2 === 0 ? ferrisWarmCol : ferrisCyanCol;
+          tmpColor.setRGB(
+            baseCol.r * rimGain * twinkle,
+            baseCol.g * rimGain * twinkle,
+            baseCol.b * rimGain * twinkle,
+          );
+          trafficLightMesh.setColorAt(baseIdx + i, tmpColor);
+
+          dummy.position.set(worldX, worldY, worldZ);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(1.15);
+          dummy.updateMatrix();
+          trafficLightMesh.setMatrixAt(baseIdx + i, dummy.matrix);
+        }
+      }
+
       trafficLightMesh.instanceMatrix.needsUpdate = true;
       if (trafficLightMesh.instanceColor) trafficLightMesh.instanceColor.needsUpdate = true;
     }
@@ -1745,7 +2342,8 @@ export function createLivingCityMotion(options = {}) {
    * -------
    * info
    *     Snapshot containing movingCars, movingBuses, walkingPeople,
-   *     lamps, litLamps, trafficLights, beacons, hvacFans, birds, and growth.
+   *     lamps, litLamps, trafficLights, beacons, hvacFans, birds,
+   *     metroActive, ferrisActive, and growth.
    */
   function stats() {
     return {
@@ -1758,12 +2356,14 @@ export function createLivingCityMotion(options = {}) {
       beacons: activeBeacons,
       hvacFans: activeHvacFans,
       birds: BIRD_COUNT,
+      metroActive,
+      ferrisActive,
       growth,
     };
   }
 
   /**
-   * Dispose all owned Three.js geometries and materials.
+   * Dispose all owned Three.js geometries, materials, and textures.
    */
   function dispose() {
     for (let i = 0; i < geometries.length; i += 1) {
@@ -1772,8 +2372,12 @@ export function createLivingCityMotion(options = {}) {
     for (let i = 0; i < materials.length; i += 1) {
       materials[i].dispose();
     }
+    for (let i = 0; i < textures.length; i += 1) {
+      textures[i].dispose();
+    }
     geometries.length = 0;
     materials.length = 0;
+    textures.length = 0;
   }
 
   // Initialize starting matrices so the very first rendered frame is populated

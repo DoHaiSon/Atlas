@@ -3087,8 +3087,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   // Fit every district on screen, also on narrow phones.
   renderer.scene.fog = new THREE.Fog(ZONING_STYLE.fogColor, ZONING_STYLE.fogNear, ZONING_STYLE.fogFar);
   const prevMaxDistance = renderer.controls ? renderer.controls.maxDistance : null;
-  const placeCamera = (dist) => {
-    renderer.camera.position.set(viewDir.x * dist, 1.0 + viewDir.y * dist, viewDir.z * dist);
+  const placeCamera = (dist, dir = viewDir) => {
+    renderer.camera.position.set(dir.x * dist, 1.0 + dir.y * dist, dir.z * dist);
     renderer.scene.fog.near = Math.max(ZONING_STYLE.fogNear, dist + 8);
     renderer.scene.fog.far = Math.max(ZONING_STYLE.fogFar, dist + 95);
     if (renderer.controls) {
@@ -3353,12 +3353,16 @@ function mount(sourceAtlas, seed, kit, answers) {
   const frameCity = () => {
     framedAspect = renderer.camera.aspect;
     const { aspect, fov } = renderer.camera;
+    // Lower hero camera pitch on desktop landscape so the skyline rises against the twilight horizon.
+    const dir = aspect >= 1.2
+      ? new THREE.Vector3(viewDir.x, Math.min(viewDir.y, 0.36), viewDir.z).normalize()
+      : viewDir;
     // Signs are fixed-size HTML, their width as a view angle depends on the screen height.
     const fit = [...signFit, ...houseFit];
     for (const entry of fit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
     // Scale hook: a metropolis on a phone would frame from beyond the haze, open closer instead.
-    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale * skylineBoost, signFitDistance(fit, viewDir, aspect, fov));
-    placeCamera(Math.min(want, MAX_OPEN_DISTANCE));
+    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale * skylineBoost, signFitDistance(fit, dir, aspect, fov));
+    placeCamera(Math.min(want, MAX_OPEN_DISTANCE), dir);
     renderer.needsRender = true;
   };
   frameCity();
@@ -3407,6 +3411,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     lampPositions: bustlingFabric.lampPositions,
     trafficLightPositions: bustlingFabric.trafficLightPositions ?? [],
     rooftopSpots: bustlingFabric.rooftopSpots ?? [],
+    metroTrack: bustlingFabric.metroTrack ?? null,
+    ferrisPos: bustlingFabric.ferrisPos ?? null,
     cityRadius: cityR,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
@@ -3599,11 +3605,16 @@ function mount(sourceAtlas, seed, kit, answers) {
       .then((hdri) => {
         if (!hdri || !mounted || state?.land !== land || token !== hdriToken) return;
         renderer.scene.environment = hdri.envMap;
-        renderer.scene.background = hdri.background;
-        renderer.scene.backgroundBlurriness = 0.012;
-        renderer.scene.backgroundIntensity = dark ? 0.78 : 1.0;
-        renderer.scene.environmentIntensity = dark ? 0.72 : 1.05;
-        if (land.sky) land.sky.visible = false;
+        renderer.scene.environmentIntensity = dark ? 0.52 : 1.05;
+        if (dark) {
+          renderer.scene.background = new THREE.Color(ZONING_STYLE.nightLook.background);
+          if (land.sky) land.sky.visible = true;
+        } else {
+          renderer.scene.background = hdri.background;
+          renderer.scene.backgroundBlurriness = 0.012;
+          renderer.scene.backgroundIntensity = 1.0;
+          if (land.sky) land.sky.visible = false;
+        }
         renderer.requestShadowUpdate?.();
         renderer.needsRender = true;
       })
@@ -3634,7 +3645,13 @@ function mount(sourceAtlas, seed, kit, answers) {
     life.setTheme(dark);
     bustlingFabric.setNight(dark);
     livingMotion.setNight(dark);
-    renderer.setEnvironmentIntensity?.(dark ? 0.72 : 1.05);
+    renderer.setEnvironmentIntensity?.(dark ? 0.52 : 1.05);
+    renderer.setBloomOptions?.(
+      dark
+        ? { strength: 0.26, threshold: 0.90, radius: 0.38 }
+        : { strength: 0.14, threshold: 0.98, radius: 0.30 },
+    );
+    if (dark && land.sky) land.sky.visible = true;
     applySignTheme(dark);
     applyHdri(dark);
     renderer.needsRender = true;

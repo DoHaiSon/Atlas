@@ -105,23 +105,37 @@ function buildSky(timeUniform, horizonUniform, topUniform) {
         float h = clamp(dir.y, 0.0, 1.0);
         float mu = max(dot(dir, sun), 0.0);
 
+        // Detect dusk or night palette from top sky luminance
+        float topLuma = dot(top, vec3(0.2126, 0.7152, 0.0722));
+        float twilight = 1.0 - smoothstep(0.06, 0.28, topLuma);
+
         // Rayleigh vertical scatter from horizon haze to deep zenith
         float rayleighT = pow(h, 0.48);
         vec3 zenithTint = mix(top, vec3(0.18, 0.39, 0.68), 0.35);
-        vec3 sky = mix(horizon, zenithTint, rayleighT);
+        vec3 daySky = mix(horizon, zenithTint, rayleighT);
 
         // Warm horizon atmospheric band intensified toward the sun azimuth
         float hazeBand = exp(-h * 5.2) * smoothstep(-0.12, 0.08, dir.y);
         vec3 hazeColor = mix(horizon, vec3(0.96, 0.86, 0.72), 0.35 + 0.45 * pow(mu, 3.0));
-        sky = mix(sky, hazeColor, hazeBand * 0.52);
+        daySky = mix(daySky, hazeColor, hazeBand * 0.52);
 
-        // Mie forward scattering aureole and soft golden solar disc
+        // Twilight sunset ramp from indigo-violet zenith through magenta mid-sky to peach-coral horizon
+        vec3 duskZenith = vec3(0.0103, 0.0080, 0.0395);
+        vec3 duskMid = vec3(0.156, 0.045, 0.188);
+        vec3 duskHorizon = vec3(0.745, 0.188, 0.102);
+        vec3 duskLow = mix(duskHorizon, duskMid, smoothstep(0.0, 0.34, h));
+        vec3 duskSky = mix(duskLow, duskZenith, smoothstep(0.22, 0.88, h));
+        float duskBand = exp(-h * 4.2) * smoothstep(-0.10, 0.06, dir.y);
+        duskSky += vec3(0.92, 0.36, 0.20) * duskBand * (0.28 + 0.42 * pow(mu, 2.0)) * 0.45;
+        vec3 sky = mix(daySky, duskSky, twilight);
+
+        // Mie forward scattering aureole and soft solar disc
         float miePhase = (1.0 - 0.76 * 0.76) / pow(max(1.0 + 0.76 * 0.76 - 1.52 * mu, 0.04), 1.5);
         float sunGlow = clamp(miePhase * 0.032, 0.0, 0.65) + pow(mu, 18.0) * 0.16;
         float sunDisc = smoothstep(0.9986, 0.9996, mu);
-        vec3 sunColor = vec3(1.0, 0.95, 0.84);
+        vec3 sunColor = mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.56, 0.34), twilight);
         float aboveHorizon = smoothstep(-0.06, 0.08, dir.y);
-        sky += sunColor * (sunGlow * 0.55 + sunDisc * 1.35) * aboveHorizon;
+        sky += sunColor * (sunGlow * mix(0.55, 0.42, twilight) + sunDisc * mix(1.35, 0.65, twilight)) * aboveHorizon;
 
         // Soft procedural fBM cumulus cloud wisps projected onto the sky dome
         if (dir.y > 0.025) {
@@ -132,8 +146,12 @@ function buildSky(timeUniform, horizonUniform, topUniform) {
           float density = smoothstep(0.50, 0.82, base * 0.78 + detail * 0.22);
           float horizonFade = smoothstep(0.025, 0.24, dir.y);
           float cloudAlpha = density * horizonFade * 0.48;
-          vec3 cloudShadow = mix(horizon * 0.92, vec3(0.68, 0.74, 0.82), 0.4);
-          vec3 cloudLit = vec3(0.99, 0.97, 0.93) + sunColor * pow(mu, 6.0) * 0.22;
+          vec3 dayCloudShadow = mix(horizon * 0.92, vec3(0.68, 0.74, 0.82), 0.4);
+          vec3 duskCloudShadow = vec3(0.09, 0.04, 0.14);
+          vec3 cloudShadow = mix(dayCloudShadow, duskCloudShadow, twilight);
+          vec3 dayCloudLit = vec3(0.99, 0.97, 0.93) + sunColor * pow(mu, 6.0) * 0.22;
+          vec3 duskCloudLit = vec3(0.86, 0.34, 0.26) + sunColor * pow(mu, 4.0) * 0.25;
+          vec3 cloudLit = mix(dayCloudLit, duskCloudLit, twilight);
           float litFactor = clamp(0.45 + 0.55 * detail + 0.25 * mu, 0.0, 1.0);
           vec3 cloudColor = mix(cloudShadow, cloudLit, litFactor);
           sky = mix(sky, cloudColor, cloudAlpha);
@@ -501,6 +519,7 @@ export function createEndlessLand({ seed, cityHalf, districts = [], routes = [] 
     group,
     field,
     mesh,
+    sky,
     waterLevel: WATER_LEVEL,
 
     /** Build chunks around a point, optionally bounded by a millisecond budget. */

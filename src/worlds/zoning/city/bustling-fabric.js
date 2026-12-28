@@ -58,6 +58,17 @@ const SKYSCRAPER_STONE_COLORS = Object.freeze([
   "#9fa3a8",
 ]);
 
+const LED_CROWN_PALETTE = Object.freeze([
+  "#ffd078",
+  "#5ce8ff",
+  "#52f09a",
+  "#d884ff",
+]);
+
+const METRO_VIADUCT_Y = 4.8;
+const FERRIS_RADIUS = 6.2;
+const MAX_INFILL_BUILDINGS = 160;
+
 const TIER_RANGES = Object.freeze([
   [0.06, 0.3],
   [0.28, 0.56],
@@ -491,6 +502,7 @@ function createStyledCollector(solidMat = null) {
   const accent = [];
   const windowsActive = [];
   const windowsDormant = [];
+  const ledCrowns = [];
   const edges = [];
 
   /**
@@ -683,7 +695,7 @@ function createStyledCollector(solidMat = null) {
    * Dispose all temporary geometries stored in the collector arrays.
    */
   const disposeChunks = () => {
-    const lists = [solid, accent, windowsActive, windowsDormant, edges];
+    const lists = [solid, accent, windowsActive, windowsDormant, ledCrowns, edges];
     for (let i = 0; i < lists.length; i += 1) {
       const arr = lists[i];
       for (let k = 0; k < arr.length; k += 1) {
@@ -698,6 +710,7 @@ function createStyledCollector(solidMat = null) {
     accent,
     windowsActive,
     windowsDormant,
+    ledCrowns,
     edges,
     solidMat,
     style: ZONING_STYLE,
@@ -954,17 +967,18 @@ function addMonumentalSkyscraper(col, params) {
     ? SKYSCRAPER_STONE_COLORS[Math.floor(rng() * SKYSCRAPER_STONE_COLORS.length)]
     : SKYSCRAPER_GLASS_COLORS[Math.floor(rng() * SKYSCRAPER_GLASS_COLORS.length)];
   const trimColor = isArtDeco ? "#e4ddd0" : "#9ba7b4";
+  const balconyColor = isArtDeco ? "#cfc7b8" : "#c5ced8";
   const metalColor = "#2a333e";
   const plinthColor = isArtDeco ? "#5a554c" : "#3a424c";
   const glassColor = isArtDeco ? "#2e4860" : "#224360";
-  const crownColor = isArtDeco ? "#f2d28b" : "#9ed4ff";
+  const crownLedColor = LED_CROWN_PALETTE[Math.floor(rng() * LED_CROWN_PALETTE.length)];
 
   // Ground podium plinth
   const podiumH = Math.min(2.6, h * 0.16);
-  col.addBox(col.solid, w + 0.25, 0.28, d + 0.25, x, y + 0.14, z, plinthColor, 0, 0, 0, true);
+  col.addBox(col.solid, w + 0.28, 0.28, d + 0.28, x, y + 0.14, z, plinthColor, 0, 0, 0, true);
   col.addBox(col.solid, w, podiumH, d, x, y + 0.28 + podiumH * 0.5, z, bodyColor, 0, 0, 0, true);
   col.addBox(col.windowsActive, w + 0.04, podiumH * 0.56, d + 0.04, x, y + 0.28 + podiumH * 0.42, z, glassColor);
-  col.addBox(col.accent, w + 0.14, 0.12, d + 0.14, x, y + 0.28 + podiumH, z, trimColor);
+  col.addBox(col.accent, w + 0.24, 0.12, d + 0.24, x, y + 0.28 + podiumH, z, trimColor);
 
   // Build stepped tiers tapering toward the crown
   const tiers = isArtDeco
@@ -992,49 +1006,48 @@ function addMonumentalSkyscraper(col, params) {
 
     col.addBox(col.solid, tw, th, td, x, curY + th * 0.5, z, bodyColor, 0, 0, 0, true);
 
-    // Horizontal curtain-wall window bands
-    const floorStep = 0.72;
+    // Continuous glazed curtain wall with deep cantilevered balcony slabs every floor
+    col.addBox(col.windowsActive, tw + 0.04, th - 0.12, td + 0.04, x, curY + th * 0.5, z, glassColor);
+    const floorStep = 0.88;
     const floors = Math.max(2, Math.floor(th / floorStep));
     const stepH = th / floors;
+    const balconyOverhang = 0.28;
     for (let f = 0; f < floors; f += 1) {
-      const fy = curY + stepH * (f + 0.5);
-      col.addBox(col.windowsActive, tw + 0.036, stepH * 0.58, td + 0.036, x, fy, z, glassColor);
-      if (f % 2 === 0 || !isArtDeco) {
-        col.addBox(col.accent, tw + 0.075, 0.055, td + 0.075, x, fy - stepH * 0.34, z, trimColor);
-      }
+      const slabY = curY + stepH * (f + 0.12);
+      // Deep horizontal wrap-around cantilevered balcony slab trim
+      col.addBox(
+        col.accent,
+        tw + balconyOverhang * 2,
+        0.075,
+        td + balconyOverhang * 2,
+        x,
+        slabY,
+        z,
+        balconyColor,
+      );
     }
 
-    // Vertical corner pilasters and facade mullions
-    const pilasterW = isArtDeco ? 0.16 : 0.09;
-    const px = tw * 0.5 + 0.02;
-    const pz = td * 0.5 + 0.02;
+    // Vertical corner pilasters framing the cantilevered floors
+    const pilasterW = isArtDeco ? 0.16 : 0.1;
+    const px = tw * 0.5 + 0.04;
+    const pz = td * 0.5 + 0.04;
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z + pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x + px, curY + th * 0.5, z - pz, trimColor);
     col.addBox(col.accent, pilasterW, th, pilasterW, x - px, curY + th * 0.5, z - pz, trimColor);
 
-    const mullionCount = Math.max(1, Math.floor(tw / 1.1));
-    for (let m = 1; m < mullionCount; m += 1) {
-      const ox = -tw * 0.5 + (tw * m) / mullionCount;
-      col.addBox(col.accent, 0.05, th, 0.06, x + ox, curY + th * 0.5, z + td * 0.5 + 0.02, metalColor);
-      col.addBox(col.accent, 0.05, th, 0.06, x + ox, curY + th * 0.5, z - td * 0.5 - 0.02, metalColor);
+    // Setback cornice ledge with subtle LED rim on top setback
+    col.addBox(col.solid, tw + 0.34, 0.14, td + 0.34, x, curY + th + 0.07, z, trimColor);
+    if (i === 0 && !isArtDeco) {
+      col.addBox(col.ledCrowns, tw + 0.38, 0.08, td + 0.38, x, curY + th + 0.16, z, crownLedColor);
     }
-    const sideCount = Math.max(1, Math.floor(td / 1.1));
-    for (let m = 1; m < sideCount; m += 1) {
-      const oz = -td * 0.5 + (td * m) / sideCount;
-      col.addBox(col.accent, 0.06, th, 0.05, x + tw * 0.5 + 0.02, curY + th * 0.5, z + oz, metalColor);
-      col.addBox(col.accent, 0.06, th, 0.05, x - tw * 0.5 - 0.02, curY + th * 0.5, z + oz, metalColor);
-    }
-
-    // Setback cornice ledge
-    col.addBox(col.solid, tw + 0.16, 0.14, td + 0.16, x, curY + th + 0.07, z, trimColor);
     curY += th + 0.14;
     topW = tw;
     topD = td;
   }
 
-  // Illuminated crown band around upper parapet
-  col.addBox(col.windowsActive, topW + 0.06, 0.24, topD + 0.06, x, curY + 0.12, z, crownColor);
+  // HDR glowing LED crown band around the roofline
+  col.addBox(col.ledCrowns, topW + 0.14, 0.24, topD + 0.14, x, curY + 0.12, z, crownLedColor);
   curY += 0.24;
 
   // Rooftop mechanical penthouse
@@ -1042,7 +1055,7 @@ function addMonumentalSkyscraper(col, params) {
   const pentD = topD * 0.56;
   const pentH = Math.min(1.4, 0.65 + rng() * 0.65);
   col.addBox(col.solid, pentW, pentH, pentD, x, curY + pentH * 0.5, z, metalColor, 0, 0, 0, true);
-  col.addBox(col.accent, pentW + 0.12, 0.08, pentD + 0.12, x, curY + pentH + 0.04, z, trimColor);
+  col.addBox(col.accent, pentW + 0.14, 0.08, pentD + 0.14, x, curY + pentH + 0.04, z, trimColor);
   curY += pentH + 0.08;
 
   // Architectural spire or twin antenna mast
@@ -1051,9 +1064,9 @@ function addMonumentalSkyscraper(col, params) {
     col.addCone(col.accent, Math.min(pentW, pentD) * 0.36, spireBaseH, 4, x, curY + spireBaseH * 0.5, z, trimColor, Math.PI * 0.25);
     const mastH = 2.1 + rng() * 2.4;
     col.addCylinder(col.accent, 0.03, 0.08, mastH, 6, x, curY + spireBaseH + mastH * 0.5, z, "#9aa5b1");
-    // Beacon tip
+    // HDR beacon tip
     const beaconY = curY + spireBaseH + mastH + 0.08;
-    col.addBox(col.windowsActive, 0.16, 0.16, 0.16, x, beaconY, z, "#ff5555");
+    col.addBox(col.ledCrowns, 0.2, 0.2, 0.2, x, beaconY, z, "#ff4d5a");
     if (rooftopSpots) {
       rooftopSpots.push({ x, y: beaconY, z, height: beaconY - y, kind: "beacon" });
     }
@@ -1159,6 +1172,182 @@ function addTrafficLight(poleBatch, lensBatch, x, y, z, rotY) {
 }
 
 /**
+ * Append a sleek elevated concrete metro rail viaduct and warm-lit covered
+ * central station canopy spanning along an East-West avenue corridor.
+ *
+ * Parameters
+ * ----------
+ * concreteBatch
+ *     GeometryBatch for viaduct deck, safety rails, piers, and station canopy
+ * steelBatch
+ *     GeometryBatch for running rails and station columns
+ * glowBatch
+ *     GeometryBatch for warm station strip lights and canopy glazing glow
+ * corridorZ
+ *     Z coordinate of the East-West boulevard centerline
+ * xStart
+ *     West endpoint X coordinate
+ * xEnd
+ *     East endpoint X coordinate
+ * pierXs
+ *     Array of X coordinates for slender concrete support piers
+ * deckY
+ *     Top elevation of the running guideway deck
+ */
+function addElevatedMetroViaduct(concreteBatch, steelBatch, glowBatch, corridorZ, xStart, xEnd, pierXs, deckY) {
+  const spanLen = xEnd - xStart;
+  if (spanLen < 10) return;
+  const cx = (xStart + xEnd) * 0.5;
+  const deckW = 2.35;
+  const deckThick = 0.54;
+  const deckBottom = deckY - deckThick;
+
+  // Main box-girder guideway deck
+  concreteBatch.addBox(cx, deckBottom, corridorZ, spanLen, deckThick, deckW, 0, "#b8bcc2", 0.18);
+  // Subtle soffit spine beam
+  concreteBatch.addBox(cx, deckBottom - 0.34, corridorZ, spanLen, 0.34, deckW * 0.58, 0, "#9ca2ab", 0.18);
+
+  // Low concrete safety parapet rails along both sides
+  const railH = 0.58;
+  const railT = 0.18;
+  const railOffZ = deckW * 0.5 - railT * 0.5;
+  concreteBatch.addBox(cx, deckY, corridorZ - railOffZ, spanLen, railH, railT, 0, "#cfd3d8", 0.2);
+  concreteBatch.addBox(cx, deckY, corridorZ + railOffZ, spanLen, railH, railT, 0, "#cfd3d8", 0.2);
+
+  // Twin steel guideway running rails
+  steelBatch.addBox(cx, deckY, corridorZ - 0.48, spanLen, 0.08, 0.1, 0, "#3a4048", 0.25);
+  steelBatch.addBox(cx, deckY, corridorZ + 0.48, spanLen, 0.08, 0.1, 0, "#3a4048", 0.25);
+
+  // Slender concrete T-piers descending to ground
+  for (let i = 0; i < pierXs.length; i += 1) {
+    const px = pierXs[i];
+    concreteBatch.addBox(px, 0, corridorZ, 0.72, deckBottom - 0.28, 0.84, 0, "#a8aeb6", 0.2);
+    concreteBatch.addBox(px, deckBottom - 0.48, corridorZ, 0.96, 0.48, deckW * 0.92, 0, "#b4bac2", 0.2);
+  }
+
+  // Covered warm-lit metro station canopy centered on the viaduct
+  const stLen = Math.min(13.5, spanLen * 0.22);
+  const stPlatW = 1.45;
+  const canopyH = 2.65;
+  const northPlatZ = corridorZ - deckW * 0.5 - stPlatW * 0.5;
+  const southPlatZ = corridorZ + deckW * 0.5 + stPlatW * 0.5;
+  const totalW = deckW + stPlatW * 2 + 0.45;
+
+  // Platform slabs
+  concreteBatch.addBox(cx, deckY - 0.28, northPlatZ, stLen, 0.34, stPlatW, 0, "#c8ccd2", 0.24);
+  concreteBatch.addBox(cx, deckY - 0.28, southPlatZ, stLen, 0.34, stPlatW, 0, "#c8ccd2", 0.24);
+
+  // Canopy columns along platform outer edges
+  const colOffsets = [-stLen * 0.42, -stLen * 0.14, stLen * 0.14, stLen * 0.42];
+  for (let i = 0; i < colOffsets.length; i += 1) {
+    const ox = cx + colOffsets[i];
+    steelBatch.addCylinder(ox, deckY + 0.06, northPlatZ - stPlatW * 0.32, 0.065, 0.08, canopyH, 6, "#2c323b");
+    steelBatch.addCylinder(ox, deckY + 0.06, southPlatZ + stPlatW * 0.32, 0.065, 0.08, canopyH, 6, "#2c323b");
+  }
+
+  // Sleek cantilevered roof canopy and curved spine crown
+  concreteBatch.addBox(cx, deckY + canopyH, corridorZ, stLen + 0.9, 0.22, totalW, 0, "#dce0e6", 0.22);
+  steelBatch.addBox(cx, deckY + canopyH + 0.22, corridorZ, stLen + 0.4, 0.12, totalW * 0.45, 0, "#3a424d", 0.25);
+
+  // Warm-lit station interior strip lights and glowing edge fascia
+  glowBatch.addBox(cx, deckY + canopyH - 0.08, northPlatZ, stLen - 0.8, 0.08, 0.34, 0, "#ffd280", 0.2);
+  glowBatch.addBox(cx, deckY + canopyH - 0.08, southPlatZ, stLen - 0.8, 0.08, 0.34, 0, "#ffd280", 0.2);
+  glowBatch.addBox(cx, deckY + 0.08, northPlatZ - stPlatW * 0.42, stLen - 0.9, 1.05, 0.08, 0, "#ffc86b", 0.2);
+  glowBatch.addBox(cx, deckY + 0.08, southPlatZ + stPlatW * 0.42, stLen - 0.9, 1.05, 0.08, 0, "#ffc86b", 0.2);
+  glowBatch.addBox(cx, deckY + canopyH + 0.02, corridorZ - totalW * 0.5 - 0.02, stLen + 0.9, 0.1, 0.06, 0, "#ffd280", 0.2);
+  glowBatch.addBox(cx, deckY + canopyH + 0.02, corridorZ + totalW * 0.5 + 0.02, stLen + 0.9, 0.1, 0.06, 0, "#ffd280", 0.2);
+}
+
+/**
+ * Append a sculpted steel A-frame support structure for the rotating Ferris
+ * wheel, oriented along yaw with the wheel axle hub at (cx, hubY, cz).
+ *
+ * Parameters
+ * ----------
+ * concreteBatch
+ *     GeometryBatch for base plinth pads
+ * steelBatch
+ *     GeometryBatch for angled A-frame legs, bracing, and axle collar
+ * glowBatch
+ *     GeometryBatch for hub accent rings
+ * cx
+ *     Wheel center X coordinate
+ * baseY
+ *     Ground top elevation beneath the support legs
+ * cz
+ *     Wheel center Z coordinate
+ * hubY
+ *     Axle hub elevation Y
+ * yaw
+ *     Horizontal rotation angle around Y in radians
+ */
+function addFerrisWheelAFrame(concreteBatch, steelBatch, glowBatch, cx, baseY, cz, hubY, yaw = 0) {
+  const height = hubY - baseY;
+  const footSpan = 3.2;
+  const axleHalf = 1.15;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+
+  /**
+   * Transform a local (lx, lz) offset around (cx, cz) by yaw.
+   */
+  const toWorld = (lx, lz) => ({
+    x: cx + lx * cos + lz * sin,
+    z: cz - lx * sin + lz * cos,
+  });
+
+  /**
+   * Append an oriented cylindrical strut between two 3D points.
+   */
+  const addStrut = (ax, ay, az, bx, by, bz, rTop, rBot, color) => {
+    const start = new THREE.Vector3(ax, ay, az);
+    const end = new THREE.Vector3(bx, by, bz);
+    const dir = new THREE.Vector3().subVectors(end, start);
+    const len = dir.length();
+    if (len < 0.05) return;
+    const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+    const quat = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, dir.normalize());
+    const mat = new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(1, 1, 1));
+    const cyl = new THREE.CylinderGeometry(rTop, rBot, len, 6);
+    steelBatch.add(cyl, mat, color, 1, 1);
+    cyl.dispose();
+  };
+
+  for (const side of [-1, 1]) {
+    const zOff = side * axleHalf;
+    const leftFoot = toWorld(-footSpan, zOff);
+    const rightFoot = toWorld(footSpan, zOff);
+    const hub = toWorld(0, zOff);
+
+    // Concrete foundation plinth pads
+    concreteBatch.addBox(leftFoot.x, baseY, leftFoot.z, 0.9, 0.42, 0.9, yaw, "#c2c6cc", 0.3);
+    concreteBatch.addBox(rightFoot.x, baseY, rightFoot.z, 0.9, 0.42, 0.9, yaw, "#c2c6cc", 0.3);
+
+    // Sculpted angled tubular steel A-frame legs
+    addStrut(leftFoot.x, baseY + 0.32, leftFoot.z, hub.x, hubY, hub.z, 0.14, 0.24, "#dde3ec");
+    addStrut(rightFoot.x, baseY + 0.32, rightFoot.z, hub.x, hubY, hub.z, 0.14, 0.24, "#dde3ec");
+
+    // Horizontal cross-bracing tie bar midway up the A-frame
+    const midY = baseY + height * 0.46;
+    const midSpan = footSpan * (1 - 0.46);
+    const leftMid = toWorld(-midSpan, zOff);
+    const rightMid = toWorld(midSpan, zOff);
+    addStrut(leftMid.x, midY, leftMid.z, rightMid.x, midY, rightMid.z, 0.08, 0.08, "#9aa6b5");
+  }
+
+  // Horizontal axle shaft spanning between both A-frame peaks
+  const hubA = toWorld(0, -axleHalf - 0.28);
+  const hubB = toWorld(0, axleHalf + 0.28);
+  addStrut(hubA.x, hubY, hubA.z, hubB.x, hubY, hubB.z, 0.22, 0.22, "#454e59");
+
+  // Glowing LED accent collar around the central axle hub
+  const hubGlowA = toWorld(0, -axleHalf - 0.05);
+  const hubGlowB = toWorld(0, axleHalf + 0.05);
+  glowBatch.addBox(hubGlowA.x, hubY - 0.32, hubGlowA.z, 0.64, 0.64, 0.12, yaw, "#5ce8ff", 0.2);
+  glowBatch.addBox(hubGlowB.x, hubY - 0.32, hubGlowB.z, 0.64, 0.64, 0.12, yaw, "#5ce8ff", 0.2);
+}
+
+/**
  * Create the complete monumental 90-degree orthogonal metropolis fabric.
  *
  * Parameters
@@ -1199,10 +1388,16 @@ export function createBustlingCityFabric(options = {}) {
   parkGroup.name = "metro-central-park";
   const fixtureGroup = new THREE.Group();
   fixtureGroup.name = "metro-street-fixtures";
+  const metroViaductGroup = new THREE.Group();
+  metroViaductGroup.name = "metro-elevated-viaduct";
+  const ferrisGroup = new THREE.Group();
+  ferrisGroup.name = "metro-ferris-aframe";
+  const ledCrownGroup = new THREE.Group();
+  ledCrownGroup.name = "metro-led-crowns";
   const buildingRoot = new THREE.Group();
   buildingRoot.name = "metro-buildings";
 
-  group.add(roadGroup, sidewalkGroup, parkGroup, fixtureGroup, buildingRoot);
+  group.add(roadGroup, sidewalkGroup, parkGroup, fixtureGroup, metroViaductGroup, ferrisGroup, ledCrownGroup, buildingRoot);
 
   const ownedGeometries = [];
   const ownedMaterials = [];
@@ -1477,6 +1672,14 @@ varying vec3 vWorldPos;`,
   float aHorizBand = smoothstep(0.06, 0.0, abs(aRefl.y - 0.03)) * 0.26;
   aSky += aSkyH * aHorizBand;
 
+  // Crisp individual apartment window pane mask framed by dark mullions and slabs
+  float aPaneU = fract((vWorldPos.x + vWorldPos.z) * 0.95);
+  float aPaneV = fract(vWorldPos.y * 0.72);
+  float aMaskU = smoothstep(0.11, 0.15, aPaneU) * (1.0 - smoothstep(0.85, 0.89, aPaneU));
+  float aMaskV = smoothstep(0.16, 0.20, aPaneV) * (1.0 - smoothstep(0.82, 0.86, aPaneV));
+  float aPaneMask = aMaskU * aMaskV;
+  float aFrameMask = 1.0 - aPaneMask;
+
   // Discrete world-space apartment cell hashing
   vec3 aCell = floor(vec3(vWorldPos.x * 0.95, vWorldPos.y * 0.72, vWorldPos.z * 0.95));
   float aHash = fract(sin(dot(aCell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
@@ -1488,21 +1691,26 @@ varying vec3 vWorldPos;`,
   float aDepthShade = mix(0.66, 1.0, smoothstep(0.0, 0.85, aCellUv.y));
   vec3 aInteriorDay = mix(vec3(0.10, 0.15, 0.21), vec3(0.22, 0.27, 0.33), aHash2) * aDepthShade;
 
-  // Randomized per-apartment night lighting:
-  // ~45% dark reflective glass, ~33% warm tungsten, ~14% cool white/TV-blue, ~8% warm amber
-  vec3 aTungsten = vec3(1.0, 0.796, 0.490);
-  vec3 aCoolTv = vec3(0.663, 0.784, 0.910);
-  vec3 aAmber = vec3(0.961, 0.643, 0.302);
+  // Randomized per-apartment night lighting palette:
+  // ~48% dark reflective glass, ~30% warm gold, ~12% cool white, ~6% amber, ~4% magenta/cyan accent
+  vec3 aWarmGold = vec3(1.0, 0.824, 0.502);
+  vec3 aCoolWhite = vec3(0.859, 0.918, 1.0);
+  vec3 aAmber = vec3(1.0, 0.612, 0.259);
+  vec3 aMagenta = vec3(0.95, 0.45, 0.88);
+  vec3 aCyan = vec3(0.361, 0.910, 1.0);
   vec3 aRoomCol = vec3(0.0);
   float aRoomLit = 0.0;
-  if (aHash >= 0.92) {
+  if (aHash >= 0.96) {
+    aRoomCol = mix(aCyan, aMagenta, step(0.5, aHash2));
+    aRoomLit = 1.0;
+  } else if (aHash >= 0.90) {
     aRoomCol = aAmber;
     aRoomLit = 1.0;
   } else if (aHash >= 0.78) {
-    aRoomCol = aCoolTv;
+    aRoomCol = aCoolWhite;
     aRoomLit = 1.0;
-  } else if (aHash >= 0.45) {
-    aRoomCol = aTungsten;
+  } else if (aHash >= 0.48) {
+    aRoomCol = aWarmGold;
     aRoomLit = 1.0;
   }
 
@@ -1512,10 +1720,11 @@ varying vec3 vWorldPos;`,
   float aCanSwitch = step(0.80, aHash2);
   float aLiveToggle = mix(1.0, smoothstep(-0.28, 0.28, aWave), aCanSwitch);
 
-  float aBlind = mix(0.60, 1.0, smoothstep(0.08, 0.86, fract(vWorldPos.y * 0.72)));
+  float aBlind = mix(0.66, 1.0, smoothstep(0.18, 0.82, aPaneV));
+  float aHdrIntensity = mix(0.95, 1.45, aHash2);
   float aReflMix = clamp(0.22 + 0.72 * aFres, 0.0, 0.94);
 
-  vec3 aPaneBase = mix(aInteriorDay, vec3(0.03, 0.04, 0.06), uNight);
+  vec3 aPaneBase = mix(aInteriorDay, vec3(0.025, 0.035, 0.055), uNight);
   outgoingLight = mix(aPaneBase, aSky, aReflMix);
 
   // Subtle daytime sun glint
@@ -1523,12 +1732,49 @@ varying vec3 vWorldPos;`,
   float aSunGlint = pow(max(dot(aRefl, aSunDir), 0.0), 36.0) * 0.55;
   outgoingLight += vec3(1.0, 0.96, 0.88) * aSunGlint * (1.0 - uNight) * (0.35 + 0.65 * aFres);
 
-  outgoingLight += aRoomCol * aRoomLit * aBlind * aLiveToggle * (0.76 + 0.36 * aHash2) * 1.35 * uNight;
+  // Darken mullions and concrete floor slabs so panes read sharply
+  outgoingLight *= mix(1.0, 0.22, aFrameMask * mix(0.55, 0.88, uNight));
+
+  outgoingLight += aRoomCol * aRoomLit * aPaneMask * aBlind * aLiveToggle * aHdrIntensity * uNight;
 }
 #include <opaque_fragment>`,
       );
   };
-  winActiveMat.customProgramCacheKey = () => "metro-apt-glass-v1";
+  winActiveMat.customProgramCacheKey = () => "metro-apt-glass-v2";
+
+  const ledCrownMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.35, 0.35, 0.35),
+      vertexColors: true,
+      toneMapped: false,
+    }),
+  );
+
+  const viaductConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.06,
+    }),
+  );
+
+  const steelSupportMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.45,
+      metalness: 0.65,
+    }),
+  );
+
+  const stationGlowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.4, 0.4, 0.4),
+      vertexColors: true,
+      toneMapped: false,
+    }),
+  );
 
   const winDormantMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -2026,6 +2272,7 @@ varying vec3 vWorldPos;`,
    *     True if the building was added without colliding with obstacles
    */
   function tryPlaceLot(x, z, w, d, h, rotY, isSkyscraper = false) {
+    if (infillBuildings >= MAX_INFILL_BUILDINGS) return false;
     const halfW = w * 0.5;
     const halfD = d * 0.5;
     const box = { minX: x - halfW, maxX: x + halfW, minZ: z - halfD, maxZ: z + halfD };
@@ -2041,6 +2288,7 @@ varying vec3 vWorldPos;`,
     const aStart = col.accent.length;
     const waStart = col.windowsActive.length;
     const wdStart = col.windowsDormant.length;
+    const lcStart = col.ledCrowns.length;
     const eStart = col.edges.length;
 
     if (isSkyscraper) {
@@ -2065,7 +2313,7 @@ varying vec3 vWorldPos;`,
       const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
       const distFromCenter = Math.hypot(x, z);
       const distNorm = distFromCenter / Math.max(1, halfExtent);
-      const detail = distFromCenter > cityRadius * 0.95 ? "mid" : distNorm < 0.45 ? "full" : distNorm < 0.78 ? "medium" : "low";
+      const detail = distNorm < 0.38 ? "medium" : distFromCenter > cityRadius * 0.92 ? "low" : "mid";
 
       addStyledBuilding(
         col,
@@ -2099,6 +2347,7 @@ varying vec3 vWorldPos;`,
     rotateBatchSlice(col.accent, aStart, x, z, rotY);
     rotateBatchSlice(col.windowsActive, waStart, x, z, rotY);
     rotateBatchSlice(col.windowsDormant, wdStart, x, z, rotY);
+    rotateBatchSlice(col.ledCrowns, lcStart, x, z, rotY);
     rotateBatchSlice(col.edges, eStart, x, z, rotY);
 
     placedBoxes.push(box);
@@ -2139,21 +2388,22 @@ varying vec3 vWorldPos;`,
     const isDowntown = b.distCenter < halfExtent * 0.62;
     const isMidtown = b.distCenter < halfExtent * 0.92;
 
-    // Split each block into a tight orthogonal grid of lots (2x2 or 3x3 depending on size)
-    const cols = iw >= 10.5 ? (isDowntown && rng() < 0.3 ? 2 : 3) : 2;
-    const rows = id >= 10.5 ? (isDowntown && rng() < 0.3 ? 2 : 3) : 2;
+    // Split each block into clean orthogonal lots capped for smooth frame budget
+    const cols = iw >= 11.5 && isDowntown && rng() < 0.35 ? 3 : 2;
+    const rows = id >= 11.5 && isDowntown && rng() < 0.35 ? 3 : 2;
     const cellW = iw / cols;
     const cellD = id / rows;
-    const lotGap = 0.68;
+    const lotGap = 0.72;
 
     for (let cx = 0; cx < cols; cx += 1) {
       for (let cz = 0; cz < rows; cz += 1) {
+        if (infillBuildings >= MAX_INFILL_BUILDINGS) break;
         const lx = innerMinX + cellW * (cx + 0.5);
         const lz = innerMinZ + cellD * (cz + 0.5);
-        const maxW = Math.max(2.1, cellW - lotGap);
-        const maxD = Math.max(2.1, cellD - lotGap);
-        const w = clamp(maxW * (0.82 + rng() * 0.16), 2.1, 4.6);
-        const d = clamp(maxD * (0.82 + rng() * 0.16), 2.1, 4.6);
+        const maxW = Math.max(2.3, cellW - lotGap);
+        const maxD = Math.max(2.3, cellD - lotGap);
+        const w = clamp(maxW * (0.82 + rng() * 0.16), 2.35, 4.8);
+        const d = clamp(maxD * (0.82 + rng() * 0.16), 2.35, 4.8);
 
         // Pick cardinal yaw facing the nearest perimeter street
         let rotY = 0;
@@ -2244,6 +2494,13 @@ varying vec3 vWorldPos;`,
       false,
       false,
     );
+    const mLedCrowns = registerGeoMesh(
+      safeMergeGeometries(col.ledCrowns, "#ffd078"),
+      ledCrownMat,
+      `metro_tier_${i}_led_crowns`,
+      false,
+      false,
+    );
     const edgeGeo = safeMergeEdges(col.edges);
     let mEdges = null;
     if (edgeGeo) {
@@ -2257,13 +2514,105 @@ varying vec3 vWorldPos;`,
     if (mWinActive) tg.add(mWinActive);
     if (mWinDormant) tg.add(mWinDormant);
     if (mEdges) tg.add(mEdges);
+    if (mLedCrowns) ledCrownGroup.add(mLedCrowns);
 
     col.disposeChunks();
     buildingRoot.add(tg);
     tierGroups.push(tg);
   }
 
-  // winActiveMat uses its dedicated metro-apt-glass-v1 shader above
+  // -------------------------------------------------------------------------
+  // 4. Elevated Metro Rail Viaduct & Warm-Lit Central Station
+  // -------------------------------------------------------------------------
+  const viaductCandidates = [1, numLines - 2, 0, numLines - 1].filter((idx) => idx >= 0 && idx < numLines);
+  let metroZIdx = viaductCandidates[0] ?? 1;
+  let bestOpenCount = -1;
+  for (let i = 0; i < viaductCandidates.length; i += 1) {
+    const idx = viaductCandidates[i];
+    let count = 0;
+    for (let ix = 0; ix < numBlocks; ix += 1) {
+      if (openEW[idx][ix]) count += 1;
+    }
+    if (count > bestOpenCount) {
+      bestOpenCount = count;
+      metroZIdx = idx;
+    }
+  }
+  const metroZ = gridZ[metroZIdx];
+  const metroStartX = gridX[0];
+  const metroEndX = gridX[numLines - 1];
+  const pierXs = [];
+  for (let ix = 0; ix < numLines; ix += 1) {
+    const px = gridX[ix];
+    const pierBox = { minX: px - 0.6, maxX: px + 0.6, minZ: metroZ - 0.6, maxZ: metroZ + 0.6 };
+    if (!hitsObstacle(pierBox, obstacles, 0.8)) {
+      pierXs.push(px);
+    }
+  }
+
+  const viaductConcreteBatch = new GeometryBatch(true);
+  const viaductSteelBatch = new GeometryBatch(true);
+  const stationGlowBatch = new GeometryBatch(true);
+  addElevatedMetroViaduct(
+    viaductConcreteBatch,
+    viaductSteelBatch,
+    stationGlowBatch,
+    metroZ,
+    metroStartX,
+    metroEndX,
+    pierXs,
+    METRO_VIADUCT_Y,
+  );
+  const vConcMesh = registerBatchMesh(viaductConcreteBatch, viaductConcreteMat, "metro_viaduct_concrete", true, true);
+  const vSteelMesh = registerBatchMesh(viaductSteelBatch, steelSupportMat, "metro_viaduct_steel", true, true);
+  const vGlowMesh = registerBatchMesh(stationGlowBatch, stationGlowMat, "metro_station_glow", false, false);
+  if (vConcMesh) metroViaductGroup.add(vConcMesh);
+  if (vSteelMesh) metroViaductGroup.add(vSteelMesh);
+  if (vGlowMesh) metroViaductGroup.add(vGlowMesh);
+
+  const metroTrack = {
+    points: [
+      { x: metroStartX, y: METRO_VIADUCT_Y, z: metroZ },
+      { x: metroEndX, y: METRO_VIADUCT_Y, z: metroZ },
+    ],
+    y: METRO_VIADUCT_Y,
+  };
+
+  // -------------------------------------------------------------------------
+  // 5. Illuminated Ferris Wheel A-Frame Support near Central Park Edge
+  // -------------------------------------------------------------------------
+  let ferrisX = 0;
+  let ferrisZ = gridZ[numLines - 1] + 8.5;
+  let ferrisYaw = 0;
+  let ferrisBaseY = SIDEWALK_TOP_Y;
+  if (parkBlockIndex >= 0) {
+    const pb = blocks[parkBlockIndex];
+    ferrisX = pb.cx;
+    ferrisZ = pb.minZ + 2.4;
+    ferrisBaseY = PARK_TOP_Y;
+    ferrisYaw = 0;
+  }
+  const ferrisHubY = ferrisBaseY + 7.2;
+  const ferrisConcreteBatch = new GeometryBatch(true);
+  const ferrisSteelBatch = new GeometryBatch(true);
+  const ferrisGlowBatch = new GeometryBatch(true);
+  addFerrisWheelAFrame(ferrisConcreteBatch, ferrisSteelBatch, ferrisGlowBatch, ferrisX, ferrisBaseY, ferrisZ, ferrisHubY, ferrisYaw);
+  const fConcMesh = registerBatchMesh(ferrisConcreteBatch, viaductConcreteMat, "metro_ferris_plinth", true, true);
+  const fSteelMesh = registerBatchMesh(ferrisSteelBatch, steelSupportMat, "metro_ferris_steel", true, true);
+  const fGlowMesh = registerBatchMesh(ferrisGlowBatch, ledCrownMat, "metro_ferris_hub_glow", false, false);
+  if (fConcMesh) ferrisGroup.add(fConcMesh);
+  if (fSteelMesh) ferrisGroup.add(fSteelMesh);
+  if (fGlowMesh) ferrisGroup.add(fGlowMesh);
+
+  const ferrisPos = {
+    x: ferrisX,
+    y: ferrisHubY,
+    z: ferrisZ,
+    radius: FERRIS_RADIUS,
+    yaw: ferrisYaw,
+  };
+
+  // winActiveMat uses its dedicated metro-apt-glass-v2 shader above
 
   /**
    * Drive outward urban growth animation from pure forest (0) to dense city (1).
@@ -2293,6 +2642,16 @@ varying vec3 vWorldPos;`,
     fixtureGroup.visible = fixScale > 0.005;
     fixtureGroup.scale.set(1, Math.max(0.01, fixScale), 1);
 
+    const viaductScale = smoothstep(0.18, 0.5, g);
+    metroViaductGroup.visible = viaductScale > 0.005;
+    metroViaductGroup.scale.set(1, Math.max(0.01, viaductScale), 1);
+
+    const ferrisScale = smoothstep(0.24, 0.58, g);
+    ferrisGroup.visible = ferrisScale > 0.005;
+    ferrisGroup.scale.set(1, Math.max(0.01, ferrisScale), 1);
+
+    ledCrownGroup.visible = g > 0.35;
+
     for (let i = 0; i < tierGroups.length; i += 1) {
       const [e0, e1] = TIER_RANGES[i];
       const s = smoothstep(e0, e1, g);
@@ -2302,7 +2661,8 @@ varying vec3 vWorldPos;`,
   }
 
   /**
-   * Toggle glowing office windows, streetlamps, and signal lenses between day and night.
+   * Toggle glowing office windows, LED crowns, station lights, streetlamps,
+   * and signal lenses between day and night.
    *
    * Parameters
    * ----------
@@ -2315,6 +2675,10 @@ varying vec3 vWorldPos;`,
     winActiveMat.emissiveIntensity = 0.0;
     lampGlowMat.emissiveIntensity = night ? 1.8 : 0.25;
     signalLensMat.emissiveIntensity = night ? 1.25 : 0.55;
+    const ledBoost = night ? 1.9 : 0.35;
+    ledCrownMat.color.setRGB(ledBoost, ledBoost, ledBoost);
+    const stationBoost = night ? 1.75 : 0.4;
+    stationGlowMat.color.setRGB(stationBoost, stationBoost, stationBoost);
   }
 
   /**
@@ -2384,6 +2748,8 @@ varying vec3 vWorldPos;`,
     trafficLightPositions,
     rooftopSpots,
     roadPolylines,
+    metroTrack,
+    ferrisPos,
     setGrowth,
     setNight,
     update,

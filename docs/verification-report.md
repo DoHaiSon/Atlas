@@ -204,6 +204,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Build: clean (`zoning` chunk `311.86 kB` / `117.27 kB` gzip)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
 
+## Cinematic twilight skyline, HDR bloom, metro rail, and Ferris wheel (2026-12-28)
+
+Upgraded Atlas's orthogonal metropolis with cinematic twilight lighting, refined HDR bloom, and signature landmarks inspired by the user's reference screenshots:
+- `src/worlds/zoning/city/bustling-fabric.js` & `src/worlds/zoning/buildings/glass.js`: upgraded apartment glazing to crisp individual `fract` rectangular window panes with dark mullions/slabs, slow `uTime` toggling, and tuned HDR intensity (`0.95-1.45`); added `14` cantilevered balcony high-rises with `toneMapped: false` LED crowns (`#ffd078`, `#5ce8ff`, `#52f09a`, `#d884ff`); built an elevated concrete metro rail viaduct (`y = 4.8`) with warm-lit station canopy (`metroTrack`); added a sculpted steel Ferris wheel A-frame at the Central Park edge (`ferrisPos`); capped infill buildings at `130` placed structures (`160` max) using `medium`/`mid`/`low` detail tiers.
+- `src/worlds/zoning/city/living-motion.js`: added a moving `4`-car illuminated elevated metro train, rotating Ferris wheel with `16` upright gondolas and `32` HDR rim lights, additive radial asphalt streetlight pools (`64x64` canvas gradient), and HDR headlights/taillights within `20` draw calls max.
+- `src/worlds/zoning/land/index.js`, `src/worlds/zoning/style.js`, `src/worlds/zoning/index.js`: added indigo-violet to magenta-lavender to peach-coral twilight sunset sky ramp (preserving `land.dispose(release)` === 2 invariant), deepened `nightLook` contrast, wired `metroTrack`/`ferrisPos`, tuned dynamic HDR bloom (`{ strength: 0.26, threshold: 0.90, radius: 0.38 }` dusk, `{ strength: 0.14, threshold: 0.98, radius: 0.30 }` day), and lowered desktop landscape camera pitch (`Math.min(viewDir.y, 0.36)`) to frame the skyline against the twilight horizon.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `113`, geometries: `85`, textures: `39`
+- Fabric: `130` infill buildings, `14` cantilevered balcony skyscrapers, `70` road segments, `140` lamps, `36` blocks
+- Motion: `56` cars, `10` buses, `160` pedestrians, `48` traffic lights, `8` aviation beacons, `53` HVAC fans, `24` birds, `metroActive: true`, `ferrisActive: true`, `1` helicopter
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `326.61 kB` / `122.74 kB` gzip)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-forest-early-1280.png`
+
+
 
 
 
