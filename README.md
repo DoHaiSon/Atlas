@@ -21,8 +21,7 @@
 <p align="center">
   <a href="docs/assets/atlas-timeline-demo.mp4">
     <img src="docs/assets/atlas-timeline-poster.png" alt="Atlas real-time 3D city timeline screen recording for DoHaiSon" width="760">
-  </a><br>
-  <a href="docs/assets/atlas-timeline-demo.mp4">Watch real-time screen recording (MP4)</a>
+  </a>
 </p>
 
 ## How it works
