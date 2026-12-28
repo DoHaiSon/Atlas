@@ -772,6 +772,9 @@ export async function startAtlasApp(doc) {
       appState.compareB = null;
       void runLoad({ mode: "sample", username: DEFAULT_PROFILE });
     },
+    onResetView: () => {
+      activeWorldMod?.resetView?.();
+    },
     onSearch: (query) => {
       activeWorldMod?.setSearchFilter?.(query);
     },

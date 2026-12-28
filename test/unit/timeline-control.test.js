@@ -49,7 +49,7 @@ describe("timeline control", () => {
     control.enable(true);
     expect(control.isOpen()).toBe(true);
     expect(control.year()).toBe(2022);
-    expect(document.querySelector(".tl-note").hidden).toBe(false);
+    expect(document.querySelector(".tl-note")).toBeNull();
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "t" }));
     expect(control.isOpen()).toBe(false);

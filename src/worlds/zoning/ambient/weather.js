@@ -22,12 +22,14 @@ const WETNESS_BY_MODE = Object.freeze({
 });
 
 const RAIN_COUNT = 1200;
-const SPLASH_COUNT = 120;
+const SPLASH_COUNT = 240;
+const PUDDLE_COUNT = 64;
 const WIND_COUNT = 140;
 
 const RAIN_TOP_Y = 48;
 const RAIN_BOTTOM_Y = 0.15;
-const SPLASH_GROUND_Y = 0.17;
+const SPLASH_GROUND_Y = 0.168;
+const PUDDLE_GROUND_Y = 0.166;
 const LIGHTNING_TOP_Y = 65;
 const LIGHTNING_FLASH_DURATION = 0.22;
 const LIGHTNING_MAIN_SEGMENTS = 14;
@@ -125,6 +127,324 @@ function lightningEnvelope(progress) {
 }
 
 /**
+ * Create a crossed-plane tapered rain-streak geometry with UVs where v=0 is
+ * the leading bottom tip and v=1 is the trailing top tail.
+ *
+ * Parameters
+ * ----------
+ * length
+ *     Total streak length along the local Y axis
+ * halfWidth
+ *     Half width of the streak near its refractive leading head
+ *
+ * Returns
+ * -------
+ * geometry
+ *     BufferGeometry containing two perpendicular tapered ribbon planes
+ */
+function createRainStreakGeometry(length, halfWidth = 0.032) {
+  const halfH = length * 0.5;
+  const tipW = halfWidth * 0.58;
+  const tailW = halfWidth * 0.14;
+
+  // Two crossed quads along XY and ZY planes so streaks read from all azimuths
+  const positions = new Float32Array([
+    // Plane 1 (XY)
+    -tipW, -halfH, 0,
+     tipW, -halfH, 0,
+     tailW, halfH, 0,
+    -tipW, -halfH, 0,
+     tailW, halfH, 0,
+    -tailW, halfH, 0,
+    // Plane 2 (ZY)
+    0, -halfH, -tipW,
+    0, -halfH,  tipW,
+    0,  halfH,  tailW,
+    0, -halfH, -tipW,
+    0,  halfH,  tailW,
+    0,  halfH, -tailW,
+  ]);
+
+  const uvs = new Float32Array([
+    // Plane 1
+    0, 0,
+    1, 0,
+    1, 1,
+    0, 0,
+    1, 1,
+    0, 1,
+    // Plane 2
+    0, 0,
+    1, 0,
+    1, 1,
+    0, 0,
+    1, 1,
+    0, 1,
+  ]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  return geo;
+}
+
+/**
+ * Create a custom ShaderMaterial for translucent tapered rain streaks that
+ * brighten at the leading tip and catch warm streetlight tones near ground.
+ *
+ * Parameters
+ * ----------
+ * mode
+ *     Active weather mode ("rain" or "storm")
+ * isNight
+ *     True for twilight or night palette, false for daylight palette
+ *
+ * Returns
+ * -------
+ * material
+ *     Configured additive ShaderMaterial
+ */
+function createRainStreakMaterial(mode, isNight) {
+  const isStorm = mode === "storm";
+  const baseOpacity = isStorm ? (isNight ? 0.62 : 0.52) : isNight ? 0.48 : 0.4;
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uOpacity: { value: baseOpacity },
+      uColorTip: {
+        value: new THREE.Color(isNight ? 0xcfe8ff : 0xeef6ff),
+      },
+      uColorTail: {
+        value: new THREE.Color(isNight ? 0x6288b8 : 0x9ab4cf),
+      },
+      uWarmTint: {
+        value: new THREE.Color(isNight ? 0xffc882 : 0xdde9f5),
+      },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vWorldY;
+
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vWorldY = worldPos.y;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform vec3 uColorTip;
+      uniform vec3 uColorTail;
+      uniform vec3 uWarmTint;
+
+      varying vec2 vUv;
+      varying float vWorldY;
+
+      void main() {
+        float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+        float core = pow(max(0.0, across), 1.45);
+        float head = smoothstep(0.0, 0.08, vUv.y);
+        float tail = pow(max(0.0, 1.0 - vUv.y), 1.9);
+        float tipGlow = smoothstep(0.26, 0.02, vUv.y);
+
+        vec3 baseCol = mix(uColorTail, uColorTip, tipGlow * 0.85 + 0.15);
+        float warmFactor = smoothstep(14.0, 1.5, vWorldY) * 0.35;
+        vec3 finalCol = mix(baseCol, uWarmTint, warmFactor);
+
+        float alpha = core * head * tail * uOpacity;
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(finalCol, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * Create a custom ShaderMaterial for animated concentric rain ripple rings.
+ *
+ * Parameters
+ * ----------
+ * mode
+ *     Active weather mode ("rain" or "storm")
+ * isNight
+ *     True for twilight or night palette, false for daylight palette
+ *
+ * Returns
+ * -------
+ * material
+ *     Configured additive ShaderMaterial driven by per-instance aPhase
+ */
+function createSplashRippleMaterial(mode, isNight) {
+  const isStorm = mode === "storm";
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uOpacity: { value: isStorm ? (isNight ? 0.62 : 0.48) : isNight ? 0.48 : 0.38 },
+      uColor: { value: new THREE.Color(isNight ? 0x9ac6f0 : 0xc8dcf0) },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      varying vec2 vUv;
+      varying float vPhase;
+
+      void main() {
+        vUv = uv;
+        vPhase = aPhase;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying float vPhase;
+
+      void main() {
+        float dist = length(vUv - 0.5) * 2.0;
+        float r1 = vPhase;
+        float r2 = max(0.0, vPhase - 0.28);
+
+        float ring1 = smoothstep(0.09, 0.0, abs(dist - r1));
+        float ring2 = smoothstep(0.075, 0.0, abs(dist - r2)) * step(0.28, vPhase) * 0.65;
+
+        float fade1 = (1.0 - vPhase) * (1.0 - vPhase);
+        float fade2 = max(0.0, 1.0 - r2);
+        float intensity = ring1 * fade1 + ring2 * fade2 * 0.7;
+
+        float alpha = intensity * uOpacity;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(uColor * (0.85 + 0.35 * ring1), alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * Create a custom ShaderMaterial simulating ray-traced Fresnel reflections
+ * and animated rain ripples across wet street puddles.
+ *
+ * Parameters
+ * ----------
+ * isNight
+ *     True for twilight or night palette, false for daylight palette
+ * wetness
+ *     Surface wetness factor in [0, 1]
+ *
+ * Returns
+ * -------
+ * material
+ *     Configured transparent ShaderMaterial for instanced puddle pools
+ */
+function createPuddleMaterial(isNight, wetness) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uNight: { value: isNight ? 1.0 : 0.0 },
+      uWetness: { value: wetness },
+      uSkyTop: { value: new THREE.Color(isNight ? 0x1a284c : 0x7e9ab8) },
+      uSkyHorizon: { value: new THREE.Color(isNight ? 0x5c6d96 : 0xcad8e6) },
+      uLightWarm: { value: new THREE.Color(0xffb45c) },
+      uLightCyan: { value: new THREE.Color(0x5ae0ff) },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSeed;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vUv = uv;
+        vSeed = aSeed;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uNight;
+      uniform float uWetness;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyHorizon;
+      uniform vec3 uLightWarm;
+      uniform vec3 uLightCyan;
+
+      varying vec2 vUv;
+      varying float vSeed;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float angle = atan(p.y, p.x);
+        float warp = 0.78
+          + 0.14 * sin(angle * 3.0 + vSeed * 6.2831)
+          + 0.09 * cos(angle * 5.0 - vSeed * 11.4);
+        float d = length(p) / warp;
+        float edge = 1.0 - smoothstep(0.62, 1.0, d);
+        if (edge < 0.01) discard;
+
+        // Animated multi-center rain ripples distorting surface normal
+        vec2 c1 = vec2(sin(vSeed * 19.3) * 0.28, cos(vSeed * 27.1) * 0.28);
+        vec2 c2 = vec2(cos(vSeed * 13.7) * 0.34, sin(vSeed * 31.9) * 0.24);
+        float d1 = length(p - c1);
+        float d2 = length(p - c2);
+        float w1 = sin(d1 * 28.0 - uTime * 5.2 + vSeed * 9.0) * exp(-d1 * 2.4);
+        float w2 = sin(d2 * 24.0 - uTime * 4.4 + vSeed * 15.0) * exp(-d2 * 2.2);
+        float ripple = (w1 + w2) * 0.055;
+
+        vec3 N = normalize(vec3(
+          ripple * (p.x - c1.x) * 4.0 + w2 * 0.035,
+          1.0,
+          ripple * (p.y - c1.y) * 4.0 + w1 * 0.035
+        ));
+
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndotv = max(dot(N, V), 0.0);
+        float fresnel = 0.24 + 0.76 * pow(1.0 - ndotv, 3.0);
+
+        // Sky gradient reflection mirrored on the wet pool
+        vec3 R = reflect(-V, N);
+        float skyT = clamp(R.y * 1.45, 0.0, 1.0);
+        vec3 skyRef = mix(uSkyHorizon, uSkyTop, skyT);
+
+        // Stretched warm amber and cyan streetlight reflections on wet asphalt
+        float streakCoord = p.x * 2.2 + R.x * 1.8 + sin(vSeed * 7.3) * 0.4;
+        float streakBreak = 0.65 + 0.35 * sin(p.y * 18.0 + uTime * 3.1 + w1 * 6.0);
+        float warmStreak = exp(-streakCoord * streakCoord * 9.0) * streakBreak;
+        float cyanCoord = p.x * 2.0 - R.x * 1.5 - cos(vSeed * 11.7) * 0.5;
+        float cyanStreak = exp(-cyanCoord * cyanCoord * 11.0) * (0.6 + 0.4 * cos(p.y * 16.0 - uTime * 2.6 + w2 * 5.0));
+
+        float warmMix = step(0.32, fract(vSeed * 4.37));
+        vec3 streetRef = mix(uLightCyan * cyanStreak, uLightWarm * warmStreak, warmMix);
+        streetRef += (uLightCyan * cyanStreak * 0.38) * warmMix;
+        streetRef *= mix(0.28, 1.05, uNight);
+
+        vec3 baseDark = mix(vec3(0.14, 0.17, 0.22), vec3(0.03, 0.05, 0.09), uNight);
+        vec3 col = mix(baseDark, skyRef, fresnel * 0.85) + streetRef * (0.35 + 0.65 * fresnel);
+
+        float rippleSpec = pow(max(0.0, abs(w1 + w2)), 1.6) * mix(0.22, 0.42, uNight);
+        col += vec3(0.75, 0.88, 1.0) * rippleSpec;
+
+        float alpha = edge * fresnel * uWetness * mix(0.54, 0.78, uNight);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    blending: THREE.NormalBlending,
+  });
+}
+
+/**
  * Build a deterministic ambient weather system with rain, puddle splashes,
  * drifting wind streaks or leaves, and periodic storm lightning.
  *
@@ -180,16 +500,10 @@ export function createWeatherSystem({
   let rainState = null;
 
   if (hasRain) {
-    const rainGeo = new THREE.BoxGeometry(0.028, mode === "storm" ? 2.15 : 1.75, 0.028);
+    const rainGeo = createRainStreakGeometry(mode === "storm" ? 2.45 : 1.95, mode === "storm" ? 0.036 : 0.03);
     ownedGeometries.push(rainGeo);
 
-    rainMat = new THREE.MeshBasicMaterial({
-      color: nightState ? 0x9ec5e8 : 0xd4e2f0,
-      transparent: true,
-      opacity: mode === "storm" ? (nightState ? 0.5 : 0.44) : nightState ? 0.36 : 0.32,
-      depthWrite: false,
-      blending: THREE.NormalBlending,
-    });
+    rainMat = createRainStreakMaterial(mode, nightState);
     ownedMaterials.push(rainMat);
 
     rainMesh = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
@@ -224,24 +538,60 @@ export function createWeatherSystem({
     group.add(rainMesh);
   }
 
-  // Ground puddle splash rings (1 draw call via InstancedMesh)
+  // Wet-street specular reflection puddles (1 draw call via InstancedMesh)
+  let puddleMesh = null;
+  let puddleMat = null;
+  let puddleTime = 0;
+
+  if (hasRain) {
+    const puddleGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
+    puddleGeo.rotateX(-Math.PI * 0.5);
+    const puddleSeeds = new Float32Array(PUDDLE_COUNT);
+    for (let i = 0; i < PUDDLE_COUNT; i += 1) {
+      puddleSeeds[i] = rng();
+    }
+    puddleGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(puddleSeeds, 1));
+    ownedGeometries.push(puddleGeo);
+
+    puddleMat = createPuddleMaterial(nightState, wetness);
+    ownedMaterials.push(puddleMat);
+
+    puddleMesh = new THREE.InstancedMesh(puddleGeo, puddleMat, PUDDLE_COUNT);
+    puddleMesh.name = "weather_wet_puddles";
+    puddleMesh.frustumCulled = false;
+
+    for (let i = 0; i < PUDDLE_COUNT; i += 1) {
+      const r = (0.12 + Math.sqrt(rng()) * 0.74) * radius;
+      const theta = rng() * Math.PI * 2;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      const sx = 2.8 + rng() * 5.2;
+      const sz = 2.2 + rng() * 4.4;
+      REUSABLE_POS.set(x, PUDDLE_GROUND_Y + (i % 5) * 0.0002, z);
+      REUSABLE_EULER.set(0, rng() * Math.PI * 2, 0);
+      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      REUSABLE_SCALE.set(sx, 1, sz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      puddleMesh.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    puddleMesh.instanceMatrix.needsUpdate = true;
+    group.add(puddleMesh);
+  }
+
+  // Ground puddle concentric ripple rings (1 draw call via InstancedMesh)
   let splashMesh = null;
   let splashMat = null;
   let splashState = null;
 
   if (hasRain) {
-    const splashGeo = new THREE.RingGeometry(0.14, 0.24, 12);
+    const splashGeo = new THREE.PlaneGeometry(0.95, 0.95, 1, 1);
     splashGeo.rotateX(-Math.PI * 0.5);
+    const phaseArray = new Float32Array(SPLASH_COUNT);
+    const phaseAttr = new THREE.InstancedBufferAttribute(phaseArray, 1);
+    splashGeo.setAttribute("aPhase", phaseAttr);
     ownedGeometries.push(splashGeo);
 
-    splashMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: mode === "storm" ? 0.55 : 0.42,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    });
+    splashMat = createSplashRippleMaterial(mode, nightState);
     ownedMaterials.push(splashMat);
 
     splashMesh = new THREE.InstancedMesh(splashGeo, splashMat, SPLASH_COUNT);
@@ -250,7 +600,6 @@ export function createWeatherSystem({
 
     const sx = new Float32Array(SPLASH_COUNT);
     const sz = new Float32Array(SPLASH_COUNT);
-    const phase = new Float32Array(SPLASH_COUNT);
     const rate = new Float32Array(SPLASH_COUNT);
     const maxScale = new Float32Array(SPLASH_COUNT);
 
@@ -260,27 +609,19 @@ export function createWeatherSystem({
       const theta = rng() * Math.PI * 2;
       sx[i] = Math.cos(theta) * r;
       sz[i] = Math.sin(theta) * r;
-      phase[i] = rng();
-      rate[i] = 1.45 + rng() * 1.1;
-      maxScale[i] = 0.85 + rng() * 1.15;
+      phaseArray[i] = rng();
+      rate[i] = 1.25 + rng() * 1.15;
+      maxScale[i] = 0.85 + rng() * 1.35;
 
-      const s = 0.2 + phase[i] * maxScale[i];
+      const s = 0.65 + maxScale[i] * 0.45;
       REUSABLE_POS.set(sx[i], SPLASH_GROUND_Y, sz[i]);
       REUSABLE_SCALE.set(s, 1, s);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
       splashMesh.setMatrixAt(i, REUSABLE_MAT4);
-
-      const fade = (1 - phase[i]) * (1 - phase[i]);
-      if (nightState) {
-        REUSABLE_COLOR.setRGB(0.42 * fade, 0.58 * fade, 0.78 * fade);
-      } else {
-        REUSABLE_COLOR.setRGB(0.62 * fade, 0.72 * fade, 0.82 * fade);
-      }
-      splashMesh.setColorAt(i, REUSABLE_COLOR);
     }
     splashMesh.instanceMatrix.needsUpdate = true;
-    if (splashMesh.instanceColor) splashMesh.instanceColor.needsUpdate = true;
-    splashState = { sx, sz, phase, rate, maxScale };
+    phaseAttr.needsUpdate = true;
+    splashState = { sx, sz, phase: phaseArray, phaseAttr, rate, maxScale };
     group.add(splashMesh);
   }
 
@@ -482,16 +823,34 @@ export function createWeatherSystem({
    */
   function setNight(isNightMode) {
     nightState = Boolean(isNightMode);
-    if (rainMat) {
-      rainMat.color.setHex(nightState ? 0x9ec5e8 : 0xd4e2f0);
-      rainMat.opacity =
-        mode === "storm"
-          ? nightState
-            ? 0.5
-            : 0.44
-          : nightState
-            ? 0.36
-            : 0.32;
+    if (rainMat?.uniforms) {
+      const isStorm = mode === "storm";
+      rainMat.uniforms.uOpacity.value = isStorm
+        ? nightState
+          ? 0.62
+          : 0.52
+        : nightState
+          ? 0.48
+          : 0.4;
+      rainMat.uniforms.uColorTip.value.setHex(nightState ? 0xcfe8ff : 0xeef6ff);
+      rainMat.uniforms.uColorTail.value.setHex(nightState ? 0x6288b8 : 0x9ab4cf);
+      rainMat.uniforms.uWarmTint.value.setHex(nightState ? 0xffc882 : 0xdde9f5);
+    }
+    if (splashMat?.uniforms) {
+      const isStorm = mode === "storm";
+      splashMat.uniforms.uOpacity.value = isStorm
+        ? nightState
+          ? 0.62
+          : 0.48
+        : nightState
+          ? 0.48
+          : 0.38;
+      splashMat.uniforms.uColor.value.setHex(nightState ? 0x9ac6f0 : 0xc8dcf0);
+    }
+    if (puddleMat?.uniforms) {
+      puddleMat.uniforms.uNight.value = nightState ? 1.0 : 0.0;
+      puddleMat.uniforms.uSkyTop.value.setHex(nightState ? 0x1a284c : 0x7e9ab8);
+      puddleMat.uniforms.uSkyHorizon.value.setHex(nightState ? 0x5c6d96 : 0xcad8e6);
     }
     if (windMesh && windState) {
       for (let i = 0; i < WIND_COUNT; i += 1) {
@@ -568,9 +927,16 @@ export function createWeatherSystem({
       }
     }
 
-    if (isReduced || step === 0) return;
+    if (step === 0) return;
 
+    const motionScale = isReduced ? 0.25 : 1.0;
+    const effStep = step * motionScale;
     const span = radius * 2;
+
+    if (puddleMat?.uniforms) {
+      puddleTime += effStep;
+      puddleMat.uniforms.uTime.value = puddleTime;
+    }
 
     if (rainMesh && rainState) {
       const { px, py, pz, speedScale, lengthScale } = rainState;
@@ -579,9 +945,9 @@ export function createWeatherSystem({
 
       for (let i = 0; i < RAIN_COUNT; i += 1) {
         const mult = speedScale[i];
-        px[i] += windDirX * rainDriftSpeed * mult * step;
-        py[i] -= rainSpeedY * mult * step;
-        pz[i] += windDirZ * rainDriftSpeed * mult * step;
+        px[i] += windDirX * rainDriftSpeed * mult * effStep;
+        py[i] -= rainSpeedY * mult * effStep;
+        pz[i] += windDirZ * rainDriftSpeed * mult * effStep;
 
         if (py[i] < RAIN_BOTTOM_Y) {
           py[i] = RAIN_TOP_Y + (rng() * 6);
@@ -605,51 +971,45 @@ export function createWeatherSystem({
     }
 
     if (splashMesh && splashState) {
-      const { sx, sz, phase, rate, maxScale } = splashState;
+      const { sx, sz, phase, phaseAttr, rate, maxScale } = splashState;
       REUSABLE_QUAT.identity();
+      let movedAny = false;
 
       for (let i = 0; i < SPLASH_COUNT; i += 1) {
-        phase[i] += rate[i] * step;
+        phase[i] += rate[i] * effStep;
         if (phase[i] >= 1) {
           phase[i] -= Math.floor(phase[i]);
           const r = Math.sqrt(rng()) * radius * 0.88;
           const theta = rng() * Math.PI * 2;
           sx[i] = Math.cos(theta) * r;
           sz[i] = Math.sin(theta) * r;
-        }
 
-        const p = phase[i];
-        const s = 0.2 + p * maxScale[i];
-        REUSABLE_POS.set(sx[i], SPLASH_GROUND_Y, sz[i]);
-        REUSABLE_SCALE.set(s, 1, s);
-        REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
-        splashMesh.setMatrixAt(i, REUSABLE_MAT4);
-
-        const fade = (1 - p) * (1 - p);
-        if (nightState) {
-          REUSABLE_COLOR.setRGB(0.42 * fade, 0.58 * fade, 0.78 * fade);
-        } else {
-          REUSABLE_COLOR.setRGB(0.62 * fade, 0.72 * fade, 0.82 * fade);
+          const s = 0.65 + maxScale[i] * 0.45;
+          REUSABLE_POS.set(sx[i], SPLASH_GROUND_Y, sz[i]);
+          REUSABLE_SCALE.set(s, 1, s);
+          REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+          splashMesh.setMatrixAt(i, REUSABLE_MAT4);
+          movedAny = true;
         }
-        splashMesh.setColorAt(i, REUSABLE_COLOR);
       }
-      splashMesh.instanceMatrix.needsUpdate = true;
-      if (splashMesh.instanceColor) splashMesh.instanceColor.needsUpdate = true;
+      phaseAttr.needsUpdate = true;
+      if (movedAny) splashMesh.instanceMatrix.needsUpdate = true;
     }
 
     if (windMesh && windState) {
       const { wx, wy, wz, wSpeed, wPhase, wSwirl, wIsLeaf } = windState;
       const perpX = -windDirZ;
       const perpZ = windDirX;
+      const windClock = internalClock * motionScale;
 
       for (let i = 0; i < WIND_COUNT; i += 1) {
         const sp = wSpeed[i];
-        const sw = Math.sin(internalClock * wSwirl[i] + wPhase[i]);
-        const cw = Math.cos(internalClock * wSwirl[i] * 0.85 + wPhase[i]);
+        const sw = Math.sin(windClock * wSwirl[i] + wPhase[i]);
+        const cw = Math.cos(windClock * wSwirl[i] * 0.85 + wPhase[i]);
 
-        wx[i] += (windDirX * sp + perpX * sw * 1.8) * step;
-        wz[i] += (windDirZ * sp + perpZ * sw * 1.8) * step;
-        wy[i] += cw * (wIsLeaf[i] ? 1.15 : 0.35) * step;
+        wx[i] += (windDirX * sp + perpX * sw * 1.8) * effStep;
+        wz[i] += (windDirZ * sp + perpZ * sw * 1.8) * effStep;
+        wy[i] += cw * (wIsLeaf[i] ? 1.15 : 0.35) * effStep;
 
         if (wx[i] > radius) wx[i] -= span;
         else if (wx[i] < -radius) wx[i] += span;
@@ -661,7 +1021,7 @@ export function createWeatherSystem({
         REUSABLE_POS.set(wx[i], wy[i], wz[i]);
         if (wIsLeaf[i]) {
           REUSABLE_EULER.set(
-            internalClock * 2.4 + wPhase[i],
+            windClock * 2.4 + wPhase[i],
             windAngle + sw * 0.9,
             cw * 1.2,
           );
@@ -694,6 +1054,7 @@ export function createWeatherSystem({
       wetness,
       rainCount: rainMesh ? RAIN_COUNT : 0,
       splashCount: splashMesh ? SPLASH_COUNT : 0,
+      puddleCount: puddleMesh ? PUDDLE_COUNT : 0,
       windCount: windMesh ? WIND_COUNT : 0,
       lightningEnabled: hasLightning && !lastReduced,
       lightningStrikes: strikeCount,

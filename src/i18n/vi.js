@@ -74,6 +74,7 @@ export default {
   "card.bridges": "Repo cầu nối",
   "action.list_view": "Danh sách",
   "action.reset": "Đặt lại",
+  "action.reset_view": "Về góc nhìn toàn cảnh",
   "action.close": "Đóng",
   "action.cancel": "Hủy",
   "action.compare_profiles": "So sánh hồ sơ",

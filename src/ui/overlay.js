@@ -341,6 +341,17 @@ export function OverlayController(root, callbacks = {}) {
   bind(menuBtn, "menu.open", {}, "title");
   menuBtn.appendChild(spriteIcon("menu", 20));
 
+  const resetBtn = el("button", "hud-reset-btn glass");
+  resetBtn.type = "button";
+  resetBtn.setAttribute("aria-keyshortcuts", "R");
+  bind(resetBtn, "action.reset_view", {}, "aria-label");
+  bind(resetBtn, "action.reset_view", {}, "title");
+  resetBtn.appendChild(spriteIcon("reset", 18));
+  resetBtn.addEventListener("click", () => {
+    closeMenu(false);
+    callbacks.onResetView?.();
+  });
+
   const menu = el("div", "hud-menu glass");
   menu.id = "hud-menu";
   menu.setAttribute("role", "dialog");
@@ -608,7 +619,7 @@ export function OverlayController(root, callbacks = {}) {
   const drawerHost = el("div", "panel-host");
   // Shared timeline control mounts here (src/ui/timeline.js).
   const timelineHost = el("div", "timeline-host");
-  root.replaceChildren(menuBtn, menu, footer, hintEl, timelineHost, backdrop, drawerHost);
+  root.replaceChildren(menuBtn, resetBtn, menu, footer, hintEl, timelineHost, backdrop, drawerHost);
 
   // The hint shows on the first visit only, then fades on its own.
   const storage = (() => {
@@ -648,6 +659,11 @@ export function OverlayController(root, callbacks = {}) {
       e.preventDefault();
       if (menu.hidden) openMenu();
       else closeMenu();
+      return;
+    }
+    if ((e.key === "r" || e.key === "R") && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      callbacks.onResetView?.();
     }
   };
   document.addEventListener("click", onDocClick);

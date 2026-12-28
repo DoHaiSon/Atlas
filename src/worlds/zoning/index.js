@@ -3424,6 +3424,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     rooftopSpots: bustlingFabric.rooftopSpots ?? [],
     metroTrack: bustlingFabric.metroTrack ?? null,
     ferrisPos: bustlingFabric.ferrisPos ?? null,
+    buildingBoxes: bustlingFabric.buildingBoxes ?? [],
     cityRadius: cityR,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
@@ -3442,8 +3443,10 @@ function mount(sourceAtlas, seed, kit, answers) {
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
 
-  // People hook: residents are human figures with a walk cycle (people/).
+  // People hook: disable legacy block pedestrians so only livingMotion humans show.
   const pedestrians = createResidents(layout.districts, rng);
+  pedestrians.group.visible = false;
+  pedestrians.update(0);
   renderer.scene.add(pedestrians.group);
 
   // Scale hook: small places open with a low camera; keep clouds out of its way.
@@ -3505,6 +3508,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   const onControlsStart = () => {
     cameraTouched = true;
     if (state) {
+      state.cameraTouched = true;
       state.focusGoal = null;
     }
   };
@@ -3548,6 +3552,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     view: "none",
     languageColor: kit.builders.getLanguageColor,
     focusGoal: null,
+    cameraTouched: false,
+    frameCity,
     onPointerDown,
     onControlsStart,
   };
@@ -3727,7 +3733,11 @@ function mount(sourceAtlas, seed, kit, answers) {
     if (!state) return;
     const reduced = Boolean(renderer.reducedMotion);
     simElapsed += dt;
-    if (state.focusGoal) cameraTouched = true;
+    if (!state.cameraTouched) cameraTouched = false;
+    if (state.focusGoal) {
+      cameraTouched = true;
+      state.cameraTouched = true;
+    }
     if (!cameraTouched && renderer.camera.aspect !== framedAspect) frameCity();
 
     history.update(dt);
@@ -3774,7 +3784,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     placeLabels();
     vehicles.setRush(rushAt(life.phase()));
     vehicles.update(0);
-    pedestrians.update(dt * 9);
+    pedestrians.update(0);
     clouds.update(dt * 4);
     grassTufts.update(dt, Boolean(renderer.reducedMotion));
     life.update(dt, renderer.controls?.target ?? ORIGIN);
@@ -3939,6 +3949,19 @@ export function onHover(id) {
   highlightRepo(id && state.nodes.has(id) ? id : null, { moveCamera: false });
 }
 
+/**
+ * Reset the camera back to the default framed hero view of the city.
+ */
+export function resetView() {
+  if (!state) return;
+  state.cameraTouched = false;
+  state.focusGoal = null;
+  state.frameCity?.();
+  if (state.kit?.renderer) {
+    state.kit.renderer.needsRender = true;
+  }
+}
+
 export default {
   init,
   dispose,
@@ -3950,6 +3973,7 @@ export default {
   focusArea,
   highlightRepo,
   focusRepo,
+  resetView,
   setSearchFilter,
   highlightFollowPath,
   getStats,

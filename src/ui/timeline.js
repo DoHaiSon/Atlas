@@ -161,12 +161,7 @@ export function createTimelineControl(host, { onChange = () => {} } = {}) {
   row.className = "tl-row";
   row.append(playBtn, range, out, speedBtn);
 
-  const note = doc.createElement("p");
-  note.className = "tl-note";
-  bind(note, "timeline.estimated");
-  note.hidden = true;
-
-  root.append(row, note);
+  root.append(row);
   host.appendChild(root);
 
   let times = [];
@@ -303,12 +298,11 @@ export function createTimelineControl(host, { onChange = () => {} } = {}) {
 
   return {
     el: root,
-    setYears(next, { estimated = false, monthly: isMonthly = false } = {}) {
+    setYears(next, { monthly: isMonthly = false } = {}) {
       const before = current();
       times = Array.isArray(next) ? next.slice() : [];
       monthly = Boolean(isMonthly);
       range.max = String(Math.max(0, times.length - 1));
-      note.hidden = !estimated;
       index = times.length ? times.indexOf(clampYear(times, before)) : -1;
       render();
       syncHidden();

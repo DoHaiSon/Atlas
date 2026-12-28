@@ -325,6 +325,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Motion: `390` non-bus vehicles + `38` buses (`428` total), `1120` pedestrians
 - Screenshot inspected: `docs/screens/zoning-pbr-1280-dark.png`
 
+## Orthogonal connectors, varied streets, spatial collision, reset view, and ray-traced rain (2026-12-28)
+
+Replaced diagonal district connectors, randomized street widths and block spacing per seed, added real-time spatial collision and pedestrian yielding, fixed animated rain with Fresnel wet-street puddles, added a Reset view button, and removed the timeline footnote:
+- `src/worlds/zoning/city/bustling-fabric.js`: replaced `addConnectorPromenade` with native 90-degree orthogonal street extensions (`ASPHALT_Y`, `MARKING_Y`, granite curbs, `SIDEWALK_TOP_Y`, crosswalks, L-junctions), randomized `gridX`/`gridZ` block spans (`11.5-21.5m`) and 3 street width classes (boulevards `6.2-7.2m`, arterials `4.2-5.0m`, side streets `2.8-3.5m`) from `visualSeed`, merged 2-4 non-critical inner cross-streets into superblock plazas, and exported `buildingBoxes`.
+- `src/worlds/zoning/city/living-motion.js`: added same-lane headway spacing (`minHeadway = halfLenA + halfLenB + 1.25m`), a pooled 2D spatial hash grid (`cellSize = 4.0m`) for intersection yielding and pedestrian-to-vehicle yielding (`2.0m`), `buildingBoxes` clamping, and pronounced articulated stride animation (`+-0.62 rad` leg swing, torso counter-twist, shoulder sway, vertical bob) across all 1120 pedestrians.
+- `src/worlds/zoning/ambient/weather.js`, `src/worlds/zoning/index.js`: replaced flat `BoxGeometry` rain with translucent tapered `ShaderMaterial` rain ribbons, upgraded to `240` animated concentric ripple splashes, added `64` Fresnel wet-street reflection puddles mirroring the sky and streetlights, ensured continuous rain animation even under `reducedMotion` (`0.25x` speed, lightning disabled), disabled legacy frozen `pedestrians`, passed `buildingBoxes` to `livingMotion`, and exported `resetView()`.
+- `src/ui/overlay.js`, `src/ui/timeline.js`, `src/main.js`, `src/ui/style.css`, `src/i18n/en.js`, `src/i18n/vi.js`, `test/unit/timeline-control.test.js`: added the round glass `.hud-reset-btn` (`R` shortcut) below `.hud-menu-btn` wired to `activeWorldMod?.resetView?.()`, and removed the `timeline.estimated` footnote from the timeline bar.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `420/420` tests passed
+- Build: clean (`zoning` chunk `402.87 kB` / `149.00 kB` gzip)
+- UI check: `RESET_BTN_COUNT: 1`, `HAS_ESTIMATED_NOTE: false`, `PAGE_ERRORS: []`
+- Draw calls: `153`, geometries: `140`, textures: `53`
+- Weather rolled on capture: `mode: "rain"`, `rainCount: 1200`, `splashCount: 240`, `puddleCount: 64`, `windCount: 140`, `wetness: 0.85`
+- Screenshot inspected: `docs/screens/zoning-pbr-1280-dark.png`
+
 
 
 

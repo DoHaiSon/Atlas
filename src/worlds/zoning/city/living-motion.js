@@ -36,6 +36,16 @@ const UNLOCK_RAMP_SPAN = 0.05;
 const HELI_GROWTH_START = 0.35;
 const METRO_GROWTH_START = 0.62;
 const FERRIS_GROWTH_START = 0.5;
+const VEHICLE_HEADWAY_GAP = 1.25;
+const VEHICLE_BRAKE_ZONE = 3.6;
+const VEHICLE_CROSS_CLEARANCE = 1.6;
+const SPATIAL_CELL_SIZE = 4.0;
+const PED_VEHICLE_YIELD_DIST = 2.0;
+const PED_BUILDING_MARGIN = 0.25;
+const PED_LEG_SWING_RAD = 0.62;
+const PED_TORSO_TWIST_RAD = 0.14;
+const PED_SHOULDER_SWAY_RAD = 0.085;
+const PED_STRIDE_BOB_M = 0.048;
 
 const MOTO_PALETTE = [
   "#d9463e",
@@ -2005,14 +2015,233 @@ function createLampPoolTexture() {
 }
 
 /**
+ * Normalize building bounding box descriptors into plain 2D AABBs.
+ *
+ * Accepts objects with minX/maxX/minZ/maxZ, min/max Vector3-like pairs,
+ * x/z with width/depth (or w/d), or cx/cz with halfW/halfD.
+ *
+ * Parameters
+ * ----------
+ * rawBoxes
+ *     Array of candidate building AABB descriptors.
+ *
+ * Returns
+ * -------
+ * boxes
+ *     Array of normalized objects with finite minX, maxX, minZ, and maxZ.
+ */
+function normalizeBuildingBoxes(rawBoxes) {
+  if (!Array.isArray(rawBoxes) || rawBoxes.length === 0) return [];
+  const out = [];
+  for (let i = 0; i < rawBoxes.length; i += 1) {
+    const b = rawBoxes[i];
+    if (!b || typeof b !== "object") continue;
+    let minX;
+    let maxX;
+    let minZ;
+    let maxZ;
+
+    if (
+      Number.isFinite(Number(b.minX))
+      && Number.isFinite(Number(b.maxX))
+      && Number.isFinite(Number(b.minZ))
+      && Number.isFinite(Number(b.maxZ))
+    ) {
+      minX = Number(b.minX);
+      maxX = Number(b.maxX);
+      minZ = Number(b.minZ);
+      maxZ = Number(b.maxZ);
+    } else if (
+      b.min && b.max
+      && Number.isFinite(Number(b.min.x))
+      && Number.isFinite(Number(b.max.x))
+      && Number.isFinite(Number(b.min.z))
+      && Number.isFinite(Number(b.max.z))
+    ) {
+      minX = Number(b.min.x);
+      maxX = Number(b.max.x);
+      minZ = Number(b.min.z);
+      maxZ = Number(b.max.z);
+    } else if (
+      Number.isFinite(Number(b.cx))
+      && Number.isFinite(Number(b.cz))
+      && Number.isFinite(Number(b.halfW))
+      && Number.isFinite(Number(b.halfD))
+    ) {
+      const cx = Number(b.cx);
+      const cz = Number(b.cz);
+      const hw = Math.abs(Number(b.halfW));
+      const hd = Math.abs(Number(b.halfD));
+      minX = cx - hw;
+      maxX = cx + hw;
+      minZ = cz - hd;
+      maxZ = cz + hd;
+    } else if (
+      Number.isFinite(Number(b.x))
+      && Number.isFinite(Number(b.z))
+      && Number.isFinite(Number(b.width ?? b.w))
+      && Number.isFinite(Number(b.depth ?? b.d))
+    ) {
+      const cx = Number(b.x);
+      const cz = Number(b.z);
+      const hw = Math.abs(Number(b.width ?? b.w)) * 0.5;
+      const hd = Math.abs(Number(b.depth ?? b.d)) * 0.5;
+      minX = cx - hw;
+      maxX = cx + hw;
+      minZ = cz - hd;
+      maxZ = cz + hd;
+    } else {
+      continue;
+    }
+
+    if (maxX < minX) {
+      const tmp = minX;
+      minX = maxX;
+      maxX = tmp;
+    }
+    if (maxZ < minZ) {
+      const tmp = minZ;
+      minZ = maxZ;
+      maxZ = tmp;
+    }
+    if (maxX - minX < 0.01 || maxZ - minZ < 0.01) continue;
+    out.push({ minX, maxX, minZ, maxZ });
+  }
+  return out;
+}
+
+/**
+ * Push a 2D point outside any overlapping building AABB onto open pavement.
+ *
+ * Parameters
+ * ----------
+ * px
+ *     Initial world X coordinate.
+ * pz
+ *     Initial world Z coordinate.
+ * boxes
+ *     Normalized building AABBs from normalizeBuildingBoxes.
+ * margin
+ *     Extra clearance padding around each building footprint.
+ * out
+ *     Reusable output object receiving adjusted x and z coordinates.
+ */
+function pushOutOfBuildingBoxes(px, pz, boxes, margin, out) {
+  let x = px;
+  let z = pz;
+  for (let pass = 0; pass < 2; pass += 1) {
+    let pushed = false;
+    for (let i = 0; i < boxes.length; i += 1) {
+      const b = boxes[i];
+      const minX = b.minX - margin;
+      const maxX = b.maxX + margin;
+      const minZ = b.minZ - margin;
+      const maxZ = b.maxZ + margin;
+      if (x > minX && x < maxX && z > minZ && z < maxZ) {
+        const dl = x - minX;
+        const dr = maxX - x;
+        const db = z - minZ;
+        const df = maxZ - z;
+        const m = Math.min(dl, dr, db, df);
+        if (m === dl) {
+          x = minX;
+        } else if (m === dr) {
+          x = maxX;
+        } else if (m === db) {
+          z = minZ;
+        } else {
+          z = maxZ;
+        }
+        pushed = true;
+      }
+    }
+    if (!pushed) break;
+  }
+  out.x = x;
+  out.z = z;
+}
+
+/**
+ * Create a lightweight pooled 2D spatial hash grid for fast proximity queries.
+ *
+ * Parameters
+ * ----------
+ * cellSize
+ *     Square grid cell width in world units.
+ *
+ * Returns
+ * -------
+ * grid
+ *     Object exposing clear, insert, and query methods with bucket pooling.
+ */
+function createSpatialHashGrid(cellSize = SPATIAL_CELL_SIZE) {
+  const safeCell = Math.max(0.5, Number(cellSize) || SPATIAL_CELL_SIZE);
+  const invCell = 1 / safeCell;
+  const cells = new Map();
+  const activeBuckets = [];
+
+  function cellKey(cx, cz) {
+    return (cx + 32768) * 65536 + (cz + 32768);
+  }
+
+  function clear() {
+    for (let i = 0; i < activeBuckets.length; i += 1) {
+      activeBuckets[i].length = 0;
+    }
+    activeBuckets.length = 0;
+  }
+
+  function insert(x, z, r, index) {
+    const minCx = Math.floor((x - r) * invCell);
+    const maxCx = Math.floor((x + r) * invCell);
+    const minCz = Math.floor((z - r) * invCell);
+    const maxCz = Math.floor((z + r) * invCell);
+    for (let cx = minCx; cx <= maxCx; cx += 1) {
+      for (let cz = minCz; cz <= maxCz; cz += 1) {
+        const key = cellKey(cx, cz);
+        let bucket = cells.get(key);
+        if (!bucket) {
+          bucket = [];
+          cells.set(key, bucket);
+        }
+        if (bucket.length === 0) {
+          activeBuckets.push(bucket);
+        }
+        bucket.push(index);
+      }
+    }
+  }
+
+  function query(x, z, radius, callback) {
+    const minCx = Math.floor((x - radius) * invCell);
+    const maxCx = Math.floor((x + radius) * invCell);
+    const minCz = Math.floor((z - radius) * invCell);
+    const maxCz = Math.floor((z + radius) * invCell);
+    for (let cx = minCx; cx <= maxCx; cx += 1) {
+      for (let cz = minCz; cz <= maxCz; cz += 1) {
+        const bucket = cells.get(cellKey(cx, cz));
+        if (!bucket || bucket.length === 0) continue;
+        for (let i = 0; i < bucket.length; i += 1) {
+          if (callback(bucket[i]) === true) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  return { clear, insert, query };
+}
+
+/**
  * Create the continuous living city motion layer.
  *
  * Parameters
  * ----------
  * options
  *     Configuration object with optional trafficLoops, sidewalkPaths,
- *     fountainPos, lampPositions, trafficLightPositions, rooftopSpots,
- *     metroTrack, ferrisPos, cityRadius, seed, and reducedMotion.
+ *     buildingBoxes, fountainPos, lampPositions, trafficLightPositions,
+ *     rooftopSpots, metroTrack, ferrisPos, cityRadius, seed, and
+ *     reducedMotion.
  *
  * Returns
  * -------
@@ -2023,6 +2252,7 @@ export function createLivingCityMotion(options = {}) {
   const {
     trafficLoops = [],
     sidewalkPaths = [],
+    buildingBoxes = [],
     fountainPos = null,
     lampPositions = [],
     trafficLightPositions = [],
@@ -2033,6 +2263,8 @@ export function createLivingCityMotion(options = {}) {
     seed = 42,
     reducedMotion: initialReduced = false,
   } = options;
+
+  const normalizedBuildings = normalizeBuildingBoxes(buildingBoxes);
 
   const rng = mulberry32(seed);
   const group = new THREE.Group();
@@ -2590,6 +2822,10 @@ export function createLivingCityMotion(options = {}) {
    *     Base uniform scale factor.
    * scaleSpan
    *     Random uniform scale variation added above scaleBase.
+   * halfLen
+   *     Unscaled vehicle half-length along forward Z for headway spacing.
+   * radius
+   *     Unscaled bounding radius in XZ for spatial hash queries.
    * bodyMesh
    *     Optional InstancedMesh receiving per-instance body colors.
    * palette
@@ -2600,6 +2836,15 @@ export function createLivingCityMotion(options = {}) {
    * agents
    *     Array of vehicle state descriptors.
    */
+  const allVehicles = [];
+  const vehicleGrid = createSpatialHashGrid(SPATIAL_CELL_SIZE);
+  const laneGroups = [];
+  for (let li = 0; li < loops.length * 2; li += 1) {
+    laneGroups.push([]);
+  }
+  let nextVehicleId = 0;
+  const initSample = { x: 0, y: 0, z: 0, tx: 0, tz: 1, rx: 1, rz: 0 };
+
   function buildFleet(
     count,
     speedMin,
@@ -2608,47 +2853,73 @@ export function createLivingCityMotion(options = {}) {
     laneRatioMax,
     scaleBase,
     scaleSpan,
+    halfLen,
+    radius,
     bodyMesh = null,
     palette = null,
   ) {
     const list = [];
     for (let i = 0; i < count; i += 1) {
-      const loop = loops[i % loops.length];
+      const loopIndex = i % loops.length;
+      const loop = loops[loopIndex];
       const direction = i % 2 === 0 ? 1 : -1;
       const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
       const lo = Math.min(maxLane, Math.max(0.14, maxLane * laneRatioMin));
       const hi = Math.min(maxLane, Math.max(lo, maxLane * laneRatioMax));
       const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
       const scale = scaleBase + rng() * scaleSpan;
+      const offset = lo + rng() * (hi - lo);
+      const dist = ((i / Math.max(1, count)) * wrapLen + rng() * 3.0) % wrapLen;
       if (bodyMesh && palette && palette.length > 0) {
         tmpColor.set(palette[Math.floor(rng() * palette.length)]);
         bodyMesh.setColorAt(i, tmpColor);
       }
-      list.push({
+      sampleLoop(loop, dist, direction, initSample);
+      const vehicle = {
+        id: nextVehicleId,
         loop,
+        loopIndex,
         direction,
-        offset: lo + rng() * (hi - lo),
-        dist: ((i / Math.max(1, count)) * wrapLen + rng() * 3.0) % wrapLen,
+        laneKey: loopIndex * 2 + (direction >= 0 ? 0 : 1),
+        offset,
+        dist,
+        progress: direction >= 0 ? dist : ((wrapLen - dist) % wrapLen),
         speed: speedMin + rng() * speedSpan,
+        speedFactor: 1,
+        halfLen,
+        radius,
         sx: scale,
         sy: scale,
         sz: scale,
         phase: rng() * Math.PI * 2,
-      });
+        x: initSample.x + initSample.rx * offset,
+        y: initSample.y,
+        z: initSample.z + initSample.rz * offset,
+        tx: initSample.tx,
+        tz: initSample.tz,
+        rx: initSample.rx,
+        rz: initSample.rz,
+        yaw: Math.atan2(initSample.tx, initSample.tz),
+        gateScale: 1,
+        active: true,
+      };
+      nextVehicleId += 1;
+      list.push(vehicle);
+      allVehicles.push(vehicle);
     }
     if (bodyMesh && bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
     return list;
   }
 
   // Build deterministic agent states for all 8 vehicle archetypes
-  const motos = buildFleet(MOTO_COUNT, 28, 14, 0.3, 0.92, 0.95, 0.14, motoBodies, MOTO_PALETTE);
-  const sedans = buildFleet(SEDAN_COUNT, 23, 13, 0.55, 0.96, 0.94, 0.12, sedanBodies, SEDAN_PALETTE);
-  const hatchbacks = buildFleet(HATCH_COUNT, 21, 11, 0.55, 0.96, 0.94, 0.12, hatchBodies, HATCH_PALETTE);
-  const suvs7 = buildFleet(SUV7_COUNT, 22, 11, 0.58, 0.96, 0.96, 0.1, suv7Bodies, SUV7_PALETTE);
-  const police = buildFleet(POLICE_COUNT, 29, 7, 0.55, 0.96, 0.98, 0.06);
-  const fireTrucks = buildFleet(FIRE_COUNT, 22, 10, 0.72, 0.96, 0.96, 0.06);
-  const vans = buildFleet(VAN_COUNT, 21, 8, 0.65, 0.96, 0.96, 0.08, vanBodies, VAN_PALETTE);
-  const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, busBodies, BUS_PALETTE);
+  const motos = buildFleet(MOTO_COUNT, 28, 14, 0.3, 0.92, 0.95, 0.14, 0.34, 0.38, motoBodies, MOTO_PALETTE);
+  const sedans = buildFleet(SEDAN_COUNT, 23, 13, 0.55, 0.96, 0.94, 0.12, 0.68, 0.72, sedanBodies, SEDAN_PALETTE);
+  const hatchbacks = buildFleet(HATCH_COUNT, 21, 11, 0.55, 0.96, 0.94, 0.12, 0.58, 0.64, hatchBodies, HATCH_PALETTE);
+  const suvs7 = buildFleet(SUV7_COUNT, 22, 11, 0.58, 0.96, 0.96, 0.1, 0.8, 0.84, suv7Bodies, SUV7_PALETTE);
+  const police = buildFleet(POLICE_COUNT, 29, 7, 0.55, 0.96, 0.98, 0.06, 0.72, 0.76);
+  const fireTrucks = buildFleet(FIRE_COUNT, 22, 10, 0.72, 0.96, 0.96, 0.06, 1.38, 1.42);
+  const vans = buildFleet(VAN_COUNT, 21, 8, 0.65, 0.96, 0.96, 0.08, 0.96, 1.0, vanBodies, VAN_PALETTE);
+  const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, 1.44, 1.48, busBodies, BUS_PALETTE);
 
   const peds = [];
   const pedNextSlot = [0, 0, 0];
@@ -2669,6 +2940,7 @@ export function createLivingCityMotion(options = {}) {
 
     const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
     const speed = 6.5 + rng() * 4.5;
+    const phase = rng() * Math.PI * 2;
     peds.push({
       archetype,
       slot,
@@ -2678,7 +2950,9 @@ export function createLivingCityMotion(options = {}) {
       dist: rng() * wrapLen,
       speed,
       strideFreq: 14.0 + (speed - 6.5) * 1.8 + rng() * 2.0,
-      phase: rng() * Math.PI * 2,
+      phase,
+      stridePhase: phase,
+      strideBlend: 1,
       scale: 0.88 + rng() * 0.26,
     });
   }
@@ -3037,8 +3311,136 @@ export function createLivingCityMotion(options = {}) {
       syncEmissives();
     }
 
+    // Update same-lane headway spacing and spatial-hash intersection yielding
+    for (let li = 0; li < laneGroups.length; li += 1) {
+      laneGroups[li].length = 0;
+    }
+    vehicleGrid.clear();
+
+    for (let i = 0; i < allVehicles.length; i += 1) {
+      const v = allVehicles[i];
+      const gateScale = computeUnlockScale(growth, v.loop.unlockGrowth);
+      v.gateScale = gateScale;
+      if (gateScale <= 0) {
+        v.active = false;
+        continue;
+      }
+      v.active = true;
+      const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
+      v.progress = v.direction >= 0 ? v.dist : ((wrap - v.dist) % wrap);
+      if (v.progress < 0) v.progress += wrap;
+      laneGroups[v.laneKey].push(v);
+      vehicleGrid.insert(v.x, v.z, v.radius * v.sz * gateScale, i);
+    }
+
+    for (let li = 0; li < laneGroups.length; li += 1) {
+      const lane = laneGroups[li];
+      const count = lane.length;
+      if (count === 0) continue;
+
+      if (count > 1) {
+        lane.sort((a, b) => a.progress - b.progress);
+      }
+
+      const loop = lane[0].loop;
+      const wrap = loop.open ? loop.totalLen * 2 : loop.totalLen;
+
+      for (let k = 0; k < count; k += 1) {
+        const v = lane[k];
+        const selfHalf = v.halfLen * v.sz * v.gateScale;
+        const selfR = v.radius * v.sz * v.gateScale;
+        let laneFactor = 1;
+        let maxAdv = Infinity;
+
+        if (count > 1) {
+          const ahead = lane[(k + 1) % count];
+          const aheadHalf = ahead.halfLen * ahead.sz * ahead.gateScale;
+          const minHeadway = selfHalf + aheadHalf + VEHICLE_HEADWAY_GAP;
+          let gap = ahead.progress - v.progress;
+          if (gap < 0) gap += wrap;
+          if (gap <= minHeadway) {
+            laneFactor = 0;
+            maxAdv = 0;
+          } else {
+            maxAdv = gap - minHeadway;
+            if (gap < minHeadway + VEHICLE_BRAKE_ZONE) {
+              laneFactor = clamp01((gap - minHeadway) / VEHICLE_BRAKE_ZONE);
+            }
+          }
+        }
+
+        let crossFactor = 1;
+        const lookAhead = selfHalf + 2.2;
+        const qx = v.x + v.tx * lookAhead;
+        const qz = v.z + v.tz * lookAhead;
+        const qRadius = lookAhead + selfR + 2.0;
+
+        vehicleGrid.query(qx, qz, qRadius, (otherIdx) => {
+          const other = allVehicles[otherIdx];
+          if (other === v || !other.active) return false;
+          if (other.loopIndex === v.loopIndex && other.direction === v.direction) return false;
+          const align = Math.abs(v.tx * other.tx + v.tz * other.tz);
+          if (other.loopIndex === v.loopIndex && align >= 0.72) return false;
+          if (align >= 0.72) return false;
+
+          const dx = other.x - v.x;
+          const dz = other.z - v.z;
+          const forwardProj = dx * v.tx + dz * v.tz;
+          if (forwardProj < -0.25) return false;
+
+          const dist = Math.hypot(dx, dz);
+          const otherR = other.radius * other.sz * other.gateScale;
+          const safeCross = selfHalf + otherR + VEHICLE_CROSS_CLEARANCE;
+          if (dist < safeCross) {
+            const otherForwardProj = (-dx) * other.tx + (-dz) * other.tz;
+            const shouldYield = otherForwardProj < forwardProj - 0.15
+              || (Math.abs(otherForwardProj - forwardProj) <= 0.15 && other.id < v.id);
+            if (shouldYield) {
+              const f = clamp01((dist - (selfHalf + otherR + 0.35)) / Math.max(0.5, VEHICLE_CROSS_CLEARANCE - 0.35));
+              if (f < crossFactor) crossFactor = f;
+              if (crossFactor <= 0.02) return true;
+            }
+          }
+          return false;
+        });
+
+        const targetFactor = Math.min(laneFactor, crossFactor);
+        if (laneFactor <= 0.01) {
+          v.speedFactor = 0;
+        } else {
+          const damp = Math.min(1, safeDt * 6.5);
+          v.speedFactor += (targetFactor - v.speedFactor) * damp;
+        }
+
+        const desiredAdv = v.speed * v.speedFactor * step;
+        const adv = Math.min(desiredAdv, maxAdv);
+        if (adv > 0) {
+          v.dist = (v.dist + adv * v.direction) % wrap;
+          if (v.dist < 0) v.dist += wrap;
+        }
+
+        sampleLoop(v.loop, v.dist, v.direction, sample);
+        v.x = sample.x + sample.rx * v.offset;
+        v.y = sample.y;
+        v.z = sample.z + sample.rz * v.offset;
+        v.tx = sample.tx;
+        v.tz = sample.tz;
+        v.rx = sample.rx;
+        v.rz = sample.rz;
+        v.yaw = Math.atan2(sample.tx, sample.tz);
+      }
+    }
+
+    // Refresh spatial hash with live post-step vehicle positions for pedestrians
+    vehicleGrid.clear();
+    for (let i = 0; i < allVehicles.length; i += 1) {
+      const v = allVehicles[i];
+      if (!v.active) continue;
+      vehicleGrid.insert(v.x, v.z, v.radius * v.sz * v.gateScale, i);
+    }
+
     /**
-     * Advance and write matrices for a four-light road vehicle archetype.
+     * Write matrices for a four-light road vehicle archetype from updated poses.
      *
      * Parameters
      * ----------
@@ -3077,9 +3479,9 @@ export function createLivingCityMotion(options = {}) {
     ) {
       for (let i = 0; i < list.length; i += 1) {
         const v = list[i];
-        const gateScale = computeUnlockScale(growth, v.loop.unlockGrowth);
+        const gateScale = v.gateScale;
         const lBase = lightBase + i * 4;
-        if (gateScale <= 0) {
+        if (!v.active || gateScale <= 0) {
           hideInstance(bodyMesh, i);
           if (trimMesh) hideInstance(trimMesh, i);
           for (let k = 0; k < 4; k += 1) hideInstance(vehicleLights, lBase + k);
@@ -3087,15 +3489,14 @@ export function createLivingCityMotion(options = {}) {
           continue;
         }
 
-        const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
-        v.dist = (v.dist + v.speed * step * v.direction) % wrap;
-        if (v.dist < 0) v.dist += wrap;
-        sampleLoop(v.loop, v.dist, v.direction, sample);
-
-        const px = sample.x + sample.rx * v.offset;
-        const pz = sample.z + sample.rz * v.offset;
-        const py = sample.y;
-        const yaw = Math.atan2(sample.tx, sample.tz);
+        const px = v.x;
+        const py = v.y;
+        const pz = v.z;
+        const tx = v.tx;
+        const tz = v.tz;
+        const rx = v.rx;
+        const rz = v.rz;
+        const yaw = v.yaw;
         const sx = v.sx * gateScale;
         const sy = v.sy * gateScale;
         const sz = v.sz * gateScale;
@@ -3116,9 +3517,9 @@ export function createLivingCityMotion(options = {}) {
         for (let s = 0; s < 2; s += 1) {
           const side = s === 0 ? -1 : 1;
           dummy.position.set(
-            px + sample.tx * fDist + sample.rx * (sDist * side),
+            px + tx * fDist + rx * (sDist * side),
             ly,
-            pz + sample.tz * fDist + sample.rz * (sDist * side),
+            pz + tz * fDist + rz * (sDist * side),
           );
           dummy.rotation.set(0, yaw, 0);
           dummy.scale.set(sx * ls, sy * ls, sz * ls);
@@ -3129,9 +3530,9 @@ export function createLivingCityMotion(options = {}) {
         for (let s = 0; s < 2; s += 1) {
           const side = s === 0 ? -1 : 1;
           dummy.position.set(
-            px + sample.tx * rDist + sample.rx * (sDist * side),
+            px + tx * rDist + rx * (sDist * side),
             ly,
-            pz + sample.tz * rDist + sample.rz * (sDist * side),
+            pz + tz * rDist + rz * (sDist * side),
           );
           dummy.rotation.set(0, yaw, 0);
           dummy.scale.set(sx * ls, sy * ls, sz * ls);
@@ -3140,7 +3541,7 @@ export function createLivingCityMotion(options = {}) {
         }
 
         if (onPose) {
-          onPose(i, px, py, pz, sample.tx, sample.tz, sample.rx, sample.rz, yaw, v, gateScale);
+          onPose(i, px, py, pz, tx, tz, rx, rz, yaw, v, gateScale);
         }
       }
       bodyMesh.instanceMatrix.needsUpdate = true;
@@ -3151,25 +3552,20 @@ export function createLivingCityMotion(options = {}) {
     if (activeMotos > 0) {
       for (let i = 0; i < MOTO_COUNT; i += 1) {
         const v = motos[i];
-        const gateScale = computeUnlockScale(growth, v.loop.unlockGrowth);
+        const gateScale = v.gateScale;
         const lBase = motoLightBase + i * 2;
-        if (gateScale <= 0) {
+        if (!v.active || gateScale <= 0) {
           hideInstance(motoBodies, i);
           hideInstance(motoTrims, i);
           hideInstance(vehicleLights, lBase);
           hideInstance(vehicleLights, lBase + 1);
           continue;
         }
-        const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
-        v.dist = (v.dist + v.speed * step * v.direction) % wrap;
-        if (v.dist < 0) v.dist += wrap;
-        sampleLoop(v.loop, v.dist, v.direction, sample);
-
-        const px = sample.x + sample.rx * v.offset;
-        const pz = sample.z + sample.rz * v.offset;
-        const py = sample.y;
-        const yaw = Math.atan2(sample.tx, sample.tz);
-        const lean = Math.sin(timeRef * 2.2 + v.phase) * 0.04;
+        const px = v.x;
+        const py = v.y;
+        const pz = v.z;
+        const yaw = v.yaw;
+        const lean = Math.sin(timeRef * 2.2 + v.phase) * 0.04 * (0.25 + 0.75 * v.speedFactor);
         const sx = v.sx * gateScale;
         const sy = v.sy * gateScale;
         const sz = v.sz * gateScale;
@@ -3181,13 +3577,13 @@ export function createLivingCityMotion(options = {}) {
         motoBodies.setMatrixAt(i, dummy.matrix);
         motoTrims.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(px + sample.tx * (0.29 * sz), py + 0.31 * sy, pz + sample.tz * (0.29 * sz));
+        dummy.position.set(px + v.tx * (0.29 * sz), py + 0.31 * sy, pz + v.tz * (0.29 * sz));
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(0.85 * sx, 0.9 * sy, 0.85 * sz);
         dummy.updateMatrix();
         vehicleLights.setMatrixAt(lBase, dummy.matrix);
 
-        dummy.position.set(px - sample.tx * (0.27 * sz), py + 0.28 * sy, pz - sample.tz * (0.27 * sz));
+        dummy.position.set(px - v.tx * (0.27 * sz), py + 0.28 * sy, pz - v.tz * (0.27 * sz));
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(0.8 * sx, 0.85 * sy, 0.8 * sz);
         dummy.updateMatrix();
@@ -3443,8 +3839,13 @@ export function createLivingCityMotion(options = {}) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
-    // Walking pedestrians with strict per-sidewalk unlockGrowth gating and articulated stride
+    // Walking pedestrians with vehicle yielding, building AABB avoidance, and articulated stride
     if (activePeds > 0) {
+      const pedOutPos = { x: 0, z: 0 };
+      const pedBlendRate = Math.min(1, safeDt * 7.5);
+      const hasBuildings = normalizedBuildings.length > 0;
+      const pedQueryRadius = PED_VEHICLE_YIELD_DIST + 1.6;
+
       for (let i = 0; i < PED_COUNT; i += 1) {
         const ped = peds[i];
         const archMeshes = pedArchetypes[ped.archetype];
@@ -3456,24 +3857,62 @@ export function createLivingCityMotion(options = {}) {
           hideInstance(archMeshes.rightLeg, slot);
           continue;
         }
+
+        // Sample current position to check proximity to live vehicles
+        sampleLoop(ped.path, ped.dist, ped.direction, sample);
+        let checkX = sample.x + sample.rx * ped.laneOffset;
+        let checkZ = sample.z + sample.rz * ped.laneOffset;
+        if (hasBuildings) {
+          pushOutOfBuildingBoxes(checkX, checkZ, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
+          checkX = pedOutPos.x;
+          checkZ = pedOutPos.z;
+        }
+
+        const nearVehicle = vehicleGrid.query(checkX, checkZ, pedQueryRadius, (vIdx) => {
+          const v = allVehicles[vIdx];
+          if (!v.active) return false;
+          const vr = v.radius * v.sz * v.gateScale;
+          const yieldThreshold = Math.max(PED_VEHICLE_YIELD_DIST, vr + 0.35);
+          const dx = v.x - checkX;
+          const dz = v.z - checkZ;
+          return (dx * dx + dz * dz) < (yieldThreshold * yieldThreshold);
+        });
+
+        const blendTarget = nearVehicle ? 0 : 1;
+        ped.strideBlend += (blendTarget - ped.strideBlend) * pedBlendRate;
+        const strideAmt = clamp01(ped.strideBlend);
+
         const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
-        ped.dist = (ped.dist + ped.speed * step * ped.direction) % pedWrap;
-        if (ped.dist < 0) ped.dist += pedWrap;
+        if (strideAmt > 0.005) {
+          ped.dist = (ped.dist + ped.speed * step * ped.direction * strideAmt) % pedWrap;
+          if (ped.dist < 0) ped.dist += pedWrap;
+        }
+        ped.stridePhase += ped.strideFreq * step * strideAmt;
+
         sampleLoop(ped.path, ped.dist, ped.direction, sample);
 
-        const stride = simTime * ped.strideFreq + ped.phase;
-        const sinStride = Math.sin(stride);
-        const bob = Math.abs(sinStride) * 0.028 * gateScale;
-        const sway = sinStride * 0.022;
-        const legSwing = sinStride * 0.44;
-        const px = sample.x + sample.rx * (ped.laneOffset + sway);
-        const pz = sample.z + sample.rz * (ped.laneOffset + sway);
+        const sinStride = Math.sin(ped.stridePhase);
+        const bob = Math.abs(sinStride) * PED_STRIDE_BOB_M * gateScale * strideAmt;
+        const sway = sinStride * 0.03 * strideAmt;
+        const legSwing = sinStride * PED_LEG_SWING_RAD * strideAmt;
+        const torsoTwist = sinStride * PED_TORSO_TWIST_RAD * strideAmt;
+        const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD * strideAmt;
+        const leanX = 0.055 * strideAmt;
+
+        let px = sample.x + sample.rx * (ped.laneOffset + sway);
+        let pz = sample.z + sample.rz * (ped.laneOffset + sway);
+        if (hasBuildings) {
+          pushOutOfBuildingBoxes(px, pz, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
+          px = pedOutPos.x;
+          pz = pedOutPos.z;
+        }
+
         const yaw = Math.atan2(sample.tx, sample.tz);
         const ps = ped.scale * gateScale;
         const hipY = sample.y + (PED_HIP_Y * ps) + bob * 0.45;
 
         pedDummy.position.set(px, sample.y + bob, pz);
-        pedDummy.rotation.set(0.04, yaw, sinStride * 0.045);
+        pedDummy.rotation.set(leanX, yaw + torsoTwist, shoulderSway);
         pedDummy.scale.setScalar(ps);
         pedDummy.updateMatrix();
         archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
@@ -3744,6 +4183,11 @@ export function createLivingCityMotion(options = {}) {
    * Dispose all owned Three.js geometries, materials, and textures.
    */
   function dispose() {
+    vehicleGrid.clear();
+    for (let li = 0; li < laneGroups.length; li += 1) {
+      laneGroups[li].length = 0;
+    }
+    laneGroups.length = 0;
     for (let i = 0; i < geometries.length; i += 1) {
       geometries[i].dispose();
     }

@@ -153,6 +153,23 @@ a { color: var(--accent); }
   cursor: pointer;
 }
 .hud-menu-btn:hover, .hud-menu-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.hud-reset-btn {
+  pointer-events: auto;
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + var(--tap) + 8px);
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  z-index: var(--z-chrome);
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+}
+.hud-reset-btn:hover { border-color: var(--accent); color: var(--accent); }
 .hud-menu {
   pointer-events: auto;
   position: fixed;

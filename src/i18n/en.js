@@ -74,6 +74,7 @@ export default {
   "card.bridges": "Bridge repos",
   "action.list_view": "List view",
   "action.reset": "Reset",
+  "action.reset_view": "Reset view",
   "action.close": "Close",
   "action.cancel": "Cancel",
   "action.compare_profiles": "Compare profiles",

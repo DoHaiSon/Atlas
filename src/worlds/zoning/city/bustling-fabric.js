@@ -1803,33 +1803,38 @@ function addParkedCar(bodyBatch, glassBatch, x, y, z, rotY, colorHex) {
 }
 
 /**
- * Append a paved granite pedestrian connector promenade between a hero
- * district pad edge and the nearest open boulevard sidewalk.
+ * Append a strictly 90-degree orthogonal native street extension connecting a
+ * hero district pad edge to an open orthogonal avenue.
  *
  * Parameters
  * ----------
+ * asphaltBatch
+ *     GeometryBatch for roadway asphalt at ASPHALT_Y
  * sidewalkBatch
- *     GeometryBatch for granite promenade slab and curb trims
+ *     GeometryBatch for granite curb trims and flanking sidewalks
  * markingBatch
- *     GeometryBatch for crosswalk stripes when meeting a roadway margin
+ *     GeometryBatch for white dashed lane lines, edge lines, and crosswalks
  * poleBatch
- *     GeometryBatch for flanking dark steel bollards
+ *     GeometryBatch for flanking streetlamp poles
  * lampGlowBatch
- *     GeometryBatch for warm pedestrian bollard/lamp glow lenses
+ *     GeometryBatch for warm streetlamp glow lenses
  * ax
- *     Start X coordinate at district pad edge
+ *     Start X coordinate
  * az
- *     Start Z coordinate at district pad edge
+ *     Start Z coordinate
  * bx
- *     End X coordinate at boulevard sidewalk edge
+ *     End X coordinate
  * bz
- *     End Z coordinate at boulevard sidewalk edge
- * addCrosswalk
- *     When true, paint subtle zebra stripes at the boulevard end
+ *     End Z coordinate
+ * addCrosswalkEnd
+ *     When true, paint zebra crosswalk stripes at the (bx, bz) avenue junction
  * isDryLand
  *     Dry-land predicate preventing placement over water
+ * streetW
+ *     Asphalt roadway width in meters
  */
-function addConnectorPromenade(
+function addOrthogonalConnectorSegment(
+  asphaltBatch,
   sidewalkBatch,
   markingBatch,
   poleBatch,
@@ -1838,72 +1843,107 @@ function addConnectorPromenade(
   az,
   bx,
   bz,
-  addCrosswalk,
+  addCrosswalkEnd,
   isDryLand,
+  streetW = 2.8,
 ) {
   const dx = bx - ax;
   const dz = bz - az;
-  const len = Math.hypot(dx, dz);
-  if (len < 0.45) return;
+  const isAlongX = Math.abs(dx) >= Math.abs(dz);
+  const len = isAlongX ? Math.abs(dx) : Math.abs(dz);
+  if (len < 0.6) return;
 
-  const ux = dx / len;
-  const uz = dz / len;
-  const nx = -uz;
-  const nz = ux;
-  const rotY = Math.atan2(ux, uz);
   const mx = (ax + bx) * 0.5;
   const mz = (az + bz) * 0.5;
-  const promW = 2.4;
+  const hw = streetW * 0.5;
+  const curbW = 0.18;
+  const walkW = 0.85;
+  const curbOff = hw + curbW * 0.5;
+  const walkOff = hw + curbW + walkW * 0.5;
 
-  // Main granite slab with raised curb trims on both flanks
-  sidewalkBatch.addBox(mx, 0.0, mz, promW, SIDEWALK_THICKNESS - 0.01, len + 0.3, rotY, "#cfc9bf", 0.52);
-  const curbOff = promW * 0.5 + 0.09;
-  sidewalkBatch.addBox(
-    mx + nx * curbOff,
-    0.03,
-    mz + nz * curbOff,
-    0.18,
-    SIDEWALK_THICKNESS - 0.01,
-    len + 0.3,
-    rotY,
-    "#a8a39b",
-    0.52,
-  );
-  sidewalkBatch.addBox(
-    mx - nx * curbOff,
-    0.03,
-    mz - nz * curbOff,
-    0.18,
-    SIDEWALK_THICKNESS - 0.01,
-    len + 0.3,
-    rotY,
-    "#a8a39b",
-    0.52,
-  );
+  if (isAlongX) {
+    asphaltBatch.addFlatRect(mx, ASPHALT_Y, mz, len, streetW, "#242830", 0.48);
 
-  // Subtle zebra stripes placed outside the promenade slab on the asphalt edge
-  if (addCrosswalk && len >= 1.2) {
-    const stripeCount = 4;
-    for (let s = 0; s < stripeCount; s += 1) {
-      const lateral = -0.82 + (1.64 * s) / (stripeCount - 1);
-      const sx = bx + ux * 0.56 + nx * lateral;
-      const sz = bz + uz * 0.56 + nz * lateral;
-      if (isDryLand(sx, sz)) {
-        markingBatch.addBox(sx, MARKING_Y + 0.004, sz, 0.22, 0.012, 0.78, rotY, "#ebe9e2", 1);
+    // Granite curbs and raised sidewalks on north and south flanks
+    for (const side of [-1, 1]) {
+      sidewalkBatch.addBox(mx, 0.02, mz + side * curbOff, len, SIDEWALK_THICKNESS, curbW, 0, "#a8a39b", 0.52);
+      sidewalkBatch.addBox(mx, 0, mz + side * walkOff, len, SIDEWALK_THICKNESS, walkW, 0, "#c8c5bd", 0.52);
+    }
+
+    // White edge curb lines
+    markingBatch.addFlatRect(mx, MARKING_Y, mz - hw + 0.14, len, 0.06, "#d8d8d2", 1);
+    markingBatch.addFlatRect(mx, MARKING_Y, mz + hw - 0.14, len, 0.06, "#d8d8d2", 1);
+
+    // Center white dashed lane markings
+    const xMin = Math.min(ax, bx);
+    const xMax = Math.max(ax, bx);
+    const dashLen = 1.2;
+    const dashGap = 1.0;
+    for (let x = xMin + 0.5; x + dashLen < xMax - 0.5; x += dashLen + dashGap) {
+      markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, mz, dashLen, 0.08, "#eceae2", 1);
+    }
+
+    // Zebra crosswalk at the avenue junction end
+    if (addCrosswalkEnd && len >= 1.2) {
+      const dirX = Math.sign(dx) || 1;
+      const bandX = bx - dirX * 0.55;
+      const stripeCount = 4;
+      for (let s = 0; s < stripeCount; s += 1) {
+        const sz = mz - hw + 0.35 + ((streetW - 0.7) * s) / (stripeCount - 1);
+        if (isDryLand(bandX, sz)) {
+          markingBatch.addFlatRect(bandX, MARKING_Y + 0.002, sz, 0.72, 0.22, "#eceae2", 1);
+        }
       }
     }
-  }
 
-  // Flanking dark steel bollards spaced along the promenade edges
-  const step = Math.max(2.6, len / Math.max(2, Math.floor(len / 3.2)));
-  const bollardOff = promW * 0.5 - 0.14;
-  for (let dist = 0.8; dist <= len - 0.6; dist += step) {
+    // Occasional streetlamps along the flanking sidewalk
+    if (len >= 5.0) {
+      const lampZ = mz - (hw + curbW + 0.35);
+      if (isDryLand(mx, lampZ)) {
+        addStreetLamp(poleBatch, lampGlowBatch, mx, SIDEWALK_TOP_Y, lampZ, 0, 1);
+      }
+    }
+  } else {
+    asphaltBatch.addFlatRect(mx, ASPHALT_Y, mz, streetW, len, "#242830", 0.48);
+
+    // Granite curbs and raised sidewalks on west and east flanks
     for (const side of [-1, 1]) {
-      const px = ax + ux * dist + nx * bollardOff * side;
-      const pz = az + uz * dist + nz * bollardOff * side;
-      if (!isDryLand(px, pz)) continue;
-      poleBatch.addCylinder(px, SIDEWALK_TOP_Y - 0.01, pz, 0.055, 0.06, 0.54, 6, "#2c3138");
-      lampGlowBatch.addCylinder(px, SIDEWALK_TOP_Y + 0.44, pz, 0.05, 0.05, 0.06, 6, "#ffd890");
+      sidewalkBatch.addBox(mx + side * curbOff, 0.02, mz, curbW, SIDEWALK_THICKNESS, len, 0, "#a8a39b", 0.52);
+      sidewalkBatch.addBox(mx + side * walkOff, 0, mz, walkW, SIDEWALK_THICKNESS, len, 0, "#c8c5bd", 0.52);
+    }
+
+    // White edge curb lines
+    markingBatch.addFlatRect(mx - hw + 0.14, MARKING_Y, mz, 0.06, len, "#d8d8d2", 1);
+    markingBatch.addFlatRect(mx + hw - 0.14, MARKING_Y, mz, 0.06, len, "#d8d8d2", 1);
+
+    // Center white dashed lane markings
+    const zMin = Math.min(az, bz);
+    const zMax = Math.max(az, bz);
+    const dashLen = 1.2;
+    const dashGap = 1.0;
+    for (let z = zMin + 0.5; z + dashLen < zMax - 0.5; z += dashLen + dashGap) {
+      markingBatch.addFlatRect(mx, MARKING_Y, z + dashLen * 0.5, 0.08, dashLen, "#eceae2", 1);
+    }
+
+    // Zebra crosswalk at the avenue junction end
+    if (addCrosswalkEnd && len >= 1.2) {
+      const dirZ = Math.sign(dz) || 1;
+      const bandZ = bz - dirZ * 0.55;
+      const stripeCount = 4;
+      for (let s = 0; s < stripeCount; s += 1) {
+        const sx = mx - hw + 0.35 + ((streetW - 0.7) * s) / (stripeCount - 1);
+        if (isDryLand(sx, bandZ)) {
+          markingBatch.addFlatRect(sx, MARKING_Y + 0.002, bandZ, 0.22, 0.72, "#eceae2", 1);
+        }
+      }
+    }
+
+    // Occasional streetlamps along the flanking sidewalk
+    if (len >= 5.0) {
+      const lampX = mx - (hw + curbW + 0.35);
+      if (isDryLand(lampX, mz)) {
+        addStreetLamp(poleBatch, lampGlowBatch, lampX, SIDEWALK_TOP_Y, mz, 1, 0);
+      }
     }
   }
 }
@@ -1915,14 +1955,14 @@ function addConnectorPromenade(
  * ----------
  * options
  *     Configuration object containing districts, districtPositions,
- *     buildingFootprints, cityRadius, heightAt, and seed
+ *     buildingFootprints, cityRadius, heightAt, seed, and visualSeed
  *
  * Returns
  * -------
  * fabric
  *     Object with group, trafficLoops, sidewalkPaths, fountainPos,
  *     lampPositions, trafficLightPositions, rooftopSpots, roadPolylines,
- *     setGrowth, setNight, update, stats, and dispose
+ *     buildingBoxes, setGrowth, setNight, setWetness, update, stats, and dispose
  */
 export function createBustlingCityFabric(options = {}) {
   const {
@@ -1934,6 +1974,7 @@ export function createBustlingCityFabric(options = {}) {
     sampleLand = null,
     waterLevel = -0.7,
     seed = 42,
+    visualSeed,
   } = options;
 
   /**
@@ -2029,7 +2070,12 @@ export function createBustlingCityFabric(options = {}) {
     return true;
   }
 
-  const rng = createRng(Number.isFinite(seed) ? seed : 42);
+  const effectiveSeed = Number.isFinite(visualSeed)
+    ? visualSeed
+    : Number.isFinite(seed)
+      ? seed
+      : 42;
+  const rng = createRng(effectiveSeed);
   const obstacles = buildObstacles(buildingFootprints, districtPositions);
   const textures = getZoningPbrTextures();
 
@@ -2486,22 +2532,113 @@ varying vec3 vWorldPos;`,
   const halfExtent = Math.max(54, Math.min(72, Math.round(cityRadius * 1.45)));
   const numBlocks = Math.max(6, Math.min(7, Math.round((halfExtent * 2) / 17.5)));
   const numLines = numBlocks + 1;
-  const gridSpacing = (halfExtent * 2) / numBlocks;
+  const targetTotalSpan = halfExtent * 2;
+  const gridSpacing = targetTotalSpan / numBlocks;
 
-  const gridX = [];
-  const gridZ = [];
-  const roadWidthsX = [];
-  const roadWidthsZ = [];
+  /**
+   * Generate non-uniform block spans strictly within [11.5, 21.5] meters.
+   *
+   * Parameters
+   * ----------
+   * count
+   *     Number of block spans along the axis
+   * totalTarget
+   *     Desired total span across all blocks
+   *
+   * Returns
+   * -------
+   * spans
+   *     Array of varied block center-to-center widths in meters
+   */
+  const buildNonUniformSpans = (count, totalTarget) => {
+    const minSpan = 11.5;
+    const maxSpan = 21.5;
+    const raw = [];
+    let rawSum = 0;
+    for (let i = 0; i < count; i += 1) {
+      const s = minSpan + rng() * (maxSpan - minSpan);
+      raw.push(s);
+      rawSum += s;
+    }
+    const scale = totalTarget / Math.max(1e-6, rawSum);
+    return raw.map((s) => clamp(s * scale, minSpan, maxSpan));
+  };
+
+  /**
+   * Assign street classes and roadway widths across three distinct tiers.
+   *
+   * Parameters
+   * ----------
+   * lineCount
+   *     Total grid lines along the axis
+   * centerIndex
+   *     Primary central boulevard index
+   *
+   * Returns
+   * -------
+   * layout
+   *     Object containing classes and widths arrays
+   */
+  const buildStreetClassesAndWidths = (lineCount, centerIndex) => {
+    const classes = [];
+    const widths = [];
+    let hasArterial = false;
+    let hasSide = false;
+    for (let i = 0; i < lineCount; i += 1) {
+      const isBoulevard = i === 0 || i === lineCount - 1 || i === centerIndex;
+      let cls;
+      if (isBoulevard) {
+        cls = "boulevard";
+      } else {
+        cls = rng() < 0.5 ? "arterial" : "side";
+      }
+      if (cls === "arterial") hasArterial = true;
+      if (cls === "side") hasSide = true;
+      classes.push(cls);
+    }
+    // Ensure every seed contains at least one arterial and one side street
+    if (!hasArterial || !hasSide) {
+      const interior = [];
+      for (let i = 1; i < lineCount - 1; i += 1) {
+        if (i !== centerIndex) interior.push(i);
+      }
+      if (interior.length >= 2) {
+        if (!hasArterial) classes[interior[0]] = "arterial";
+        if (!hasSide) classes[interior[interior.length - 1]] = "side";
+      }
+    }
+    for (let i = 0; i < lineCount; i += 1) {
+      const cls = classes[i];
+      if (cls === "boulevard") {
+        widths.push(6.2 + rng() * 1.0);
+      } else if (cls === "arterial") {
+        widths.push(4.2 + rng() * 0.8);
+      } else {
+        widths.push(2.8 + rng() * 0.7);
+      }
+    }
+    return { classes, widths };
+  };
+
   const midIdx = Math.floor(numLines / 2);
+  const spansX = buildNonUniformSpans(numBlocks, targetTotalSpan);
+  const spansZ = buildNonUniformSpans(numBlocks, targetTotalSpan);
+  const sumX = spansX.reduce((acc, v) => acc + v, 0);
+  const sumZ = spansZ.reduce((acc, v) => acc + v, 0);
 
-  for (let i = 0; i < numLines; i += 1) {
-    const pos = -halfExtent + i * gridSpacing;
-    gridX.push(pos);
-    gridZ.push(pos);
-    const isMain = i === 0 || i === numLines - 1 || i === midIdx || (numLines >= 8 && i === midIdx - 1);
-    roadWidthsX.push(isMain ? 5.4 : 4.2);
-    roadWidthsZ.push(isMain ? 5.4 : 4.2);
+  const gridX = [-sumX * 0.5];
+  const gridZ = [-sumZ * 0.5];
+  for (let i = 0; i < numBlocks; i += 1) {
+    gridX.push(gridX[i] + spansX[i]);
+    gridZ.push(gridZ[i] + spansZ[i]);
   }
+
+  const layoutX = buildStreetClassesAndWidths(numLines, midIdx);
+  const layoutZ = buildStreetClassesAndWidths(numLines, midIdx);
+  const roadClassesX = layoutX.classes;
+  const roadClassesZ = layoutZ.classes;
+  const roadWidthsX = layoutX.widths;
+  const roadWidthsZ = layoutZ.widths;
 
   const maxCityR = Math.max(1, halfExtent * 1.15);
 
@@ -2576,6 +2713,127 @@ varying vec3 vWorldPos;`,
   const openNS = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
   const openEW = Array.from({ length: numLines }, () => new Array(numBlocks).fill(false));
 
+  // Pre-compute obstacle-free dry segments before superblock plaza merging
+  for (let ix = 0; ix < numLines; ix += 1) {
+    const cx = gridX[ix];
+    const hw = roadWidthsX[ix] * 0.5;
+    for (let iz = 0; iz < numBlocks; iz += 1) {
+      const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+      const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+      if (z1 - z0 <= 0.5) continue;
+      const box = { minX: cx - hw, maxX: cx + hw, minZ: z0, maxZ: z1 };
+      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
+      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) continue;
+      openNS[ix][iz] = true;
+    }
+  }
+  for (let iz = 0; iz < numLines; iz += 1) {
+    const cz = gridZ[iz];
+    const hd = roadWidthsZ[iz] * 0.5;
+    for (let ix = 0; ix < numBlocks; ix += 1) {
+      const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+      const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+      if (x1 - x0 <= 0.5) continue;
+      const box = { minX: x0, maxX: x1, minZ: cz - hd, maxZ: cz + hd };
+      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) continue;
+      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) continue;
+      openEW[iz][ix] = true;
+    }
+  }
+
+  /**
+   * Count open road segments incident to grid intersection (ix, iz).
+   *
+   * Parameters
+   * ----------
+   * ix
+   *     Column grid line index
+   * iz
+   *     Row grid line index
+   *
+   * Returns
+   * -------
+   * degree
+   *     Number of open cardinal arms meeting the intersection
+   */
+  const intersectionDegree = (ix, iz) => {
+    let deg = 0;
+    if (iz > 0 && openNS[ix][iz - 1]) deg += 1;
+    if (iz < numBlocks && openNS[ix][iz]) deg += 1;
+    if (ix > 0 && openEW[iz][ix - 1]) deg += 1;
+    if (ix < numBlocks && openEW[iz][ix]) deg += 1;
+    return deg;
+  };
+
+  // Randomly merge 2-4 non-critical inner cross-street segments into superblocks / plazas
+  const mergeCandidates = [];
+  for (let ix = 1; ix < numLines - 1; ix += 1) {
+    if (roadClassesX[ix] === "boulevard") continue;
+    const cx = gridX[ix];
+    const hw = roadWidthsX[ix] * 0.5;
+    for (let iz = 1; iz < numBlocks - 1; iz += 1) {
+      if (!openNS[ix][iz]) continue;
+      const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+      const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+      const box = { minX: cx - hw, maxX: cx + hw, minZ: z0, maxZ: z1 };
+      if (hitsObstacle(box, obstacles, 6.5)) continue;
+      mergeCandidates.push({ axis: "NS", ix, iz, box, cx, cz: (z0 + z1) * 0.5, w: roadWidthsX[ix], d: z1 - z0 });
+    }
+  }
+  for (let iz = 1; iz < numLines - 1; iz += 1) {
+    if (roadClassesZ[iz] === "boulevard") continue;
+    const cz = gridZ[iz];
+    const hd = roadWidthsZ[iz] * 0.5;
+    for (let ix = 1; ix < numBlocks - 1; ix += 1) {
+      if (!openEW[iz][ix]) continue;
+      const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+      const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+      const box = { minX: x0, maxX: x1, minZ: cz - hd, maxZ: cz + hd };
+      if (hitsObstacle(box, obstacles, 6.5)) continue;
+      mergeCandidates.push({ axis: "EW", ix, iz, box, cx: (x0 + x1) * 0.5, cz, w: x1 - x0, d: roadWidthsZ[iz] });
+    }
+  }
+
+  for (let i = mergeCandidates.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = mergeCandidates[i];
+    mergeCandidates[i] = mergeCandidates[j];
+    mergeCandidates[j] = tmp;
+  }
+
+  const targetMerges = 2 + Math.floor(rng() * 3);
+  const mergedSegments = [];
+  for (let i = 0; i < mergeCandidates.length && mergedSegments.length < targetMerges; i += 1) {
+    const cand = mergeCandidates[i];
+    if (cand.axis === "NS") {
+      if (intersectionDegree(cand.ix, cand.iz) <= 2 || intersectionDegree(cand.ix, cand.iz + 1) <= 2) continue;
+      openNS[cand.ix][cand.iz] = false;
+    } else {
+      if (intersectionDegree(cand.ix, cand.iz) <= 2 || intersectionDegree(cand.ix + 1, cand.iz) <= 2) continue;
+      openEW[cand.iz][cand.ix] = false;
+    }
+    mergedSegments.push(cand);
+  }
+
+  // Pave merged inner segments as granite pedestrian superblock plazas
+  for (let i = 0; i < mergedSegments.length; i += 1) {
+    const seg = mergedSegments[i];
+    const rIdx = ringFor(seg.cx, seg.cz);
+    sidewalkBatches[rIdx].addBox(seg.cx, 0, seg.cz, seg.w + 0.1, SIDEWALK_THICKNESS, seg.d + 0.1, 0, "#c8c5bd", 0.52);
+    const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
+    addStreetAndPlazaProp(
+      sidewalkBatches[rIdx],
+      poleBatches[rIdx],
+      lampGlowBatches[rIdx],
+      seg.cx,
+      SIDEWALK_TOP_Y,
+      seg.cz,
+      seg.axis === "NS" ? 0 : Math.PI * 0.5,
+      "planter_box",
+      accent,
+    );
+  }
+
   let gantryCount = 0;
   let busShelterCount = 0;
 
@@ -2584,23 +2842,17 @@ varying vec3 vWorldPos;`,
     const cx = gridX[ix];
     const w = roadWidthsX[ix];
     const hw = w * 0.5;
-    const isMain = w >= 5.0;
+    const roadClass = roadClassesX[ix];
+    const isBoulevard = roadClass === "boulevard";
+    const isArterial = roadClass === "arterial";
 
     for (let iz = 0; iz < numBlocks; iz += 1) {
+      if (!openNS[ix][iz]) continue;
       const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
       const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
       const segLen = z1 - z0;
       if (segLen <= 0.5) continue;
 
-      const box = { minX: cx - hw, maxX: cx + hw, minZ: z0, maxZ: z1 };
-      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
-        continue;
-      }
-      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) {
-        continue;
-      }
-
-      openNS[ix][iz] = true;
       roadSegments += 1;
 
       const cz = (z0 + z1) * 0.5;
@@ -2612,34 +2864,47 @@ varying vec3 vWorldPos;`,
       const lampGlowBatch = lampGlowBatches[rIdx];
       asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, w, segLen, "#242830", 0.48);
 
-      // Lane markings, medians, directional arrows, gantries, and bus shelters
-      if (isMain) {
-        markingBatch.addFlatRect(cx - 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
-        markingBatch.addFlatRect(cx + 0.36, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
+      // Lane markings, medians, directional arrows, gantries, and bus shelters by class
+      if (isBoulevard) {
+        markingBatch.addFlatRect(cx - 0.42, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx + 0.42, MARKING_Y, cz, 0.07, segLen - 0.8, "#d8b24c", 1);
+        const dashLen = 1.5;
+        const dashGap = 1.5;
+        const innerLaneOff = hw * 0.54;
+        for (let z = z0 + 0.8; z + dashLen < z1 - 0.6; z += dashLen + dashGap) {
+          markingBatch.addFlatRect(cx - innerLaneOff, MARKING_Y, z + dashLen * 0.5, 0.07, dashLen, "#eceae2", 1);
+          markingBatch.addFlatRect(cx + innerLaneOff, MARKING_Y, z + dashLen * 0.5, 0.07, dashLen, "#eceae2", 1);
+        }
         if (segLen >= 7.0) {
           addMedianIsland(sidewalkBatch, sidewalkBatch, cx, cz, segLen - 2.6, true);
         }
         if (segLen >= 9.0) {
-          addLaneArrow(markingBatch, cx + hw * 0.52, z0 + 3.0, 0, -1);
-          addLaneArrow(markingBatch, cx - hw * 0.52, z1 - 3.0, 0, 1);
+          addLaneArrow(markingBatch, cx + hw * 0.54, z0 + 3.0, 0, -1);
+          addLaneArrow(markingBatch, cx - hw * 0.54, z1 - 3.0, 0, 1);
         }
         if (gantryCount < 4 && segLen >= 10.0 && ix === midIdx && isDryLand(cx, cz + segLen * 0.24)) {
           addOverheadGantry(poleBatch, lampGlowBatch, cx, cz + segLen * 0.24, w, true);
           gantryCount += 1;
         }
-        if (busShelterCount < 6 && segLen >= 9.5 && iz % 2 === 1) {
+      } else if (isArterial) {
+        const dashLen = 1.6;
+        const dashGap = 1.4;
+        for (let z = z0 + 0.8; z + dashLen < z1 - 0.6; z += dashLen + dashGap) {
+          markingBatch.addFlatRect(cx, MARKING_Y, z + dashLen * 0.5, 0.09, dashLen, "#eceae2", 1);
+        }
+        if (busShelterCount < 6 && segLen >= 9.0 && iz % 2 === 1) {
           const shelterX = cx + hw + 0.56;
-          const shelterZ = cz - segLen * 0.24;
+          const shelterZ = cz - segLen * 0.22;
           if (isDryLand(shelterX, shelterZ)) {
             addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, true, -1);
             busShelterCount += 1;
           }
         }
       } else {
-        const dashLen = 1.6;
-        const dashGap = 1.4;
+        const dashLen = 1.1;
+        const dashGap = 1.5;
         for (let z = z0 + 0.8; z + dashLen < z1 - 0.6; z += dashLen + dashGap) {
-          markingBatch.addFlatRect(cx, MARKING_Y, z + dashLen * 0.5, 0.09, dashLen, "#eceae2", 1);
+          markingBatch.addFlatRect(cx, MARKING_Y, z + dashLen * 0.5, 0.06, dashLen, "#dcdad2", 1);
         }
       }
 
@@ -2674,23 +2939,17 @@ varying vec3 vWorldPos;`,
     const cz = gridZ[iz];
     const d = roadWidthsZ[iz];
     const hd = d * 0.5;
-    const isMain = d >= 5.0;
+    const roadClass = roadClassesZ[iz];
+    const isBoulevard = roadClass === "boulevard";
+    const isArterial = roadClass === "arterial";
 
     for (let ix = 0; ix < numBlocks; ix += 1) {
+      if (!openEW[iz][ix]) continue;
       const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
       const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
       const segLen = x1 - x0;
       if (segLen <= 0.5) continue;
 
-      const box = { minX: x0, maxX: x1, minZ: cz - hd, maxZ: cz + hd };
-      if (hitsObstacle(box, obstacles, ROAD_CLEARANCE_MARGIN)) {
-        continue;
-      }
-      if (!isBoxDry(box.minX, box.maxX, box.minZ, box.maxZ)) {
-        continue;
-      }
-
-      openEW[iz][ix] = true;
       roadSegments += 1;
 
       const cx = (x0 + x1) * 0.5;
@@ -2702,23 +2961,36 @@ varying vec3 vWorldPos;`,
       const lampGlowBatch = lampGlowBatches[rIdx];
       asphaltBatch.addFlatRect(cx, ASPHALT_Y, cz, segLen, d, "#242830", 0.48);
 
-      // Lane markings, medians, directional arrows, gantries, and bus shelters
-      if (isMain) {
-        markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
-        markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.36, segLen - 0.8, 0.07, "#d8b24c", 1);
+      // Lane markings, medians, directional arrows, gantries, and bus shelters by class
+      if (isBoulevard) {
+        markingBatch.addFlatRect(cx, MARKING_Y, cz - 0.42, segLen - 0.8, 0.07, "#d8b24c", 1);
+        markingBatch.addFlatRect(cx, MARKING_Y, cz + 0.42, segLen - 0.8, 0.07, "#d8b24c", 1);
+        const dashLen = 1.5;
+        const dashGap = 1.5;
+        const innerLaneOff = hd * 0.54;
+        for (let x = x0 + 0.8; x + dashLen < x1 - 0.6; x += dashLen + dashGap) {
+          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz - innerLaneOff, dashLen, 0.07, "#eceae2", 1);
+          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz + innerLaneOff, dashLen, 0.07, "#eceae2", 1);
+        }
         if (segLen >= 7.0) {
           addMedianIsland(sidewalkBatch, sidewalkBatch, cx, cz, segLen - 2.6, false);
         }
         if (segLen >= 9.0) {
-          addLaneArrow(markingBatch, x0 + 3.0, cz - hd * 0.52, -1, 0);
-          addLaneArrow(markingBatch, x1 - 3.0, cz + hd * 0.52, 1, 0);
+          addLaneArrow(markingBatch, x0 + 3.0, cz - hd * 0.54, -1, 0);
+          addLaneArrow(markingBatch, x1 - 3.0, cz + hd * 0.54, 1, 0);
         }
         if (gantryCount < 4 && segLen >= 10.0 && iz === midIdx && isDryLand(cx + segLen * 0.24, cz)) {
           addOverheadGantry(poleBatch, lampGlowBatch, cx + segLen * 0.24, cz, d, false);
           gantryCount += 1;
         }
-        if (busShelterCount < 8 && segLen >= 9.5 && ix % 2 === 0 && iz === midIdx) {
-          const shelterX = cx - segLen * 0.24;
+      } else if (isArterial) {
+        const dashLen = 1.6;
+        const dashGap = 1.4;
+        for (let x = x0 + 0.8; x + dashLen < x1 - 0.6; x += dashLen + dashGap) {
+          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz, dashLen, 0.09, "#eceae2", 1);
+        }
+        if (busShelterCount < 8 && segLen >= 9.0 && ix % 2 === 0) {
+          const shelterX = cx - segLen * 0.22;
           const shelterZ = cz + hd + 0.56;
           if (isDryLand(shelterX, shelterZ)) {
             addBusStopShelter(poleBatch, lampGlowBatch, shelterX, SIDEWALK_TOP_Y, shelterZ, false, -1);
@@ -2726,10 +2998,10 @@ varying vec3 vWorldPos;`,
           }
         }
       } else {
-        const dashLen = 1.6;
-        const dashGap = 1.4;
+        const dashLen = 1.1;
+        const dashGap = 1.5;
         for (let x = x0 + 0.8; x + dashLen < x1 - 0.6; x += dashLen + dashGap) {
-          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz, dashLen, 0.09, "#eceae2", 1);
+          markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, cz, dashLen, 0.06, "#dcdad2", 1);
         }
       }
 
@@ -3406,86 +3678,211 @@ varying vec3 vWorldPos;`,
         });
       }
 
+      const connStreetW = 2.8;
+      const connHalfW = connStreetW * 0.5;
+      const ownPadBox = { minX: pMinX - 0.1, maxX: pMaxX + 0.1, minZ: pMinZ - 0.1, maxZ: pMaxZ + 0.1 };
+      const otherObstacles = obstacles.filter(
+        (ob) => !aabbOverlaps(ob, ownPadBox, 0.2),
+      );
+
+      /**
+       * Check whether a strictly axis-aligned connector leg is dry and clear
+       * of all infill buildings and other hero district obstacles.
+       *
+       * Parameters
+       * ----------
+       * ax
+       *     Start X coordinate
+       * az
+       *     Start Z coordinate
+       * bx
+       *     End X coordinate
+       * bz
+       *     End Z coordinate
+       *
+       * Returns
+       * -------
+       * clear
+       *     True when the segment is dry and collision-free
+       */
+      const isOrthogonalLegClear = (ax, az, bx, bz) => {
+        if (!isSegmentDry(ax, az, bx, bz, 6)) return false;
+        const alongX = Math.abs(bx - ax) >= Math.abs(bz - az);
+        const legBox = alongX
+          ? {
+              minX: Math.min(ax, bx) + 0.25,
+              maxX: Math.max(ax, bx) - 0.25,
+              minZ: az - connHalfW,
+              maxZ: az + connHalfW,
+            }
+          : {
+              minX: ax - connHalfW,
+              maxX: ax + connHalfW,
+              minZ: Math.min(az, bz) + 0.25,
+              maxZ: Math.max(az, bz) - 0.25,
+            };
+        if (legBox.maxX <= legBox.minX || legBox.maxZ <= legBox.minZ) {
+          return true;
+        }
+        if (hitsObstacle(legBox, otherObstacles, 0.2)) return false;
+        if (hitsObstacle(legBox, placedBoxes, 0.15)) return false;
+        return true;
+      };
+
       const edgeMidpoints = [
-        { x: dist.x, z: pMinZ },
-        { x: dist.x, z: pMaxZ },
-        { x: pMinX, z: dist.z },
-        { x: pMaxX, z: dist.z },
+        { x: dist.x, z: pMinZ, axis: "Z" },
+        { x: dist.x, z: pMaxZ, axis: "Z" },
+        { x: pMinX, z: dist.z, axis: "X" },
+        { x: pMaxX, z: dist.z, axis: "X" },
       ];
 
-      let bestConn = null;
+      let bestLegs = null;
       let bestDist = Infinity;
 
+      // Pass 1: strictly pure-X or pure-Z straight street extensions
       for (let e = 0; e < edgeMidpoints.length; e += 1) {
         const em = edgeMidpoints[e];
         if (!isDryLand(em.x, em.z)) continue;
 
-        // Check nearest open NS avenue sidewalk
-        for (let ix = 0; ix < numLines; ix += 1) {
-          const rcx = gridX[ix];
-          const hw = roadWidthsX[ix] * 0.5;
-          const sideX = em.x < rcx ? rcx - hw - 0.55 : rcx + hw + 0.55;
-          for (let iz = 0; iz < numBlocks; iz += 1) {
-            if (!openNS[ix][iz]) continue;
-            const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
-            const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
-            const targetZ = clamp(em.z, z0 + 0.4, z1 - 0.4);
-            const dLen = Math.hypot(sideX - em.x, targetZ - em.z);
-            if (dLen >= 0.5 && dLen < bestDist && dLen <= 38) {
-              if (isSegmentDry(em.x, em.z, sideX, targetZ, 6)) {
+        if (em.axis === "X") {
+          for (let ix = 0; ix < numLines; ix += 1) {
+            const rcx = gridX[ix];
+            const hw = roadWidthsX[ix] * 0.5;
+            const targetX = em.x < rcx ? rcx - hw : rcx + hw;
+            const dLen = Math.abs(targetX - em.x);
+            if (dLen < 0.7 || dLen >= bestDist || dLen > 38) continue;
+            for (let iz = 0; iz < numBlocks; iz += 1) {
+              if (!openNS[ix][iz]) continue;
+              const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+              const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+              if (em.z < z0 + 0.5 || em.z > z1 - 0.5) continue;
+              if (isOrthogonalLegClear(em.x, em.z, targetX, em.z)) {
                 bestDist = dLen;
-                bestConn = { ax: em.x, az: em.z, bx: sideX, bz: targetZ };
+                bestLegs = [{ ax: em.x, az: em.z, bx: targetX, bz: em.z }];
               }
             }
           }
-        }
-
-        // Check nearest open EW street sidewalk
-        for (let iz = 0; iz < numLines; iz += 1) {
-          const rcz = gridZ[iz];
-          const hd = roadWidthsZ[iz] * 0.5;
-          const sideZ = em.z < rcz ? rcz - hd - 0.55 : rcz + hd + 0.55;
-          for (let ix = 0; ix < numBlocks; ix += 1) {
-            if (!openEW[iz][ix]) continue;
-            const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
-            const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
-            const targetX = clamp(em.x, x0 + 0.4, x1 - 0.4);
-            const dLen = Math.hypot(targetX - em.x, sideZ - em.z);
-            if (dLen >= 0.5 && dLen < bestDist && dLen <= 38) {
-              if (isSegmentDry(em.x, em.z, targetX, sideZ, 6)) {
+        } else {
+          for (let iz = 0; iz < numLines; iz += 1) {
+            const rcz = gridZ[iz];
+            const hd = roadWidthsZ[iz] * 0.5;
+            const targetZ = em.z < rcz ? rcz - hd : rcz + hd;
+            const dLen = Math.abs(targetZ - em.z);
+            if (dLen < 0.7 || dLen >= bestDist || dLen > 38) continue;
+            for (let ix = 0; ix < numBlocks; ix += 1) {
+              if (!openEW[iz][ix]) continue;
+              const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+              const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+              if (em.x < x0 + 0.5 || em.x > x1 - 0.5) continue;
+              if (isOrthogonalLegClear(em.x, em.z, em.x, targetZ)) {
                 bestDist = dLen;
-                bestConn = { ax: em.x, az: em.z, bx: targetX, bz: sideZ };
+                bestLegs = [{ ax: em.x, az: em.z, bx: em.x, bz: targetZ }];
               }
             }
           }
         }
       }
 
-      if (bestConn) {
-        const cRing = ringFor((bestConn.ax + bestConn.bx) * 0.5, (bestConn.az + bestConn.bz) * 0.5);
-        addConnectorPromenade(
-          connectorSidewalkBatches[cRing],
-          markingBatches[cRing],
-          poleBatches[cRing],
-          lampGlowBatches[cRing],
-          bestConn.ax,
-          bestConn.az,
-          bestConn.bx,
-          bestConn.bz,
-          bestDist > 1.2,
-          isDryLand,
-        );
-        const pathRing = Math.max(
-          ringFor(bestConn.ax, bestConn.az),
-          ringFor(bestConn.bx, bestConn.bz),
-          cRing,
-        );
+      // Pass 2: clean 90-degree L-junction if no straight pure-X/Z segment fit
+      if (!bestLegs) {
+        for (let e = 0; e < edgeMidpoints.length; e += 1) {
+          const em = edgeMidpoints[e];
+          if (!isDryLand(em.x, em.z)) continue;
+
+          if (em.axis === "Z") {
+            for (let ix = 0; ix < numLines; ix += 1) {
+              const rcx = gridX[ix];
+              const hw = roadWidthsX[ix] * 0.5;
+              const targetX = em.x < rcx ? rcx - hw : rcx + hw;
+              for (let iz = 0; iz < numBlocks; iz += 1) {
+                if (!openNS[ix][iz]) continue;
+                const z0 = gridZ[iz] + roadWidthsZ[iz] * 0.5;
+                const z1 = gridZ[iz + 1] - roadWidthsZ[iz + 1] * 0.5;
+                const cornerZ = clamp(em.z, z0 + 0.8, z1 - 0.8);
+                const len1 = Math.abs(cornerZ - em.z);
+                const len2 = Math.abs(targetX - em.x);
+                const total = len1 + len2;
+                if (len1 < 1.2 || len2 < 1.2 || total >= bestDist || total > 38) continue;
+                if (
+                  isOrthogonalLegClear(em.x, em.z, em.x, cornerZ) &&
+                  isOrthogonalLegClear(em.x, cornerZ, targetX, cornerZ)
+                ) {
+                  bestDist = total;
+                  bestLegs = [
+                    { ax: em.x, az: em.z, bx: em.x, bz: cornerZ },
+                    { ax: em.x, az: cornerZ, bx: targetX, bz: cornerZ },
+                  ];
+                }
+              }
+            }
+          } else {
+            for (let iz = 0; iz < numLines; iz += 1) {
+              const rcz = gridZ[iz];
+              const hd = roadWidthsZ[iz] * 0.5;
+              const targetZ = em.z < rcz ? rcz - hd : rcz + hd;
+              for (let ix = 0; ix < numBlocks; ix += 1) {
+                if (!openEW[iz][ix]) continue;
+                const x0 = gridX[ix] + roadWidthsX[ix] * 0.5;
+                const x1 = gridX[ix + 1] - roadWidthsX[ix + 1] * 0.5;
+                const cornerX = clamp(em.x, x0 + 0.8, x1 - 0.8);
+                const len1 = Math.abs(cornerX - em.x);
+                const len2 = Math.abs(targetZ - em.z);
+                const total = len1 + len2;
+                if (len1 < 1.2 || len2 < 1.2 || total >= bestDist || total > 38) continue;
+                if (
+                  isOrthogonalLegClear(em.x, em.z, cornerX, em.z) &&
+                  isOrthogonalLegClear(cornerX, em.z, cornerX, targetZ)
+                ) {
+                  bestDist = total;
+                  bestLegs = [
+                    { ax: em.x, az: em.z, bx: cornerX, bz: em.z },
+                    { ax: cornerX, az: em.z, bx: cornerX, bz: targetZ },
+                  ];
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (bestLegs) {
+        const pathPoints = [];
+        let maxRing = 0;
+        for (let l = 0; l < bestLegs.length; l += 1) {
+          const leg = bestLegs[l];
+          const isLast = l === bestLegs.length - 1;
+          const cRing = ringFor((leg.ax + leg.bx) * 0.5, (leg.az + leg.bz) * 0.5);
+          maxRing = Math.max(maxRing, ringFor(leg.ax, leg.az), ringFor(leg.bx, leg.bz), cRing);
+
+          addOrthogonalConnectorSegment(
+            asphaltBatches[cRing],
+            connectorSidewalkBatches[cRing],
+            markingBatches[cRing],
+            poleBatches[cRing],
+            lampGlowBatches[cRing],
+            leg.ax,
+            leg.az,
+            leg.bx,
+            leg.bz,
+            isLast && bestDist > 1.2,
+            isDryLand,
+            connStreetW,
+          );
+
+          // Square asphalt corner pad where an L-junction bends at 90 degrees
+          if (!isLast) {
+            asphaltBatches[cRing].addFlatRect(leg.bx, ASPHALT_Y, leg.bz, connStreetW, connStreetW, "#20242c", 0.48);
+          }
+
+          if (l === 0) {
+            pathPoints.push({ x: leg.ax, y: SIDEWALK_TOP_Y, z: leg.az });
+          }
+          pathPoints.push({ x: leg.bx, y: SIDEWALK_TOP_Y, z: leg.bz });
+        }
+
         sidewalkPaths.push({
-          points: [
-            { x: bestConn.ax, y: SIDEWALK_TOP_Y, z: bestConn.az },
-            { x: bestConn.bx, y: SIDEWALK_TOP_Y, z: bestConn.bz },
-          ],
-          unlockGrowth: GROUND_ROAD_RANGES[pathRing][1] + 0.04,
+          points: pathPoints,
+          unlockGrowth: GROUND_ROAD_RANGES[maxRing][1] + 0.04,
         });
       }
     }
@@ -3943,6 +4340,11 @@ varying vec3 vWorldPos;`,
     ownedMaterials.length = 0;
   }
 
+  const buildingBoxes = [
+    ...obstacles.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })),
+    ...placedBoxes.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })),
+  ];
+
   setGrowth(1.0);
 
   return {
@@ -3954,6 +4356,7 @@ varying vec3 vWorldPos;`,
     trafficLightPositions,
     rooftopSpots,
     roadPolylines,
+    buildingBoxes,
     metroTrack,
     ferrisPos,
     setGrowth,
