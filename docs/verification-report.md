@@ -188,6 +188,23 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Build: clean (`zoning` chunk `300.07 kB` / `113.17 kB` gzip)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
 
+## Real-street traffic, Fresnel/night apartment shader, and urban activities (2026-12-28)
+
+Fixed ghost circular traffic, upgraded building glazing and night window shaders, and added continuous rooftop/intersection activities:
+- `src/worlds/zoning/city/living-motion.js`: fixed `extractPoints(entry)` to unwrap `{ points }` descriptors and handle open 2-point two-way orthogonal avenues with right-hand lane ping-pong sampling (zero circular fallback rings whenever real paths exist, rectangular Central Park promenade loops). Verified by Node smoke test (`maxCarOffAxis: 0.7182`, `maxCarSpan: 19.9991` on `[-20, 20]`). Added `living-traffic-lights` (12s N-S / E-W cycle), `living-aviation-beacons` (pulsing red skyscraper beacons), and `living-hvac-fans` (rotating commercial rooftop fans) within `15` draw calls total.
+- `src/worlds/zoning/buildings/glass.js` & `src/worlds/zoning/city/bustling-fabric.js`: upgraded glazing with daytime Schlick Fresnel HDRI sky/cloud reflection, interior depth parallax, and ground-contact AO (`metro-solid-ao-v1`), plus discrete world-space per-apartment nighttime lights (~45% dark reflective glass, ~33% warm tungsten, ~14% cool white/TV-blue, ~8% warm amber) slowly switching over `uTime`. Exported `trafficLightPositions` and `rooftopSpots`, added `update(dt, elapsed)`, and trimmed outer-ring `addStyledBuilding` detail to `"mid"`.
+- `src/worlds/zoning/index.js`: wired `trafficLightPositions`, `rooftopSpots`, and `bustlingFabric.update(dt, simElapsed)`.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Draw calls: `84`, geometries: `72`, textures: `26`
+- Forest: `420` `@dgreenheck/ez-tree` slots (`324` visible at present, `4` species loaded)
+- Fabric: `266` diverse buildings, `70` orthogonal road segments, `36` rectangular blocks, `140` lamps
+- Motion: `56` cars, `10` buses, `160` pedestrians, `48` traffic lights, `3` aviation beacons, `122` HVAC fans, `24` birds, `1` helicopter
+- Unit tests: `48/48` files, `410/410` tests passed (`zoning-scale.test.js` verified with `--testTimeout=15000`)
+- Build: clean (`zoning` chunk `311.86 kB` / `117.27 kB` gzip)
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-light.png`, `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-forest-early-1280.png`
+
+
 
 
 

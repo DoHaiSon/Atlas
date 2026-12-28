@@ -3,8 +3,9 @@
  *
  * Drives urban traffic (sculpted sedans, sports sedans, SUVs, yellow taxis,
  * transit buses, headlights, taillights), walking pedestrians, Central Park
- * fountain spray, streetlamp glow globes, high-altitude circling bird flocks,
- * and a skyline patrol helicopter within twelve draw calls.
+ * fountain spray, streetlamp glow globes, cycling intersection traffic lights,
+ * pulsing rooftop aviation beacons, spinning HVAC cooling fans, high-altitude
+ * circling bird flocks, and a skyline patrol helicopter within fifteen draw calls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -232,24 +233,52 @@ function filletClosedPoints(points, cornerRadius = 1.6, arcSegments = 4) {
 }
 
 /**
- * Build a closed polyline with cumulative arc lengths for smooth sampling.
+ * Extract a waypoint array from either a raw array or a descriptor object.
  *
  * Parameters
  * ----------
- * rawPoints
- *     Sequence of loop waypoints.
+ * entry
+ *     Candidate path entry as an array or object containing a points field.
+ *
+ * Returns
+ * -------
+ * points
+ *     Array of waypoints or null when unavailable.
+ */
+function extractPoints(entry) {
+  return Array.isArray(entry) ? entry : (Array.isArray(entry?.points) ? entry.points : null);
+}
+
+/**
+ * Build a closed or open polyline with cumulative arc lengths for sampling.
+ *
+ * Parameters
+ * ----------
+ * rawEntry
+ *     Sequence of loop waypoints or descriptor object with points, isClosed,
+ *     closed, and optional width.
  * defaultY
  *     Default height for 2D waypoints.
  * cornerRadius
- *     Optional fillet radius for smoothing orthogonal corners.
+ *     Optional fillet radius for smoothing orthogonal closed corners.
  *
  * Returns
  * -------
  * loop
  *     Polyline descriptor or null if degenerate.
  */
-function buildClosedLoop(rawPoints, defaultY = 0.04, cornerRadius = 0) {
+function buildClosedLoop(rawEntry, defaultY = 0.04, cornerRadius = 0) {
+  const rawPoints = extractPoints(rawEntry);
   if (!Array.isArray(rawPoints) || rawPoints.length < 2) return null;
+
+  const isObj = rawEntry && typeof rawEntry === "object" && !Array.isArray(rawEntry);
+  const width = isObj && Number.isFinite(Number(rawEntry.width)) ? Number(rawEntry.width) : null;
+  const explicitClosed = isObj
+    ? (rawEntry.isClosed === false || rawEntry.closed === false
+      ? false
+      : (rawEntry.isClosed === true || rawEntry.closed === true ? true : null))
+    : null;
+
   let points = [];
   for (let i = 0; i < rawPoints.length; i += 1) {
     const pt = toPoint3(rawPoints[i], defaultY);
@@ -259,35 +288,49 @@ function buildClosedLoop(rawPoints, defaultY = 0.04, cornerRadius = 0) {
     points.push(pt);
   }
   if (points.length < 2) return null;
+
   const first = points[0];
   const last = points[points.length - 1];
-  if (points.length > 2 && Math.hypot(first.x - last.x, first.z - last.z) < 0.05) {
-    points.pop();
+  const endDist = Math.hypot(first.x - last.x, first.z - last.z);
+  const open = points.length === 2
+    ? true
+    : (explicitClosed === false ? true : (explicitClosed === true ? false : endDist > 2.0));
+
+  if (!open) {
+    if (points.length > 2 && endDist < 0.05) {
+      points.pop();
+    }
+    if (cornerRadius > 0 && points.length >= 3) {
+      points = filletClosedPoints(points, cornerRadius, 4);
+    }
   }
-  if (cornerRadius > 0 && points.length >= 3) {
-    points = filletClosedPoints(points, cornerRadius, 4);
-  }
+
   const cumLen = [0];
   let totalLen = 0;
-  for (let i = 0; i < points.length; i += 1) {
+  const segCount = open ? points.length - 1 : points.length;
+  for (let i = 0; i < segCount; i += 1) {
     const a = points[i];
-    const b = points[(i + 1) % points.length];
+    const b = open ? points[i + 1] : points[(i + 1) % points.length];
     totalLen += Math.hypot(b.x - a.x, b.z - a.z);
     cumLen.push(totalLen);
   }
   if (totalLen < 0.5) return null;
-  return { points, cumLen, totalLen };
+  return { points, cumLen, totalLen, open, width };
 }
 
 /**
- * Sample a position, forward tangent, and right-hand normal on a closed loop.
+ * Sample a position, forward tangent, and right-hand normal on a path.
+ *
+ * For open two-way avenues, distance ping-pongs cleanly along [0, totalLen]
+ * and reverses the tangent so opposite travel stays in opposing right-hand
+ * lanes strictly on the paved segment.
  *
  * Parameters
  * ----------
  * loop
- *     Closed polyline descriptor from buildClosedLoop.
+ *     Polyline descriptor from buildClosedLoop.
  * distance
- *     Arc length along the loop, wrapped smoothly.
+ *     Arc length along the path, wrapped or ping-ponged smoothly.
  * direction
  *     Travel direction multiplier, 1 for forward and -1 for reverse.
  * out
@@ -295,27 +338,43 @@ function buildClosedLoop(rawPoints, defaultY = 0.04, cornerRadius = 0) {
  */
 function sampleLoop(loop, distance, direction, out) {
   const len = loop.totalLen;
-  let d = distance % len;
-  if (d < 0) d += len;
+  const { points, cumLen, open } = loop;
+  let d;
+  let travelDir = direction >= 0 ? 1 : -1;
 
-  const { points, cumLen } = loop;
+  if (open) {
+    const cycle = len * 2;
+    let pingPong = distance % cycle;
+    if (pingPong < 0) pingPong += cycle;
+    if (pingPong <= len) {
+      d = pingPong;
+    } else {
+      d = cycle - pingPong;
+      travelDir *= -1;
+    }
+  } else {
+    d = distance % len;
+    if (d < 0) d += len;
+  }
+
+  const segCount = open ? points.length - 1 : points.length;
   let seg = 0;
-  for (let i = 0; i < points.length; i += 1) {
+  for (let i = 0; i < segCount; i += 1) {
     if (d <= cumLen[i + 1]) {
       seg = i;
       break;
     }
   }
   const a = points[seg];
-  const b = points[(seg + 1) % points.length];
+  const b = open ? points[seg + 1] : points[(seg + 1) % points.length];
   const segLen = Math.max(0.0001, cumLen[seg + 1] - cumLen[seg]);
   const t = clamp01((d - cumLen[seg]) / segLen);
 
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const inv = 1 / Math.max(0.0001, Math.hypot(dx, dz));
-  const tx = dx * inv * direction;
-  const tz = dz * inv * direction;
+  const tx = dx * inv * travelDir;
+  const tz = dz * inv * travelDir;
 
   out.x = a.x + dx * t;
   out.y = a.y + (b.y - a.y) * t;
@@ -324,6 +383,44 @@ function sampleLoop(loop, distance, direction, out) {
   out.tz = tz;
   out.rx = -tz;
   out.rz = tx;
+}
+
+/**
+ * Generate a rectangular closed promenade loop around a center point.
+ *
+ * Parameters
+ * ----------
+ * cx
+ *     Center X coordinate.
+ * cy
+ *     Center Y coordinate.
+ * cz
+ *     Center Z coordinate.
+ * width
+ *     Rectangle span along X in world units.
+ * depth
+ *     Rectangle span along Z in world units.
+ * cornerRadius
+ *     Optional fillet radius for smoothing corners.
+ *
+ * Returns
+ * -------
+ * loop
+ *     Closed rectangular polyline descriptor.
+ */
+function createRectLoop(cx, cy, cz, width, depth, cornerRadius = 0.6) {
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  return buildClosedLoop(
+    [
+      { x: cx - hw, y: cy, z: cz - hd },
+      { x: cx + hw, y: cy, z: cz - hd },
+      { x: cx + hw, y: cy, z: cz + hd },
+      { x: cx - hw, y: cy, z: cz + hd },
+    ],
+    cy,
+    cornerRadius,
+  );
 }
 
 /**
@@ -718,13 +815,40 @@ function createHeliRotorGeometry() {
 }
 
 /**
+ * Build a flat spinning rooftop HVAC cooling fan blade assembly.
+ *
+ * Returns
+ * -------
+ * geometry
+ *     Merged cross-shaped cooling fan blades and center hub.
+ */
+function createHvacFanGeometry() {
+  const parts = [];
+
+  const hub = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 8);
+  hub.translate(0, 0.04, 0);
+  parts.push(normalizePart(hub));
+
+  const bladeA = new THREE.BoxGeometry(1.12, 0.03, 0.18);
+  bladeA.translate(0, 0.05, 0);
+  parts.push(normalizePart(bladeA));
+
+  const bladeB = new THREE.BoxGeometry(0.18, 0.03, 1.12);
+  bladeB.translate(0, 0.05, 0);
+  parts.push(normalizePart(bladeB));
+
+  return mergeParts(parts);
+}
+
+/**
  * Create the continuous living city motion layer.
  *
  * Parameters
  * ----------
  * options
  *     Configuration object with optional trafficLoops, sidewalkPaths,
- *     fountainPos, lampPositions, cityRadius, seed, and reducedMotion.
+ *     fountainPos, lampPositions, trafficLightPositions, rooftopSpots,
+ *     cityRadius, seed, and reducedMotion.
  *
  * Returns
  * -------
@@ -737,6 +861,8 @@ export function createLivingCityMotion(options = {}) {
     sidewalkPaths = [],
     fountainPos = null,
     lampPositions = [],
+    trafficLightPositions = [],
+    rooftopSpots = [],
     cityRadius = 42,
     seed = 42,
     reducedMotion: initialReduced = false,
@@ -751,12 +877,8 @@ export function createLivingCityMotion(options = {}) {
 
   const loops = [];
   for (let i = 0; i < trafficLoops.length; i += 1) {
-    const built = buildClosedLoop(trafficLoops[i], 0.05, 1.6);
+    const built = buildClosedLoop(trafficLoops[i], 0.05, 1.2);
     if (built) loops.push(built);
-  }
-  if (loops.length === 0) {
-    loops.push(createCircleLoop(0, 0.05, 0, radius * 0.42, 28));
-    loops.push(createCircleLoop(0, 0.05, 0, radius * 0.72, 36));
   }
 
   const walkPaths = [];
@@ -764,20 +886,72 @@ export function createLivingCityMotion(options = {}) {
     const built = buildClosedLoop(sidewalkPaths[i], 0.08, 0.7);
     if (built) walkPaths.push(built);
   }
-  if (walkPaths.length === 0) {
+
+  // Only generate circular fallback rings when no real paths exist at all
+  if (loops.length === 0 && walkPaths.length === 0) {
+    loops.push(createCircleLoop(0, 0.05, 0, radius * 0.42, 28));
+    loops.push(createCircleLoop(0, 0.05, 0, radius * 0.72, 36));
     walkPaths.push(createCircleLoop(0, 0.08, 0, radius * 0.36, 24));
     walkPaths.push(createCircleLoop(0, 0.08, 0, radius * 0.56, 30));
     walkPaths.push(createCircleLoop(0, 0.08, 0, radius * 0.78, 36));
+  } else if (walkPaths.length === 0 && loops.length > 0) {
+    for (let i = 0; i < loops.length; i += 1) {
+      walkPaths.push(loops[i]);
+    }
+  } else if (loops.length === 0 && walkPaths.length > 0) {
+    for (let i = 0; i < walkPaths.length; i += 1) {
+      loops.push(walkPaths[i]);
+    }
   }
+
   if (fountain) {
-    walkPaths.push(createCircleLoop(fountain.x, fountain.y, fountain.z, 3.2, 20));
-    walkPaths.push(createCircleLoop(fountain.x, fountain.y, fountain.z, 4.8, 24));
+    walkPaths.push(createRectLoop(fountain.x, fountain.y, fountain.z, 5.4, 5.4, 0.5));
+    walkPaths.push(createRectLoop(fountain.x, fountain.y, fountain.z, 8.4, 8.4, 0.6));
   }
 
   const lamps = [];
   for (let i = 0; i < lampPositions.length; i += 1) {
     const p = toPoint3(lampPositions[i], 2.2);
     if (p) lamps.push(p);
+  }
+
+  const trafficLights = [];
+  for (let i = 0; i < trafficLightPositions.length; i += 1) {
+    const entry = trafficLightPositions[i];
+    const p = toPoint3(entry, 3.2);
+    if (!p) continue;
+    const axis = entry && typeof entry === "object" && entry.axis ? String(entry.axis).toLowerCase() : "ns";
+    trafficLights.push({ x: p.x, y: p.y, z: p.z, axis });
+  }
+
+  const beacons = [];
+  const hvacFans = [];
+  for (let i = 0; i < rooftopSpots.length; i += 1) {
+    const entry = rooftopSpots[i];
+    const p = toPoint3(entry, 6);
+    if (!p) continue;
+    const kind = entry && typeof entry === "object" && entry.kind ? String(entry.kind).toLowerCase() : "";
+    const height = entry && typeof entry === "object" && Number.isFinite(Number(entry.height))
+      ? Number(entry.height)
+      : p.y;
+    if (kind === "beacon" || (kind !== "hvac" && height >= 12)) {
+      beacons.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        phase: rng() * Math.PI * 2,
+      });
+    }
+    if (kind === "hvac" || (kind !== "beacon" && i % 1 === 0)) {
+      hvacFans.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        angle: rng() * Math.PI * 2,
+        speed: 3.2 + rng() * 2.8,
+        scale: 0.72 + rng() * 0.45,
+      });
+    }
   }
 
   const geometries = [];
@@ -953,6 +1127,50 @@ export function createLivingCityMotion(options = {}) {
   heliGroup.scale.setScalar(1.05);
   group.add(heliGroup);
 
+  // Cycling intersection traffic lights (draw call 13)
+  let trafficLightMesh = null;
+  if (trafficLights.length > 0) {
+    const tlGeo = trackGeo(new THREE.SphereGeometry(0.16, 8, 6));
+    const tlMat = trackMat(new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      toneMapped: false,
+    }));
+    trafficLightMesh = new THREE.InstancedMesh(tlGeo, tlMat, trafficLights.length);
+    trafficLightMesh.name = "living-traffic-lights";
+    trafficLightMesh.frustumCulled = false;
+    group.add(trafficLightMesh);
+  }
+
+  // Pulsing red rooftop aviation obstruction beacons (draw call 14)
+  let beaconMesh = null;
+  let beaconMat = null;
+  if (beacons.length > 0) {
+    const beaconGeo = trackGeo(new THREE.SphereGeometry(0.18, 8, 6));
+    beaconMat = trackMat(new THREE.MeshBasicMaterial({
+      color: "#ff2a2a",
+      toneMapped: false,
+    }));
+    beaconMesh = new THREE.InstancedMesh(beaconGeo, beaconMat, beacons.length);
+    beaconMesh.name = "living-aviation-beacons";
+    beaconMesh.frustumCulled = false;
+    group.add(beaconMesh);
+  }
+
+  // Spinning rooftop HVAC cooling fans (draw call 15)
+  let hvacFanMesh = null;
+  if (hvacFans.length > 0) {
+    const hvacGeo = trackGeo(createHvacFanGeometry());
+    const hvacMat = trackMat(new THREE.MeshStandardMaterial({
+      color: "#2d333b",
+      roughness: 0.55,
+      metalness: 0.5,
+    }));
+    hvacFanMesh = new THREE.InstancedMesh(hvacGeo, hvacMat, hvacFans.length);
+    hvacFanMesh.name = "living-hvac-fans";
+    hvacFanMesh.frustumCulled = false;
+    group.add(hvacFanMesh);
+  }
+
   // Build deterministic agent states
   const cars = [];
   for (let i = 0; i < CAR_COUNT; i += 1) {
@@ -993,11 +1211,12 @@ export function createLivingCityMotion(options = {}) {
     tmpColor.set(colorHex);
     carBodies.setColorAt(i, tmpColor);
 
+    const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
     cars.push({
       loop,
       direction,
       offset: 0.56 + (rng() * 0.16),
-      dist: rng() * loop.totalLen,
+      dist: rng() * wrapLen,
       speed: 2.3 + rng() * 2.5,
       sx,
       sy,
@@ -1014,11 +1233,12 @@ export function createLivingCityMotion(options = {}) {
     tmpColor.set(colorHex);
     busBodies.setColorAt(i, tmpColor);
 
+    const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
     buses.push({
       loop,
       direction,
       offset: 0.64,
-      dist: (i / BUS_COUNT) * loop.totalLen + rng() * 2.5,
+      dist: ((i / BUS_COUNT) * wrapLen + rng() * 2.5) % wrapLen,
       speed: 1.45 + rng() * 0.85,
       scale: 0.98 + rng() * 0.06,
     });
@@ -1034,11 +1254,12 @@ export function createLivingCityMotion(options = {}) {
     tmpColor.set(PED_LOWER_PALETTE[Math.floor(rng() * PED_LOWER_PALETTE.length)]);
     pedLower.setColorAt(i, tmpColor);
 
+    const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
     peds.push({
       path,
       direction,
       laneOffset: (rng() - 0.5) * 0.72,
-      dist: rng() * path.totalLen,
+      dist: rng() * wrapLen,
       speed: 0.48 + rng() * 0.44,
       strideFreq: 4.5 + rng() * 2.0,
       phase: rng() * Math.PI * 2,
@@ -1100,6 +1321,9 @@ export function createLivingCityMotion(options = {}) {
   let activePeds = PED_COUNT;
   let activeDrops = fountain ? FOUNTAIN_DROP_COUNT : 0;
   let activeLamps = lamps.length;
+  let activeTrafficLights = trafficLights.length;
+  let activeBeacons = beacons.length;
+  let activeHvacFans = hvacFans.length;
 
   /**
    * Place static streetlamp glow globes for the currently active lamp count.
@@ -1119,7 +1343,7 @@ export function createLivingCityMotion(options = {}) {
   }
 
   /**
-   * Update emissive intensities for headlights, taillights, and lamps.
+   * Update emissive intensities for headlights, taillights, lamps, and beacons.
    */
   function syncEmissives() {
     const n = nightLevel;
@@ -1127,6 +1351,10 @@ export function createLivingCityMotion(options = {}) {
     vehicleLightMat.color.setRGB(lightGain, lightGain, lightGain);
     if (lampMat) {
       lampMat.emissiveIntensity = 0.2 + n * 1.9;
+    }
+    if (beaconMat) {
+      const beaconGain = 0.85 + n * 0.75;
+      beaconMat.color.setRGB(beaconGain, 0.16 * beaconGain, 0.16 * beaconGain);
     }
   }
 
@@ -1146,6 +1374,9 @@ export function createLivingCityMotion(options = {}) {
       activePeds = 0;
       activeDrops = 0;
       activeLamps = 0;
+      activeTrafficLights = 0;
+      activeBeacons = 0;
+      activeHvacFans = 0;
     } else {
       const u = (growth - GROWTH_START) / (1 - GROWTH_START);
       activeCars = Math.round(CAR_COUNT * Math.min(1, u * 1.15));
@@ -1155,6 +1386,9 @@ export function createLivingCityMotion(options = {}) {
         ? Math.round(FOUNTAIN_DROP_COUNT * Math.min(1, Math.max(0, (u - 0.08) / 0.45)))
         : 0;
       activeLamps = Math.round(lamps.length * Math.min(1, Math.max(0, (u - 0.04) / 0.5)));
+      activeTrafficLights = Math.round(trafficLights.length * Math.min(1, Math.max(0, (u - 0.05) / 0.5)));
+      activeBeacons = Math.round(beacons.length * Math.min(1, Math.max(0, (u - 0.18) / 0.6)));
+      activeHvacFans = Math.round(hvacFans.length * Math.min(1, Math.max(0, (u - 0.15) / 0.65)));
     }
 
     carBodies.count = activeCars;
@@ -1164,6 +1398,9 @@ export function createLivingCityMotion(options = {}) {
     pedUpper.count = activePeds;
     pedLower.count = activePeds;
     if (fountainMesh) fountainMesh.count = activeDrops;
+    if (trafficLightMesh) trafficLightMesh.count = activeTrafficLights;
+    if (beaconMesh) beaconMesh.count = activeBeacons;
+    if (hvacFanMesh) hvacFanMesh.count = activeHvacFans;
     heliGroup.visible = growth > HELI_GROWTH_START;
     syncLampMatrices();
   }
@@ -1211,8 +1448,9 @@ export function createLivingCityMotion(options = {}) {
     let lightIdx = 0;
     for (let i = 0; i < activeCars; i += 1) {
       const car = cars[i];
-      car.dist = (car.dist + car.speed * step * car.direction) % car.loop.totalLen;
-      if (car.dist < 0) car.dist += car.loop.totalLen;
+      const carWrap = car.loop.open ? car.loop.totalLen * 2 : car.loop.totalLen;
+      car.dist = (car.dist + car.speed * step * car.direction) % carWrap;
+      if (car.dist < 0) car.dist += carWrap;
       sampleLoop(car.loop, car.dist, car.direction, sample);
 
       const px = sample.x + sample.rx * car.offset;
@@ -1262,8 +1500,9 @@ export function createLivingCityMotion(options = {}) {
     // Transit buses plus paired headlights and taillights
     for (let i = 0; i < activeBuses; i += 1) {
       const bus = buses[i];
-      bus.dist = (bus.dist + bus.speed * step * bus.direction) % bus.loop.totalLen;
-      if (bus.dist < 0) bus.dist += bus.loop.totalLen;
+      const busWrap = bus.loop.open ? bus.loop.totalLen * 2 : bus.loop.totalLen;
+      bus.dist = (bus.dist + bus.speed * step * bus.direction) % busWrap;
+      if (bus.dist < 0) bus.dist += busWrap;
       sampleLoop(bus.loop, bus.dist, bus.direction, sample);
 
       const px = sample.x + sample.rx * bus.offset;
@@ -1323,8 +1562,9 @@ export function createLivingCityMotion(options = {}) {
     // Walking pedestrians with subtle stride bob and sway
     for (let i = 0; i < activePeds; i += 1) {
       const ped = peds[i];
-      ped.dist = (ped.dist + ped.speed * step * ped.direction) % ped.path.totalLen;
-      if (ped.dist < 0) ped.dist += ped.path.totalLen;
+      const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
+      ped.dist = (ped.dist + ped.speed * step * ped.direction) % pedWrap;
+      if (ped.dist < 0) ped.dist += pedWrap;
       sampleLoop(ped.path, ped.dist, ped.direction, sample);
 
       const stride = simTime * ped.strideFreq + ped.phase;
@@ -1439,6 +1679,63 @@ export function createLivingCityMotion(options = {}) {
       heliStrobes.setMatrixAt(2, dummy.matrix);
       heliStrobes.instanceMatrix.needsUpdate = true;
     }
+
+    // Cycling intersection traffic lights (12s cycle, N-S vs E-W offset by 6s)
+    if (trafficLightMesh && activeTrafficLights > 0) {
+      const nightGain = 0.85 + nightLevel * 0.45;
+      for (let i = 0; i < activeTrafficLights; i += 1) {
+        const tl = trafficLights[i];
+        const isEW = tl.axis === "ew" || tl.axis === "e-w" || tl.axis === "x";
+        const phase = (timeRef + (isEW ? 6.0 : 0.0)) % 12.0;
+
+        if (phase < 4.8) {
+          tmpColor.setRGB(0.18 * nightGain, 0.92 * nightGain, 0.42 * nightGain);
+        } else if (phase < 6.0) {
+          tmpColor.setRGB(1.0 * nightGain, 0.74 * nightGain, 0.16 * nightGain);
+        } else {
+          tmpColor.setRGB(1.0 * nightGain, 0.18 * nightGain, 0.18 * nightGain);
+        }
+        trafficLightMesh.setColorAt(i, tmpColor);
+
+        dummy.position.set(tl.x, tl.y, tl.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        trafficLightMesh.setMatrixAt(i, dummy.matrix);
+      }
+      trafficLightMesh.instanceMatrix.needsUpdate = true;
+      if (trafficLightMesh.instanceColor) trafficLightMesh.instanceColor.needsUpdate = true;
+    }
+
+    // Pulsing red rooftop aviation obstruction beacons
+    if (beaconMesh && activeBeacons > 0) {
+      const nightBoost = 1.0 + nightLevel * 0.55;
+      for (let i = 0; i < activeBeacons; i += 1) {
+        const beacon = beacons[i];
+        const wave = 0.5 + 0.5 * Math.sin(timeRef * 2.6 + beacon.phase);
+        const pulseScale = 0.65 + wave * 0.65 * nightBoost;
+        dummy.position.set(beacon.x, beacon.y, beacon.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(pulseScale);
+        dummy.updateMatrix();
+        beaconMesh.setMatrixAt(i, dummy.matrix);
+      }
+      beaconMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Spinning rooftop HVAC cooling fans
+    if (hvacFanMesh && activeHvacFans > 0) {
+      for (let i = 0; i < activeHvacFans; i += 1) {
+        const fan = hvacFans[i];
+        fan.angle += fan.speed * step;
+        dummy.position.set(fan.x, fan.y, fan.z);
+        dummy.rotation.set(0, fan.angle, 0);
+        dummy.scale.setScalar(fan.scale);
+        dummy.updateMatrix();
+        hvacFanMesh.setMatrixAt(i, dummy.matrix);
+      }
+      hvacFanMesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /**
@@ -1448,7 +1745,7 @@ export function createLivingCityMotion(options = {}) {
    * -------
    * info
    *     Snapshot containing movingCars, movingBuses, walkingPeople,
-   *     lamps, litLamps, birds, and growth.
+   *     lamps, litLamps, trafficLights, beacons, hvacFans, birds, and growth.
    */
   function stats() {
     return {
@@ -1457,6 +1754,9 @@ export function createLivingCityMotion(options = {}) {
       walkingPeople: activePeds,
       lamps: activeLamps,
       litLamps: (nightLevel > 0.15 || nightTarget > 0.15) ? activeLamps : 0,
+      trafficLights: activeTrafficLights,
+      beacons: activeBeacons,
+      hvacFans: activeHvacFans,
       birds: BIRD_COUNT,
       growth,
     };

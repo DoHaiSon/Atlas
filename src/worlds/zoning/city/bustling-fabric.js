@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { addStyledBuilding } from "../buildings/facade.js";
 import { STYLE_FAMILIES, variantFor } from "../buildings/styles.js";
-import { applySkyGlass } from "../buildings/glass.js";
 import { ZONING_STYLE } from "../style.js";
 import { getZoningPbrTextures } from "../pbr-textures.js";
 
@@ -946,10 +945,10 @@ class GeometryBatch {
  * col
  *     Styled geometry collector
  * params
- *     Tower placement { x, y, z, w, d, h, styleKind, seed, rng }
+ *     Tower placement { x, y, z, w, d, h, styleKind, seed, rng, rooftopSpots }
  */
 function addMonumentalSkyscraper(col, params) {
-  const { x, y, z, w, d, h, styleKind, rng } = params;
+  const { x, y, z, w, d, h, styleKind, rng, rooftopSpots } = params;
   const isArtDeco = styleKind === "artdeco";
   const bodyColor = isArtDeco
     ? SKYSCRAPER_STONE_COLORS[Math.floor(rng() * SKYSCRAPER_STONE_COLORS.length)]
@@ -1053,7 +1052,13 @@ function addMonumentalSkyscraper(col, params) {
     const mastH = 2.1 + rng() * 2.4;
     col.addCylinder(col.accent, 0.03, 0.08, mastH, 6, x, curY + spireBaseH + mastH * 0.5, z, "#9aa5b1");
     // Beacon tip
-    col.addBox(col.windowsActive, 0.16, 0.16, 0.16, x, curY + spireBaseH + mastH + 0.08, z, "#ff5555");
+    const beaconY = curY + spireBaseH + mastH + 0.08;
+    col.addBox(col.windowsActive, 0.16, 0.16, 0.16, x, beaconY, z, "#ff5555");
+    if (rooftopSpots) {
+      rooftopSpots.push({ x, y: beaconY, z, height: beaconY - y, kind: "beacon" });
+    }
+  } else if (rooftopSpots) {
+    rooftopSpots.push({ x, y: curY, z, height: curY - y, kind: "hvac" });
   }
 }
 
@@ -1166,7 +1171,8 @@ function addTrafficLight(poleBatch, lensBatch, x, y, z, rotY) {
  * -------
  * fabric
  *     Object with group, trafficLoops, sidewalkPaths, fountainPos,
- *     lampPositions, roadPolylines, setGrowth, setNight, stats, and dispose
+ *     lampPositions, trafficLightPositions, rooftopSpots, roadPolylines,
+ *     setGrowth, setNight, update, stats, and dispose
  */
 export function createBustlingCityFabric(options = {}) {
   const {
@@ -1371,6 +1377,30 @@ export function createBustlingCityFabric(options = {}) {
       envMapIntensity: 0.72,
     }),
   );
+  solidBuildingMat.onBeforeCompile = (shader) => {
+    if (!shader || typeof shader.vertexShader !== "string" || typeof shader.fragmentShader !== "string") return;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vSolidWorldY;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vec4 sAoWp = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  sAoWp = instanceMatrix * sAoWp;
+#endif
+sAoWp = modelMatrix * sAoWp;
+vSolidWorldY = sAoWp.y;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vSolidWorldY;")
+      .replace(
+        "#include <opaque_fragment>",
+        `float sContactAo = mix(0.68, 1.0, smoothstep(0.0, 2.2, vSolidWorldY));
+outgoingLight *= sContactAo;
+#include <opaque_fragment>`,
+      );
+  };
+  solidBuildingMat.customProgramCacheKey = () => "metro-solid-ao-v1";
 
   const accentBuildingMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1381,17 +1411,124 @@ export function createBustlingCityFabric(options = {}) {
     }),
   );
 
+  const aptGlassUniforms = {
+    uNight: { value: 0.0 },
+    uTime: { value: 0.0 },
+  };
+
   const winActiveMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
       emissive: new THREE.Color("#ffcf87"),
       emissiveIntensity: 0.0,
-      roughness: 0.14,
-      metalness: 0.42,
-      envMapIntensity: 1.4,
+      roughness: 0.05,
+      metalness: 0.28,
+      envMapIntensity: 2.3,
     }),
   );
+  winActiveMat.onBeforeCompile = (shader) => {
+    if (!shader || typeof shader.vertexShader !== "string" || typeof shader.fragmentShader !== "string") return;
+    if (shader.uniforms) {
+      Object.assign(shader.uniforms, aptGlassUniforms);
+    }
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWorldPos;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vec4 aWp = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  aWp = instanceMatrix * aWp;
+#endif
+aWp = modelMatrix * aWp;
+vWorldPos = aWp.xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform float uNight;
+uniform float uTime;
+varying vec3 vWorldPos;`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `{
+  vec3 aEye = normalize(vViewPosition);
+  vec3 aN = normalize(normal);
+  float aNoV = clamp(dot(aN, aEye), 0.0, 1.0);
+  float aF0 = 0.05;
+  float aFres = aF0 + (1.0 - aF0) * pow(1.0 - aNoV, 4.5);
+  vec3 aRefl = normalize(inverseTransformDirection(reflect(-aEye, aN), viewMatrix));
+
+  // Daytime HDRI-style sky and soft cloud reflection
+  vec3 aDayHorizon = vec3(0.76, 0.85, 0.94);
+  vec3 aDayZenith = vec3(0.24, 0.48, 0.78);
+  vec3 aNightHorizon = vec3(0.08, 0.11, 0.17);
+  vec3 aNightZenith = vec3(0.02, 0.03, 0.07);
+  vec3 aSkyH = mix(aDayHorizon, aNightHorizon, uNight);
+  vec3 aSkyZ = mix(aDayZenith, aNightZenith, uNight);
+  vec3 aSky = mix(aSkyH, aSkyZ, smoothstep(-0.08, 0.58, aRefl.y));
+  float aCloudA = sin(aRefl.x * 5.0 + aRefl.z * 3.6) * cos(aRefl.z * 4.2 - aRefl.x * 2.3);
+  float aCloudB = sin(aRefl.x * 12.1 - aRefl.z * 9.0 + 1.1);
+  float aCloud = smoothstep(0.16, 0.74, aCloudA * 0.65 + aCloudB * 0.35) * smoothstep(0.02, 0.34, aRefl.y);
+  aSky = mix(aSky, vec3(0.94, 0.97, 1.0), aCloud * 0.28 * (1.0 - uNight));
+  float aHorizBand = smoothstep(0.06, 0.0, abs(aRefl.y - 0.03)) * 0.26;
+  aSky += aSkyH * aHorizBand;
+
+  // Discrete world-space apartment cell hashing
+  vec3 aCell = floor(vec3(vWorldPos.x * 0.95, vWorldPos.y * 0.72, vWorldPos.z * 0.95));
+  float aHash = fract(sin(dot(aCell, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+  float aHash2 = fract(sin(dot(aCell + vec3(19.7, 7.3, 31.1), vec3(269.5, 183.3, 41.9))) * 43758.5453123);
+
+  // Subtle interior parallax depth tint for daytime glazing
+  vec2 aParallax = (aEye.xy / max(0.35, abs(aEye.z) + 0.35)) * 0.14;
+  vec2 aCellUv = fract(vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * 0.95 + aParallax);
+  float aDepthShade = mix(0.66, 1.0, smoothstep(0.0, 0.85, aCellUv.y));
+  vec3 aInteriorDay = mix(vec3(0.10, 0.15, 0.21), vec3(0.22, 0.27, 0.33), aHash2) * aDepthShade;
+
+  // Randomized per-apartment night lighting:
+  // ~45% dark reflective glass, ~33% warm tungsten, ~14% cool white/TV-blue, ~8% warm amber
+  vec3 aTungsten = vec3(1.0, 0.796, 0.490);
+  vec3 aCoolTv = vec3(0.663, 0.784, 0.910);
+  vec3 aAmber = vec3(0.961, 0.643, 0.302);
+  vec3 aRoomCol = vec3(0.0);
+  float aRoomLit = 0.0;
+  if (aHash >= 0.92) {
+    aRoomCol = aAmber;
+    aRoomLit = 1.0;
+  } else if (aHash >= 0.78) {
+    aRoomCol = aCoolTv;
+    aRoomLit = 1.0;
+  } else if (aHash >= 0.45) {
+    aRoomCol = aTungsten;
+    aRoomLit = 1.0;
+  }
+
+  // Slow live room on/off transitions over uTime
+  float aRate = 0.06 + 0.11 * aHash2;
+  float aWave = sin(uTime * aRate + aHash2 * 62.8318);
+  float aCanSwitch = step(0.80, aHash2);
+  float aLiveToggle = mix(1.0, smoothstep(-0.28, 0.28, aWave), aCanSwitch);
+
+  float aBlind = mix(0.60, 1.0, smoothstep(0.08, 0.86, fract(vWorldPos.y * 0.72)));
+  float aReflMix = clamp(0.22 + 0.72 * aFres, 0.0, 0.94);
+
+  vec3 aPaneBase = mix(aInteriorDay, vec3(0.03, 0.04, 0.06), uNight);
+  outgoingLight = mix(aPaneBase, aSky, aReflMix);
+
+  // Subtle daytime sun glint
+  vec3 aSunDir = normalize(vec3(0.55, 0.68, 0.48));
+  float aSunGlint = pow(max(dot(aRefl, aSunDir), 0.0), 36.0) * 0.55;
+  outgoingLight += vec3(1.0, 0.96, 0.88) * aSunGlint * (1.0 - uNight) * (0.35 + 0.65 * aFres);
+
+  outgoingLight += aRoomCol * aRoomLit * aBlind * aLiveToggle * (0.76 + 0.36 * aHash2) * 1.35 * uNight;
+}
+#include <opaque_fragment>`,
+      );
+  };
+  winActiveMat.customProgramCacheKey = () => "metro-apt-glass-v1";
 
   const winDormantMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1447,6 +1584,8 @@ export function createBustlingCityFabric(options = {}) {
   const sidewalkPaths = [];
   const roadPolylines = [];
   const lampPositions = [];
+  const trafficLightPositions = [];
+  const rooftopSpots = [];
 
   let roadSegments = 0;
   let infillBuildings = 0;
@@ -1632,8 +1771,16 @@ export function createBustlingCityFabric(options = {}) {
       // Traffic light poles at major open intersections
       const isMajor = (w > 5.0 || d > 5.0) && degree >= 3;
       if (isMajor) {
-        addTrafficLight(poleBatch, signalLensBatch, cx - hw - 0.48, SIDEWALK_TOP_Y, cz - hd - 0.48, 0);
-        addTrafficLight(poleBatch, signalLensBatch, cx + hw + 0.48, SIDEWALK_TOP_Y, cz + hd + 0.48, Math.PI);
+        const ax = cx - hw - 0.48;
+        const az = cz - hd - 0.48;
+        const bx = cx + hw + 0.48;
+        const bz = cz + hd + 0.48;
+        addTrafficLight(poleBatch, signalLensBatch, ax, SIDEWALK_TOP_Y, az, 0);
+        addTrafficLight(poleBatch, signalLensBatch, bx, SIDEWALK_TOP_Y, bz, Math.PI);
+        trafficLightPositions.push(
+          { x: ax, y: SIDEWALK_TOP_Y + 3.05, z: az, axis: "z" },
+          { x: bx, y: SIDEWALK_TOP_Y + 3.05, z: bz, axis: "z" },
+        );
       }
     }
   }
@@ -1907,6 +2054,7 @@ export function createBustlingCityFabric(options = {}) {
         styleKind: rng() < 0.42 ? "artdeco" : "curtain",
         seed,
         rng,
+        rooftopSpots,
       });
     } else {
       // Cycle through all 9 architectural families for maximum visual variety
@@ -1915,8 +2063,9 @@ export function createBustlingCityFabric(options = {}) {
       const repoTag = `metro_${infillBuildings}_${family}_${Math.round(x)}_${Math.round(z)}`;
       const variant = variantFor(repoTag, family, seed);
       const accent = ACCENT_PALETTE[Math.floor(rng() * ACCENT_PALETTE.length)];
-      const distNorm = Math.hypot(x, z) / Math.max(1, halfExtent);
-      const detail = distNorm < 0.45 ? "full" : distNorm < 0.78 ? "medium" : "low";
+      const distFromCenter = Math.hypot(x, z);
+      const distNorm = distFromCenter / Math.max(1, halfExtent);
+      const detail = distFromCenter > cityRadius * 0.95 ? "mid" : distNorm < 0.45 ? "full" : distNorm < 0.78 ? "medium" : "low";
 
       addStyledBuilding(
         col,
@@ -1939,6 +2088,10 @@ export function createBustlingCityFabric(options = {}) {
           detail,
         },
       );
+
+      if (h >= 5.0) {
+        rooftopSpots.push({ x, y: baseY + h, z, height: h, kind: "hvac" });
+      }
     }
 
     // Rotate building chunks around its own lot center so entrances face the street
@@ -2110,8 +2263,7 @@ export function createBustlingCityFabric(options = {}) {
     tierGroups.push(tg);
   }
 
-  // Apply sky-reflective glass shader to active windows
-  applySkyGlass(buildingRoot, 0.45);
+  // winActiveMat uses its dedicated metro-apt-glass-v1 shader above
 
   /**
    * Drive outward urban growth animation from pure forest (0) to dense city (1).
@@ -2159,9 +2311,28 @@ export function createBustlingCityFabric(options = {}) {
    */
   function setNight(isNight) {
     const night = Boolean(isNight);
-    winActiveMat.emissiveIntensity = night ? 1.35 : 0.0;
+    aptGlassUniforms.uNight.value = night ? 1.0 : 0.0;
+    winActiveMat.emissiveIntensity = 0.0;
     lampGlowMat.emissiveIntensity = night ? 1.8 : 0.25;
     signalLensMat.emissiveIntensity = night ? 1.25 : 0.55;
+  }
+
+  /**
+   * Advance animated shader clocks for live per-apartment window switching.
+   *
+   * Parameters
+   * ----------
+   * dt
+   *     Frame delta time in seconds
+   * elapsed
+   *     Total elapsed time in seconds
+   */
+  function update(dt, elapsed) {
+    if (Number.isFinite(elapsed)) {
+      aptGlassUniforms.uTime.value = elapsed;
+    } else if (Number.isFinite(dt)) {
+      aptGlassUniforms.uTime.value += dt;
+    }
   }
 
   /**
@@ -2210,9 +2381,12 @@ export function createBustlingCityFabric(options = {}) {
     sidewalkPaths,
     fountainPos,
     lampPositions,
+    trafficLightPositions,
+    rooftopSpots,
     roadPolylines,
     setGrowth,
     setNight,
+    update,
     stats,
     dispose,
   };

@@ -3405,6 +3405,8 @@ function mount(sourceAtlas, seed, kit, answers) {
     sidewalkPaths: bustlingFabric.sidewalkPaths,
     fountainPos: bustlingFabric.fountainPos,
     lampPositions: bustlingFabric.lampPositions,
+    trafficLightPositions: bustlingFabric.trafficLightPositions ?? [],
+    rooftopSpots: bustlingFabric.rooftopSpots ?? [],
     cityRadius: cityR,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
@@ -3700,6 +3702,7 @@ function mount(sourceAtlas, seed, kit, answers) {
       ezForest.setGrowth(growthNow);
       livingMotion.setGrowth(growthNow);
     }
+    bustlingFabric.update?.(dt, simElapsed);
     ezForest.update(dt, simElapsed, reduced);
     livingMotion.update(dt, simElapsed, reduced);
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
