@@ -32,7 +32,7 @@ import { createRoadTips } from "./roads/tips.js";
 import { addLaneGeometry, laneLook, planLanes } from "./roads/lanes.js";
 
 /** Farthest opening camera: past it the land's haze (land/index.js viewRange) hides the city. */
-const MAX_OPEN_DISTANCE = 170;
+const MAX_OPEN_DISTANCE = 215;
 const LABEL_NDC = new THREE.Vector3();
 const ORIGIN = new THREE.Vector3();
 /** Labels stay faded this long after the shown year changes. */
@@ -3147,7 +3147,8 @@ function mount(sourceAtlas, seed, kit, answers) {
   // and clouds stay where they were.
   for (let i = 0; i < 60; i += 1) rng();
   renderer.scene.add(terrain);
-  const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: terrainHalf, districts: layout.districts, routes });
+  const flatCityHalf = Math.max(terrainHalf, Math.round(cityRadius(layout.districts) * 1.55) + 10);
+  const land = createEndlessLand({ seed: profileSeed(sourceAtlas), cityHalf: flatCityHalf, districts: layout.districts, routes });
   renderer.scene.add(land.group);
   layout.land = land;
   // Scale hook: fields and a stream round small places, ring road and suburbs round big ones.
@@ -3371,8 +3372,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     // Signs are fixed-size HTML, their width as a view angle depends on the screen height.
     const fit = [...signFit, ...houseFit];
     for (const entry of fit) entry.halfTan = signHalfTan(entry.widthPx, renderer.height, fov);
-    // Scale hook: a metropolis on a phone would frame from beyond the haze, open closer instead.
-    const want = Math.max(fitIsoDistance(cityR, aspect, fov) * tier.fitScale * skylineBoost, signFitDistance(fit, dir, aspect, fov));
+    // Frame the full panoramic city, hero skyline, Ferris wheel, metro, and surrounding forest.
+    const fullCityR = tier.id === "hamlet" ? cityR * 1.65 : Math.max(cityR * 1.65, 56);
+    const want = Math.max(fitIsoDistance(fullCityR, aspect, fov) * 1.12, signFitDistance(fit, dir, aspect, fov));
     placeCamera(Math.min(want, MAX_OPEN_DISTANCE), dir);
     renderer.needsRender = true;
   };
@@ -3711,6 +3713,7 @@ function mount(sourceAtlas, seed, kit, answers) {
   };
 
     let lastGrowth = -1;
+    let smoothGrowth = -1;
     let simElapsed = 0;
     renderer.setRenderCallback((dt) => {
     if (!state) return;
@@ -3723,14 +3726,16 @@ function mount(sourceAtlas, seed, kit, answers) {
     state.infra?.update(dt);
     const months = state.history?.months?.() ?? [];
     const curYear = state.history?.year?.();
-    const growthNow = months.length > 1 && Number.isFinite(curYear)
+    const targetGrowth = months.length > 1 && Number.isFinite(curYear)
       ? Math.max(0, Math.min(1, (curYear - months[0]) / (months[months.length - 1] - months[0])))
       : Number(life.stats?.()?.landGrowth ?? 1);
-    if (Math.abs(growthNow - lastGrowth) > 0.004) {
-      lastGrowth = growthNow;
-      bustlingFabric.setGrowth(growthNow);
-      ezForest.setGrowth(growthNow);
-      livingMotion.setGrowth(growthNow);
+    if (smoothGrowth < 0) smoothGrowth = targetGrowth;
+    else smoothGrowth += (targetGrowth - smoothGrowth) * (1 - Math.exp(-Math.min(0.1, dt) * 8.0));
+    if (Math.abs(smoothGrowth - lastGrowth) > 0.0005) {
+      lastGrowth = smoothGrowth;
+      bustlingFabric.setGrowth(smoothGrowth);
+      ezForest.setGrowth(smoothGrowth);
+      livingMotion.setGrowth(smoothGrowth);
     }
     bustlingFabric.update?.(dt, simElapsed);
     ezForest.update(dt, simElapsed, reduced);
@@ -3746,9 +3751,9 @@ function mount(sourceAtlas, seed, kit, answers) {
     // district's buildings; with none, it hides rather than cover them.
     placeLabels();
     vehicles.setRush(rushAt(life.phase()));
-    vehicles.update(dt * 3);
-    pedestrians.update(dt * 3);
-    clouds.update(dt * 2);
+    vehicles.update(0);
+    pedestrians.update(dt * 9);
+    clouds.update(dt * 4);
     grassTufts.update(dt, Boolean(renderer.reducedMotion));
     life.update(dt, renderer.controls?.target ?? ORIGIN);
     ambient.update(dt, renderer.controls?.target ?? ORIGIN);

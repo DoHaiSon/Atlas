@@ -249,6 +249,22 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 - Build: clean (`zoning` chunk `338.21 kB` / `126.83 kB` gzip)
 - Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
 
+## Dark default, concrete ground, 10x crowd, 3x speed, smooth timeline (2026-12-28)
+
+Implemented all nine user-requested updates across theme defaults, terrain/ground separation, camera framing, strict lane containment, crowd density, speed, infill height, and timeline interpolation:
+- `public/theme.js`, `src/theme.js`, `test/unit/theme.test.js`: changed the default theme to `dark` (`DEFAULT_THEME = "dark"`), honoring saved `light` or `system` preferences.
+- `src/worlds/zoning/index.js`: expanded `flatCityHalf` to keep terrain completely flat beneath the orthogonal city grid, raised `MAX_OPEN_DISTANCE` from `170` to `215` and updated `frameCity()` to open on the full panoramic view (`cityR * 1.65`, floored at `56` for non-hamlet tiers), added exponentially damped `smoothGrowth` interpolation for 60 FPS timeline playback, disabled legacy off-grid vehicles (`vehicles.update(0)`), and boosted legacy pedestrian and cloud speeds.
+- `src/worlds/zoning/city/bustling-fabric.js`: raised layered road/sidewalk clearances (`CONCRETE_GROUND_Y = 0.06`, `ASPHALT_Y = 0.12`, `MARKING_Y = 0.142`, `SIDEWALK_TOP_Y = 0.22`, `PARK_TOP_Y = 0.24`), added continuous PBR `metro-concrete-ground` tiled in 4m dry-land cells across the urban footprint (excluding wet river cells and park lawns), lowered non-repo infill heights by 50% again (`1.1m-2.8m`, `MAX_INFILL_HEIGHT = 2.8`), and trimmed open 2-point `trafficLoops` inward by `0.8m` at both ends.
+- `src/worlds/zoning/city/living-motion.js`: scaled traffic and crowds by 10x (`500` cars across 7 archetypes, `60` buses, `1600` pedestrians), clamped vehicle and pedestrian lane offsets strictly inside road and sidewalk widths, and tripled movement speeds again (cars `21-36 m/s`, buses `15-24 m/s`, pedestrians `6.5-11 m/s`, metro/Ferris/helicopter/birds `3x`, fountain/HVAC `2.5x`, traffic light cycle `4s`) while keeping `reducedMotion` scaling intact.
+
+Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader):
+- Unit tests: `48/48` files, `410/410` tests passed
+- Build: clean (`zoning` chunk `340.21 kB` / `127.71 kB` gzip)
+- Draw calls: `125`, triangles: `3,070,622`, geometries: `96`, textures: `41`
+- Fabric: `127` low-rise infill buildings (`1.1m-2.8m`), `70` dry-land road segments, `140` lamps, `36` blocks, `420` `ez-tree` slots (`324` visible)
+- Motion: `500` cars, `60` buses, `1600` pedestrians, `48` traffic lights (`4s` cycle), `42` HVAC fans, `24` birds, `metroActive: true`, `ferrisActive: true`
+- Screenshots inspected: `docs/screens/zoning-pbr-1280-dark.png`, `docs/screens/zoning-pbr-1280-light.png`
+
 
 
 

@@ -1,20 +1,21 @@
 /**
  * Continuous living city motion layer for Atlas Zoning.
  *
- * Drives urban traffic (sculpted sedans, sports sedans, SUVs, yellow taxis,
- * transit buses, HDR headlights and taillights), walking pedestrians, Central
- * Park fountain spray, streetlamp glow globes and additive asphalt light-pools,
- * cycling intersection traffic lights, pulsing rooftop aviation beacons,
- * spinning HVAC cooling fans, high-altitude circling bird flocks, a skyline
- * patrol helicopter, an optional 4-car illuminated elevated metro train, and
- * an optional rotating Ferris wheel within twenty draw calls.
+ * Drives urban traffic (compact hatchbacks, sedans, low wide sports coupes,
+ * tall SUVs, classic yellow taxis, delivery vans, patrol cruisers, transit
+ * and express buses, HDR headlights and taillights), walking pedestrians,
+ * Central Park fountain spray, streetlamp glow globes and additive asphalt
+ * light-pools, cycling intersection traffic lights, pulsing rooftop aviation
+ * beacons, spinning HVAC cooling fans, high-altitude circling bird flocks, a
+ * skyline patrol helicopter, an optional 4-car illuminated elevated metro
+ * train, and an optional rotating Ferris wheel within twenty draw calls.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const CAR_COUNT = 56;
-const BUS_COUNT = 10;
-const PED_COUNT = 160;
+const CAR_COUNT = 500;
+const BUS_COUNT = 60;
+const PED_COUNT = 1600;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
 const METRO_CAR_COUNT = 4;
@@ -36,19 +37,46 @@ const CAR_PALETTE = [
   "#8e969e",
   "#5a6570",
 ];
+const HATCHBACK_PALETTE = [
+  "#c85a4b",
+  "#4c7a96",
+  "#7a9668",
+  "#d9c36a",
+  "#cfd5db",
+  "#525962",
+  "#8b6b8e",
+  "#e4e1d9",
+];
 const SPORTS_PALETTE = [
-  "#963232",
-  "#2f4d6e",
+  "#b82e2e",
+  "#1e4d7b",
   "#eceae4",
-  "#333940",
+  "#262b30",
+  "#c86d28",
+  "#346a52",
   "#9ea6b0",
 ];
 const SUV_PALETTE = [
-  "#343940",
-  "#515a52",
-  "#d8d4ca",
-  "#48535e",
-  "#665e54",
+  "#2d3238",
+  "#48534a",
+  "#dad6cc",
+  "#3e4d5c",
+  "#665b4f",
+  "#543a3a",
+  "#6c747c",
+];
+const VAN_PALETTE = [
+  "#eaebe8",
+  "#d8dde2",
+  "#7e8892",
+  "#59636e",
+  "#cfd6dc",
+];
+const PATROL_PALETTE = [
+  "#1d2c42",
+  "#22344d",
+  "#e6eaef",
+  "#1a2536",
 ];
 const TAXI_COLOR = "#d4a026";
 
@@ -57,6 +85,9 @@ const BUS_PALETTE = [
   "#415b75",
   "#dfd8c8",
   "#6f3a3f",
+  "#2f5b7a",
+  "#b87632",
+  "#4d6352",
 ];
 
 const PED_UPPER_PALETTE = [
@@ -68,6 +99,14 @@ const PED_UPPER_PALETTE = [
   "#2f3d52",
   "#9a5b46",
   "#7b7d75",
+  "#b88d5c",
+  "#5c4d6b",
+  "#4c7278",
+  "#c4745a",
+  "#8a9286",
+  "#2d3136",
+  "#a89f91",
+  "#68788c",
 ];
 
 const PED_LOWER_PALETTE = [
@@ -75,6 +114,9 @@ const PED_LOWER_PALETTE = [
   "#364454",
   "#4a4742",
   "#262b30",
+  "#5d584b",
+  "#3f4842",
+  "#525961",
 ];
 
 const HEADLIGHT_COLOR = "#fff6dc";
@@ -1220,7 +1262,7 @@ export function createLivingCityMotion(options = {}) {
         y: p.y,
         z: p.z,
         angle: rng() * Math.PI * 2,
-        speed: (3.2 + rng() * 2.8) * 2.5,
+        speed: (3.2 + rng() * 2.8) * 2.5 * 2.5,
         scale: 0.72 + rng() * 0.45,
       });
     }
@@ -1575,29 +1617,57 @@ export function createLivingCityMotion(options = {}) {
   for (let i = 0; i < CAR_COUNT; i += 1) {
     const loop = loops[i % loops.length];
     const direction = i % 2 === 0 ? 1 : -1;
+    const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
+    const minLane = Math.min(maxLane * 0.55, 0.34);
     let colorHex;
     let sx = 1.0;
     let sy = 1.0;
     let sz = 1.0;
+    let speed = 21 + rng() * 15;
 
-    if (i % 6 === 0) {
-      // Yellow taxi
+    const archetypeRoll = i % 20;
+    if (archetypeRoll === 0) {
+      // Dark-navy or white patrol cruiser
+      colorHex = PATROL_PALETTE[Math.floor(rng() * PATROL_PALETTE.length)];
+      sx = 1.04;
+      sy = 1.04;
+      sz = 1.08;
+      speed = 28 + rng() * 8;
+    } else if (archetypeRoll === 1 || archetypeRoll === 2) {
+      // White or slate delivery van
+      colorHex = VAN_PALETTE[Math.floor(rng() * VAN_PALETTE.length)];
+      sx = 1.12;
+      sy = 1.48;
+      sz = 1.28;
+      speed = 21 + rng() * 7;
+    } else if (archetypeRoll === 3 || archetypeRoll === 4) {
+      // Classic yellow taxi
       colorHex = TAXI_COLOR;
       sx = 1.0;
-      sy = 1.02;
+      sy = 1.04;
       sz = 1.02;
-    } else if (i % 5 === 0) {
-      // Urban SUV
+      speed = 24 + rng() * 9;
+    } else if (archetypeRoll === 5 || archetypeRoll === 6 || archetypeRoll === 7) {
+      // Tall urban SUV
       colorHex = SUV_PALETTE[Math.floor(rng() * SUV_PALETTE.length)];
-      sx = 1.08;
-      sy = 1.24;
-      sz = 1.08;
-    } else if (i % 4 === 0) {
-      // Sports sedan
-      colorHex = SPORTS_PALETTE[Math.floor(rng() * SPORTS_PALETTE.length)];
-      sx = 1.06;
-      sy = 0.86;
+      sx = 1.1;
+      sy = 1.28;
       sz = 1.12;
+      speed = 22 + rng() * 10;
+    } else if (archetypeRoll === 8 || archetypeRoll === 9) {
+      // Low wide sports coupe
+      colorHex = SPORTS_PALETTE[Math.floor(rng() * SPORTS_PALETTE.length)];
+      sx = 1.12;
+      sy = 0.78;
+      sz = 1.1;
+      speed = 30 + rng() * 6;
+    } else if (archetypeRoll >= 10 && archetypeRoll <= 13) {
+      // Compact hatchback
+      colorHex = HATCHBACK_PALETTE[Math.floor(rng() * HATCHBACK_PALETTE.length)];
+      sx = 0.9;
+      sy = 0.96;
+      sz = 0.84;
+      speed = 22 + rng() * 10;
     } else {
       // Standard urban sedan
       colorHex = CAR_PALETTE[Math.floor(rng() * CAR_PALETTE.length)];
@@ -1605,6 +1675,7 @@ export function createLivingCityMotion(options = {}) {
       sx = baseScale;
       sy = baseScale;
       sz = baseScale;
+      speed = 23 + rng() * 11;
     }
 
     tmpColor.set(colorHex);
@@ -1614,9 +1685,9 @@ export function createLivingCityMotion(options = {}) {
     cars.push({
       loop,
       direction,
-      offset: 0.56 + (rng() * 0.16),
+      offset: minLane + rng() * (maxLane - minLane),
       dist: rng() * wrapLen,
-      speed: (2.3 + rng() * 2.5) * 3,
+      speed,
       sx,
       sy,
       sz,
@@ -1628,6 +1699,8 @@ export function createLivingCityMotion(options = {}) {
   for (let i = 0; i < BUS_COUNT; i += 1) {
     const loop = loops[i % loops.length];
     const direction = i % 2 === 0 ? 1 : -1;
+    const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
+    const isExpress = i % 3 === 0;
     const colorHex = BUS_PALETTE[i % BUS_PALETTE.length];
     tmpColor.set(colorHex);
     busBodies.setColorAt(i, tmpColor);
@@ -1636,10 +1709,10 @@ export function createLivingCityMotion(options = {}) {
     buses.push({
       loop,
       direction,
-      offset: 0.64,
+      offset: Math.min(maxLane, Math.max(0.2, maxLane * 0.92)),
       dist: ((i / BUS_COUNT) * wrapLen + rng() * 2.5) % wrapLen,
-      speed: (1.45 + rng() * 0.85) * 3,
-      scale: 0.98 + rng() * 0.06,
+      speed: isExpress ? (19.5 + rng() * 4.5) : (15.0 + rng() * 5.0),
+      scale: isExpress ? (1.0 + rng() * 0.06) : (0.94 + rng() * 0.06),
     });
   }
   if (busBodies.instanceColor) busBodies.instanceColor.needsUpdate = true;
@@ -1648,21 +1721,23 @@ export function createLivingCityMotion(options = {}) {
   for (let i = 0; i < PED_COUNT; i += 1) {
     const path = walkPaths[i % walkPaths.length];
     const direction = rng() > 0.5 ? 1 : -1;
+    const maxPedOffset = path.width ? Math.min(0.42, path.width * 0.32) : 0.34;
     tmpColor.set(PED_UPPER_PALETTE[Math.floor(rng() * PED_UPPER_PALETTE.length)]);
     pedUpper.setColorAt(i, tmpColor);
     tmpColor.set(PED_LOWER_PALETTE[Math.floor(rng() * PED_LOWER_PALETTE.length)]);
     pedLower.setColorAt(i, tmpColor);
 
     const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
+    const speed = 6.5 + rng() * 4.5;
     peds.push({
       path,
       direction,
-      laneOffset: (rng() - 0.5) * 0.72,
+      laneOffset: (rng() - 0.5) * 2 * maxPedOffset,
       dist: rng() * wrapLen,
-      speed: (0.48 + rng() * 0.44) * 3,
-      strideFreq: (4.5 + rng() * 2.0) * 2.4,
+      speed,
+      strideFreq: 14.0 + (speed - 6.5) * 1.8 + rng() * 2.0,
       phase: rng() * Math.PI * 2,
-      scale: 0.88 + rng() * 0.24,
+      scale: 0.88 + rng() * 0.26,
     });
   }
   if (pedUpper.instanceColor) pedUpper.instanceColor.needsUpdate = true;
@@ -1673,7 +1748,7 @@ export function createLivingCityMotion(options = {}) {
     droplets.push({
       angle: (i / FOUNTAIN_DROP_COUNT) * Math.PI * 2 + (rng() - 0.5) * 0.2,
       phase: rng(),
-      speed: (0.58 + rng() * 0.22) * 2.4,
+      speed: (0.58 + rng() * 0.22) * 2.4 * 2.5,
       reach: 0.85 + rng() * 0.95,
       height: 1.3 + rng() * 1.15,
     });
@@ -1688,7 +1763,7 @@ export function createLivingCityMotion(options = {}) {
       orbitRadius: 9 + rng() * (radius * 0.42),
       altitude: 16 + rng() * 13,
       angle: rng() * Math.PI * 2,
-      angularSpeed: (0.1 + rng() * 0.14) * 3 * (flock % 2 === 0 ? 1 : -1),
+      angularSpeed: (0.1 + rng() * 0.14) * 9 * (flock % 2 === 0 ? 1 : -1),
       bobPhase: rng() * Math.PI * 2,
       scale: 0.9 + rng() * 0.55,
     });
@@ -2000,7 +2075,7 @@ export function createLivingCityMotion(options = {}) {
     if (metroActive && metroLoop && metroBodies && metroWindows) {
       const trainSpan = (METRO_CAR_COUNT - 1) * METRO_CAR_SPACING;
       const travelSpan = Math.max(0, metroLoop.totalLen - trainSpan);
-      const speedNorm = travelSpan > 1 ? ((7.8 * 3) / travelSpan) : 0.24;
+      const speedNorm = travelSpan > 1 ? ((7.8 * 9) / travelSpan) : 0.72;
       metroPhase += step * speedNorm;
       const pingPong = metroPhase % 2;
       const goingForward = pingPong <= 1;
@@ -2187,7 +2262,7 @@ export function createLivingCityMotion(options = {}) {
 
     // High-altitude skyline helicopter sweeping above downtown
     if (heliGroup.visible) {
-      heliAngle += step * 0.42;
+      heliAngle += step * 1.26;
       const rx = radius * 0.68;
       const rz = radius * 0.48;
       const hx = Math.cos(heliAngle) * rx;
@@ -2201,7 +2276,7 @@ export function createLivingCityMotion(options = {}) {
       heliGroup.position.set(hx, hy, hz);
       heliGroup.rotation.order = "YXZ";
       heliGroup.rotation.set(0.08, hYaw, -0.18 + Math.sin(heliAngle) * 0.05);
-      heliRotor.rotation.y += step * 36.0;
+      heliRotor.rotation.y += step * 64.0;
 
       // Blinking port red, starboard green, and tail beacon strobes
       const navCycle = simTime * 2.2;
@@ -2229,7 +2304,7 @@ export function createLivingCityMotion(options = {}) {
 
     // Rotating Ferris wheel frame, upright gondolas, and shared HDR rim lights
     if (ferrisActive && ferris && ferrisWheelMesh && ferrisGondolaMesh) {
-      ferrisAngle += step * 0.66;
+      ferrisAngle += step * 1.98;
       ferrisWheelMesh.rotation.z = ferrisAngle;
 
       for (let i = 0; i < FERRIS_GONDOLA_COUNT; i += 1) {
@@ -2246,17 +2321,17 @@ export function createLivingCityMotion(options = {}) {
       ferrisGondolaMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Cycling intersection traffic lights (6s cycle, N-S vs E-W offset by 3s)
+    // Cycling intersection traffic lights (4s cycle, N-S vs E-W offset by 2s)
     if (trafficLightMesh && (activeTrafficLights > 0 || ferrisActive)) {
       const nightGain = 0.85 + nightLevel * 0.45;
       for (let i = 0; i < activeTrafficLights; i += 1) {
         const tl = trafficLights[i];
         const isEW = tl.axis === "ew" || tl.axis === "e-w" || tl.axis === "x";
-        const phase = (timeRef + (isEW ? 3.0 : 0.0)) % 6.0;
+        const phase = (timeRef + (isEW ? 2.0 : 0.0)) % 4.0;
 
-        if (phase < 2.4) {
+        if (phase < 1.6) {
           tmpColor.setRGB(0.18 * nightGain, 0.92 * nightGain, 0.42 * nightGain);
-        } else if (phase < 3.0) {
+        } else if (phase < 2.0) {
           tmpColor.setRGB(1.0 * nightGain, 0.74 * nightGain, 0.16 * nightGain);
         } else {
           tmpColor.setRGB(1.0 * nightGain, 0.18 * nightGain, 0.18 * nightGain);

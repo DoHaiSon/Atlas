@@ -2,7 +2,7 @@
  * Light, dark or system theme handling.
  *
  * The choice is kept in ``localStorage`` under ``atlas.theme``. With nothing
- * saved the page is light. "system" removes the ``data-theme`` attribute, so
+ * saved the page is dark. "system" removes the ``data-theme`` attribute, so
  * the ``prefers-color-scheme`` rules in the CSS apply and follow the device.
  * ``public/theme.js`` applies the theme before the first paint.
  */
@@ -11,7 +11,7 @@ export const THEME_KEY = "atlas.theme";
 export const THEMES = ["system", "light", "dark"];
 
 /** Theme used when nothing valid is saved. */
-export const DEFAULT_THEME = "light";
+export const DEFAULT_THEME = "dark";
 
 /** Browser bar colors, matching the page background and public/theme.js. */
 export const THEME_COLORS = { light: "#f2f2f7", dark: "#000000" };

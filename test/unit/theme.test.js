@@ -68,14 +68,14 @@ describe("theme", () => {
     expect(nextTheme("dark")).toBe("system");
   });
 
-  it("defaults to light and reads only valid stored themes", () => {
-    expect(DEFAULT_THEME).toBe("light");
-    expect(storedTheme(memoryStorage())).toBe("light");
+  it("defaults to dark and reads only valid stored themes", () => {
+    expect(DEFAULT_THEME).toBe("dark");
+    expect(storedTheme(memoryStorage())).toBe("dark");
     expect(storedTheme(memoryStorage({ [THEME_KEY]: "system" }))).toBe("system");
     expect(storedTheme(memoryStorage({ [THEME_KEY]: "dark" }))).toBe("dark");
     expect(storedTheme(memoryStorage({ [THEME_KEY]: "light" }))).toBe("light");
-    expect(storedTheme(memoryStorage({ [THEME_KEY]: "purple" }))).toBe("light");
-    expect(storedTheme({ getItem() { throw new Error("blocked"); } })).toBe("light");
+    expect(storedTheme(memoryStorage({ [THEME_KEY]: "purple" }))).toBe("dark");
+    expect(storedTheme({ getItem() { throw new Error("blocked"); } })).toBe("dark");
   });
 
   it("follows the device only in system mode", () => {
@@ -119,7 +119,7 @@ describe("theme", () => {
     expect(storage.getItem(THEME_KEY)).toBe("system");
   });
 
-  it("sets light before paint when nothing is saved, and leaves system to the device", () => {
+  it("sets dark before paint when nothing is saved, and leaves system to the device", () => {
     const early = readFileSync(new URL("../../public/theme.js", import.meta.url), "utf8");
     const run = (saved) => {
       const doc = fakeDocument();
@@ -127,9 +127,9 @@ describe("theme", () => {
       new Function("localStorage", "document", early)(storage, doc);
       return doc.rootAttrs.get("data-theme") ?? null;
     };
-    expect(run()).toBe("light");
-    expect(run("purple")).toBe("light");
-    expect(run("dark")).toBe("dark");
+    expect(run()).toBe("dark");
+    expect(run("purple")).toBe("dark");
+    expect(run("light")).toBe("light");
     expect(run("system")).toBeNull();
   });
 
