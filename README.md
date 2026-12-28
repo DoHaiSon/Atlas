@@ -5,7 +5,7 @@
 <h1 align="center">Atlas</h1>
 
 <p align="center">
-  Your GitHub, as a world. Drop in a profile and walk around what they build.<br>
+  Turn any GitHub profile into a living 3D city right in your browser.<br>
   <a href="https://dohaison.github.io/Atlas/"><b>Open Atlas</b></a> ·
   <a href="https://dohaison.github.io/Atlas/how.html">How it works</a> ·
   <a href="https://dohaison.github.io/Atlas/about.html">About</a> ·
@@ -19,20 +19,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/screens/zoning-1280-light.png" alt="Atlas Zoning city rendered from a GitHub profile" width="760">
+  <img src="docs/assets/atlas-timeline-demo.gif" alt="Atlas 3D city timeline growth for DoHaiSon at 4x speed" width="760">
 </p>
-
-## One world: Zoning
-
-Each profile becomes one city. Areas of work are districts, repos are buildings, and the same profile always gives the same city.
 
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and Louvain to the 3D world" width="720">
+  <img src="docs/assets/atlas-pipeline.svg" alt="Atlas semantic pipeline: Browser to GitHub REST, raw, and jsDelivr to TF-IDF, optional MiniLM, and clustering into the 3D city" width="720">
 </p>
 
-Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in the city. Switch profiles using three modes: **Public username** (unauthenticated GitHub REST), **Token** (in-memory fine-grained read-only token), or **Drop file** (`swarm.json` made with `gh`, see [docs/export.md](docs/export.md)). Results are inferred from public text and metadata, not definitive ground truth.
+Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to load a GitHub profile directly into an interactive 3D city. Districts represent areas of work, skyscrapers represent repositories, and street connections come from code dependencies, topics, shared terms, and repository links.
+
+Switch profiles using three modes: **Public username** (GitHub REST), **Token** (in-memory read-only fine-grained token), or **Drop file** (`swarm.json` exported via `gh`, see [docs/export.md](docs/export.md)). Forks are included in semantic groups by default.
 
 ## Privacy
 
@@ -40,49 +38,49 @@ Open <a href="https://dohaison.github.io/Atlas/">Atlas</a> to land directly in t
   <img src="docs/assets/privacy-sandbox.svg" alt="Browser-only sandbox with zero backend servers, in-memory-only optional token, and GPL-3.0 license" width="720">
 </p>
 
-Static site on GitHub Pages with zero backend servers, no account, and no tracking. Any optional GitHub token stays strictly in browser memory and is never saved to storage or sent anywhere outside GitHub.
+Static site hosted on GitHub Pages with no backend servers, no account, and no tracking. Any optional token stays strictly in browser memory and is never saved to storage or sent anywhere outside GitHub.
 
 ## Features
 
-- **One 3D world** — Zoning, built with `three` over one shared `AtlasData` + `ProfileStats` model
-- **Five shared verbs** — Read evidence and stats, Follow links, Compare two repos, Regroup clusters locally with Undo/Reset, and Journal findings
-- **Missions and journal** — auto-generated missions from bridge repos, quiet clusters, and similar pairs saved per profile in `localStorage`
-- **Three input modes** — Public username with live rate-limit readout, in-memory read-only Token, or `swarm.json` drop
-- **Profile comparison and search** — compare two profiles with `#a=...&b=...`, search by meaning or name, and share the current view (`#profile=...&repo=...`) or save it as a PNG
-- **Accessible List view** — keyboard-operable repository list with `prefers-reduced-motion` support
-- **English and Vietnamese** — switch languages anytime without reloading
-- **System, Light, and Dark themes** — no flash on load
+- **Forest-to-city timeline** — starts as wild forest, fells trees smoothly ahead of new concrete and roads, builds buildings in concentric rings, and supports `1x`, `2x`, and `4x` playback
+- **Seed-randomized city every load** — 18 building families, 12 facade patterns, 20 roof styles, variable street widths, orthogonal district connectors, and smooth organic terrain
+- **Living traffic and pedestrians** — 8 vehicle classes (motorcycles, sedans, hatchbacks, 7-seat SUVs, police cruisers, fire trucks, vans, and buses) with real-time spatial spacing, articulated multi-part walking pedestrians, elevated metro, and Ferris wheel
+- **Random weather** — clear sky, wind, translucent slanted rain with ripple splashes and Fresnel wet-street reflections, and storm lightning
+- **Repo and group analysis** — click a repo for its own stats, or click a district for semantic method, confidence, keywords, aggregated totals, and a chronological repo timeline
+- **Three input modes** — Public username, in-memory Token, or offline `swarm.json` drop
+- **Controls and sharing** — dark mode by default (System, Light, Dark), English and Vietnamese without reload, Reset view (`R`), profile comparison (`#a=...&b=...`), and PNG or link sharing
 
 ## Develop
 
 ```sh
 npm ci
-npm run dev              # site at http://localhost:5173/Atlas/
+npm run dev              # local dev server
 npm test                 # unit tests (Vitest)
 npm run build            # build static site to dist/
-npm run test:e2e         # browser e2e and gallery screenshots (Playwright)
-npm run verify:sources   # check GitHub REST topics, jsDelivr CORS, and MiniLM timings
+npm run test:e2e         # browser tests (Playwright)
+npm run verify:sources   # verify GitHub REST, jsDelivr CORS, and MiniLM timings
 npm run benchmark        # run clustering benchmarks against labeled profiles
 ```
 
 ## Project layout
 
 ```
-index.html  how.html  about.html   world entry, how-it-works, and about pages
-docs/assets/                       animated SVG diagrams
-docs/screens/                      8 gallery screenshots (4 viewports x 2 themes)
+index.html  how.html  about.html  private.html   app entry and secondary pages
+docs/assets/                                     demo GIF and animated SVG diagrams
+docs/screens/                                    latest reference screenshots
 src/
-  semantic/                        GitHub fetchers, stats/rank, TF-IDF, MiniLM, Louvain, role rules
-  worlds/                          contract, registry, shared 3D kit, Zoning
-  ui/                              tokens.css, style.css, staged loader, overlay chrome
-  i18n/                            English and Vietnamese dictionaries
-  rules/                           repo-types.json and stopwords.json
-public/                            favicon.svg, llms.txt, theme.js, data/ (*.atlas.json)
-tools/                             OG/SEO Vite plugin
-test/                              unit/ (Vitest) and e2e/ (Playwright)
-.github/workflows/                 PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
+  semantic/                                      GitHub fetchers, stats, TF-IDF, MiniLM, relations
+  worlds/                                        shared 3D kit and city world modules
+  ui/                                            styles, staged loader, overlay, repo/group cards
+  i18n/                                          English and Vietnamese dictionaries
+  rules/                                         repo-types.json and stopwords.json
+public/                                          favicon.svg, llms.txt, theme.js, archviz assets, sample data
+tools/                                           OG/SEO Vite plugin and CSP helper
+scripts/                                         fixture, benchmark, and verification scripts
+test/                                            unit/ (Vitest) and e2e/ (Playwright)
+.github/workflows/                               PR checks and GitHub Pages deploy
 ```
 
-## Licence, attribution, and disclaimer
+## Licence and disclaimer
 
-Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Engineering layout, theme, i18n, and CI patterns mirror the sibling project `DoHaiSon/reachable`. See [ATTRIBUTION.md](docs/ATTRIBUTION.md), [ASSETS.md](docs/ASSETS.md), and [DISCLAIMER.md](DISCLAIMER.md).
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). See [ATTRIBUTION.md](docs/ATTRIBUTION.md), [ASSETS.md](docs/ASSETS.md), and [DISCLAIMER.md](DISCLAIMER.md).
