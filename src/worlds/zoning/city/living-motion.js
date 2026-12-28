@@ -2838,6 +2838,7 @@ export function createLivingCityMotion(options = {}) {
    */
   const allVehicles = [];
   const vehicleGrid = createSpatialHashGrid(SPATIAL_CELL_SIZE);
+  const pedGrid = createSpatialHashGrid(1.6);
   const laneGroups = [];
   for (let li = 0; li < loops.length * 2; li += 1) {
     laneGroups.push([]);
@@ -2923,37 +2924,90 @@ export function createLivingCityMotion(options = {}) {
 
   const peds = [];
   const pedNextSlot = [0, 0, 0];
+  const pedSubLanes = [-0.82, -0.28, 0.28, 0.82];
+  let pendingPair = null;
   for (let i = 0; i < PED_COUNT; i += 1) {
     const archetype = i % PED_ARCHETYPE_COUNT;
     const slot = pedNextSlot[archetype];
     pedNextSlot[archetype] += 1;
     const archMeshes = pedArchetypes[archetype];
 
-    const path = walkPaths[i % walkPaths.length];
-    const direction = rng() > 0.5 ? 1 : -1;
-    const maxPedOffset = path.width ? Math.min(0.42, path.width * 0.32) : 0.34;
+    let path;
+    let direction;
+    let maxPedOffset;
+    let laneOffset;
+    let dist;
+    let speed;
+    let partnerIdx = -1;
+
+    if (pendingPair) {
+      path = pendingPair.path;
+      direction = pendingPair.direction;
+      maxPedOffset = pendingPair.maxPedOffset;
+      laneOffset = pendingPair.laneOffset;
+      dist = pendingPair.dist;
+      speed = pendingPair.speed;
+      partnerIdx = pendingPair.partnerIdx;
+      pendingPair = null;
+    } else {
+      path = walkPaths[i % walkPaths.length];
+      direction = rng() > 0.5 ? 1 : -1;
+      maxPedOffset = path.width ? Math.min(0.82, Math.max(0.45, path.width * 0.44)) : 0.62;
+      const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
+      dist = rng() * wrapLen;
+      speed = 4.2 + rng() * 6.0;
+      const baseLane = pedSubLanes[Math.floor(rng() * pedSubLanes.length)] * maxPedOffset;
+      const jitter = (rng() - 0.5) * Math.min(0.14, maxPedOffset * 0.24);
+      const sharedLane = Math.max(-maxPedOffset, Math.min(maxPedOffset, baseLane + jitter));
+
+      // Pair roughly 26 percent of pedestrians into side-by-side walking partners
+      if (i + 1 < PED_COUNT && rng() < 0.15) {
+        const pairSide = rng() > 0.5 ? 1 : -1;
+        laneOffset = Math.max(-maxPedOffset, Math.min(maxPedOffset, sharedLane - pairSide * 0.34));
+        partnerIdx = i + 1;
+        pendingPair = {
+          partnerIdx: i,
+          path,
+          direction,
+          maxPedOffset,
+          laneOffset: Math.max(-maxPedOffset, Math.min(maxPedOffset, sharedLane + pairSide * 0.34)),
+          dist,
+          speed,
+        };
+      } else {
+        laneOffset = sharedLane;
+      }
+    }
+
     tmpColor.set(PED_UPPER_PALETTE[Math.floor(rng() * PED_UPPER_PALETTE.length)]);
     archMeshes.upper.setColorAt(slot, tmpColor);
     tmpColor.set(PED_LOWER_PALETTE[Math.floor(rng() * PED_LOWER_PALETTE.length)]);
     archMeshes.leftLeg.setColorAt(slot, tmpColor);
     archMeshes.rightLeg.setColorAt(slot, tmpColor);
 
-    const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
-    const speed = 6.5 + rng() * 4.5;
     const phase = rng() * Math.PI * 2;
     peds.push({
       archetype,
       slot,
       path,
       direction,
-      laneOffset: (rng() - 0.5) * 2 * maxPedOffset,
-      dist: rng() * wrapLen,
+      laneOffset,
+      maxPedOffset,
+      partnerIdx,
+      dist,
       speed,
-      strideFreq: 14.0 + (speed - 6.5) * 1.8 + rng() * 2.0,
+      strideFreq: 14.0 + (speed - 4.2) * 1.4 + rng() * 2.0,
       phase,
       stridePhase: phase,
       strideBlend: 1,
       scale: 0.88 + rng() * 0.26,
+      wanderAmp: 0.08 + rng() * 0.14,
+      wanderFreq: 0.45 + rng() * 0.65,
+      wanderPhase: rng() * Math.PI * 2,
+      avoidOffset: 0,
+      x: 0,
+      z: 0,
+      active: false,
     });
   }
   for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
@@ -3839,12 +3893,21 @@ export function createLivingCityMotion(options = {}) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
-    // Walking pedestrians with vehicle yielding, building AABB avoidance, and articulated stride
+    // Walking pedestrians with multi-lane avoidance, vehicle yielding, building AABB clamping, and articulated stride
     if (activePeds > 0) {
       const pedOutPos = { x: 0, z: 0 };
       const pedBlendRate = Math.min(1, safeDt * 7.5);
+      const pedAvoidRate = Math.min(1, safeDt * 6.0);
       const hasBuildings = normalizedBuildings.length > 0;
       const pedQueryRadius = PED_VEHICLE_YIELD_DIST + 1.6;
+
+      pedGrid.clear();
+      for (let i = 0; i < PED_COUNT; i += 1) {
+        const p = peds[i];
+        if (p.active) {
+          pedGrid.insert(p.x, p.z, 0.25, i);
+        }
+      }
 
       for (let i = 0; i < PED_COUNT; i += 1) {
         const ped = peds[i];
@@ -3852,21 +3915,55 @@ export function createLivingCityMotion(options = {}) {
         const slot = ped.slot;
         const gateScale = computeUnlockScale(growth, ped.path.unlockGrowth);
         if (gateScale <= 0) {
+          ped.active = false;
           hideInstance(archMeshes.upper, slot);
           hideInstance(archMeshes.leftLeg, slot);
           hideInstance(archMeshes.rightLeg, slot);
           continue;
         }
 
-        // Sample current position to check proximity to live vehicles
+        // Sample current position to check proximity to live vehicles and nearby pedestrians
         sampleLoop(ped.path, ped.dist, ped.direction, sample);
-        let checkX = sample.x + sample.rx * ped.laneOffset;
-        let checkZ = sample.z + sample.rz * ped.laneOffset;
+        const wander = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp;
+        const preLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, ped.laneOffset + wander + ped.avoidOffset));
+        let checkX = sample.x + sample.rx * preLat;
+        let checkZ = sample.z + sample.rz * preLat;
         if (hasBuildings) {
           pushOutOfBuildingBoxes(checkX, checkZ, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
           checkX = pedOutPos.x;
           checkZ = pedOutPos.z;
         }
+
+        // Steer laterally around slower pedestrians ahead on the same sidewalk
+        let avoidAccum = 0;
+        let avoidWeight = 0;
+        pedGrid.query(checkX, checkZ, 1.25, (otherIdx) => {
+          if (otherIdx === i || otherIdx === ped.partnerIdx) return false;
+          const other = peds[otherIdx];
+          if (!other.active || other.path !== ped.path) return false;
+          const dx = other.x - checkX;
+          const dz = other.z - checkZ;
+          const forward = dx * sample.tx + dz * sample.tz;
+          if (forward <= 0 || forward > 1.15) return false;
+          const lateral = dx * sample.rx + dz * sample.rz;
+          if (Math.abs(lateral) > 0.48) return false;
+          const urgency = 1 - forward / 1.15;
+          const pushSign = lateral > 0.02
+            ? -1
+            : lateral < -0.02
+              ? 1
+              : (ped.laneOffset <= 0 ? 1 : -1);
+          let chosenSign = pushSign;
+          const desired = ped.laneOffset + pushSign * 0.52 * urgency;
+          if (desired > ped.maxPedOffset) chosenSign = -1;
+          else if (desired < -ped.maxPedOffset) chosenSign = 1;
+          const stepMag = 0.34 + 0.28 * urgency;
+          avoidAccum += chosenSign * stepMag * urgency;
+          avoidWeight += urgency;
+          return false;
+        });
+        const avoidTarget = avoidWeight > 0 ? avoidAccum / avoidWeight : 0;
+        ped.avoidOffset += (avoidTarget - ped.avoidOffset) * pedAvoidRate;
 
         const nearVehicle = vehicleGrid.query(checkX, checkZ, pedQueryRadius, (vIdx) => {
           const v = allVehicles[vIdx];
@@ -3899,13 +3996,18 @@ export function createLivingCityMotion(options = {}) {
         const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD * strideAmt;
         const leanX = 0.055 * strideAmt;
 
-        let px = sample.x + sample.rx * (ped.laneOffset + sway);
-        let pz = sample.z + sample.rz * (ped.laneOffset + sway);
+        const rawLat = ped.laneOffset + Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp + ped.avoidOffset;
+        const clampedLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, rawLat)) + sway;
+        let px = sample.x + sample.rx * clampedLat;
+        let pz = sample.z + sample.rz * clampedLat;
         if (hasBuildings) {
           pushOutOfBuildingBoxes(px, pz, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
           px = pedOutPos.x;
           pz = pedOutPos.z;
         }
+        ped.x = px;
+        ped.z = pz;
+        ped.active = true;
 
         const yaw = Math.atan2(sample.tx, sample.tz);
         const ps = ped.scale * gateScale;
@@ -4184,6 +4286,7 @@ export function createLivingCityMotion(options = {}) {
    */
   function dispose() {
     vehicleGrid.clear();
+    pedGrid.clear();
     for (let li = 0; li < laneGroups.length; li += 1) {
       laneGroups[li].length = 0;
     }

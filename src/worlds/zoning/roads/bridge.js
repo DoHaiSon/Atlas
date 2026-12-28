@@ -183,9 +183,14 @@ function addSegmentBeam(batch, target, a, b, radius, color, radialSegments = 5) 
  *     Colours { bridgeDeckColor, bridgeColor, bridgeStoneColor, roadColor, sidewalkColor, stripeColor, beaconAmber }.
  */
 export function populateBridges(spans, batch, style) {
-  const sidewalkColor = style.sidewalkColor ?? style.bridgeDeckColor;
-  const railColor = style.roofDarkColor ?? "#3c4450";
-  const steelColor = style.bridgeDeckColor ?? "#4a5361";
+  const roadColor = "#242830";
+  const sidewalkColor = "#c8c5bd";
+  const curbColor = "#a8a39b";
+  const steelColor = "#2c333d";
+  const railColor = "#323944";
+  const edgeStripeColor = "#d8d8d2";
+  const centerDashColor = "#eceae2";
+  const lampGlowColor = "#ffe8b0";
   const cableColor = "#d2dae4";
 
   for (const br of spans ?? []) {
@@ -205,7 +210,7 @@ export function populateBridges(spans, batch, style) {
     deck.dispose();
 
     const road = sweepBeam(deckPath(br, steps, 0, 0.014), side, roadHw, 0.03);
-    batch.addGeo(batch.solid, road, style.roadColor);
+    batch.addGeo(batch.solid, road, roadColor);
     road.dispose();
 
     // Raised pedestrian sidewalks and crisp edge stripes on both sides.
@@ -216,14 +221,14 @@ export function populateBridges(spans, batch, style) {
       sw.dispose();
 
       const edgeLine = sweepBeam(deckPath(br, steps, s * (roadHw - 0.04), 0.022), side, 0.024, 0.009);
-      batch.addGeo(batch.accent, edgeLine, style.stripeColor);
+      batch.addGeo(batch.accent, edgeLine, edgeStripeColor);
       edgeLine.dispose();
     }
 
     // Crisp dashed center line along the asphalt.
     for (let i = 1; i + 1 < steps; i += 2) {
       const dash = sweepBeam(deckPath(br, 1, 0, 0.024, i / steps, (i + 0.6) / steps), side, 0.048, 0.011);
-      batch.addGeo(batch.accent, dash, style.stripeColor);
+      batch.addGeo(batch.accent, dash, centerDashColor);
       dash.dispose();
     }
 
@@ -232,7 +237,7 @@ export function populateBridges(spans, batch, style) {
     for (const s of [-1, 1]) {
       const railOff = s * (hw - 0.06);
       const curb = sweepBeam(deckPath(br, steps, railOff, 0.1), side, 0.072, 0.11);
-      batch.addGeo(batch.solid, curb, style.bridgeStoneColor);
+      batch.addGeo(batch.solid, curb, curbColor);
       curb.dispose();
 
       const midRail = sweepBeam(deckPath(br, steps, railOff, 0.24), side, 0.026, 0.024);
@@ -240,7 +245,7 @@ export function populateBridges(spans, batch, style) {
       midRail.dispose();
 
       const topRail = sweepBeam(deckPath(br, steps, railOff, 0.38), side, 0.042, 0.038);
-      batch.addGeo(batch.solid, topRail, style.bridgeColor);
+      batch.addGeo(batch.solid, topRail, railColor);
       batch.addEdges?.(topRail, null, 40);
       topRail.dispose();
 
@@ -268,7 +273,7 @@ export function populateBridges(spans, batch, style) {
         });
       }
       const ribGeo = sweepBeam(rib, side, 0.14, 0.24);
-      batch.addGeo(batch.solid, ribGeo, style.bridgeStoneColor);
+      batch.addGeo(batch.solid, ribGeo, steelColor);
       ribGeo.dispose();
 
       const posts = Math.max(2, Math.floor(br.length / 1.4));
@@ -311,10 +316,10 @@ export function populateBridges(spans, batch, style) {
           const px = cx + br.nx * s * legOff;
           const pz = cz + br.nz * s * legOff;
           // Grounded pier leg from below deck up to the pylon saddle.
-          batch.addBox(batch.solid, 0.24, Math.max(0.2, deckY + 0.1), 0.38, px, Math.max(0.2, deckY + 0.1) * 0.5, pz, style.bridgeStoneColor, 0, yaw, 0);
-          batch.addBox(batch.solid, 0.22, pylonH * 0.58, 0.3, px, deckY + pylonH * 0.29, pz, style.bridgeStoneColor, 0, yaw, 0, true);
+          batch.addBox(batch.solid, 0.24, Math.max(0.2, deckY + 0.1), 0.38, px, Math.max(0.2, deckY + 0.1) * 0.5, pz, curbColor, 0, yaw, 0);
+          batch.addBox(batch.solid, 0.22, pylonH * 0.58, 0.3, px, deckY + pylonH * 0.29, pz, curbColor, 0, yaw, 0, true);
           batch.addBox(batch.solid, 0.16, pylonH * 0.46, 0.22, px, deckY + pylonH * 0.79, pz, steelColor, 0, yaw, 0, true);
-          batch.addBox(batch.accent, 0.12, 0.12, 0.12, px, deckY + pylonH + 0.08, pz, style.beaconAmber, 0, yaw, 0);
+          batch.addBox(batch.accent, 0.12, 0.12, 0.12, px, deckY + pylonH + 0.08, pz, lampGlowColor, 0, yaw, 0);
 
           // Stay cables fanning down from upper saddles to deck anchor blocks.
           for (const sideDir of [-1, 1]) {
@@ -340,7 +345,7 @@ export function populateBridges(spans, batch, style) {
 
         // Overhead steel portal crossbeams linking the twin pylon legs.
         batch.addBox(batch.solid, legOff * 2 + 0.12, 0.22, 0.24, cx, deckY + pylonH * 0.74, cz, steelColor, 0, yaw, 0);
-        batch.addBox(batch.solid, legOff * 2 + 0.08, 0.16, 0.18, cx, deckY + pylonH * 0.96, cz, style.bridgeColor, 0, yaw, 0);
+        batch.addBox(batch.solid, legOff * 2 + 0.08, 0.16, 0.18, cx, deckY + pylonH * 0.96, cz, railColor, 0, yaw, 0);
       }
     }
 
@@ -352,16 +357,16 @@ export function populateBridges(spans, batch, style) {
       const inward = t === 0 ? 0.28 : -0.28;
       const ax = ex + br.dirX * inward;
       const az = ez + br.dirZ * inward;
-      batch.addBox(batch.solid, br.deckWidth + 0.32, Math.max(0.1, top * 0.55), 0.78, ax, Math.max(0.1, top * 0.55) * 0.5, az, style.bridgeStoneColor, 0, yaw, 0, true);
-      batch.addBox(batch.solid, br.deckWidth + 0.16, top, 0.56, ax, top * 0.5, az, style.bridgeStoneColor, 0, yaw, 0, true);
+      batch.addBox(batch.solid, br.deckWidth + 0.32, Math.max(0.1, top * 0.55), 0.78, ax, Math.max(0.1, top * 0.55) * 0.5, az, curbColor, 0, yaw, 0, true);
+      batch.addBox(batch.solid, br.deckWidth + 0.16, top, 0.56, ax, top * 0.5, az, curbColor, 0, yaw, 0, true);
 
       for (const s of [-1, 1]) {
         const px = ex + br.nx * s * (hw - 0.07) + br.dirX * inward * 0.75;
         const pz = ez + br.nz * s * (hw - 0.07) + br.dirZ * inward * 0.75;
         const y0 = bridgeDeckY(br, t);
-        batch.addBox(batch.solid, 0.26, 0.44, 0.26, px, y0 + 0.22, pz, style.bridgeStoneColor, 0, yaw, 0, true);
+        batch.addBox(batch.solid, 0.26, 0.44, 0.26, px, y0 + 0.22, pz, curbColor, 0, yaw, 0, true);
         batch.addBox(batch.solid, 0.08, 0.42, 0.08, px, y0 + 0.65, pz, railColor, 0, yaw, 0);
-        batch.addBox(batch.accent, 0.15, 0.15, 0.15, px, y0 + 0.9, pz, style.beaconAmber, 0, yaw, 0);
+        batch.addBox(batch.accent, 0.15, 0.15, 0.15, px, y0 + 0.9, pz, lampGlowColor, 0, yaw, 0);
       }
     }
   }

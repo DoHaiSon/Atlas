@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { composerSamplesFor, renderPreset, shadowNormalBias } from "../../src/worlds/kit/renderer.js";
+import {
+  adaptiveRenderSettings,
+  composerSamplesFor,
+  renderPreset,
+  shadowNormalBias,
+} from "../../src/worlds/kit/renderer.js";
 import { districtSlabTops } from "../../src/worlds/zoning/index.js";
 
 describe("district slabs", () => {
@@ -39,5 +44,38 @@ describe("render quality", () => {
     const p = renderPreset();
     expect(p).toMatchObject({ shadows: true, bloom: true, shadowMapSize: 2048, bloomStrength: 0.45 });
     expect(p.pixelRatio).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("adaptive render settings", () => {
+  it("adapts pixel ratio and shadow map size across screen profiles", () => {
+    expect(adaptiveRenderSettings(390, 844, 2)).toEqual({
+      pixelRatio: 2,
+      shadowMapSize: 1024,
+      physicalWidth: 780,
+      physicalHeight: 1688,
+    });
+    expect(adaptiveRenderSettings(1280, 720, 1)).toEqual({
+      pixelRatio: 1,
+      shadowMapSize: 2048,
+      physicalWidth: 1280,
+      physicalHeight: 720,
+    });
+    expect(adaptiveRenderSettings(1920, 1080, 2)).toEqual({
+      pixelRatio: 2,
+      shadowMapSize: 4096,
+      physicalWidth: 3840,
+      physicalHeight: 2160,
+    });
+    const uhd = adaptiveRenderSettings(3840, 2160, 2);
+    expect(uhd.pixelRatio).toBeGreaterThanOrEqual(1);
+    expect(uhd.pixelRatio).toBeLessThan(2);
+    expect(uhd.shadowMapSize).toBe(4096);
+    expect(uhd.physicalWidth).toBe(Math.round(3840 * uhd.pixelRatio));
+    expect(uhd.physicalHeight).toBe(Math.round(2160 * uhd.pixelRatio));
+    expect(adaptiveRenderSettings(1920, 1080, 2, 2048)).toMatchObject({
+      pixelRatio: 2,
+      shadowMapSize: 2048,
+    });
   });
 });

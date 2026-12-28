@@ -1845,7 +1845,7 @@ function addOrthogonalConnectorSegment(
   bz,
   addCrosswalkEnd,
   isDryLand,
-  streetW = 2.8,
+  streetW = 3.6,
 ) {
   const dx = bx - ax;
   const dz = bz - az;
@@ -1860,6 +1860,15 @@ function addOrthogonalConnectorSegment(
   const walkW = 0.85;
   const curbOff = hw + curbW * 0.5;
   const walkOff = hw + curbW + walkW * 0.5;
+  const apronSize = streetW + 0.8;
+
+  // Flush asphalt junction aprons merge connectors cleanly into avenues and pads
+  if (isDryLand(ax, az)) {
+    asphaltBatch.addFlatRect(ax, ASPHALT_Y + 0.002, az, apronSize, apronSize, "#20242c", 0.48);
+  }
+  if (isDryLand(bx, bz)) {
+    asphaltBatch.addFlatRect(bx, ASPHALT_Y + 0.002, bz, apronSize, apronSize, "#20242c", 0.48);
+  }
 
   if (isAlongX) {
     asphaltBatch.addFlatRect(mx, ASPHALT_Y, mz, len, streetW, "#242830", 0.48);
@@ -1896,11 +1905,14 @@ function addOrthogonalConnectorSegment(
       }
     }
 
-    // Occasional streetlamps along the flanking sidewalk
-    if (len >= 5.0) {
-      const lampZ = mz - (hw + curbW + 0.35);
-      if (isDryLand(mx, lampZ)) {
-        addStreetLamp(poleBatch, lampGlowBatch, mx, SIDEWALK_TOP_Y, lampZ, 0, 1);
+    // Dual-sided streetlamps matching native avenue rhythm
+    if (len >= 4.5) {
+      const lampOffset = hw + curbW + 0.35;
+      if (isDryLand(mx, mz - lampOffset)) {
+        addStreetLamp(poleBatch, lampGlowBatch, mx, SIDEWALK_TOP_Y, mz - lampOffset, 0, 1);
+      }
+      if (isDryLand(mx, mz + lampOffset)) {
+        addStreetLamp(poleBatch, lampGlowBatch, mx, SIDEWALK_TOP_Y, mz + lampOffset, 0, -1);
       }
     }
   } else {
@@ -1938,11 +1950,14 @@ function addOrthogonalConnectorSegment(
       }
     }
 
-    // Occasional streetlamps along the flanking sidewalk
-    if (len >= 5.0) {
-      const lampX = mx - (hw + curbW + 0.35);
-      if (isDryLand(lampX, mz)) {
-        addStreetLamp(poleBatch, lampGlowBatch, lampX, SIDEWALK_TOP_Y, mz, 1, 0);
+    // Dual-sided streetlamps matching native avenue rhythm
+    if (len >= 4.5) {
+      const lampOffset = hw + curbW + 0.35;
+      if (isDryLand(mx - lampOffset, mz)) {
+        addStreetLamp(poleBatch, lampGlowBatch, mx - lampOffset, SIDEWALK_TOP_Y, mz, 1, 0);
+      }
+      if (isDryLand(mx + lampOffset, mz)) {
+        addStreetLamp(poleBatch, lampGlowBatch, mx + lampOffset, SIDEWALK_TOP_Y, mz, -1, 0);
       }
     }
   }
@@ -3678,7 +3693,7 @@ varying vec3 vWorldPos;`,
         });
       }
 
-      const connStreetW = 2.8;
+      const connStreetW = 3.6;
       const connHalfW = connStreetW * 0.5;
       const ownPadBox = { minX: pMinX - 0.1, maxX: pMaxX + 0.1, minZ: pMinZ - 0.1, maxZ: pMaxZ + 0.1 };
       const otherObstacles = obstacles.filter(

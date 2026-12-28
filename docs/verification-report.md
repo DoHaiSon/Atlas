@@ -352,3 +352,10 @@ Verified against built `dist/` (`DoHaiSon`, headless Chromium ANGLE SwiftShader)
 
 
 
+
+## Inter-group roads, multi-lane pedestrians, and screen-adaptive rendering
+
+- Inter-group bridges and connectors: aligned [bridge.js](src/worlds/zoning/roads/bridge.js) roadway asphalt (`#242830`), granite curbs and piers (`#a8a39b`), sidewalks (`#c8c5bd`), dark steel rails (`#323944`), lane stripes, and warm-white lamps (`#ffe8b0`) with the native city street grid. Upgraded `infraGroup` solid PBR response and softened edge lines in [index.js](src/worlds/zoning/index.js). Widened orthogonal connectors in [bustling-fabric.js](src/worlds/zoning/city/bustling-fabric.js) from `2.8` to `3.6`, added flush `#20242c` junction aprons at both ends, and placed dual-sided streetlamps.
+- Organic pedestrian crowds: replaced single-file sidewalk queues in [living-motion.js](src/worlds/zoning/city/living-motion.js) with 4 parallel sidewalk sub-lanes, about 26% side-by-side walking pairs, wider speed diversity, gentle sinusoidal lateral wander, and lateral avoidance/overtaking via a pooled 2D `pedGrid` spatial hash (`cellSize = 1.6`). Kept strict building AABB clamping, vehicle yielding, and articulated stride animation.
+- Adaptive display resolution: added `adaptiveRenderSettings()` and live `matchMedia` DPR watching in [renderer.js](src/worlds/kit/renderer.js) so pixel ratio tracks the user's display DPR up to `3` within a safe 4K pixel budget and shadow maps scale across `1024`, `2048`, and `4096` (clamped by `maxTextureSize`). Preserved existing `renderPreset()` and `composerSamplesFor()` contracts. Added unit coverage in [flicker.test.js](test/unit/flicker.test.js).
+- Verification: `npm test` passed (`48/48` files, `421/421` tests), `npm run build` succeeded in `8.55s`, and headless Playwright verification of `dist/` (`1280x720`, dark mode) reported `PAGE_ERRORS: []`, `CONSOLE_ERRORS: []` with screenshot inspected at `docs/screens/zoning-pbr-1280-dark.png`.

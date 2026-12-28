@@ -255,6 +255,46 @@ export function renderPreset() {
   };
 }
 
+/** Soft physical-pixel ceiling for the main backbuffer (about 9.5M pixels). */
+export const MAX_BACKBUFFER_PIXELS = Math.round(3840 * 2160 * 1.15);
+
+/**
+ * Compute adaptive pixel ratio and shadow resolution from viewport metrics.
+ *
+ * Parameters
+ * ----------
+ * width
+ *     Viewport width in CSS pixels.
+ * height
+ *     Viewport height in CSS pixels.
+ * dpr
+ *     Reported devicePixelRatio for the active screen.
+ * maxTextureSize
+ *     Maximum texture dimension supported by the WebGL context.
+ *
+ * Returns
+ * -------
+ * settings
+ *     Object with pixelRatio, shadowMapSize, physicalWidth, and physicalHeight.
+ */
+export function adaptiveRenderSettings(width, height, dpr, maxTextureSize = 4096) {
+  const safeW = Math.max(1, Number(width) || 1);
+  const safeH = Math.max(1, Number(height) || 1);
+  const rawDpr = Math.max(1, Number(dpr) || 1);
+  const capByBudget = Math.sqrt(MAX_BACKBUFFER_PIXELS / (safeW * safeH));
+  const pixelRatio = Math.round(Math.max(1, Math.min(rawDpr, 3, capByBudget)) * 100) / 100;
+  const physicalWidth = Math.round(safeW * pixelRatio);
+  const physicalHeight = Math.round(safeH * pixelRatio);
+  let size = 4096;
+  if (physicalWidth < 900) {
+    size = 1024;
+  } else if (physicalWidth < 2200) {
+    size = 2048;
+  }
+  const shadowMapSize = Math.max(512, Math.min(size, Number(maxTextureSize) || 4096));
+  return { pixelRatio, shadowMapSize, physicalWidth, physicalHeight };
+}
+
 /**
  * Shared Three.js rendering host with postprocessing and lifecycle guards.
  */
@@ -313,6 +353,9 @@ export class SharedRenderer {
     this.frameStats = null;
     this.resizeObserver = null;
     this.motionQuery = null;
+    this.dprQuery = null;
+    this.handleDprChange = null;
+    this.lastShadowMapSize = 0;
 
     this.handleContextLost = this.onContextLost.bind(this);
     this.handleContextRestored = this.onContextRestored.bind(this);
@@ -437,12 +480,34 @@ export class SharedRenderer {
   }
 
   /**
+   * Compute adaptive pixel ratio and shadow size for the active viewport.
+   *
+   * Returns
+   * -------
+   * metrics
+   *     Object with pixelRatio, shadowMapSize, physicalWidth, and physicalHeight.
+   */
+  currentRenderMetrics() {
+    const dpr =
+      typeof globalThis.devicePixelRatio === "number"
+        ? globalThis.devicePixelRatio
+        : 1;
+    return adaptiveRenderSettings(
+      this.width,
+      this.height,
+      dpr,
+      this.renderer?.capabilities?.maxTextureSize || 4096,
+    );
+  }
+
+  /**
    * Lazily allocate the EffectComposer and bloom passes only when bloom > 0.
    */
   ensureComposer() {
     if (this.composer || this.fallback || !this.renderer) return;
     const preset = renderPreset();
-    const samples = composerSamplesFor(preset);
+    const metrics = this.currentRenderMetrics();
+    const samples = composerSamplesFor({ ...preset, pixelRatio: metrics.pixelRatio });
     this.composer = new EffectComposer(
       this.renderer,
       new THREE.WebGLRenderTarget(this.width, this.height, {
@@ -452,10 +517,7 @@ export class SharedRenderer {
     );
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(
-        Math.round(this.width * preset.pixelRatio),
-        Math.round(this.height * preset.pixelRatio),
-      ),
+      new THREE.Vector2(metrics.physicalWidth, metrics.physicalHeight),
       preset.bloomStrength,
       0.4,
       0.55,
@@ -464,7 +526,7 @@ export class SharedRenderer {
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.outputPass);
-    this.composer.setPixelRatio(preset.pixelRatio);
+    this.composer.setPixelRatio(metrics.pixelRatio);
     this.composer.setSize(this.width, this.height);
   }
 
@@ -623,6 +685,45 @@ export class SharedRenderer {
     } else if (typeof globalThis.window !== "undefined") {
       globalThis.window.addEventListener("resize", this.handleWindowResize);
     }
+    this.setupDprWatcher();
+  }
+
+  /**
+   * Watch for devicePixelRatio changes and re-arm the resolution query.
+   */
+  setupDprWatcher() {
+    if (
+      typeof globalThis.window === "undefined" ||
+      typeof globalThis.window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    if (this.dprQuery && this.handleDprChange) {
+      if (typeof this.dprQuery.removeEventListener === "function") {
+        this.dprQuery.removeEventListener("change", this.handleDprChange);
+      } else if (typeof this.dprQuery.removeListener === "function") {
+        this.dprQuery.removeListener(this.handleDprChange);
+      }
+    }
+    const dpr =
+      typeof globalThis.devicePixelRatio === "number"
+        ? globalThis.devicePixelRatio
+        : 1;
+    try {
+      this.dprQuery = globalThis.window.matchMedia(`(resolution: ${dpr}dppx)`);
+      this.handleDprChange = () => {
+        this.resize(this.width, this.height);
+        this.setupDprWatcher();
+      };
+      if (typeof this.dprQuery.addEventListener === "function") {
+        this.dprQuery.addEventListener("change", this.handleDprChange, { once: true });
+      } else if (typeof this.dprQuery.addListener === "function") {
+        this.dprQuery.addListener(this.handleDprChange);
+      }
+    } catch {
+      this.dprQuery = null;
+      this.handleDprChange = null;
+    }
   }
 
   /**
@@ -695,8 +796,10 @@ export class SharedRenderer {
       this.shadowLights.push(light);
       light.userData.baseNormalBias ??= light.shadow.normalBias ?? 0;
       const preset = renderPreset();
+      const metrics = this.currentRenderMetrics();
       light.castShadow = preset.shadows;
-      this.applyShadowMapSize(light, preset.shadowMapSize);
+      this.applyShadowMapSize(light, metrics.shadowMapSize);
+      this.lastShadowMapSize = metrics.shadowMapSize;
     }
   }
 
@@ -724,10 +827,11 @@ export class SharedRenderer {
    */
   applyPreset() {
     const preset = renderPreset();
+    const metrics = this.currentRenderMetrics();
     this.bloomEnabled = preset.bloom;
 
     if (!this.fallback && this.renderer) {
-      this.renderer.setPixelRatio(preset.pixelRatio);
+      this.renderer.setPixelRatio(metrics.pixelRatio);
       this.renderer.shadowMap.enabled = preset.shadows;
       this.renderer.setSize(this.width, this.height, false);
 
@@ -741,27 +845,28 @@ export class SharedRenderer {
       }
 
       if (this.composer) {
-        const samples = composerSamplesFor(preset);
+        const samples = composerSamplesFor({ ...preset, pixelRatio: metrics.pixelRatio });
         for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
           if (target && target.samples !== samples) {
             target.samples = samples;
             target.dispose();
           }
         }
-        this.composer.setPixelRatio(preset.pixelRatio);
+        this.composer.setPixelRatio(metrics.pixelRatio);
         this.composer.setSize(this.width, this.height);
       }
 
       for (const light of this.shadowLights) {
         light.castShadow = preset.shadows;
         if (light.shadow) {
-          this.applyShadowMapSize(light, preset.shadowMapSize);
+          this.applyShadowMapSize(light, metrics.shadowMapSize);
           if (light.shadow.map) {
             light.shadow.map.dispose();
             light.shadow.map = null;
           }
         }
       }
+      this.lastShadowMapSize = metrics.shadowMapSize;
       if (this.renderer.shadowMap) {
         this.renderer.shadowMap.needsUpdate = true;
       }
@@ -834,7 +939,8 @@ export class SharedRenderer {
     this.camera.updateProjectionMatrix();
 
     if (!this.fallback && this.renderer) {
-      const dpr = renderPreset().pixelRatio;
+      const metrics = this.currentRenderMetrics();
+      const dpr = metrics.pixelRatio;
       this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(safeWidth, safeHeight, false);
       if (this.composer) {
@@ -842,7 +948,22 @@ export class SharedRenderer {
         this.composer.setSize(safeWidth, safeHeight);
       }
       if (this.bloomPass) {
-        this.bloomPass.setSize(Math.round(safeWidth * dpr), Math.round(safeHeight * dpr));
+        this.bloomPass.setSize(metrics.physicalWidth, metrics.physicalHeight);
+      }
+      if (metrics.shadowMapSize !== this.lastShadowMapSize) {
+        for (const light of this.shadowLights) {
+          if (light.shadow) {
+            this.applyShadowMapSize(light, metrics.shadowMapSize);
+            if (light.shadow.map) {
+              light.shadow.map.dispose();
+              light.shadow.map = null;
+            }
+          }
+        }
+        this.lastShadowMapSize = metrics.shadowMapSize;
+        if (this.renderer.shadowMap) {
+          this.renderer.shadowMap.needsUpdate = true;
+        }
       }
       this.labelRenderer?.setSize(safeWidth, safeHeight);
       // Worlds re-frame after a resize; labels take their size from the new view.
@@ -1067,6 +1188,15 @@ export class SharedRenderer {
         this.motionQuery.removeListener(this.handleMotionChange);
       }
       this.motionQuery = null;
+    }
+    if (this.dprQuery) {
+      if (typeof this.dprQuery.removeEventListener === "function" && this.handleDprChange) {
+        this.dprQuery.removeEventListener("change", this.handleDprChange);
+      } else if (typeof this.dprQuery.removeListener === "function" && this.handleDprChange) {
+        this.dprQuery.removeListener(this.handleDprChange);
+      }
+      this.dprQuery = null;
+      this.handleDprChange = null;
     }
 
     if (this.controls) {

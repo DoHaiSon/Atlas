@@ -3175,9 +3175,9 @@ function mount(sourceAtlas, seed, kit, answers) {
       infraSolidGeo,
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.84,
-        metalness: 0.04,
-        flatShading: true,
+        roughness: 0.48,
+        metalness: 0.1,
+        flatShading: false,
         // Push faces back a little so their outline edges never fight them for depth.
         polygonOffset: true,
         polygonOffsetFactor: 1,
@@ -3214,7 +3214,7 @@ function mount(sourceAtlas, seed, kit, answers) {
           new THREE.LineBasicMaterial({
             color: ZONING_STYLE.edgeColor,
             transparent: true,
-            opacity: 0.28,
+            opacity: 0.12,
           }),
         ),
       );
