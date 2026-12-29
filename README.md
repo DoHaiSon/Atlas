@@ -19,9 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/assets/atlas-timeline-demo.mp4">
-    <img src="docs/assets/atlas-timeline-poster.png" alt="Atlas real-time 3D city timeline screen recording for DoHaiSon" width="760">
-  </a>
+  <img src="docs/assets/atlas-timeline-demo.webp" alt="Atlas real-time 3D city timeline for DoHaiSon" width="760">
 </p>
 
 ## How it works
