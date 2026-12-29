@@ -3282,6 +3282,9 @@ varying vec3 vWorldPos;`,
 
     if (hitsObstacle(extBox, obstacles, ROAD_CLEARANCE_MARGIN)) return false;
     if (!isBoxDry(extBox.minX, extBox.maxX, extBox.minZ, extBox.maxZ)) return false;
+    // No pavement is added outside the city. The route simply ends at the
+    // outer edge where vehicles fade out as if through an invisible wall.
+    return true;
 
     const rIdx = 3;
     const asphaltBatch = asphaltBatches[rIdx];
@@ -3350,14 +3353,12 @@ varying vec3 vWorldPos;`,
           if (isMajorHighwayLine && runStart === 0) {
             const startEdge = gridZ[0] - roadWidthsZ[0] * 0.5;
             if (tryAddHighwayExtension("ns", cx, startEdge, -1, w)) {
-              z0 = startEdge - HIGHWAY_CORRIDOR_LEN + ROAD_END_TRIM;
               isEntryExit = true;
             }
           }
           if (isMajorHighwayLine && iz === numBlocks) {
             const startEdge = gridZ[numBlocks] + roadWidthsZ[numBlocks] * 0.5;
             if (tryAddHighwayExtension("ns", cx, startEdge, 1, w)) {
-              z1 = startEdge + HIGHWAY_CORRIDOR_LEN - ROAD_END_TRIM;
               isEntryExit = true;
             }
           }
@@ -3397,14 +3398,12 @@ varying vec3 vWorldPos;`,
           if (isMajorHighwayLine && runStart === 0) {
             const startEdge = gridX[0] - roadWidthsX[0] * 0.5;
             if (tryAddHighwayExtension("ew", cz, startEdge, -1, d)) {
-              x0 = startEdge - HIGHWAY_CORRIDOR_LEN + ROAD_END_TRIM;
               isEntryExit = true;
             }
           }
           if (isMajorHighwayLine && ix === numBlocks) {
             const startEdge = gridX[numBlocks] + roadWidthsX[numBlocks] * 0.5;
             if (tryAddHighwayExtension("ew", cz, startEdge, 1, d)) {
-              x1 = startEdge + HIGHWAY_CORRIDOR_LEN - ROAD_END_TRIM;
               isEntryExit = true;
             }
           }
