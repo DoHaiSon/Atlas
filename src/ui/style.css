@@ -186,6 +186,7 @@ a { color: var(--accent); }
   background: var(--glass-tint-strong);
 }
 .menu-group { display: grid; gap: 2px; padding-top: 6px; border-top: 1px solid var(--border); }
+.menu-group:first-child { padding-top: 0; border-top: 0; }
 .menu-group-title { margin: 0; padding: 0 12px 2px; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
 .menu-item, .menu-select {
   display: flex;
@@ -507,7 +508,17 @@ a { color: var(--accent); }
 }
 
 /* Loader animation: spinning globe of repos, orbit, README and grouping cards */
-.loader-art { display: grid; place-items: center; width: 100%; max-width: 260px; }
+.loader-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 260px;
+  /* Own compositing layer so transform and opacity animations keep running while the main thread is busy */
+  transform: translateZ(0);
+  contain: layout paint;
+}
+.loader-art-svg .al-meridian, .loader-art-svg .al-sat, .loader-art-svg .al-ping,
+.loader-art-svg .al-core-pulse, .loader-art-svg .al-line, .loader-art-svg .al-col { will-change: transform, opacity; }
 .atlas-loader[data-state="error"] .loader-art { display: none; }
 .atlas-loader[data-state="choose"] .loader-card { width: min(480px, 100%); }
 .atlas-loader[data-state="choose"] .loader-art,
@@ -651,8 +662,6 @@ a { color: var(--accent); }
   stroke: var(--al-tone);
   stroke-width: 1.6;
   stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
   opacity: 0.85;
   animation: al-link 3.2s ease-in-out infinite;
 }
@@ -728,9 +737,7 @@ a { color: var(--accent); }
 .atlas-loader[data-stage="grouping"] .al-card-group { opacity: 1; }
 .atlas-loader[data-stage="readmes"] .al-card-read .al-card-plate,
 .atlas-loader[data-stage="grouping"] .al-card-group .al-card-plate { stroke: var(--accent); }
-.atlas-loader[data-stage="repos"] .al-ping { animation-duration: 1.6s; }
 .atlas-loader[data-stage="grouping"] .al-link { stroke-width: 2; opacity: 1; }
-.atlas-loader[data-stage="world"] .al-meridian { animation-duration: 1.9s; }
 .atlas-loader[data-stage="world"] .al-halo { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
 
 @keyframes al-spin {
@@ -778,9 +785,9 @@ a { color: var(--accent); }
   38%, 100% { transform: scale(2.6); opacity: 0; }
 }
 @keyframes al-link {
-  0%, 8% { stroke-dashoffset: 100; }
-  40%, 80% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: -100; }
+  0%, 8% { opacity: 0.12; }
+  40%, 80% { opacity: 0.95; }
+  100% { opacity: 0.12; }
 }
 @keyframes al-blink {
   0%, 100% { opacity: 1; }
