@@ -318,6 +318,26 @@ function areaAnalysisOf(area, atlas, nodes, answers) {
     if (keywords.length >= MAX_KEYWORDS) break;
   }
 
+  if (keywords.length === 0) {
+    const termCounts = new Map();
+    const displayTerm = new Map();
+    for (const n of nodes) {
+      for (const raw of n.topTerms || []) {
+        const term = String(raw || "").trim();
+        const key = term.toLowerCase();
+        if (!term) continue;
+        termCounts.set(key, (termCounts.get(key) || 0) + 1);
+        if (!displayTerm.has(key)) displayTerm.set(key, term);
+      }
+    }
+    const ranked = [...termCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, MAX_KEYWORDS);
+    for (const [key] of ranked) {
+      keywords.push(displayTerm.get(key));
+    }
+  }
+
   const typeCounts = new Map();
   for (const n of nodes) {
     const typeId = n.typeId || n.typeLabel;

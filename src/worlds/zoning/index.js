@@ -3317,6 +3317,7 @@ function mount(sourceAtlas, seed, kit, answers) {
       Object.assign(new THREE.Vector3(d.x - hx, top, d.z - hz), { above: true }),
       Object.assign(new THREE.Vector3(d.x + hx, top, d.z - hz), { above: true }),
       Object.assign(new THREE.Vector3(d.x - hx, top, d.z + hz), { above: true }),
+      Object.assign(new THREE.Vector3(d.x, top + 0.8, d.z), { above: true }),
     ];
     sign.position.copy(anchors[0]);
     if (sign.center) sign.center.set(0.5, -0.15);
@@ -3749,7 +3750,15 @@ function mount(sourceAtlas, seed, kit, answers) {
       const fontPx = e.sprite.userData.fontPx ?? 15;
       const size = { w: e.widthPx, h: fontPx * 2.9 };
       const spots = e.anchors.map((a) => ({ ...toPx(a), above: Boolean(a.above) }));
-      const i = pickLabelSpot(spots, size, boxes, { width: W, height: H, bottom: LABEL_BOTTOM_PX });
+      let i = pickLabelSpot(spots, size, boxes, { width: W, height: H, bottom: LABEL_BOTTOM_PX });
+      if (i < 0) {
+        const lastIdx = spots.length - 1;
+        if (lastIdx >= 0 && spots[lastIdx]?.visible !== false) {
+          i = lastIdx;
+        } else {
+          i = spots.findIndex((s) => s && s.visible !== false);
+        }
+      }
       if (i >= 0) {
         e.sprite.position.copy(e.anchors[i]);
         e.sprite.center?.set(0.5, e.anchors[i].above ? 1.15 : -0.15);
