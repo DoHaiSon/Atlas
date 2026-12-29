@@ -198,18 +198,30 @@ describe("weather snow mode", async () => {
     w.dispose();
   });
 
-  it("selects all five weather modes deterministically across seeds", () => {
-    const seen = new Set();
-    for (let seed = 0; seed < 80; seed += 1) {
+  it("selects all weather modes with clear being the most frequent", () => {
+    const counts = {};
+    for (let seed = 0; seed < 400; seed += 1) {
       const w = createWeatherSystem({ seed });
-      seen.add(w.mode);
+      counts[w.mode] = (counts[w.mode] ?? 0) + 1;
       w.dispose();
     }
-    expect(seen.has("clear")).toBe(true);
-    expect(seen.has("wind")).toBe(true);
-    expect(seen.has("rain")).toBe(true);
-    expect(seen.has("storm")).toBe(true);
-    expect(seen.has("snow")).toBe(true);
+    for (const m of ["clear", "sunny", "sunrise", "sunset", "wind", "rain", "storm", "snow"]) {
+      expect(counts[m] ?? 0).toBeGreaterThan(0);
+    }
+    const max = Math.max(...Object.values(counts));
+    expect(counts.clear).toBe(max);
+  });
+
+  it("keeps rain splashes tiny and gives sun modes a glow", () => {
+    const rain = createWeatherSystem({ seed: 1, modeOverride: "rain" });
+    const mesh = rain.group.getObjectByName("weather_rain_splashes");
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox;
+    expect((box.max.x - box.min.x) * 0.9).toBeLessThan(0.3);
+    rain.dispose();
+    const sun = createWeatherSystem({ seed: 1, modeOverride: "sunset" });
+    expect(sun.group.getObjectByName("weather_sun_glow_sunset")).toBeTruthy();
+    sun.dispose();
   });
 });
 

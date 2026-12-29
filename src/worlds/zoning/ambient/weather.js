@@ -1,15 +1,20 @@
 /**
  * Deterministic procedural weather system for the zoning metropolis.
- * Supports clear, wind, rain, storm, and snow modes with instanced rain
- * streaks, falling snowflakes, ground splash rings, drifting wind streaks
- * and leaves, and storm lightning.
+ * Supports clear (normal), sunny, sunrise, sunset, wind, rain, snow, and storm
+ * modes with instanced rain streaks, falling snowflakes, tiny raindrop splash
+ * ripples, drifting wind streaks and leaves, sun glow halos, and lightning.
  */
 import * as THREE from "three";
 
-const VALID_MODES = Object.freeze(new Set(["clear", "wind", "rain", "storm", "snow"]));
+const VALID_MODES = Object.freeze(
+  new Set(["clear", "sunny", "sunrise", "sunset", "wind", "rain", "storm", "snow"]),
+);
 
 const WIND_STRENGTH_BY_MODE = Object.freeze({
   clear: 0.15,
+  sunny: 0.12,
+  sunrise: 0.18,
+  sunset: 0.2,
   wind: 0.75,
   rain: 0.65,
   storm: 1.0,
@@ -18,10 +23,64 @@ const WIND_STRENGTH_BY_MODE = Object.freeze({
 
 const WETNESS_BY_MODE = Object.freeze({
   clear: 0,
+  sunny: 0,
+  sunrise: 0,
+  sunset: 0,
   wind: 0,
   rain: 0.85,
   storm: 1.0,
   snow: 0,
+});
+
+const ATMOSPHERE_BY_MODE = Object.freeze({
+  sunny: Object.freeze({
+    id: "sunny",
+    sunColor: 0xfff3c4,
+    sunIntensityDay: 1.45,
+    sunIntensityNight: 1.0,
+    sunPos: Object.freeze([38, 66, 28]),
+    hemiSky: 0x9cd2ff,
+    hemiGround: 0x6f7f64,
+    fogColorDay: 0xcbe4fa,
+    fogColorNight: 0x1a263e,
+    discColor: 0xfff5c0,
+    haloColor: 0xffdd78,
+    discPos: Object.freeze([62, 68, 46]),
+    discRadius: 5.5,
+    haloRadius: 18,
+  }),
+  sunrise: Object.freeze({
+    id: "sunrise",
+    sunColor: 0xffb88c,
+    sunIntensityDay: 1.25,
+    sunIntensityNight: 0.92,
+    sunPos: Object.freeze([76, 18, 22]),
+    hemiSky: 0xffc8a8,
+    hemiGround: 0x5c4a48,
+    fogColorDay: 0xf4cfb8,
+    fogColorNight: 0x3b2a3e,
+    discColor: 0xffdec2,
+    haloColor: 0xff8c66,
+    discPos: Object.freeze([88, 17, 26]),
+    discRadius: 7.5,
+    haloRadius: 28,
+  }),
+  sunset: Object.freeze({
+    id: "sunset",
+    sunColor: 0xff9458,
+    sunIntensityDay: 1.22,
+    sunIntensityNight: 0.95,
+    sunPos: Object.freeze([-78, 16, -22]),
+    hemiSky: 0xf29f85,
+    hemiGround: 0x4c3740,
+    fogColorDay: 0xe6ae92,
+    fogColorNight: 0x362238,
+    discColor: 0xffcf99,
+    haloColor: 0xff6e40,
+    discPos: Object.freeze([-90, 15, -26]),
+    discRadius: 8.5,
+    haloRadius: 32,
+  }),
 });
 
 const RAIN_COUNT = 1200;
@@ -80,8 +139,9 @@ function createRng(seed) {
 
 /**
  * Select the weather mode deterministically from a seed or valid override.
- * Distribution is 15 percent clear, 15 percent wind, 25 percent rain,
- * 20 percent storm, and 25 percent snow.
+ * Distribution favors normal clear weather (40 percent clear, 10 percent
+ * sunny, 10 percent sunrise, 10 percent sunset, 6 percent wind, 9 percent
+ * rain, 8 percent snow, and 7 percent storm).
  *
  * Parameters
  * ----------
@@ -93,18 +153,21 @@ function createRng(seed) {
  * Returns
  * -------
  * mode
- *     One of "clear", "wind", "rain", "storm", or "snow"
+ *     One of "clear", "sunny", "sunrise", "sunset", "wind", "rain", "storm", or "snow"
  */
 function pickWeatherMode(rng, modeOverride) {
   if (typeof modeOverride === "string" && VALID_MODES.has(modeOverride)) {
     return modeOverride;
   }
   const roll = rng();
-  if (roll < 0.15) return "clear";
-  if (roll < 0.3) return "wind";
-  if (roll < 0.55) return "rain";
-  if (roll < 0.75) return "storm";
-  return "snow";
+  if (roll < 0.4) return "clear";
+  if (roll < 0.5) return "sunny";
+  if (roll < 0.6) return "sunrise";
+  if (roll < 0.7) return "sunset";
+  if (roll < 0.76) return "wind";
+  if (roll < 0.85) return "rain";
+  if (roll < 0.93) return "snow";
+  return "storm";
 }
 
 /**
@@ -291,7 +354,7 @@ function createSplashRippleMaterial(mode, isNight) {
   const isStorm = mode === "storm";
   return new THREE.ShaderMaterial({
     uniforms: {
-      uOpacity: { value: isStorm ? (isNight ? 0.62 : 0.48) : isNight ? 0.48 : 0.38 },
+      uOpacity: { value: isStorm ? (isNight ? 0.42 : 0.34) : isNight ? 0.34 : 0.28 },
       uColor: { value: new THREE.Color(isNight ? 0x9ac6f0 : 0xc8dcf0) },
     },
     vertexShader: /* glsl */ `
@@ -315,18 +378,18 @@ function createSplashRippleMaterial(mode, isNight) {
       void main() {
         float dist = length(vUv - 0.5) * 2.0;
         float r1 = vPhase;
-        float r2 = max(0.0, vPhase - 0.28);
+        float r2 = max(0.0, vPhase - 0.32);
 
-        float ring1 = smoothstep(0.09, 0.0, abs(dist - r1));
-        float ring2 = smoothstep(0.075, 0.0, abs(dist - r2)) * step(0.28, vPhase) * 0.65;
+        float ring1 = smoothstep(0.06, 0.0, abs(dist - r1));
+        float ring2 = smoothstep(0.05, 0.0, abs(dist - r2)) * step(0.32, vPhase) * 0.55;
 
         float fade1 = (1.0 - vPhase) * (1.0 - vPhase);
         float fade2 = max(0.0, 1.0 - r2);
-        float intensity = ring1 * fade1 + ring2 * fade2 * 0.7;
+        float intensity = ring1 * fade1 + ring2 * fade2 * 0.6;
 
         float alpha = intensity * uOpacity;
         if (alpha < 0.01) discard;
-        gl_FragColor = vec4(uColor * (0.85 + 0.35 * ring1), alpha);
+        gl_FragColor = vec4(uColor * (0.85 + 0.3 * ring1), alpha);
       }
     `,
     transparent: true,
@@ -442,8 +505,8 @@ function createPuddleMaterial(isNight, wetness) {
         float rippleSpec = pow(max(0.0, abs(w1 + w2)), 1.6) * mix(0.22, 0.42, uNight);
         col += vec3(0.75, 0.88, 1.0) * rippleSpec;
 
-        float alpha = edge * fresnel * uWetness * mix(0.54, 0.78, uNight);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        float alpha = edge * fresnel * uWetness * mix(0.34, 0.52, uNight);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
       }
     `,
     transparent: true,
@@ -576,9 +639,92 @@ function createSnowdriftMaterial(isNight) {
 }
 
 /**
+ * Create a glowing sun disc and soft horizon halo for sunny, sunrise, and sunset modes.
+ *
+ * Parameters
+ * ----------
+ * atmosphere
+ *     Atmosphere preset from ATMOSPHERE_BY_MODE.
+ * isNight
+ *     True when dark theme is active.
+ * ownedGeometries
+ *     Array collecting geometries for disposal.
+ * ownedMaterials
+ *     Array collecting materials for disposal.
+ *
+ * Returns
+ * -------
+ * sunGlow
+ *     Object with group, discMat, and haloMat.
+ */
+function createSunGlow(atmosphere, isNight, ownedGeometries, ownedMaterials) {
+  const glowGroup = new THREE.Group();
+  glowGroup.name = `weather_sun_glow_${atmosphere.id}`;
+  glowGroup.position.set(atmosphere.discPos[0], atmosphere.discPos[1], atmosphere.discPos[2]);
+
+  const discGeo = new THREE.SphereGeometry(atmosphere.discRadius, 20, 14);
+  ownedGeometries.push(discGeo);
+  const discMat = new THREE.MeshBasicMaterial({
+    color: atmosphere.discColor,
+    transparent: true,
+    opacity: isNight ? 0.8 : 0.92,
+    fog: false,
+    depthWrite: false,
+  });
+  ownedMaterials.push(discMat);
+  const discMesh = new THREE.Mesh(discGeo, discMat);
+  discMesh.name = "weather_sun_disc";
+  glowGroup.add(discMesh);
+
+  const haloGeo = new THREE.PlaneGeometry(atmosphere.haloRadius * 2, atmosphere.haloRadius * 2);
+  ownedGeometries.push(haloGeo);
+  const haloMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(atmosphere.haloColor) },
+      uOpacity: { value: isNight ? 0.42 : 0.55 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 scale = vec2(
+          length(modelMatrix[0].xyz),
+          length(modelMatrix[1].xyz)
+        );
+        mvPos.xy += position.xy * scale;
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;
+        float glow = exp(-d * d * 4.2) * (1.0 - smoothstep(0.6, 1.0, d));
+        if (glow < 0.008) discard;
+        gl_FragColor = vec4(uColor, glow * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  ownedMaterials.push(haloMat);
+  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+  haloMesh.name = "weather_sun_halo";
+  haloMesh.frustumCulled = false;
+  glowGroup.add(haloMesh);
+
+  return { group: glowGroup, discMat, haloMat };
+}
+
+/**
  * Build a deterministic ambient weather system with rain, falling snow,
- * puddle splashes, drifting wind streaks or leaves, and periodic storm
- * lightning.
+ * puddle splashes, drifting wind streaks or leaves, sun glow halos, and
+ * periodic storm lightning.
  *
  * Parameters
  * ----------
@@ -590,7 +736,7 @@ function createSnowdriftMaterial(isNight) {
  * -------
  * weather
  *     Weather controller exposing group, mode, wetness, windStrength,
- *     setNight, update, stats, and dispose
+ *     atmosphere, setNight, update, stats, and dispose
  */
 export function createWeatherSystem({
   seed = 42,
@@ -603,6 +749,7 @@ export function createWeatherSystem({
   const mode = pickWeatherMode(rng, modeOverride);
   const windStrength = WIND_STRENGTH_BY_MODE[mode];
   const wetness = WETNESS_BY_MODE[mode];
+  const atmosphere = ATMOSPHERE_BY_MODE[mode] ?? null;
 
   const hasRain = mode === "rain" || mode === "storm";
   const hasSnow = mode === "snow";
@@ -618,6 +765,13 @@ export function createWeatherSystem({
   let nightState = Boolean(isNight);
   let lastReduced = Boolean(reducedMotion);
   let internalClock = 0;
+
+  const sunGlow = atmosphere
+    ? createSunGlow(atmosphere, nightState, ownedGeometries, ownedMaterials)
+    : null;
+  if (sunGlow) {
+    group.add(sunGlow.group);
+  }
 
   // Deterministic horizontal wind direction normalized in XZ
   const windAngle = rng() * Math.PI * 2;
@@ -793,8 +947,8 @@ export function createWeatherSystem({
       const theta = rng() * Math.PI * 2;
       const x = Math.cos(theta) * r;
       const z = Math.sin(theta) * r;
-      const sx = 2.8 + rng() * 5.2;
-      const sz = 2.2 + rng() * 4.4;
+      const sx = 1.6 + rng() * 2.2;
+      const sz = 1.6 + rng() * 2.2;
       REUSABLE_POS.set(x, PUDDLE_GROUND_Y + (i % 5) * 0.0002, z);
       REUSABLE_EULER.set(0, rng() * Math.PI * 2, 0);
       REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
@@ -812,7 +966,7 @@ export function createWeatherSystem({
   let splashState = null;
 
   if (hasRain) {
-    const splashGeo = new THREE.PlaneGeometry(0.95, 0.95, 1, 1);
+    const splashGeo = new THREE.PlaneGeometry(0.24, 0.24, 1, 1);
     splashGeo.rotateX(-Math.PI * 0.5);
     const phaseArray = new Float32Array(SPLASH_COUNT);
     const phaseAttr = new THREE.InstancedBufferAttribute(phaseArray, 1);
@@ -838,10 +992,10 @@ export function createWeatherSystem({
       sx[i] = Math.cos(theta) * r;
       sz[i] = Math.sin(theta) * r;
       phaseArray[i] = rng();
-      rate[i] = 1.25 + rng() * 1.15;
-      maxScale[i] = 0.85 + rng() * 1.35;
+      rate[i] = 2.2 + rng() * 1.6;
+      maxScale[i] = 0.4 + rng() * 0.6;
 
-      const s = 0.65 + maxScale[i] * 0.45;
+      const s = 0.55 + maxScale[i] * 0.35;
       REUSABLE_POS.set(sx[i], SPLASH_GROUND_Y, sz[i]);
       REUSABLE_SCALE.set(s, 1, s);
       REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
@@ -1051,6 +1205,10 @@ export function createWeatherSystem({
    */
   function setNight(isNightMode) {
     nightState = Boolean(isNightMode);
+    if (sunGlow) {
+      sunGlow.discMat.opacity = nightState ? 0.8 : 0.92;
+      sunGlow.haloMat.uniforms.uOpacity.value = nightState ? 0.42 : 0.55;
+    }
     if (rainMat?.uniforms) {
       const isStorm = mode === "storm";
       rainMat.uniforms.uOpacity.value = isStorm
@@ -1078,11 +1236,11 @@ export function createWeatherSystem({
       const isStorm = mode === "storm";
       splashMat.uniforms.uOpacity.value = isStorm
         ? nightState
-          ? 0.62
-          : 0.48
+          ? 0.42
+          : 0.34
         : nightState
-          ? 0.48
-          : 0.38;
+          ? 0.34
+          : 0.28;
       splashMat.uniforms.uColor.value.setHex(nightState ? 0x9ac6f0 : 0xc8dcf0);
     }
     if (puddleMat?.uniforms) {
@@ -1262,7 +1420,7 @@ export function createWeatherSystem({
           sx[i] = Math.cos(theta) * r;
           sz[i] = Math.sin(theta) * r;
 
-          const s = 0.65 + maxScale[i] * 0.45;
+          const s = 0.55 + maxScale[i] * 0.35;
           REUSABLE_POS.set(sx[i], SPLASH_GROUND_Y, sz[i]);
           REUSABLE_SCALE.set(s, 1, s);
           REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
@@ -1328,6 +1486,7 @@ export function createWeatherSystem({
   function stats() {
     return {
       mode,
+      atmosphere: atmosphere?.id ?? null,
       windStrength,
       wetness,
       rainCount: rainMesh ? RAIN_COUNT : 0,
@@ -1359,6 +1518,7 @@ export function createWeatherSystem({
   return {
     group,
     mode,
+    atmosphere,
     wetness,
     windStrength,
     setNight,
