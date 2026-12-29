@@ -24,6 +24,7 @@ import { WATER_LEVEL } from "./land/field.js";
 import { createCityLife } from "./life/index.js";
 import { createAmbient } from "./ambient/index.js";
 import { createWeatherSystem } from "./ambient/weather.js";
+import { createChristmasDecorations } from "./ambient/christmas.js";
 import { createGrowthField, tagGrowth } from "./growth-field.js";
 import { createCityHistory, moveMode } from "./history.js";
 import { districtLinks } from "./roads/links.js";
@@ -2949,6 +2950,10 @@ export function dispose() {
   state.ezForest?.dispose();
   state.livingMotion?.dispose();
   state.weather?.dispose();
+  if (state.christmas?.group?.parent) {
+    state.christmas.group.parent.remove(state.christmas.group);
+  }
+  state.christmas?.dispose?.();
   state.bustlingFabric?.dispose();
   state.land?.dispose(release);
   state.infra?.dispose();
@@ -3315,7 +3320,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     ];
     sign.position.copy(anchors[0]);
     if (sign.center) sign.center.set(0.5, -0.15);
-    // City hook: tap a district sign to focus it and open Group Analysis
+    // City hook: tap a district sign to open Group Analysis without moving the camera
     const areaId = d.cluster?.areaId ?? (d.id === -1 ? "outskirts" : `cluster-${d.id}`);
     const subEl = attachDistrictPanel(
       sign.element,
@@ -3323,7 +3328,6 @@ function mount(sourceAtlas, seed, kit, answers) {
       atlas?.nodes ?? [],
       {
         onSelect: () => {
-          focusArea(areaId);
           kit?.selectArea?.(areaId);
         },
         onHover: (on) => kit?.hoverArea?.(on ? areaId : null),
@@ -3439,6 +3443,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     metroTrack: bustlingFabric.metroTrack ?? null,
     ferrisPos: bustlingFabric.ferrisPos ?? null,
     buildingBoxes: bustlingFabric.buildingBoxes ?? [],
+    doorways: bustlingFabric.doorways ?? [],
     cityRadius: cityR,
     seed: worldSeed,
     reducedMotion: Boolean(renderer.reducedMotion),
@@ -3453,6 +3458,19 @@ function mount(sourceAtlas, seed, kit, answers) {
   });
   renderer.scene.add(weather.group);
   bustlingFabric.setWetness(weather.wetness);
+
+  const christmas =
+    weather.mode === "snow"
+      ? createChristmasDecorations({
+          lampPositions: bustlingFabric.lampPositions,
+          fountainPos: bustlingFabric.fountainPos,
+          districts: layout.districts,
+          seed: visualSeed,
+          isNight: pageIsDark(),
+          reducedMotion: Boolean(renderer.reducedMotion),
+        })
+      : null;
+  if (christmas) renderer.scene.add(christmas.group);
 
   const vehicles = buildAmbientVehicles(network, rng);
   renderer.scene.add(vehicles.group);
@@ -3544,6 +3562,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     ezForest,
     livingMotion,
     weather,
+    christmas,
     highlightGroup,
     kit,
     layout,
@@ -3687,6 +3706,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     bustlingFabric.setNight(dark);
     livingMotion.setNight(dark);
     weather.setNight(dark);
+    state?.christmas?.setNight?.(dark);
     renderer.setEnvironmentIntensity?.(dark ? 0.52 : 1.05);
     renderer.setBloomOptions?.(
       dark
@@ -3774,6 +3794,7 @@ function mount(sourceAtlas, seed, kit, answers) {
       bustlingFabric.setGrowth(smoothGrowth);
       ezForest.setGrowth(smoothGrowth);
       livingMotion.setGrowth(smoothGrowth);
+      christmas?.setGrowth?.(smoothGrowth);
       const crossedFloor =
         lastShadowGrowth >= 0 &&
         ((lastShadowGrowth <= 0.05 && hasCity) || (lastShadowGrowth > 0.05 && !hasCity));
@@ -3786,6 +3807,7 @@ function mount(sourceAtlas, seed, kit, answers) {
     ezForest.update(dt, simElapsed, reduced, weather.windStrength);
     livingMotion.update(dt, simElapsed, reduced);
     weather.update(dt, simElapsed, reduced);
+    christmas?.update?.(dt, simElapsed, reduced);
     // Scale hook: house names follow their house on the timeline; far districts drop detail.
     for (const h of houseFit) if (h.proxy && h.sprite.visible !== h.proxy.visible) h.sprite.visible = h.proxy.visible;
     if (lod.update(renderer.camera)) renderer.needsRender = true;

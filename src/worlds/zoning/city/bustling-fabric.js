@@ -79,6 +79,8 @@ const LED_CROWN_PALETTE = Object.freeze([
 const METRO_VIADUCT_Y = 4.8;
 const FERRIS_RADIUS = 6.2;
 const MAX_INFILL_BUILDINGS = 140;
+const HIGHWAY_CORRIDOR_LEN = 22;
+const MAX_BUILDING_DOORWAYS = 120;
 
 const GROUND_ROAD_RANGES = Object.freeze([
   [0.04, 0.18],
@@ -265,6 +267,121 @@ function buildObstacles(buildingFootprints, districtPositions) {
     }
   }
   return obstacles;
+}
+
+/**
+ * Derive building doorway anchors from building AABBs adjacent to sidewalk
+ * paths so pedestrians can enter and exit along real building facades.
+ *
+ * Parameters
+ * ----------
+ * buildingBoxes
+ *     Array of building footprint boxes { minX, maxX, minZ, maxZ }
+ * sidewalkPaths
+ *     Array of sidewalk path descriptors with points and unlockGrowth
+ * maxDoorways
+ *     Maximum number of doorway records to return
+ *
+ * Returns
+ * -------
+ * doorways
+ *     Array of doorway entries with facade, threshold, and sidewalk anchors
+ */
+function deriveBuildingDoorways(buildingBoxes, sidewalkPaths, maxDoorways = MAX_BUILDING_DOORWAYS) {
+  if (!Array.isArray(buildingBoxes) || !Array.isArray(sidewalkPaths) || sidewalkPaths.length === 0) {
+    return [];
+  }
+
+  // Precompute cumulative along-path distances for fast lookup
+  const pathMeta = sidewalkPaths.map((p) => {
+    const pts = Array.isArray(p?.points) ? p.points : [];
+    const cumDist = [0];
+    for (let i = 1; i < pts.length; i += 1) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dz = pts[i].z - pts[i - 1].z;
+      cumDist.push(cumDist[i - 1] + Math.hypot(dx, dz));
+    }
+    return {
+      pts,
+      cumDist,
+      unlockGrowth: Number.isFinite(p?.unlockGrowth) ? p.unlockGrowth : 1,
+    };
+  });
+
+  const maxGap = 6.0;
+  const thresholdDepth = 0.25;
+  const candidates = [];
+
+  for (let bi = 0; bi < buildingBoxes.length; bi += 1) {
+    const b = buildingBoxes[bi];
+    if (!b || b.maxX - b.minX < 0.8 || b.maxZ - b.minZ < 0.8) continue;
+
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+
+    let best = null;
+    let bestGap = maxGap;
+
+    for (let pi = 0; pi < pathMeta.length; pi += 1) {
+      const { pts, cumDist, unlockGrowth } = pathMeta[pi];
+      for (let si = 0; si < pts.length - 1; si += 1) {
+        const ax = pts[si].x;
+        const az = pts[si].z;
+        const bx = pts[si + 1].x;
+        const bz = pts[si + 1].z;
+        const abx = bx - ax;
+        const abz = bz - az;
+        const abLenSq = abx * abx + abz * abz;
+        if (abLenSq < 1e-6) continue;
+
+        const t = clamp(((cx - ax) * abx + (cz - az) * abz) / abLenSq, 0, 1);
+        const sideX = ax + abx * t;
+        const sideZ = az + abz * t;
+
+        // Skip sidewalk points that lie strictly inside the building footprint
+        if (sideX >= b.minX && sideX <= b.maxX && sideZ >= b.minZ && sideZ <= b.maxZ) {
+          continue;
+        }
+
+        const fx = clamp(sideX, b.minX, b.maxX);
+        const fz = clamp(sideZ, b.minZ, b.maxZ);
+        const dx = sideX - fx;
+        const dz = sideZ - fz;
+        const gap = Math.hypot(dx, dz);
+        if (gap < 1e-3 || gap >= bestGap) continue;
+
+        const invGap = 1 / gap;
+        const nx = dx * invGap;
+        const nz = dz * invGap;
+        const segLen = Math.sqrt(abLenSq);
+
+        bestGap = gap;
+        best = {
+          x: fx,
+          z: fz,
+          entryX: fx - nx * thresholdDepth,
+          entryZ: fz - nz * thresholdDepth,
+          sideX,
+          sideZ,
+          pathIndex: pi,
+          dist: cumDist[si] + t * segLen,
+          unlockGrowth,
+        };
+      }
+    }
+
+    if (best) candidates.push(best);
+  }
+
+  if (candidates.length <= maxDoorways) return candidates;
+
+  // Stride evenly so retained doorways cover all rings and districts
+  const sampled = [];
+  for (let i = 0; i < maxDoorways; i += 1) {
+    const idx = Math.floor((i * candidates.length) / maxDoorways);
+    sampled.push(candidates[idx]);
+  }
+  return sampled;
 }
 
 /**
@@ -1977,7 +2094,7 @@ function addOrthogonalConnectorSegment(
  * fabric
  *     Object with group, trafficLoops, sidewalkPaths, fountainPos,
  *     lampPositions, trafficLightPositions, rooftopSpots, roadPolylines,
- *     buildingBoxes, setGrowth, setNight, setWetness, update, stats, and dispose
+ *     buildingBoxes, doorways, setGrowth, setNight, setWetness, update, stats, and dispose
  */
 export function createBustlingCityFabric(options = {}) {
   const {
@@ -3130,19 +3247,120 @@ varying vec3 vWorldPos;`,
     }
   }
 
+  /**
+   * Extend an outer-boundary arterial or boulevard road outward beyond the
+   * city perimeter when the corridor sits cleanly on dry land.
+   *
+   * Parameters
+   * ----------
+   * axis
+   *     Corridor orientation, either "ns" or "ew"
+   * centerCoord
+   *     Road centerline X (for "ns") or Z (for "ew")
+   * startEdge
+   *     Outer edge of the perimeter intersection slab
+   * dir
+   *     Outward direction sign, -1 for north/west or 1 for south/east
+   * width
+   *     Full asphalt road width in meters
+   *
+   * Returns
+   * -------
+   * extended
+   *     True when the 22m corridor was safely paved
+   */
+  const tryAddHighwayExtension = (axis, centerCoord, startEdge, dir, width) => {
+    const hw = width * 0.5;
+    const endEdge = startEdge + dir * HIGHWAY_CORRIDOR_LEN;
+    const minCoord = Math.min(startEdge, endEdge);
+    const maxCoord = Math.max(startEdge, endEdge);
+    const midCoord = (minCoord + maxCoord) * 0.5;
+    const extBox =
+      axis === "ns"
+        ? { minX: centerCoord - hw, maxX: centerCoord + hw, minZ: minCoord, maxZ: maxCoord }
+        : { minX: minCoord, maxX: maxCoord, minZ: centerCoord - hw, maxZ: centerCoord + hw };
+
+    if (hitsObstacle(extBox, obstacles, ROAD_CLEARANCE_MARGIN)) return false;
+    if (!isBoxDry(extBox.minX, extBox.maxX, extBox.minZ, extBox.maxZ)) return false;
+
+    const rIdx = 3;
+    const asphaltBatch = asphaltBatches[rIdx];
+    const markingBatch = markingBatches[rIdx];
+    const sidewalkBatch = sidewalkBatches[rIdx];
+    const dashLen = 1.6;
+    const dashGap = 1.4;
+    const curbW = 0.55;
+
+    if (axis === "ns") {
+      asphaltBatch.addFlatRect(centerCoord, ASPHALT_Y, midCoord, width, HIGHWAY_CORRIDOR_LEN, "#242830", 0.48);
+      markingBatch.addFlatRect(centerCoord - hw + 0.14, MARKING_Y, midCoord, 0.07, HIGHWAY_CORRIDOR_LEN, "#d8d8d2", 1);
+      markingBatch.addFlatRect(centerCoord + hw - 0.14, MARKING_Y, midCoord, 0.07, HIGHWAY_CORRIDOR_LEN, "#d8d8d2", 1);
+      sidewalkBatch.addBox(centerCoord - hw - curbW * 0.5, 0, midCoord, curbW, SIDEWALK_THICKNESS, HIGHWAY_CORRIDOR_LEN, 0, "#c8c5bd", 0.52);
+      sidewalkBatch.addBox(centerCoord + hw + curbW * 0.5, 0, midCoord, curbW, SIDEWALK_THICKNESS, HIGHWAY_CORRIDOR_LEN, 0, "#c8c5bd", 0.52);
+      for (let z = minCoord + 0.8; z + dashLen < maxCoord - 0.6; z += dashLen + dashGap) {
+        markingBatch.addFlatRect(centerCoord, MARKING_Y, z + dashLen * 0.5, 0.09, dashLen, "#eceae2", 1);
+      }
+      roadPolylines.push({
+        points: [
+          { x: centerCoord, z: startEdge },
+          { x: centerCoord, z: endEdge },
+        ],
+        halfWidth: hw + 0.4,
+      });
+    } else {
+      asphaltBatch.addFlatRect(midCoord, ASPHALT_Y, centerCoord, HIGHWAY_CORRIDOR_LEN, width, "#242830", 0.48);
+      markingBatch.addFlatRect(midCoord, MARKING_Y, centerCoord - hw + 0.14, HIGHWAY_CORRIDOR_LEN, 0.07, "#d8d8d2", 1);
+      markingBatch.addFlatRect(midCoord, MARKING_Y, centerCoord + hw - 0.14, HIGHWAY_CORRIDOR_LEN, 0.07, "#d8d8d2", 1);
+      sidewalkBatch.addBox(midCoord, 0, centerCoord - hw - curbW * 0.5, HIGHWAY_CORRIDOR_LEN, SIDEWALK_THICKNESS, curbW, 0, "#c8c5bd", 0.52);
+      sidewalkBatch.addBox(midCoord, 0, centerCoord + hw + curbW * 0.5, HIGHWAY_CORRIDOR_LEN, SIDEWALK_THICKNESS, curbW, 0, "#c8c5bd", 0.52);
+      for (let x = minCoord + 0.8; x + dashLen < maxCoord - 0.6; x += dashLen + dashGap) {
+        markingBatch.addFlatRect(x + dashLen * 0.5, MARKING_Y, centerCoord, dashLen, 0.09, "#eceae2", 1);
+      }
+      roadPolylines.push({
+        points: [
+          { x: startEdge, z: centerCoord },
+          { x: endEdge, z: centerCoord },
+        ],
+        halfWidth: hw + 0.4,
+      });
+    }
+
+    roadSegments += 1;
+    return true;
+  };
+
   // Export clean unobstructed traffic loops / boulevard segments
   // Merge contiguous open runs along each avenue and street so vehicles never cross obstacles
   for (let ix = 0; ix < numLines; ix += 1) {
     const cx = gridX[ix];
     const w = roadWidthsX[ix];
+    const isMajorHighwayLine =
+      ix > 0 &&
+      ix < numLines - 1 &&
+      (roadClassesX[ix] === "arterial" || roadClassesX[ix] === "boulevard");
     let runStart = -1;
     for (let iz = 0; iz <= numBlocks; iz += 1) {
       const ok = iz < numBlocks && openNS[ix][iz];
       if (ok && runStart < 0) runStart = iz;
       if (!ok && runStart >= 0) {
-        const z0 = gridZ[runStart] + ROAD_END_TRIM;
-        const z1 = gridZ[iz] - ROAD_END_TRIM;
+        let z0 = gridZ[runStart] + ROAD_END_TRIM;
+        let z1 = gridZ[iz] - ROAD_END_TRIM;
         if (z1 - z0 >= gridSpacing * 0.9 - ROAD_END_TRIM * 2) {
+          let isEntryExit = false;
+          if (isMajorHighwayLine && runStart === 0) {
+            const startEdge = gridZ[0] - roadWidthsZ[0] * 0.5;
+            if (tryAddHighwayExtension("ns", cx, startEdge, -1, w)) {
+              z0 = startEdge - HIGHWAY_CORRIDOR_LEN + ROAD_END_TRIM;
+              isEntryExit = true;
+            }
+          }
+          if (isMajorHighwayLine && iz === numBlocks) {
+            const startEdge = gridZ[numBlocks] + roadWidthsZ[numBlocks] * 0.5;
+            if (tryAddHighwayExtension("ns", cx, startEdge, 1, w)) {
+              z1 = startEdge + HIGHWAY_CORRIDOR_LEN - ROAD_END_TRIM;
+              isEntryExit = true;
+            }
+          }
           const loopRing = Math.max(ringFor(cx, z0), ringFor(cx, z1), ringFor(cx, (z0 + z1) * 0.5));
           trafficLoops.push({
             points: [
@@ -3151,6 +3369,7 @@ varying vec3 vWorldPos;`,
             ],
             width: w,
             twoWay: true,
+            ...(isEntryExit ? { entryExit: true, open: true } : {}),
             unlockGrowth: GROUND_ROAD_RANGES[loopRing][1] + 0.04,
           });
         }
@@ -3162,14 +3381,33 @@ varying vec3 vWorldPos;`,
   for (let iz = 0; iz < numLines; iz += 1) {
     const cz = gridZ[iz];
     const d = roadWidthsZ[iz];
+    const isMajorHighwayLine =
+      iz > 0 &&
+      iz < numLines - 1 &&
+      (roadClassesZ[iz] === "arterial" || roadClassesZ[iz] === "boulevard");
     let runStart = -1;
     for (let ix = 0; ix <= numBlocks; ix += 1) {
       const ok = ix < numBlocks && openEW[iz][ix];
       if (ok && runStart < 0) runStart = ix;
       if (!ok && runStart >= 0) {
-        const x0 = gridX[runStart] + ROAD_END_TRIM;
-        const x1 = gridX[ix] - ROAD_END_TRIM;
+        let x0 = gridX[runStart] + ROAD_END_TRIM;
+        let x1 = gridX[ix] - ROAD_END_TRIM;
         if (x1 - x0 >= gridSpacing * 0.9 - ROAD_END_TRIM * 2) {
+          let isEntryExit = false;
+          if (isMajorHighwayLine && runStart === 0) {
+            const startEdge = gridX[0] - roadWidthsX[0] * 0.5;
+            if (tryAddHighwayExtension("ew", cz, startEdge, -1, d)) {
+              x0 = startEdge - HIGHWAY_CORRIDOR_LEN + ROAD_END_TRIM;
+              isEntryExit = true;
+            }
+          }
+          if (isMajorHighwayLine && ix === numBlocks) {
+            const startEdge = gridX[numBlocks] + roadWidthsX[numBlocks] * 0.5;
+            if (tryAddHighwayExtension("ew", cz, startEdge, 1, d)) {
+              x1 = startEdge + HIGHWAY_CORRIDOR_LEN - ROAD_END_TRIM;
+              isEntryExit = true;
+            }
+          }
           const loopRing = Math.max(ringFor(x0, cz), ringFor(x1, cz), ringFor((x0 + x1) * 0.5, cz));
           trafficLoops.push({
             points: [
@@ -3178,6 +3416,7 @@ varying vec3 vWorldPos;`,
             ],
             width: d,
             twoWay: true,
+            ...(isEntryExit ? { entryExit: true, open: true } : {}),
             unlockGrowth: GROUND_ROAD_RANGES[loopRing][1] + 0.04,
           });
         }
@@ -4401,6 +4640,7 @@ varying vec3 vWorldPos;`,
     ...obstacles.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })),
     ...placedBoxes.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })),
   ];
+  const doorways = deriveBuildingDoorways(buildingBoxes, sidewalkPaths, MAX_BUILDING_DOORWAYS);
 
   setGrowth(1.0);
 
@@ -4414,6 +4654,7 @@ varying vec3 vWorldPos;`,
     rooftopSpots,
     roadPolylines,
     buildingBoxes,
+    doorways,
     metroTrack,
     ferrisPos,
     setGrowth,

@@ -224,4 +224,32 @@ describe("buildAnswers rules", () => {
     expect(areas[areas.length - 1].name).toBe("Other work");
     expect(areas.reduce((n, a) => n + a.repoCount, 0)).toBe(nodes.length);
   });
+
+  it("recognizes Object tracking, Federated learning, Earth observation, and Optimization and assignment", () => {
+    const specs = [
+      { id: 0, kw: ["object_tracking", "kalman", "radar"] },
+      { id: 1, kw: ["federated_learning", "differential_privacy", "dpfl"] },
+      { id: 2, kw: ["carbon", "methane", "satellite"] },
+      { id: 3, kw: ["linear_assignment", "hungarian", "solver"] },
+    ];
+    const nodes = [];
+    const clusters = [];
+    for (const spec of specs) {
+      for (let i = 0; i < 3; i += 1) {
+        nodes.push(node(`r-${spec.id}-${i}`, { clusterId: spec.id, topTerms: spec.kw }));
+      }
+      clusters.push({
+        id: spec.id,
+        isUncertain: false,
+        keywords: spec.kw,
+        keywordDocCounts: Object.fromEntries(spec.kw.map((k) => [k, 3])),
+      });
+    }
+    const { areas } = buildAnswers({ username: "u", nodes, clusters }, { referenceDate: REF });
+    const names = areas.map((a) => a.name);
+    expect(names).toContain("Object tracking");
+    expect(names).toContain("Federated learning");
+    expect(names).toContain("Earth observation");
+    expect(names).toContain("Optimization and assignment");
+  });
 });

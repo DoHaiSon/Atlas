@@ -241,4 +241,104 @@ describe("token page", () => {
     expect(calls.every((c) => new URL(c.url).origin === "https://api.github.com")).toBe(true);
     expect(JSON.stringify(res.atlas)).not.toContain(SECRET);
   });
+
+  it("falls back to REST /user/repos with READMEs when GraphQL returns a non-401 error", async () => {
+    const restRepos = [
+      {
+        name: "private-tracker",
+        full_name: "tester/private-tracker",
+        owner: { login: "tester" },
+        description: "Multi-object tracking notes",
+        language: "Python",
+        topics: ["object-tracking"],
+        fork: false,
+        archived: false,
+        private: true,
+        created_at: "2025-01-01T00:00:00Z",
+        pushed_at: "2026-12-01T00:00:00Z",
+        size: 80,
+        stargazers_count: 1,
+        forks_count: 0,
+        open_issues_count: 0,
+        license: null,
+        html_url: "https://github.com/tester/private-tracker",
+        homepage: null,
+      },
+      {
+        name: "org-fl",
+        full_name: "lab-org/org-fl",
+        owner: { login: "lab-org" },
+        description: "Federated learning experiments",
+        language: "Python",
+        topics: ["federated-learning"],
+        fork: false,
+        archived: false,
+        private: true,
+        created_at: "2025-03-01T00:00:00Z",
+        pushed_at: "2026-11-01T00:00:00Z",
+        size: 90,
+        stargazers_count: 2,
+        forks_count: 0,
+        open_issues_count: 0,
+        license: null,
+        html_url: "https://github.com/lab-org/org-fl",
+        homepage: null,
+      },
+    ];
+
+    const fetchImpl = async (input) => {
+      const url = String(input);
+      if (url === "https://api.github.com/graphql") {
+        return new Response('{"message":"Server Error"}', { status: 500 });
+      }
+      if (url.startsWith("https://api.github.com/user/repos?")) {
+        return new Response(JSON.stringify(restRepos), {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "4990", "x-ratelimit-limit": "5000" },
+        });
+      }
+      if (url === "https://api.github.com/user") {
+        return new Response(JSON.stringify({ login: "tester" }), { status: 200 });
+      }
+      if (url === "https://api.github.com/repos/tester/private-tracker/readme") {
+        return new Response("# Private Tracker\n\nKalman filter tracking.", { status: 200 });
+      }
+      if (url === "https://api.github.com/repos/lab-org/org-fl/readme") {
+        return new Response("# Org FL\n\nDifferential privacy training.", { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    holdToken(SECRET);
+    const res = await loadProfileInput({ mode: "token", fetchImpl });
+    expect(res.source).toBe("token");
+    expect(res.atlas.username).toBe("tester");
+    const names = res.atlas.nodes.map((n) => n.repoName);
+    expect(names).toContain("private-tracker");
+    expect(names).toContain("org-fl");
+    expect(res.atlas.nodes.find((n) => n.repoName === "private-tracker").hasReadme).toBe(true);
+    expect(res.atlas.nodes.find((n) => n.repoName === "org-fl").private).toBe(true);
+  });
+
+  it("never auto-loads a sample on private.html even when #profile= is in the URL", async () => {
+    const prevHash = location.hash;
+    const doc = document.implementation.createHTMLDocument("private");
+    doc.documentElement.dataset.access = "private";
+    for (const id of ["world-stage", "world-overlay", "atlas-loader"]) {
+      const el = doc.createElement("div");
+      el.id = id;
+      doc.body.appendChild(el);
+    }
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    location.hash = "#profile=DoHaiSon";
+    try {
+      const { startAtlasApp } = await import("../../src/main.js");
+      await startAtlasApp(doc);
+      expect(doc.getElementById("atlas-loader").dataset.state).toBe("choose");
+      expect(window.__atlasDebug.getState().waitingForInput).toBe(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      location.hash = prevHash;
+    }
+  });
 });

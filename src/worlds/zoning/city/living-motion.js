@@ -46,6 +46,16 @@ const PED_LEG_SWING_RAD = 0.62;
 const PED_TORSO_TWIST_RAD = 0.14;
 const PED_SHOULDER_SWAY_RAD = 0.085;
 const PED_STRIDE_BOB_M = 0.048;
+const MAX_FRAME_DT = 0.12;
+const MAX_SUBSTEP_DT = 0.04;
+const PED_PORTAL_DURATION = 0.85;
+const PED_INSIDE_MIN = 1.5;
+const PED_INSIDE_SPAN = 4.0;
+const PED_TRIP_MIN = 12.0;
+const PED_TRIP_SPAN = 23.0;
+const VEHICLE_EDGE_FADE_DIST = 6.0;
+const DOORWAY_SEARCH_RADIUS = 3.5;
+const FALLBACK_DOORWAY_MAX_DIST = 6.0;
 
 const MOTO_PALETTE = [
   "#d9463e",
@@ -394,6 +404,7 @@ function buildClosedLoop(rawEntry, defaultY = 0.04, cornerRadius = 0) {
       ? false
       : (rawEntry.isClosed === true || rawEntry.closed === true ? true : null))
     : null;
+  const entryExit = Boolean(isObj && rawEntry.entryExit === true);
 
   let points = [];
   for (let i = 0; i < rawPoints.length; i += 1) {
@@ -431,7 +442,7 @@ function buildClosedLoop(rawEntry, defaultY = 0.04, cornerRadius = 0) {
     cumLen.push(totalLen);
   }
   if (totalLen < 0.5) return null;
-  return { points, cumLen, totalLen, open, width, unlockGrowth };
+  return { points, cumLen, totalLen, open, width, unlockGrowth, entryExit };
 }
 
 /**
@@ -459,14 +470,18 @@ function sampleLoop(loop, distance, direction, out) {
   let travelDir = direction >= 0 ? 1 : -1;
 
   if (open) {
-    const cycle = len * 2;
-    let pingPong = distance % cycle;
-    if (pingPong < 0) pingPong += cycle;
-    if (pingPong <= len) {
-      d = pingPong;
+    if (loop.entryExit) {
+      d = Math.max(0, Math.min(len, distance));
     } else {
-      d = cycle - pingPong;
-      travelDir *= -1;
+      const cycle = len * 2;
+      let pingPong = distance % cycle;
+      if (pingPong < 0) pingPong += cycle;
+      if (pingPong <= len) {
+        d = pingPong;
+      } else {
+        d = cycle - pingPong;
+        travelDir *= -1;
+      }
     }
   } else {
     d = distance % len;
@@ -2487,15 +2502,197 @@ function createSpatialHashGrid(cellSize = SPATIAL_CELL_SIZE) {
 }
 
 /**
+ * Find the closest point and arc length on any sidewalk path to a 2D coordinate.
+ *
+ * Parameters
+ * ----------
+ * px
+ *     World X coordinate.
+ * pz
+ *     World Z coordinate.
+ * walkPaths
+ *     Array of polyline descriptors built by buildClosedLoop.
+ *
+ * Returns
+ * -------
+ * match
+ *     Object with path, pathIndex, dist, x, y, z, side, and distSq, or null.
+ */
+function nearestPointOnWalkPaths(px, pz, walkPaths) {
+  let best = null;
+  let bestDistSq = Infinity;
+  for (let p = 0; p < walkPaths.length; p += 1) {
+    const loop = walkPaths[p];
+    const pts = loop.points;
+    const cumLen = loop.cumLen;
+    const segCount = loop.open ? pts.length - 1 : pts.length;
+    for (let i = 0; i < segCount; i += 1) {
+      const a = pts[i];
+      const b = loop.open ? pts[i + 1] : pts[(i + 1) % pts.length];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const segLenSq = dx * dx + dz * dz;
+      const t = segLenSq > 0.00001
+        ? clamp01(((px - a.x) * dx + (pz - a.z) * dz) / segLenSq)
+        : 0;
+      const cx = a.x + dx * t;
+      const cy = a.y + (b.y - a.y) * t;
+      const cz = a.z + dz * t;
+      const ex = px - cx;
+      const ez = pz - cz;
+      const dSq = ex * ex + ez * ez;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        const segLen = Math.sqrt(segLenSq);
+        const inv = segLen > 0.0001 ? 1 / segLen : 0;
+        const rx = -dz * inv;
+        const rz = dx * inv;
+        const side = (ex * rx + ez * rz) >= 0 ? 1 : -1;
+        best = {
+          path: loop,
+          pathIndex: p,
+          dist: cumLen[i] + segLen * t,
+          x: cx,
+          y: cy,
+          z: cz,
+          side,
+          distSq: dSq,
+        };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Normalize caller-provided doorway descriptors and snap each to a sidewalk path.
+ *
+ * Parameters
+ * ----------
+ * rawDoorways
+ *     Array of doorway points or descriptor objects.
+ * walkPaths
+ *     Available pedestrian sidewalk polylines.
+ *
+ * Returns
+ * -------
+ * doorways
+ *     Normalized doorway records ready for building entry and exit transitions.
+ */
+function normalizeDoorways(rawDoorways, walkPaths) {
+  if (!Array.isArray(rawDoorways) || rawDoorways.length === 0 || walkPaths.length === 0) {
+    return [];
+  }
+  const out = [];
+  for (let i = 0; i < rawDoorways.length; i += 1) {
+    const raw = rawDoorways[i];
+    const p = toPoint3(raw, 0.08);
+    if (!p) continue;
+    const isObj = raw && typeof raw === "object" && !Array.isArray(raw);
+    const nearest = nearestPointOnWalkPaths(p.x, p.z, walkPaths);
+    if (!nearest) continue;
+    let entryX = p.x;
+    let entryZ = p.z;
+    if (isObj && Number.isFinite(Number(raw.entryX)) && Number.isFinite(Number(raw.entryZ))) {
+      entryX = Number(raw.entryX);
+      entryZ = Number(raw.entryZ);
+    } else if (
+      Math.hypot(entryX - nearest.x, entryZ - nearest.z) < 0.2
+      && isObj
+      && Number.isFinite(Number(raw.nx ?? raw.normalX))
+      && Number.isFinite(Number(raw.nz ?? raw.normalZ))
+    ) {
+      const nx = Number(raw.nx ?? raw.normalX);
+      const nz = Number(raw.nz ?? raw.normalZ);
+      entryX = p.x - nx * 0.55;
+      entryZ = p.z - nz * 0.55;
+    }
+    const unlockGrowth = isObj && Number.isFinite(Number(raw.unlockGrowth))
+      ? clamp01(raw.unlockGrowth)
+      : nearest.path.unlockGrowth;
+    out.push({
+      x: nearest.x,
+      y: Number.isFinite(p.y) ? p.y : nearest.y,
+      z: nearest.z,
+      entryX,
+      entryZ,
+      path: nearest.path,
+      pathIndex: nearest.pathIndex,
+      dist: nearest.dist,
+      side: nearest.side,
+      unlockGrowth,
+    });
+  }
+  return out;
+}
+
+/**
+ * Derive fallback building doorways from building footprints and sidewalk paths.
+ *
+ * Parameters
+ * ----------
+ * buildings
+ *     Normalized building AABBs from normalizeBuildingBoxes.
+ * walkPaths
+ *     Available pedestrian sidewalk polylines.
+ *
+ * Returns
+ * -------
+ * doorways
+ *     Array of derived doorway descriptors placed on nearby building faces.
+ */
+function deriveFallbackDoorways(buildings, walkPaths) {
+  if (buildings.length === 0 || walkPaths.length === 0) return [];
+  const maxDistSq = FALLBACK_DOORWAY_MAX_DIST * FALLBACK_DOORWAY_MAX_DIST;
+  const out = [];
+  for (let i = 0; i < buildings.length; i += 1) {
+    const b = buildings[i];
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+    const candidates = [
+      { x: cx, z: b.minZ },
+      { x: cx, z: b.maxZ },
+      { x: b.minX, z: cz },
+      { x: b.maxX, z: cz },
+    ];
+    let bestDoor = null;
+    let bestDistSq = maxDistSq;
+    for (let c = 0; c < candidates.length; c += 1) {
+      const cand = candidates[c];
+      const nearest = nearestPointOnWalkPaths(cand.x, cand.z, walkPaths);
+      if (nearest && nearest.distSq < bestDistSq) {
+        bestDistSq = nearest.distSq;
+        bestDoor = {
+          x: nearest.x,
+          y: nearest.y,
+          z: nearest.z,
+          entryX: cand.x,
+          entryZ: cand.z,
+          path: nearest.path,
+          pathIndex: nearest.pathIndex,
+          dist: nearest.dist,
+          side: nearest.side,
+          unlockGrowth: nearest.path.unlockGrowth,
+        };
+      }
+    }
+    if (bestDoor) {
+      out.push(bestDoor);
+    }
+  }
+  return out;
+}
+
+/**
  * Create the continuous living city motion layer.
  *
  * Parameters
  * ----------
  * options
  *     Configuration object with optional trafficLoops, sidewalkPaths,
- *     buildingBoxes, fountainPos, lampPositions, trafficLightPositions,
- *     rooftopSpots, metroTrack, ferrisPos, cityRadius, seed, and
- *     reducedMotion.
+ *     buildingBoxes, doorways, fountainPos, lampPositions,
+ *     trafficLightPositions, rooftopSpots, metroTrack, ferrisPos,
+ *     cityRadius, seed, and reducedMotion.
  *
  * Returns
  * -------
@@ -2507,6 +2704,7 @@ export function createLivingCityMotion(options = {}) {
     trafficLoops = [],
     sidewalkPaths = [],
     buildingBoxes = [],
+    doorways: rawDoorways = [],
     fountainPos = null,
     lampPositions = [],
     trafficLightPositions = [],
@@ -2561,6 +2759,18 @@ export function createLivingCityMotion(options = {}) {
     walkPaths.push(createRectLoop(fountain.x, fountain.y, fountain.z, 8.4, 8.4, 0.6));
   }
 
+  const parsedDoorways = normalizeDoorways(rawDoorways, walkPaths);
+  const doorways = parsedDoorways.length > 0
+    ? parsedDoorways
+    : deriveFallbackDoorways(normalizedBuildings, walkPaths);
+
+  const entryExitLoops = [];
+  for (let i = 0; i < loops.length; i += 1) {
+    if (loops[i].open && loops[i].entryExit) {
+      entryExitLoops.push({ loop: loops[i], loopIndex: i });
+    }
+  }
+
   const lamps = [];
   for (let i = 0; i < lampPositions.length; i += 1) {
     const p = toPoint3(lampPositions[i], 2.2);
@@ -2600,7 +2810,7 @@ export function createLivingCityMotion(options = {}) {
         y: p.y,
         z: p.z,
         angle: rng() * Math.PI * 2,
-        speed: (3.2 + rng() * 2.8) * 2.5 * 2.5,
+        speed: (3.2 + rng() * 2.8) * 1.2,
         scale: 0.72 + rng() * 0.45,
       });
     }
@@ -3126,7 +3336,7 @@ export function createLivingCityMotion(options = {}) {
       const maxLane = Math.min(0.65, (loop.width ?? 4.2) * 0.24);
       const lo = Math.min(maxLane, Math.max(0.14, maxLane * laneRatioMin));
       const hi = Math.min(maxLane, Math.max(lo, maxLane * laneRatioMax));
-      const wrapLen = loop.open ? loop.totalLen * 2 : loop.totalLen;
+      const wrapLen = loop.open && !loop.entryExit ? loop.totalLen * 2 : loop.totalLen;
       const scale = scaleBase + rng() * scaleSpan;
       const offset = lo + rng() * (hi - lo);
       const dist = ((i / Math.max(1, count)) * wrapLen + rng() * 3.0) % wrapLen;
@@ -3135,15 +3345,21 @@ export function createLivingCityMotion(options = {}) {
         bodyMesh.setColorAt(i, tmpColor);
       }
       sampleLoop(loop, dist, direction, initSample);
+      const edgeScale = (loop.open && loop.entryExit)
+        ? clamp01(Math.min(dist, Math.max(0, loop.totalLen - dist)) / VEHICLE_EDGE_FADE_DIST)
+        : 1;
       const vehicle = {
         id: nextVehicleId,
+        meshSlot: i,
+        bodyMesh,
+        palette,
         loop,
         loopIndex,
         direction,
         laneKey: loopIndex * 2 + (direction >= 0 ? 0 : 1),
         offset,
         dist,
-        progress: direction >= 0 ? dist : ((wrapLen - dist) % wrapLen),
+        progress: direction >= 0 ? dist : (loop.entryExit ? (loop.totalLen - dist) : ((wrapLen - dist) % wrapLen)),
         speed: speedMin + rng() * speedSpan,
         speedFactor: 1,
         halfLen,
@@ -3161,6 +3377,7 @@ export function createLivingCityMotion(options = {}) {
         rz: initSample.rz,
         yaw: Math.atan2(initSample.tx, initSample.tz),
         gateScale: 1,
+        edgeScale,
         active: true,
       };
       nextVehicleId += 1;
@@ -3172,14 +3389,14 @@ export function createLivingCityMotion(options = {}) {
   }
 
   // Build deterministic agent states for all 8 vehicle archetypes
-  const motos = buildFleet(MOTO_COUNT, 28, 14, 0.3, 0.92, 0.95, 0.14, 0.34, 0.38, motoBodies, MOTO_PALETTE);
-  const sedans = buildFleet(SEDAN_COUNT, 23, 13, 0.55, 0.96, 0.94, 0.12, 0.68, 0.72, sedanBodies, SEDAN_PALETTE);
-  const hatchbacks = buildFleet(HATCH_COUNT, 21, 11, 0.55, 0.96, 0.94, 0.12, 0.58, 0.64, hatchBodies, HATCH_PALETTE);
-  const suvs7 = buildFleet(SUV7_COUNT, 22, 11, 0.58, 0.96, 0.96, 0.1, 0.8, 0.84, suv7Bodies, SUV7_PALETTE);
-  const police = buildFleet(POLICE_COUNT, 29, 7, 0.55, 0.96, 0.98, 0.06, 0.72, 0.76);
-  const fireTrucks = buildFleet(FIRE_COUNT, 22, 10, 0.72, 0.96, 0.96, 0.06, 1.38, 1.42);
-  const vans = buildFleet(VAN_COUNT, 21, 8, 0.65, 0.96, 0.96, 0.08, 0.96, 1.0, vanBodies, VAN_PALETTE);
-  const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, 1.44, 1.48, busBodies, BUS_PALETTE);
+  const motos = buildFleet(MOTO_COUNT, 11, 5, 0.3, 0.92, 0.95, 0.14, 0.34, 0.38, motoBodies, MOTO_PALETTE);
+  const sedans = buildFleet(SEDAN_COUNT, 9.5, 4.5, 0.55, 0.96, 0.94, 0.12, 0.68, 0.72, sedanBodies, SEDAN_PALETTE);
+  const hatchbacks = buildFleet(HATCH_COUNT, 9, 4, 0.55, 0.96, 0.94, 0.12, 0.58, 0.64, hatchBodies, HATCH_PALETTE);
+  const suvs7 = buildFleet(SUV7_COUNT, 9.5, 4, 0.58, 0.96, 0.96, 0.1, 0.8, 0.84, suv7Bodies, SUV7_PALETTE);
+  const police = buildFleet(POLICE_COUNT, 12, 4.5, 0.55, 0.96, 0.98, 0.06, 0.72, 0.76);
+  const fireTrucks = buildFleet(FIRE_COUNT, 10, 4, 0.72, 0.96, 0.96, 0.06, 1.38, 1.42);
+  const vans = buildFleet(VAN_COUNT, 8.5, 3.5, 0.65, 0.96, 0.96, 0.08, 0.96, 1.0, vanBodies, VAN_PALETTE);
+  const buses = buildFleet(BUS_COUNT, 7.5, 3.5, 0.75, 0.96, 0.95, 0.08, 1.44, 1.48, busBodies, BUS_PALETTE);
 
   const peds = [];
   const pedNextSlot = new Array(PED_ARCHETYPE_COUNT).fill(0);
@@ -3213,7 +3430,7 @@ export function createLivingCityMotion(options = {}) {
       maxPedOffset = path.width ? Math.min(0.92, Math.max(0.38, path.width * 0.46)) : 0.56;
       const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
       dist = rng() * wrapLen;
-      speed = 4.2 + rng() * 6.0;
+      speed = 2.0 + rng() * 1.4;
       const sharedLane = (rng() * 2 - 1) * maxPedOffset * 0.94;
 
       // Pair roughly 26 percent of pedestrians into side-by-side walking partners
@@ -3255,7 +3472,7 @@ export function createLivingCityMotion(options = {}) {
       partnerIdx,
       dist,
       speed,
-      strideFreq: 14.0 + (speed - 4.2) * 1.4 + rng() * 2.0,
+      strideFreq: 7.5 + (speed - 2.0) * 1.8 + rng() * 1.0,
       phase,
       stridePhase: phase,
       strideBlend: 1,
@@ -3270,6 +3487,13 @@ export function createLivingCityMotion(options = {}) {
       wanderFreq2: 1.05 + rng() * 0.85,
       wanderPhase2: rng() * Math.PI * 2,
       avoidOffset: 0,
+      state: "walking",
+      tripTimer: PED_TRIP_MIN + rng() * PED_TRIP_SPAN,
+      doorway: null,
+      portalT: 0,
+      portalStartX: 0,
+      portalStartY: 0,
+      portalStartZ: 0,
       x: 0,
       z: 0,
       active: false,
@@ -3287,7 +3511,7 @@ export function createLivingCityMotion(options = {}) {
     droplets.push({
       angle: (i / FOUNTAIN_DROP_COUNT) * Math.PI * 2 + (rng() - 0.5) * 0.2,
       phase: rng(),
-      speed: (0.58 + rng() * 0.22) * 2.4 * 2.5,
+      speed: (0.58 + rng() * 0.22) * 1.15,
       reach: 0.85 + rng() * 0.95,
       height: 1.3 + rng() * 1.15,
     });
@@ -3302,7 +3526,7 @@ export function createLivingCityMotion(options = {}) {
       orbitRadius: 9 + rng() * (radius * 0.42),
       altitude: 16 + rng() * 13,
       angle: rng() * Math.PI * 2,
-      angularSpeed: (0.1 + rng() * 0.14) * 9 * (flock % 2 === 0 ? 1 : -1),
+      angularSpeed: (0.1 + rng() * 0.14) * 1.8 * (flock % 2 === 0 ? 1 : -1),
       bobPhase: rng() * Math.PI * 2,
       scale: 0.9 + rng() * 0.55,
     });
@@ -3618,20 +3842,65 @@ export function createLivingCityMotion(options = {}) {
    * reducedMotion
    *     When true, scales motion gracefully to 0.2x instead of stopping.
    */
-  function update(dt = 0.016, elapsed = 0, reducedMotion = initialReduced) {
-    const safeDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
-    const speedScale = reducedMotion ? 0.2 : 1.0;
-    const step = safeDt * speedScale;
-    simTime += step;
-    const timeRef = Number.isFinite(Number(elapsed)) && Number(elapsed) > 0 ? Number(elapsed) : simTime;
+  const dirtyVehicleColorMeshes = new Set();
+  const pedColorDirty = new Array(PED_ARCHETYPE_COUNT).fill(false);
 
-    // Smooth dusk/night interpolation if drifting
-    if (Math.abs(nightLevel - nightTarget) > 0.001) {
-      nightLevel += (nightTarget - nightLevel) * Math.min(1, safeDt * 4.5);
-      syncEmissives();
+  /**
+   * Respawn an entryExit vehicle at a city-edge portal with a fresh body color.
+   *
+   * Parameters
+   * ----------
+   * vehicle
+   *     Vehicle agent descriptor reaching the outer edge of an entryExit route.
+   */
+  function respawnEntryExitVehicle(vehicle) {
+    let targetLoop = vehicle.loop;
+    let targetLoopIndex = vehicle.loopIndex;
+    if (entryExitLoops.length > 0) {
+      const unlocked = [];
+      for (let i = 0; i < entryExitLoops.length; i += 1) {
+        if (computeUnlockScale(growth, entryExitLoops[i].loop.unlockGrowth) > 0) {
+          unlocked.push(entryExitLoops[i]);
+        }
+      }
+      const pool = unlocked.length > 0 ? unlocked : entryExitLoops;
+      const pick = pool[Math.floor(rng() * pool.length)];
+      targetLoop = pick.loop;
+      targetLoopIndex = pick.loopIndex;
     }
 
-    // Update same-lane headway spacing and spatial-hash intersection yielding
+    const direction = rng() > 0.5 ? 1 : -1;
+    const maxLane = Math.min(0.65, (targetLoop.width ?? 4.2) * 0.24);
+    const minLane = Math.min(maxLane, 0.14);
+
+    vehicle.loop = targetLoop;
+    vehicle.loopIndex = targetLoopIndex;
+    vehicle.direction = direction;
+    vehicle.laneKey = targetLoopIndex * 2 + (direction >= 0 ? 0 : 1);
+    vehicle.offset = Math.max(minLane, Math.min(maxLane, vehicle.offset));
+    vehicle.dist = direction >= 0 ? 0 : targetLoop.totalLen;
+    vehicle.progress = 0;
+    vehicle.speedFactor = 1;
+    vehicle.edgeScale = 0;
+
+    if (vehicle.bodyMesh && vehicle.palette && vehicle.palette.length > 0) {
+      tmpColor.set(vehicle.palette[Math.floor(rng() * vehicle.palette.length)]);
+      vehicle.bodyMesh.setColorAt(vehicle.meshSlot, tmpColor);
+      dirtyVehicleColorMeshes.add(vehicle.bodyMesh);
+    }
+  }
+
+  /**
+   * Advance road vehicle headway, intersection yielding, and city entry/exit motion.
+   *
+   * Parameters
+   * ----------
+   * subDt
+   *     Sub-step real delta time in seconds.
+   * subStep
+   *     Motion-scaled sub-step delta time in seconds.
+   */
+  function stepVehicles(subDt, subStep) {
     for (let li = 0; li < laneGroups.length; li += 1) {
       laneGroups[li].length = 0;
     }
@@ -3646,8 +3915,11 @@ export function createLivingCityMotion(options = {}) {
         continue;
       }
       v.active = true;
-      const wrap = v.loop.open ? v.loop.totalLen * 2 : v.loop.totalLen;
-      v.progress = v.direction >= 0 ? v.dist : ((wrap - v.dist) % wrap);
+      const isPortal = v.loop.open && v.loop.entryExit;
+      const wrap = v.loop.open && !isPortal ? v.loop.totalLen * 2 : v.loop.totalLen;
+      v.progress = v.direction >= 0
+        ? v.dist
+        : (isPortal ? (v.loop.totalLen - v.dist) : ((wrap - v.dist) % wrap));
       if (v.progress < 0) v.progress += wrap;
       laneGroups[v.laneKey].push(v);
       vehicleGrid.insert(v.x, v.z, v.radius * v.sz * gateScale, i);
@@ -3663,7 +3935,8 @@ export function createLivingCityMotion(options = {}) {
       }
 
       const loop = lane[0].loop;
-      const wrap = loop.open ? loop.totalLen * 2 : loop.totalLen;
+      const isPortal = loop.open && loop.entryExit;
+      const wrap = loop.open && !isPortal ? loop.totalLen * 2 : loop.totalLen;
 
       for (let k = 0; k < count; k += 1) {
         const v = lane[k];
@@ -3674,17 +3947,20 @@ export function createLivingCityMotion(options = {}) {
 
         if (count > 1) {
           const ahead = lane[(k + 1) % count];
-          const aheadHalf = ahead.halfLen * ahead.sz * ahead.gateScale;
-          const minHeadway = selfHalf + aheadHalf + VEHICLE_HEADWAY_GAP;
-          let gap = ahead.progress - v.progress;
-          if (gap < 0) gap += wrap;
-          if (gap <= minHeadway) {
-            laneFactor = 0;
-            maxAdv = 0;
-          } else {
-            maxAdv = gap - minHeadway;
-            if (gap < minHeadway + VEHICLE_BRAKE_ZONE) {
-              laneFactor = clamp01((gap - minHeadway) / VEHICLE_BRAKE_ZONE);
+          const isWrapPair = isPortal && k === count - 1;
+          if (!isWrapPair) {
+            const aheadHalf = ahead.halfLen * ahead.sz * ahead.gateScale;
+            const minHeadway = selfHalf + aheadHalf + VEHICLE_HEADWAY_GAP;
+            let gap = ahead.progress - v.progress;
+            if (gap < 0) gap += wrap;
+            if (gap <= minHeadway) {
+              laneFactor = 0;
+              maxAdv = 0;
+            } else {
+              maxAdv = gap - minHeadway;
+              if (gap < minHeadway + VEHICLE_BRAKE_ZONE) {
+                laneFactor = clamp01((gap - minHeadway) / VEHICLE_BRAKE_ZONE);
+              }
             }
           }
         }
@@ -3728,15 +4004,24 @@ export function createLivingCityMotion(options = {}) {
         if (laneFactor <= 0.01) {
           v.speedFactor = 0;
         } else {
-          const damp = Math.min(1, safeDt * 6.5);
+          const damp = Math.min(1, subDt * 6.5);
           v.speedFactor += (targetFactor - v.speedFactor) * damp;
         }
 
-        const desiredAdv = v.speed * v.speedFactor * step;
+        const desiredAdv = v.speed * v.speedFactor * subStep;
         const adv = Math.min(desiredAdv, maxAdv);
         if (adv > 0) {
-          v.dist = (v.dist + adv * v.direction) % wrap;
-          if (v.dist < 0) v.dist += wrap;
+          const nextDist = v.dist + adv * v.direction;
+          if (isPortal) {
+            if ((v.direction >= 0 && nextDist >= v.loop.totalLen) || (v.direction < 0 && nextDist <= 0)) {
+              respawnEntryExitVehicle(v);
+            } else {
+              v.dist = Math.max(0, Math.min(v.loop.totalLen, nextDist));
+            }
+          } else {
+            v.dist = nextDist % wrap;
+            if (v.dist < 0) v.dist += wrap;
+          }
         }
 
         sampleLoop(v.loop, v.dist, v.direction, sample);
@@ -3748,6 +4033,12 @@ export function createLivingCityMotion(options = {}) {
         v.rx = sample.rx;
         v.rz = sample.rz;
         v.yaw = Math.atan2(sample.tx, sample.tz);
+        if (v.loop.open && v.loop.entryExit) {
+          const edgeDist = Math.min(v.dist, Math.max(0, v.loop.totalLen - v.dist));
+          v.edgeScale = clamp01(edgeDist / VEHICLE_EDGE_FADE_DIST);
+        } else {
+          v.edgeScale = 1;
+        }
       }
     }
 
@@ -3757,6 +4048,440 @@ export function createLivingCityMotion(options = {}) {
       const v = allVehicles[i];
       if (!v.active) continue;
       vehicleGrid.insert(v.x, v.z, v.radius * v.sz * v.gateScale, i);
+    }
+  }
+
+  /**
+   * Find the nearest unlocked doorway within search radius of a pedestrian.
+   *
+   * Parameters
+   * ----------
+   * px
+   *     Pedestrian world X coordinate.
+   * pz
+   *     Pedestrian world Z coordinate.
+   * path
+   *     Pedestrian's current sidewalk path descriptor.
+   *
+   * Returns
+   * -------
+   * doorway
+   *     Nearest matching doorway descriptor or null.
+   */
+  function findNearbyDoorway(px, pz, path) {
+    if (doorways.length === 0) return null;
+    const maxSq = DOORWAY_SEARCH_RADIUS * DOORWAY_SEARCH_RADIUS;
+    let best = null;
+    let bestSq = maxSq;
+    for (let i = 0; i < doorways.length; i += 1) {
+      const d = doorways[i];
+      if (computeUnlockScale(growth, d.unlockGrowth) <= 0) continue;
+      const dx = d.x - px;
+      const dz = d.z - pz;
+      const distSq = dx * dx + dz * dz;
+      const scoreSq = d.path === path ? distSq : distSq * 1.25;
+      if (distSq <= maxSq && scoreSq < bestSq) {
+        bestSq = scoreSq;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Re-initialize a pedestrian emerging from a building doorway as a new person.
+   *
+   * Parameters
+   * ----------
+   * ped
+   *     Pedestrian agent state descriptor.
+   * doorway
+   *     Target doorway descriptor where the pedestrian emerges.
+   */
+  function respawnPedestrianAtDoorway(ped, doorway) {
+    const archMeshes = pedArchetypes[ped.archetype];
+    tmpColor.set(PED_UPPER_PALETTE[Math.floor(rng() * PED_UPPER_PALETTE.length)]);
+    archMeshes.upper.setColorAt(ped.slot, tmpColor);
+    tmpColor.set(PED_LOWER_PALETTE[Math.floor(rng() * PED_LOWER_PALETTE.length)]);
+    archMeshes.leftLeg.setColorAt(ped.slot, tmpColor);
+    archMeshes.rightLeg.setColorAt(ped.slot, tmpColor);
+    pedColorDirty[ped.archetype] = true;
+
+    const buildX = 0.82 + rng() * 0.4;
+    ped.buildX = buildX;
+    ped.heightY = 0.82 + rng() * 0.36;
+    ped.buildZ = buildX * (0.92 + rng() * 0.16);
+    ped.scale = 0.95 + rng() * 0.1;
+
+    ped.speed = 2.0 + rng() * 1.4;
+    ped.strideFreq = 7.5 + (ped.speed - 2.0) * 1.8 + rng() * 1.0;
+    ped.direction = rng() > 0.5 ? 1 : -1;
+    if (doorway.path) {
+      ped.path = doorway.path;
+      ped.dist = doorway.dist;
+      ped.maxPedOffset = doorway.path.width
+        ? Math.min(0.92, Math.max(0.38, doorway.path.width * 0.46))
+        : 0.56;
+    }
+    ped.laneOffset = (rng() * 2 - 1) * ped.maxPedOffset * 0.94;
+    ped.partnerIdx = -1;
+    ped.avoidOffset = 0;
+    ped.strideBlend = 1;
+    ped.doorway = doorway;
+    ped.state = "exiting";
+    ped.portalT = 0;
+  }
+
+  /**
+   * Advance pedestrian walking, avoidance, vehicle yielding, and doorway lifecycle.
+   *
+   * Parameters
+   * ----------
+   * subDt
+   *     Sub-step real delta time in seconds.
+   * subStep
+   *     Motion-scaled sub-step delta time in seconds.
+   * timeRef
+   *     Elapsed animation clock reference in seconds.
+   * writeMatrices
+   *     When true, writes final poses to pedestrian InstancedMeshes.
+   */
+  function stepPedestrians(subDt, subStep, timeRef, writeMatrices) {
+    if (activePeds <= 0) return;
+
+    const pedOutPos = { x: 0, z: 0 };
+    const pedBlendRate = Math.min(1, subDt * 7.5);
+    const pedAvoidRate = Math.min(1, subDt * 6.0);
+    const hasBuildings = normalizedBuildings.length > 0;
+    const pedQueryRadius = PED_VEHICLE_YIELD_DIST + 1.6;
+    const hasDoorways = doorways.length > 0;
+
+    pedGrid.clear();
+    for (let i = 0; i < PED_COUNT; i += 1) {
+      const p = peds[i];
+      if (p.active) {
+        pedGrid.insert(p.x, p.z, 0.25, i);
+      }
+    }
+
+    for (let i = 0; i < PED_COUNT; i += 1) {
+      const ped = peds[i];
+      const archMeshes = pedArchetypes[ped.archetype];
+      const slot = ped.slot;
+      const gateScale = computeUnlockScale(growth, ped.path.unlockGrowth);
+      if (gateScale <= 0) {
+        ped.active = false;
+        if (writeMatrices) {
+          hideInstance(archMeshes.upper, slot);
+          hideInstance(archMeshes.detail, slot);
+          hideInstance(archMeshes.leftLeg, slot);
+          hideInstance(archMeshes.rightLeg, slot);
+        }
+        continue;
+      }
+
+      if (ped.state === "inside") {
+        ped.portalT -= subStep;
+        ped.active = false;
+        if (ped.portalT <= 0) {
+          if (hasDoorways) {
+            const unlocked = [];
+            for (let dIdx = 0; dIdx < doorways.length; dIdx += 1) {
+              if (computeUnlockScale(growth, doorways[dIdx].unlockGrowth) > 0) {
+                unlocked.push(doorways[dIdx]);
+              }
+            }
+            const pool = unlocked.length > 0 ? unlocked : doorways;
+            const targetDoor = pool[Math.floor(rng() * pool.length)];
+            respawnPedestrianAtDoorway(ped, targetDoor);
+          } else {
+            ped.state = "walking";
+            ped.tripTimer = PED_TRIP_MIN + rng() * PED_TRIP_SPAN;
+            ped.portalT = 0;
+          }
+        }
+        if (writeMatrices && ped.state === "inside") {
+          hideInstance(archMeshes.upper, slot);
+          hideInstance(archMeshes.detail, slot);
+          hideInstance(archMeshes.leftLeg, slot);
+          hideInstance(archMeshes.rightLeg, slot);
+        }
+        continue;
+      }
+
+      if (ped.state === "entering" || ped.state === "exiting") {
+        const d = ped.doorway;
+        if (!d) {
+          ped.state = "walking";
+          ped.tripTimer = PED_TRIP_MIN + rng() * PED_TRIP_SPAN;
+        } else {
+          ped.portalT += subStep / PED_PORTAL_DURATION;
+          if (ped.portalT >= 1) {
+            if (ped.state === "entering") {
+              ped.state = "inside";
+              ped.portalT = PED_INSIDE_MIN + rng() * PED_INSIDE_SPAN;
+              ped.active = false;
+              if (writeMatrices) {
+                hideInstance(archMeshes.upper, slot);
+                hideInstance(archMeshes.detail, slot);
+                hideInstance(archMeshes.leftLeg, slot);
+                hideInstance(archMeshes.rightLeg, slot);
+              }
+              continue;
+            }
+            ped.state = "walking";
+            ped.tripTimer = PED_TRIP_MIN + rng() * PED_TRIP_SPAN;
+            ped.portalT = 0;
+            ped.doorway = null;
+          } else {
+            const t = clamp01(ped.portalT);
+            const isEntering = ped.state === "entering";
+            const startX = isEntering ? ped.portalStartX : d.entryX;
+            const startZ = isEntering ? ped.portalStartZ : d.entryZ;
+            const startY = isEntering ? ped.portalStartY : d.y;
+            const endX = isEntering ? d.entryX : d.x;
+            const endZ = isEntering ? d.entryZ : d.z;
+            const endY = d.y;
+            const px = startX + (endX - startX) * t;
+            const py = startY + (endY - startY) * t;
+            const pz = startZ + (endZ - startZ) * t;
+            const portalScale = isEntering ? (1 - t) : t;
+            ped.stridePhase += ped.strideFreq * subStep;
+            ped.x = px;
+            ped.z = pz;
+            ped.active = false;
+
+            if (writeMatrices) {
+              const sinStride = Math.sin(ped.stridePhase);
+              const bob = Math.abs(sinStride) * PED_STRIDE_BOB_M * gateScale * portalScale;
+              const legSwing = sinStride * PED_LEG_SWING_RAD;
+              const torsoTwist = sinStride * PED_TORSO_TWIST_RAD;
+              const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD;
+              const yaw = Math.atan2(endX - startX, endZ - startZ);
+              const ps = ped.scale * gateScale * portalScale;
+              const sx = ps * ped.buildX;
+              const sy = ps * ped.heightY;
+              const sz = ps * ped.buildZ;
+              const hipY = py + (PED_HIP_Y * sy) + bob * 0.45;
+
+              pedDummy.position.set(px, py + bob, pz);
+              pedDummy.rotation.set(0.055, yaw + torsoTwist, shoulderSway);
+              pedDummy.scale.set(sx, sy, sz);
+              pedDummy.updateMatrix();
+              archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
+              archMeshes.detail.setMatrixAt(slot, pedDummy.matrix);
+
+              pedDummy.position.set(px, hipY, pz);
+              pedDummy.rotation.set(legSwing, yaw, 0);
+              pedDummy.scale.set(sx, sy, sz);
+              pedDummy.updateMatrix();
+              archMeshes.leftLeg.setMatrixAt(slot, pedDummy.matrix);
+
+              pedDummy.position.set(px, hipY, pz);
+              pedDummy.rotation.set(-legSwing, yaw, 0);
+              pedDummy.scale.set(sx, sy, sz);
+              pedDummy.updateMatrix();
+              archMeshes.rightLeg.setMatrixAt(slot, pedDummy.matrix);
+            }
+            continue;
+          }
+        }
+      }
+
+      // Sample current position to check proximity to live vehicles and nearby pedestrians
+      sampleLoop(ped.path, ped.dist, ped.direction, sample);
+      const wander = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
+        + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
+      const preLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, ped.laneOffset + wander + ped.avoidOffset));
+      let checkX = sample.x + sample.rx * preLat;
+      let checkZ = sample.z + sample.rz * preLat;
+      if (hasBuildings) {
+        pushOutOfBuildingBoxes(checkX, checkZ, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
+        checkX = pedOutPos.x;
+        checkZ = pedOutPos.z;
+      }
+
+      // Cross-path 2D separation combining forward overtaking and isotropic close-range spread
+      let avoidAccum = 0;
+      let avoidWeight = 0;
+      pedGrid.query(checkX, checkZ, 1.35, (otherIdx) => {
+        if (otherIdx === i || otherIdx === ped.partnerIdx) return false;
+        const other = peds[otherIdx];
+        if (!other.active) return false;
+        const dx = other.x - checkX;
+        const dz = other.z - checkZ;
+        const distSq = dx * dx + dz * dz;
+        const forward = dx * sample.tx + dz * sample.tz;
+        const lateral = dx * sample.rx + dz * sample.rz;
+
+        const inForwardCone = forward > 0 && forward < 1.35 && Math.abs(lateral) < 0.54;
+        const inCloseRange = distSq < 0.64 * 0.64;
+        if (!inForwardCone && !inCloseRange) return false;
+
+        let urgency = 0;
+        if (inForwardCone) {
+          urgency = Math.max(urgency, 1 - forward / 1.35);
+        }
+        if (inCloseRange) {
+          const dist = Math.sqrt(distSq);
+          urgency = Math.max(urgency, (1 - dist / 0.64) * 1.15);
+        }
+        const pushSign = lateral > 0.02
+          ? -1
+          : lateral < -0.02
+            ? 1
+            : (ped.laneOffset <= 0 ? 1 : -1);
+        let chosenSign = pushSign;
+        const desired = ped.laneOffset + pushSign * 0.56 * urgency;
+        if (desired > ped.maxPedOffset) chosenSign = -1;
+        else if (desired < -ped.maxPedOffset) chosenSign = 1;
+        const stepMag = 0.36 + 0.3 * urgency;
+        avoidAccum += chosenSign * stepMag * urgency;
+        avoidWeight += urgency;
+        return false;
+      });
+      const avoidTarget = avoidWeight > 0 ? avoidAccum / avoidWeight : 0;
+      ped.avoidOffset += (avoidTarget - ped.avoidOffset) * pedAvoidRate;
+
+      const nearVehicle = vehicleGrid.query(checkX, checkZ, pedQueryRadius, (vIdx) => {
+        const v = allVehicles[vIdx];
+        if (!v.active) return false;
+        const vr = v.radius * v.sz * v.gateScale;
+        const yieldThreshold = Math.max(PED_VEHICLE_YIELD_DIST, vr * 0.72 + 0.24);
+        const dx = v.x - checkX;
+        const dz = v.z - checkZ;
+        return (dx * dx + dz * dz) < (yieldThreshold * yieldThreshold);
+      });
+
+      const blendTarget = nearVehicle ? 0 : 1;
+      ped.strideBlend += (blendTarget - ped.strideBlend) * pedBlendRate;
+      const strideAmt = clamp01(ped.strideBlend);
+
+      const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
+      if (strideAmt > 0.005) {
+        ped.dist = (ped.dist + ped.speed * subStep * ped.direction * strideAmt) % pedWrap;
+        if (ped.dist < 0) ped.dist += pedWrap;
+      }
+      ped.stridePhase += ped.strideFreq * subStep * strideAmt;
+
+      sampleLoop(ped.path, ped.dist, ped.direction, sample);
+
+      const sinStride = Math.sin(ped.stridePhase);
+      const bob = Math.abs(sinStride) * PED_STRIDE_BOB_M * gateScale * strideAmt;
+      const sway = sinStride * 0.03 * strideAmt;
+      const legSwing = sinStride * PED_LEG_SWING_RAD * strideAmt;
+      const torsoTwist = sinStride * PED_TORSO_TWIST_RAD * strideAmt;
+      const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD * strideAmt;
+      const leanX = 0.055 * strideAmt;
+
+      const weave = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
+        + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
+      const rawLat = ped.laneOffset + weave + ped.avoidOffset;
+      const clampedLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, rawLat)) + sway;
+      const rawPx = sample.x + sample.rx * clampedLat;
+      const rawPz = sample.z + sample.rz * clampedLat;
+      let px = rawPx;
+      let pz = rawPz;
+      if (hasBuildings) {
+        pushOutOfBuildingBoxes(px, pz, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
+        px = pedOutPos.x;
+        pz = pedOutPos.z;
+        if (Math.hypot(px - rawPx, pz - rawPz) > 0.015) {
+          ped.laneOffset *= (1 - Math.min(0.25, subDt * 1.8));
+        }
+      }
+      ped.x = px;
+      ped.z = pz;
+      ped.active = true;
+
+      if (hasDoorways) {
+        ped.tripTimer -= subStep;
+        if (ped.tripTimer <= 0) {
+          const nearby = findNearbyDoorway(px, pz, ped.path);
+          if (nearby) {
+            ped.doorway = nearby;
+            ped.portalStartX = px;
+            ped.portalStartY = sample.y;
+            ped.portalStartZ = pz;
+            ped.state = "entering";
+            ped.portalT = 0;
+            ped.active = false;
+          }
+        }
+      }
+
+      if (writeMatrices) {
+        const yaw = Math.atan2(sample.tx, sample.tz);
+        const ps = ped.scale * gateScale;
+        const sx = ps * ped.buildX;
+        const sy = ps * ped.heightY;
+        const sz = ps * ped.buildZ;
+        const hipY = sample.y + (PED_HIP_Y * sy) + bob * 0.45;
+
+        pedDummy.position.set(px, sample.y + bob, pz);
+        pedDummy.rotation.set(leanX, yaw + torsoTwist, shoulderSway);
+        pedDummy.scale.set(sx, sy, sz);
+        pedDummy.updateMatrix();
+        archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
+        archMeshes.detail.setMatrixAt(slot, pedDummy.matrix);
+
+        pedDummy.position.set(px, hipY, pz);
+        pedDummy.rotation.set(legSwing, yaw, 0);
+        pedDummy.scale.set(sx, sy, sz);
+        pedDummy.updateMatrix();
+        archMeshes.leftLeg.setMatrixAt(slot, pedDummy.matrix);
+
+        pedDummy.position.set(px, hipY, pz);
+        pedDummy.rotation.set(-legSwing, yaw, 0);
+        pedDummy.scale.set(sx, sy, sz);
+        pedDummy.updateMatrix();
+        archMeshes.rightLeg.setMatrixAt(slot, pedDummy.matrix);
+      }
+    }
+
+    if (writeMatrices) {
+      for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
+        const archMeshes = pedArchetypes[a];
+        archMeshes.upper.instanceMatrix.needsUpdate = true;
+        archMeshes.detail.instanceMatrix.needsUpdate = true;
+        archMeshes.leftLeg.instanceMatrix.needsUpdate = true;
+        archMeshes.rightLeg.instanceMatrix.needsUpdate = true;
+        if (pedColorDirty[a]) {
+          if (archMeshes.upper.instanceColor) archMeshes.upper.instanceColor.needsUpdate = true;
+          if (archMeshes.leftLeg.instanceColor) archMeshes.leftLeg.instanceColor.needsUpdate = true;
+          if (archMeshes.rightLeg.instanceColor) archMeshes.rightLeg.instanceColor.needsUpdate = true;
+          pedColorDirty[a] = false;
+        }
+      }
+    }
+  }
+
+  function update(dt = 0.016, elapsed = 0, reducedMotion = initialReduced) {
+    const safeDt = Math.max(0, Math.min(MAX_FRAME_DT, Number(dt) || 0));
+    const speedScale = reducedMotion ? 0.2 : 1.0;
+    const step = safeDt * speedScale;
+    const subSteps = Math.max(1, Math.ceil(safeDt / MAX_SUBSTEP_DT));
+    const subDt = safeDt / subSteps;
+    const subStep = subDt * speedScale;
+    const timeRef = Number.isFinite(Number(elapsed)) && Number(elapsed) > 0 ? Number(elapsed) : (simTime + step);
+
+    // Smooth dusk/night interpolation if drifting
+    if (Math.abs(nightLevel - nightTarget) > 0.001) {
+      nightLevel += (nightTarget - nightLevel) * Math.min(1, safeDt * 4.5);
+      syncEmissives();
+    }
+
+    dirtyVehicleColorMeshes.clear();
+    for (let s = 0; s < subSteps; s += 1) {
+      simTime += subStep;
+      stepVehicles(subDt, subStep);
+      stepPedestrians(subDt, subStep, timeRef, s === subSteps - 1);
+    }
+
+    if (dirtyVehicleColorMeshes.size > 0) {
+      for (const mesh of dirtyVehicleColorMeshes) {
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     }
 
     /**
@@ -3799,7 +4524,7 @@ export function createLivingCityMotion(options = {}) {
     ) {
       for (let i = 0; i < list.length; i += 1) {
         const v = list[i];
-        const gateScale = v.gateScale;
+        const gateScale = v.gateScale * (v.edgeScale ?? 1);
         const lBase = lightBase + i * 4;
         if (!v.active || gateScale <= 0) {
           hideInstance(bodyMesh, i);
@@ -3872,7 +4597,7 @@ export function createLivingCityMotion(options = {}) {
     if (activeMotos > 0) {
       for (let i = 0; i < MOTO_COUNT; i += 1) {
         const v = motos[i];
-        const gateScale = v.gateScale;
+        const gateScale = v.gateScale * (v.edgeScale ?? 1);
         const lBase = motoLightBase + i * 2;
         if (!v.active || gateScale <= 0) {
           hideInstance(motoBodies, i);
@@ -4055,7 +4780,7 @@ export function createLivingCityMotion(options = {}) {
     if (metroActive && metroLoop && metroBodies && metroWindows) {
       const trainSpan = (METRO_CAR_COUNT - 1) * METRO_CAR_SPACING;
       const travelSpan = Math.max(0, metroLoop.totalLen - trainSpan);
-      const speedNorm = travelSpan > 1 ? ((7.8 * 9) / travelSpan) : 0.72;
+      const speedNorm = travelSpan > 1 ? (26 / travelSpan) : 0.4;
       metroPhase += step * speedNorm;
       const pingPong = metroPhase % 2;
       const goingForward = pingPong <= 1;
@@ -4159,176 +4884,7 @@ export function createLivingCityMotion(options = {}) {
       vehicleLights.instanceMatrix.needsUpdate = true;
     }
 
-    // Walking pedestrians with multi-lane avoidance, vehicle yielding, building AABB clamping, and articulated stride
-    if (activePeds > 0) {
-      const pedOutPos = { x: 0, z: 0 };
-      const pedBlendRate = Math.min(1, safeDt * 7.5);
-      const pedAvoidRate = Math.min(1, safeDt * 6.0);
-      const hasBuildings = normalizedBuildings.length > 0;
-      const pedQueryRadius = PED_VEHICLE_YIELD_DIST + 1.6;
-
-      pedGrid.clear();
-      for (let i = 0; i < PED_COUNT; i += 1) {
-        const p = peds[i];
-        if (p.active) {
-          pedGrid.insert(p.x, p.z, 0.25, i);
-        }
-      }
-
-      for (let i = 0; i < PED_COUNT; i += 1) {
-        const ped = peds[i];
-        const archMeshes = pedArchetypes[ped.archetype];
-        const slot = ped.slot;
-        const gateScale = computeUnlockScale(growth, ped.path.unlockGrowth);
-        if (gateScale <= 0) {
-          ped.active = false;
-          hideInstance(archMeshes.upper, slot);
-          hideInstance(archMeshes.detail, slot);
-          hideInstance(archMeshes.leftLeg, slot);
-          hideInstance(archMeshes.rightLeg, slot);
-          continue;
-        }
-
-        // Sample current position to check proximity to live vehicles and nearby pedestrians
-        sampleLoop(ped.path, ped.dist, ped.direction, sample);
-        const wander = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
-          + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
-        const preLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, ped.laneOffset + wander + ped.avoidOffset));
-        let checkX = sample.x + sample.rx * preLat;
-        let checkZ = sample.z + sample.rz * preLat;
-        if (hasBuildings) {
-          pushOutOfBuildingBoxes(checkX, checkZ, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
-          checkX = pedOutPos.x;
-          checkZ = pedOutPos.z;
-        }
-
-        // Cross-path 2D separation combining forward overtaking and isotropic close-range spread
-        let avoidAccum = 0;
-        let avoidWeight = 0;
-        pedGrid.query(checkX, checkZ, 1.35, (otherIdx) => {
-          if (otherIdx === i || otherIdx === ped.partnerIdx) return false;
-          const other = peds[otherIdx];
-          if (!other.active) return false;
-          const dx = other.x - checkX;
-          const dz = other.z - checkZ;
-          const distSq = dx * dx + dz * dz;
-          const forward = dx * sample.tx + dz * sample.tz;
-          const lateral = dx * sample.rx + dz * sample.rz;
-
-          const inForwardCone = forward > 0 && forward < 1.35 && Math.abs(lateral) < 0.54;
-          const inCloseRange = distSq < 0.64 * 0.64;
-          if (!inForwardCone && !inCloseRange) return false;
-
-          let urgency = 0;
-          if (inForwardCone) {
-            urgency = Math.max(urgency, 1 - forward / 1.35);
-          }
-          if (inCloseRange) {
-            const dist = Math.sqrt(distSq);
-            urgency = Math.max(urgency, (1 - dist / 0.64) * 1.15);
-          }
-          const pushSign = lateral > 0.02
-            ? -1
-            : lateral < -0.02
-              ? 1
-              : (ped.laneOffset <= 0 ? 1 : -1);
-          let chosenSign = pushSign;
-          const desired = ped.laneOffset + pushSign * 0.56 * urgency;
-          if (desired > ped.maxPedOffset) chosenSign = -1;
-          else if (desired < -ped.maxPedOffset) chosenSign = 1;
-          const stepMag = 0.36 + 0.3 * urgency;
-          avoidAccum += chosenSign * stepMag * urgency;
-          avoidWeight += urgency;
-          return false;
-        });
-        const avoidTarget = avoidWeight > 0 ? avoidAccum / avoidWeight : 0;
-        ped.avoidOffset += (avoidTarget - ped.avoidOffset) * pedAvoidRate;
-
-        const nearVehicle = vehicleGrid.query(checkX, checkZ, pedQueryRadius, (vIdx) => {
-          const v = allVehicles[vIdx];
-          if (!v.active) return false;
-          const vr = v.radius * v.sz * v.gateScale;
-          const yieldThreshold = Math.max(PED_VEHICLE_YIELD_DIST, vr * 0.72 + 0.24);
-          const dx = v.x - checkX;
-          const dz = v.z - checkZ;
-          return (dx * dx + dz * dz) < (yieldThreshold * yieldThreshold);
-        });
-
-        const blendTarget = nearVehicle ? 0 : 1;
-        ped.strideBlend += (blendTarget - ped.strideBlend) * pedBlendRate;
-        const strideAmt = clamp01(ped.strideBlend);
-
-        const pedWrap = ped.path.open ? ped.path.totalLen * 2 : ped.path.totalLen;
-        if (strideAmt > 0.005) {
-          ped.dist = (ped.dist + ped.speed * step * ped.direction * strideAmt) % pedWrap;
-          if (ped.dist < 0) ped.dist += pedWrap;
-        }
-        ped.stridePhase += ped.strideFreq * step * strideAmt;
-
-        sampleLoop(ped.path, ped.dist, ped.direction, sample);
-
-        const sinStride = Math.sin(ped.stridePhase);
-        const bob = Math.abs(sinStride) * PED_STRIDE_BOB_M * gateScale * strideAmt;
-        const sway = sinStride * 0.03 * strideAmt;
-        const legSwing = sinStride * PED_LEG_SWING_RAD * strideAmt;
-        const torsoTwist = sinStride * PED_TORSO_TWIST_RAD * strideAmt;
-        const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD * strideAmt;
-        const leanX = 0.055 * strideAmt;
-
-        const weave = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
-          + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
-        const rawLat = ped.laneOffset + weave + ped.avoidOffset;
-        const clampedLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, rawLat)) + sway;
-        const rawPx = sample.x + sample.rx * clampedLat;
-        const rawPz = sample.z + sample.rz * clampedLat;
-        let px = rawPx;
-        let pz = rawPz;
-        if (hasBuildings) {
-          pushOutOfBuildingBoxes(px, pz, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
-          px = pedOutPos.x;
-          pz = pedOutPos.z;
-          if (Math.hypot(px - rawPx, pz - rawPz) > 0.015) {
-            ped.laneOffset *= (1 - Math.min(0.25, safeDt * 1.8));
-          }
-        }
-        ped.x = px;
-        ped.z = pz;
-        ped.active = true;
-
-        const yaw = Math.atan2(sample.tx, sample.tz);
-        const ps = ped.scale * gateScale;
-        const sx = ps * ped.buildX;
-        const sy = ps * ped.heightY;
-        const sz = ps * ped.buildZ;
-        const hipY = sample.y + (PED_HIP_Y * sy) + bob * 0.45;
-
-        pedDummy.position.set(px, sample.y + bob, pz);
-        pedDummy.rotation.set(leanX, yaw + torsoTwist, shoulderSway);
-        pedDummy.scale.set(sx, sy, sz);
-        pedDummy.updateMatrix();
-        archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
-        archMeshes.detail.setMatrixAt(slot, pedDummy.matrix);
-
-        pedDummy.position.set(px, hipY, pz);
-        pedDummy.rotation.set(legSwing, yaw, 0);
-        pedDummy.scale.set(sx, sy, sz);
-        pedDummy.updateMatrix();
-        archMeshes.leftLeg.setMatrixAt(slot, pedDummy.matrix);
-
-        pedDummy.position.set(px, hipY, pz);
-        pedDummy.rotation.set(-legSwing, yaw, 0);
-        pedDummy.scale.set(sx, sy, sz);
-        pedDummy.updateMatrix();
-        archMeshes.rightLeg.setMatrixAt(slot, pedDummy.matrix);
-      }
-      for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
-        const archMeshes = pedArchetypes[a];
-        archMeshes.upper.instanceMatrix.needsUpdate = true;
-        archMeshes.detail.instanceMatrix.needsUpdate = true;
-        archMeshes.leftLeg.instanceMatrix.needsUpdate = true;
-        archMeshes.rightLeg.instanceMatrix.needsUpdate = true;
-      }
-    }
+    // Pedestrians advance inside the sub-stepped loop above via stepPedestrians
 
     // Central Park fountain arcing droplets
     if (fountainMesh && fountain && activeDrops > 0) {
@@ -4378,7 +4934,7 @@ export function createLivingCityMotion(options = {}) {
 
     // High-altitude skyline helicopter sweeping above downtown
     if (heliGroup.visible) {
-      heliAngle += step * 1.26;
+      heliAngle += step * 0.28;
       const rx = radius * 0.68;
       const rz = radius * 0.48;
       const hx = Math.cos(heliAngle) * rx;
@@ -4392,7 +4948,7 @@ export function createLivingCityMotion(options = {}) {
       heliGroup.position.set(hx, hy, hz);
       heliGroup.rotation.order = "YXZ";
       heliGroup.rotation.set(0.08, hYaw, -0.18 + Math.sin(heliAngle) * 0.05);
-      heliRotor.rotation.y += step * 64.0;
+      heliRotor.rotation.y += step * 18.0;
 
       // Blinking port red, starboard green, and tail beacon strobes
       const navCycle = simTime * 2.2;
@@ -4420,7 +4976,7 @@ export function createLivingCityMotion(options = {}) {
 
     // Rotating Ferris wheel frame, upright gondolas, and shared HDR rim lights
     if (ferrisActive && ferris && ferrisWheelMesh && ferrisGondolaMesh) {
-      ferrisAngle += step * 1.98;
+      ferrisAngle += step * 0.45;
       ferrisWheelMesh.rotation.z = ferrisAngle;
 
       for (let i = 0; i < FERRIS_GONDOLA_COUNT; i += 1) {

@@ -87,6 +87,10 @@ const DOMAINS = [
   { name: "Document conversion", terms: ["pandoc", "docx", "epub", "converting", "conversion", "converter"] },
   { name: "Markdown parsers", terms: ["markdown", "commonmark", "cmark", "libcmark", "djot", "markup", "parser", "parsing"] },
   { name: "Dotfiles", terms: ["dotfiles", "vim", "neovim", "emacs"] },
+  { name: "Object tracking", terms: ["tracking", "tracker", "mot", "glmb", "rfs", "multisensor", "sensor", "sensors", "association", "kalman", "radar", "target", "targets", "object_tracking", "multi_object"] },
+  { name: "Federated learning", terms: ["federated", "dpfl", "differential", "privacy", "gaussian", "mnist", "client", "clients", "drowsiness", "collaborative", "federated_learning", "differential_privacy"] },
+  { name: "Earth observation", terms: ["carbon", "co2", "methane", "ghg", "sentinel", "satellite", "nasa", "emissions", "climate"] },
+  { name: "Optimization and assignment", terms: ["assignment", "assignments", "lap", "linear", "hungarian", "solver", "differentiable", "optimization", "linear_assignment"] },
 ].map((domain) => ({
   name: domain.name,
   terms: new Map(

@@ -1,17 +1,19 @@
 /**
  * Deterministic procedural weather system for the zoning metropolis.
- * Supports clear, wind, rain, and storm modes with instanced rain streaks,
- * ground splash rings, drifting wind streaks and leaves, and storm lightning.
+ * Supports clear, wind, rain, storm, and snow modes with instanced rain
+ * streaks, falling snowflakes, ground splash rings, drifting wind streaks
+ * and leaves, and storm lightning.
  */
 import * as THREE from "three";
 
-const VALID_MODES = Object.freeze(new Set(["clear", "wind", "rain", "storm"]));
+const VALID_MODES = Object.freeze(new Set(["clear", "wind", "rain", "storm", "snow"]));
 
 const WIND_STRENGTH_BY_MODE = Object.freeze({
   clear: 0.15,
   wind: 0.75,
   rain: 0.65,
   storm: 1.0,
+  snow: 0.35,
 });
 
 const WETNESS_BY_MODE = Object.freeze({
@@ -19,15 +21,21 @@ const WETNESS_BY_MODE = Object.freeze({
   wind: 0,
   rain: 0.85,
   storm: 1.0,
+  snow: 0,
 });
 
 const RAIN_COUNT = 1200;
+const SNOW_COUNT = 1400;
+const SNOWDRIFT_COUNT = 72;
 const SPLASH_COUNT = 240;
 const PUDDLE_COUNT = 64;
 const WIND_COUNT = 140;
 
 const RAIN_TOP_Y = 48;
 const RAIN_BOTTOM_Y = 0.15;
+const SNOW_TOP_Y = 46;
+const SNOW_BOTTOM_Y = 0.2;
+const SNOWDRIFT_GROUND_Y = 0.165;
 const SPLASH_GROUND_Y = 0.168;
 const PUDDLE_GROUND_Y = 0.166;
 const LIGHTNING_TOP_Y = 65;
@@ -72,8 +80,8 @@ function createRng(seed) {
 
 /**
  * Select the weather mode deterministically from a seed or valid override.
- * Distribution is 20 percent clear, 20 percent wind, 30 percent rain, and
- * 30 percent storm.
+ * Distribution is 15 percent clear, 15 percent wind, 25 percent rain,
+ * 20 percent storm, and 25 percent snow.
  *
  * Parameters
  * ----------
@@ -85,17 +93,18 @@ function createRng(seed) {
  * Returns
  * -------
  * mode
- *     One of "clear", "wind", "rain", or "storm"
+ *     One of "clear", "wind", "rain", "storm", or "snow"
  */
 function pickWeatherMode(rng, modeOverride) {
   if (typeof modeOverride === "string" && VALID_MODES.has(modeOverride)) {
     return modeOverride;
   }
   const roll = rng();
-  if (roll < 0.2) return "clear";
-  if (roll < 0.4) return "wind";
-  if (roll < 0.7) return "rain";
-  return "storm";
+  if (roll < 0.15) return "clear";
+  if (roll < 0.3) return "wind";
+  if (roll < 0.55) return "rain";
+  if (roll < 0.75) return "storm";
+  return "snow";
 }
 
 /**
@@ -445,8 +454,131 @@ function createPuddleMaterial(isNight, wetness) {
 }
 
 /**
- * Build a deterministic ambient weather system with rain, puddle splashes,
- * drifting wind streaks or leaves, and periodic storm lightning.
+ * Create a custom ShaderMaterial for soft circular camera-facing snowflakes
+ * tinted crisp snow-white and subtle ice-blue.
+ *
+ * Parameters
+ * ----------
+ * isNight
+ *     True for twilight or night palette, false for daylight palette
+ *
+ * Returns
+ * -------
+ * material
+ *     Configured transparent ShaderMaterial for instanced snowflakes
+ */
+function createSnowflakeMaterial(isNight) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uOpacity: { value: isNight ? 0.9 : 0.85 },
+      uColorCore: { value: new THREE.Color(isNight ? 0xf2f8ff : 0xffffff) },
+      uColorEdge: { value: new THREE.Color(isNight ? 0xaad4ff : 0xdcecff) },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSize;
+      attribute float aTint;
+      varying vec2 vUv;
+      varying float vTint;
+
+      void main() {
+        vUv = uv;
+        vTint = aTint;
+        vec3 center = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 worldPos = center + (right * position.x + up * position.y) * aSize;
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform vec3 uColorCore;
+      uniform vec3 uColorEdge;
+      varying vec2 vUv;
+      varying float vTint;
+
+      void main() {
+        float dist = length(vUv - 0.5) * 2.0;
+        if (dist > 1.0) discard;
+        float soft = 1.0 - smoothstep(0.18, 1.0, dist);
+        float core = 1.0 - smoothstep(0.0, 0.55, dist);
+        vec3 col = mix(uColorEdge, uColorCore, core * 0.8 + (1.0 - vTint) * 0.2);
+        float alpha = soft * soft * uOpacity;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+  });
+}
+
+/**
+ * Create a custom ShaderMaterial for subtle ground snowdrifts and frost
+ * patches during snow weather mode.
+ *
+ * Parameters
+ * ----------
+ * isNight
+ *     True for twilight or night palette, false for daylight palette
+ *
+ * Returns
+ * -------
+ * material
+ *     Configured transparent ShaderMaterial for instanced snowdrifts
+ */
+function createSnowdriftMaterial(isNight) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uOpacity: { value: isNight ? 0.34 : 0.46 },
+      uColorCenter: { value: new THREE.Color(isNight ? 0xcadcf2 : 0xf4f9ff) },
+      uColorRim: { value: new THREE.Color(isNight ? 0x7a9cc2 : 0xcde0f5) },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSeed;
+      varying vec2 vUv;
+      varying float vSeed;
+
+      void main() {
+        vUv = uv;
+        vSeed = aSeed;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform vec3 uColorCenter;
+      uniform vec3 uColorRim;
+      varying vec2 vUv;
+      varying float vSeed;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float angle = atan(p.y, p.x);
+        float warp = 0.8
+          + 0.12 * sin(angle * 3.0 + vSeed * 6.2831)
+          + 0.08 * cos(angle * 5.0 - vSeed * 9.7);
+        float d = length(p) / warp;
+        float mask = 1.0 - smoothstep(0.35, 1.0, d);
+        if (mask < 0.01) discard;
+        vec3 col = mix(uColorRim, uColorCenter, mask);
+        gl_FragColor = vec4(col, mask * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    blending: THREE.NormalBlending,
+  });
+}
+
+/**
+ * Build a deterministic ambient weather system with rain, falling snow,
+ * puddle splashes, drifting wind streaks or leaves, and periodic storm
+ * lightning.
  *
  * Parameters
  * ----------
@@ -473,6 +605,7 @@ export function createWeatherSystem({
   const wetness = WETNESS_BY_MODE[mode];
 
   const hasRain = mode === "rain" || mode === "storm";
+  const hasSnow = mode === "snow";
   const hasWind = mode === "wind" || mode === "rain" || mode === "storm";
   const hasLightning = mode === "storm";
 
@@ -536,6 +669,101 @@ export function createWeatherSystem({
     rainMesh.instanceMatrix.needsUpdate = true;
     rainState = { px, py, pz, speedScale, lengthScale };
     group.add(rainMesh);
+  }
+
+  // Falling snowflakes (1 draw call via InstancedMesh)
+  let snowMesh = null;
+  let snowMat = null;
+  let snowState = null;
+
+  if (hasSnow) {
+    const snowGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
+    const flakeSizes = new Float32Array(SNOW_COUNT);
+    const flakeTints = new Float32Array(SNOW_COUNT);
+
+    snowMat = createSnowflakeMaterial(nightState);
+    ownedMaterials.push(snowMat);
+
+    const px = new Float32Array(SNOW_COUNT);
+    const py = new Float32Array(SNOW_COUNT);
+    const pz = new Float32Array(SNOW_COUNT);
+    const fallSpeed = new Float32Array(SNOW_COUNT);
+    const flutterPhase = new Float32Array(SNOW_COUNT);
+    const flutterFreq = new Float32Array(SNOW_COUNT);
+    const flutterAmp = new Float32Array(SNOW_COUNT);
+
+    REUSABLE_QUAT.identity();
+    REUSABLE_SCALE.set(1, 1, 1);
+
+    for (let i = 0; i < SNOW_COUNT; i += 1) {
+      const r = Math.sqrt(rng()) * radius;
+      const theta = rng() * Math.PI * 2;
+      px[i] = Math.cos(theta) * r;
+      py[i] = SNOW_BOTTOM_Y + rng() * (SNOW_TOP_Y - SNOW_BOTTOM_Y);
+      pz[i] = Math.sin(theta) * r;
+      fallSpeed[i] = 4.5 + rng() * 4.0;
+      flutterPhase[i] = rng() * Math.PI * 2;
+      flutterFreq[i] = 0.7 + rng() * 1.4;
+      flutterAmp[i] = 0.7 + rng() * 1.4;
+      flakeSizes[i] = 0.16 + rng() * 0.24;
+      flakeTints[i] = rng();
+    }
+
+    snowGeo.setAttribute("aSize", new THREE.InstancedBufferAttribute(flakeSizes, 1));
+    snowGeo.setAttribute("aTint", new THREE.InstancedBufferAttribute(flakeTints, 1));
+    ownedGeometries.push(snowGeo);
+
+    snowMesh = new THREE.InstancedMesh(snowGeo, snowMat, SNOW_COUNT);
+    snowMesh.name = "weather_snowflakes";
+    snowMesh.frustumCulled = false;
+
+    for (let i = 0; i < SNOW_COUNT; i += 1) {
+      REUSABLE_POS.set(px[i], py[i], pz[i]);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      snowMesh.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    snowMesh.instanceMatrix.needsUpdate = true;
+    snowState = { px, py, pz, fallSpeed, flutterPhase, flutterFreq, flutterAmp };
+    group.add(snowMesh);
+  }
+
+  // Subtle ground snowdrifts and frost accents (1 draw call via InstancedMesh)
+  let snowdriftMesh = null;
+  let snowdriftMat = null;
+
+  if (hasSnow) {
+    const driftGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
+    driftGeo.rotateX(-Math.PI * 0.5);
+    const driftSeeds = new Float32Array(SNOWDRIFT_COUNT);
+    for (let i = 0; i < SNOWDRIFT_COUNT; i += 1) {
+      driftSeeds[i] = rng();
+    }
+    driftGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(driftSeeds, 1));
+    ownedGeometries.push(driftGeo);
+
+    snowdriftMat = createSnowdriftMaterial(nightState);
+    ownedMaterials.push(snowdriftMat);
+
+    snowdriftMesh = new THREE.InstancedMesh(driftGeo, snowdriftMat, SNOWDRIFT_COUNT);
+    snowdriftMesh.name = "weather_snowdrifts";
+    snowdriftMesh.frustumCulled = false;
+
+    for (let i = 0; i < SNOWDRIFT_COUNT; i += 1) {
+      const r = (0.08 + Math.sqrt(rng()) * 0.8) * radius;
+      const theta = rng() * Math.PI * 2;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      const sx = 2.6 + rng() * 5.4;
+      const sz = 2.0 + rng() * 4.6;
+      REUSABLE_POS.set(x, SNOWDRIFT_GROUND_Y + (i % 5) * 0.0002, z);
+      REUSABLE_EULER.set(0, rng() * Math.PI * 2, 0);
+      REUSABLE_QUAT.setFromEuler(REUSABLE_EULER);
+      REUSABLE_SCALE.set(sx, 1, sz);
+      REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+      snowdriftMesh.setMatrixAt(i, REUSABLE_MAT4);
+    }
+    snowdriftMesh.instanceMatrix.needsUpdate = true;
+    group.add(snowdriftMesh);
   }
 
   // Wet-street specular reflection puddles (1 draw call via InstancedMesh)
@@ -836,6 +1064,16 @@ export function createWeatherSystem({
       rainMat.uniforms.uColorTail.value.setHex(nightState ? 0x6288b8 : 0x9ab4cf);
       rainMat.uniforms.uWarmTint.value.setHex(nightState ? 0xffc882 : 0xdde9f5);
     }
+    if (snowMat?.uniforms) {
+      snowMat.uniforms.uOpacity.value = nightState ? 0.9 : 0.85;
+      snowMat.uniforms.uColorCore.value.setHex(nightState ? 0xf2f8ff : 0xffffff);
+      snowMat.uniforms.uColorEdge.value.setHex(nightState ? 0xaad4ff : 0xdcecff);
+    }
+    if (snowdriftMat?.uniforms) {
+      snowdriftMat.uniforms.uOpacity.value = nightState ? 0.34 : 0.46;
+      snowdriftMat.uniforms.uColorCenter.value.setHex(nightState ? 0xcadcf2 : 0xf4f9ff);
+      snowdriftMat.uniforms.uColorRim.value.setHex(nightState ? 0x7a9cc2 : 0xcde0f5);
+    }
     if (splashMat?.uniforms) {
       const isStorm = mode === "storm";
       splashMat.uniforms.uOpacity.value = isStorm
@@ -970,6 +1208,46 @@ export function createWeatherSystem({
       rainMesh.instanceMatrix.needsUpdate = true;
     }
 
+    if (snowMesh && snowState) {
+      const { px, py, pz, fallSpeed, flutterPhase, flutterFreq, flutterAmp } = snowState;
+      const snowClock = internalClock * motionScale;
+      const driftBase = 3.2 * windStrength;
+      const perpX = -windDirZ;
+      const perpZ = windDirX;
+      REUSABLE_QUAT.identity();
+      REUSABLE_SCALE.set(1, 1, 1);
+
+      for (let i = 0; i < SNOW_COUNT; i += 1) {
+        const ph = flutterPhase[i];
+        const fq = flutterFreq[i];
+        const amp = flutterAmp[i];
+        const swayA = Math.sin(snowClock * fq + ph);
+        const swayB = Math.cos(snowClock * fq * 0.78 + ph * 1.3);
+
+        px[i] += (windDirX * driftBase + perpX * swayA * amp + swayB * 0.45) * effStep;
+        py[i] -= (fallSpeed[i] - swayA * 0.4) * effStep;
+        pz[i] += (windDirZ * driftBase + perpZ * swayB * amp + swayA * 0.45) * effStep;
+
+        if (py[i] < SNOW_BOTTOM_Y) {
+          py[i] = SNOW_TOP_Y + rng() * 5;
+          const r = Math.sqrt(rng()) * radius;
+          const theta = rng() * Math.PI * 2;
+          px[i] = Math.cos(theta) * r;
+          pz[i] = Math.sin(theta) * r;
+        } else {
+          if (px[i] > radius) px[i] -= span;
+          else if (px[i] < -radius) px[i] += span;
+          if (pz[i] > radius) pz[i] -= span;
+          else if (pz[i] < -radius) pz[i] += span;
+        }
+
+        REUSABLE_POS.set(px[i], py[i], pz[i]);
+        REUSABLE_MAT4.compose(REUSABLE_POS, REUSABLE_QUAT, REUSABLE_SCALE);
+        snowMesh.setMatrixAt(i, REUSABLE_MAT4);
+      }
+      snowMesh.instanceMatrix.needsUpdate = true;
+    }
+
     if (splashMesh && splashState) {
       const { sx, sz, phase, phaseAttr, rate, maxScale } = splashState;
       REUSABLE_QUAT.identity();
@@ -1053,6 +1331,9 @@ export function createWeatherSystem({
       windStrength,
       wetness,
       rainCount: rainMesh ? RAIN_COUNT : 0,
+      snowCount: snowMesh ? SNOW_COUNT : 0,
+      isSnow: hasSnow,
+      snowdriftCount: snowdriftMesh ? SNOWDRIFT_COUNT : 0,
       splashCount: splashMesh ? SPLASH_COUNT : 0,
       puddleCount: puddleMesh ? PUDDLE_COUNT : 0,
       windCount: windMesh ? WIND_COUNT : 0,

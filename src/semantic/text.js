@@ -89,11 +89,81 @@ export function buildStopwordSet(username) {
   return result;
 }
 
+const LANGUAGE_TOKENS = new Set([
+  "python",
+  "javascript",
+  "typescript",
+  "matlab",
+  "jupyter",
+  "notebook",
+  "html",
+  "css",
+  "shell",
+  "bash",
+  "cmake",
+  "tex",
+  "go",
+  "rust",
+  "java",
+  "cpp",
+]);
+
+/**
+ * Determine whether a token should be retained for lexical clustering.
+ *
+ * Parameters
+ * ----------
+ * tok
+ *     Candidate lowercase token.
+ * stopSet
+ *     Per-profile stopword set.
+ *
+ * Returns
+ * -------
+ * keep
+ *     True when the token is long enough, non-numeric, and not a stopword.
+ */
+function isUsefulToken(tok, stopSet) {
+  if (tok.length < 2) return false;
+  if (/^\d+$/.test(tok)) return false;
+  if (stopSet.has(tok)) return false;
+  return true;
+}
+
+/**
+ * Build underscore-joined domain bigrams from adjacent useful non-language tokens.
+ *
+ * Parameters
+ * ----------
+ * rawTokens
+ *     Ordered tokens from a single field such as name, description, or topic.
+ * stopSet
+ *     Per-profile stopword set.
+ *
+ * Returns
+ * -------
+ * bigrams
+ *     Array of underscore-joined adjacent token pairs.
+ */
+function buildBigrams(rawTokens, stopSet) {
+  const filtered = rawTokens.filter(
+    (tok) => isUsefulToken(tok, stopSet) && !LANGUAGE_TOKENS.has(tok),
+  );
+  const bigrams = [];
+  for (let i = 0; i < filtered.length - 1; i += 1) {
+    if (filtered[i] === filtered[i + 1]) continue;
+    bigrams.push(`${filtered[i]}_${filtered[i + 1]}`);
+  }
+  return bigrams;
+}
+
 /**
  * Extract cleaned README text, weighted tokens, and embedding text for a repo.
  *
  * Repository name, description, and topics are repeated once to boost their
- * lexical weight relative to body text from the README.
+ * lexical weight relative to body text from the README. Raw programming
+ * language names are excluded when the repo already has at least three
+ * distinct non-language tokens so clustering favors topic over language.
  *
  * Parameters
  * ----------
@@ -119,6 +189,12 @@ export function extractTokens(repo, username) {
   const langTokens = repo.language ? splitIdentifier(repo.language) : [];
   const readmeTokens = splitIdentifier(cleanedReadme);
 
+  const bigrams = [
+    ...buildBigrams(nameTokens, stopSet),
+    ...buildBigrams(descTokens, stopSet),
+    ...topics.flatMap((topic) => buildBigrams(splitIdentifier(topic), stopSet)),
+  ];
+
   const weighted = [
     ...nameTokens,
     ...nameTokens,
@@ -130,12 +206,10 @@ export function extractTokens(repo, username) {
     ...readmeTokens,
   ];
 
-  const tokens = weighted.filter((tok) => {
-    if (tok.length < 2) return false;
-    if (/^\d+$/.test(tok)) return false;
-    if (stopSet.has(tok)) return false;
-    return true;
-  });
+  const filteredTokens = weighted.filter((tok) => isUsefulToken(tok, stopSet));
+  const nonLangTokens = filteredTokens.filter((tok) => !LANGUAGE_TOKENS.has(tok));
+  const baseTokens = new Set(nonLangTokens).size >= 3 ? nonLangTokens : filteredTokens;
+  const tokens = [...baseTokens, ...bigrams];
 
   const nameReadable = splitIdentifier(repo.name).join(" ");
   const topicReadable = topics.join(" ");

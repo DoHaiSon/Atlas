@@ -14,6 +14,7 @@ import {
   fetchProfileData,
   parseManifests,
 } from "../../src/semantic/index.js";
+import { clusterDocuments } from "../../src/semantic/clustering.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SRC_DIR = join(ROOT, "src");
@@ -335,6 +336,40 @@ describe("semantic text, manifests, and repo classification", () => {
     }
   });
 
+  it("excludes raw language tokens when topic tokens suffice and emits domain bigrams", () => {
+    const rich = extractTokens(
+      {
+        name: "object-tracking",
+        description: "Multi sensor federated learning with channel estimation",
+        topics: ["smart-contract", "differential-privacy"],
+        language: "Python",
+        readme: "Written in Python and JavaScript for tracking.",
+      },
+      "alice",
+    );
+
+    expect(rich.tokens).not.toContain("python");
+    expect(rich.tokens).not.toContain("javascript");
+    expect(rich.tokens).toContain("object_tracking");
+    expect(rich.tokens).toContain("federated_learning");
+    expect(rich.tokens).toContain("channel_estimation");
+    expect(rich.tokens).toContain("smart_contract");
+    expect(rich.tokens).toContain("differential_privacy");
+    expect(rich.tokens).not.toContain("contract_differential");
+
+    const sparse = extractTokens(
+      {
+        name: "demo",
+        description: "",
+        topics: [],
+        language: "Rust",
+        readme: "",
+      },
+      "alice",
+    );
+    expect(sparse.tokens).toContain("rust");
+  });
+
   it("parses package manifests and computes pairwise dependency Jaccard similarity", () => {
     const pkgsA = parseManifests({
       "package.json": JSON.stringify({
@@ -461,6 +496,37 @@ describe("buildAtlasFromRaw, compareProfiles, and language hygiene", () => {
     const coords42 = atlas42.nodes.map((n) => `${n.x},${n.y}`).join("|");
     const coords99 = atlas99.nodes.map((n) => `${n.x},${n.y}`).join("|");
     expect(coords42).toBe(coords99);
+  });
+
+  it("filters weak edges and marks isolated outliers uncertain in clusterDocuments", () => {
+    const names = ["a1", "a2", "a3", "b1", "b2", "b3", "outlier"];
+    const docs = names.map((name) => ({
+      name,
+      fullName: `alice/${name}`,
+      tokenSet: new Set([name]),
+      hasReadme: true,
+      pushedAt: "2026-01-01T00:00:00Z",
+    }));
+    const sim = Array.from({ length: names.length }, (_, i) =>
+      Array.from({ length: names.length }, (_, j) => {
+        if (i === j) return 1;
+        if (i < 3 && j < 3) return 0.8;
+        if (i >= 3 && i < 6 && j >= 3 && j < 6) return 0.8;
+        if (i === 6 || j === 6) return 0.03;
+        return 0.02;
+      }),
+    );
+    const tfidfVectors = names.map((name) => new Map([[name, 1]]));
+    const globalMeanTfidf = new Map(names.map((name) => [name, 1 / names.length]));
+
+    const result = clusterDocuments(docs, sim, tfidfVectors, globalMeanTfidf, 42);
+    expect(result.assignments[6]).toBe(-1);
+    expect(result.isUncertainFlags[6]).toBe(true);
+    expect(result.assignments[0]).toBe(result.assignments[1]);
+    expect(result.assignments[1]).toBe(result.assignments[2]);
+    expect(result.assignments[3]).toBe(result.assignments[4]);
+    expect(result.assignments[4]).toBe(result.assignments[5]);
+    expect(result.assignments[0]).not.toBe(result.assignments[3]);
   });
 
   it("summarizes overlapping and disjoint profiles in English via compareProfiles", async () => {

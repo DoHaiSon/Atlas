@@ -163,3 +163,125 @@ describe("createAmbient", async () => {
     expect(scene.children).not.toContain(amb.group);
   });
 });
+
+describe("weather snow mode", async () => {
+  const { createWeatherSystem } = await import("../../src/worlds/zoning/ambient/weather.js");
+
+  it("creates falling snow particles and snowdrifts with dry surfaces", () => {
+    const w = createWeatherSystem({
+      seed: 123,
+      radius: 60,
+      isNight: true,
+      reducedMotion: false,
+      modeOverride: "snow",
+    });
+    expect(w.mode).toBe("snow");
+    expect(w.windStrength).toBe(0.35);
+    expect(w.wetness).toBe(0);
+    const s = w.stats();
+    expect(s.isSnow).toBe(true);
+    expect(s.snowCount).toBe(1400);
+    expect(s.rainCount).toBe(0);
+    expect(s.splashCount).toBe(0);
+    expect(s.puddleCount).toBe(0);
+    expect(s.lightningEnabled).toBe(false);
+
+    const flakes = w.group.getObjectByName("weather_snowflakes");
+    expect(flakes).toBeTruthy();
+    const beforeY = flakes.instanceMatrix.array[13];
+    w.update(0.05, 1.0, false);
+    const afterY = flakes.instanceMatrix.array[13];
+    expect(afterY).not.toBe(beforeY);
+
+    w.setNight(false);
+    expect(flakes.material.uniforms.uOpacity.value).toBeCloseTo(0.85);
+    w.dispose();
+  });
+
+  it("selects all five weather modes deterministically across seeds", () => {
+    const seen = new Set();
+    for (let seed = 0; seed < 80; seed += 1) {
+      const w = createWeatherSystem({ seed });
+      seen.add(w.mode);
+      w.dispose();
+    }
+    expect(seen.has("clear")).toBe(true);
+    expect(seen.has("wind")).toBe(true);
+    expect(seen.has("rain")).toBe(true);
+    expect(seen.has("storm")).toBe(true);
+    expect(seen.has("snow")).toBe(true);
+  });
+});
+
+describe("christmas decorations", async () => {
+  const THREE = await import("three");
+  const { createChristmasDecorations } = await import(
+    "../../src/worlds/zoning/ambient/christmas.js"
+  );
+
+  it("builds trees, overhead garlands, and lamp wreaths and handles updates", () => {
+    const lampPositions = [
+      { x: 0, y: 4, z: 0 },
+      { x: 8, y: 4, z: 0 },
+      { x: 16, y: 4, z: 0 },
+      { x: 0, y: 4, z: 10 },
+      { x: 8, y: 4, z: 10 },
+    ];
+    const fountainPos = new THREE.Vector3(2, 0.25, 2);
+    const districts = [
+      { x: 20, z: 0, padWidth: 12, padDepth: 10, elevation: 0.2, repoCount: 15 },
+      { x: -20, z: 10, padWidth: 10, padDepth: 8, elevation: 0.2, repoCount: 9 },
+    ];
+
+    const deco = createChristmasDecorations({
+      lampPositions,
+      fountainPos,
+      districts,
+      seed: 42,
+      isNight: true,
+      reducedMotion: false,
+    });
+    const s = deco.stats();
+    expect(s.treeCount).toBeGreaterThanOrEqual(2);
+    expect(s.garlandCount).toBeGreaterThan(0);
+    expect(s.bulbCount).toBe(s.garlandCount * 7);
+    expect(s.wreathCount).toBe(lampPositions.length);
+    expect(s.isNight).toBe(true);
+
+    deco.setGrowth(0.01);
+    expect(deco.group.visible).toBe(false);
+    deco.setGrowth(1.0);
+    expect(deco.group.visible).toBe(true);
+
+    deco.setNight(false);
+    expect(deco.stats().isNight).toBe(false);
+
+    deco.update(0.03, 2.5, false);
+    const bulbMesh = deco.group.getObjectByName("christmas_garland_bulbs");
+    expect(bulbMesh.material.uniforms.uTime.value).toBeCloseTo(2.5);
+
+    deco.dispose();
+    expect(deco.group.children.length).toBe(0);
+  });
+
+  it("handles empty fountain, districts, and lamps gracefully", () => {
+    const deco = createChristmasDecorations({
+      lampPositions: [],
+      fountainPos: null,
+      districts: [],
+      seed: 7,
+    });
+    expect(deco.stats()).toMatchObject({
+      treeCount: 0,
+      garlandCount: 0,
+      bulbCount: 0,
+      wreathCount: 0,
+    });
+    expect(deco.group.children.length).toBe(0);
+    deco.update(0.02, 1.0, true);
+    deco.setNight(false);
+    deco.setGrowth(0.5);
+    deco.dispose();
+  });
+});
+

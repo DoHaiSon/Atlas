@@ -1052,7 +1052,7 @@ export class SharedRenderer {
     this.drewLastTick = true;
     const rawDt = this.lastTimestamp > 0 ? (now - this.lastTimestamp) / 1000 : 1 / 60;
     this.lastTimestamp = now;
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    const dt = Math.min(0.12, Math.max(0.001, rawDt));
 
     // Reduced motion slows the worlds down instead of freezing them.
     const step = motionDt(dt, this.reducedMotion);

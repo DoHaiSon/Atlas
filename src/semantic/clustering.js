@@ -66,13 +66,15 @@ export function blendSimilarityMatrices(
  *     Number of nearest neighbors retained per node.
  * resolution
  *     Modularity resolution parameter controlling cluster granularity.
+ * minEdgeSim
+ *     Minimum similarity required to retain an edge in the k-NN graph.
  *
  * Returns
  * -------
  * communities
  *     Array of raw integer community labels aligned with matrix indices.
  */
-function louvainKnnAssignments(sim, knn, resolution = 0.85) {
+function louvainKnnAssignments(sim, knn, resolution = 0.85, minEdgeSim = 0.07) {
   const n = sim.length;
   if (n === 0) return [];
   if (n <= 2) return new Array(n).fill(0);
@@ -87,7 +89,7 @@ function louvainKnnAssignments(sim, knn, resolution = 0.85) {
       .slice(0, knn);
 
     for (const { j, w } of nbrs) {
-      if (w > 0) {
+      if (w > 0 && w >= minEdgeSim) {
         adj[i][j] = Math.max(adj[i][j], w);
         adj[j][i] = Math.max(adj[j][i], w);
       }
@@ -493,6 +495,8 @@ export function computeSeededLayout(sim, seed = 42) {
  * seed
  *     Accepted for old callers and ignored: the layout seed comes from the
  *     repo names, so the same profile always gets the same layout.
+ * options
+ *     Optional object accepting ``minEdgeSim`` and ``usedEmbeddings``.
  *
  * Returns
  * -------
@@ -505,6 +509,7 @@ export function clusterDocuments(
   tfidfVectors,
   globalMeanTfidf,
   _seed = 42,
+  options = {},
 ) {
   const n = docs.length;
   if (n === 0) {
@@ -517,9 +522,37 @@ export function clusterDocuments(
     };
   }
 
+  const effectiveMinEdgeSim = Number.isFinite(options?.minEdgeSim)
+    ? options.minEdgeSim
+    : (options?.usedEmbeddings ? 0.22 : 0.07);
   const knn = Math.max(3, Math.min(8, Math.floor(n / 3)));
-  const bestLabels = louvainKnnAssignments(sim, knn, 0.85);
-  const bestSil = computeSilhouette(sim, bestLabels);
+  const resolutions = [0.9, 1.05, 1.2];
+  let bestLabels = null;
+  let bestSil = -Infinity;
+  let bestBalance = -Infinity;
+
+  for (const resolution of resolutions) {
+    const candidate = louvainKnnAssignments(sim, knn, resolution, effectiveMinEdgeSim);
+    const sil = computeSilhouette(sim, candidate);
+    const groupSizes = new Map();
+    for (const cid of candidate) {
+      groupSizes.set(cid, (groupSizes.get(cid) ?? 0) + 1);
+    }
+    const nonSingletonSizes = Array.from(groupSizes.values()).filter((s) => s >= 2);
+    const balance = nonSingletonSizes.length > 0
+      ? nonSingletonSizes.reduce((acc, s) => acc + Math.log(s), 0)
+      : 0;
+    const silDiff = sil - bestSil;
+    if (
+      bestLabels === null
+      || silDiff > 1e-4
+      || (Math.abs(silDiff) <= 1e-4 && balance > bestBalance)
+    ) {
+      bestLabels = candidate;
+      bestSil = sil;
+      bestBalance = balance;
+    }
+  }
 
   const counts = new Map();
   for (let i = 0; i < n; i += 1) {
@@ -556,6 +589,57 @@ export function clusterDocuments(
         }
       }
     }
+  }
+
+  // Reassign or mark uncertain any node in a cluster of size >= 3 with no real peer
+  const activeCounts = new Map();
+  for (let i = 0; i < n; i += 1) {
+    const cid = bestLabels[i];
+    if (cid < 0) continue;
+    const arr = activeCounts.get(cid) ?? [];
+    arr.push(i);
+    activeCounts.set(cid, arr);
+  }
+
+  const outlierMoves = [];
+  for (const [cid, members] of activeCounts) {
+    if (members.length < 3) continue;
+    for (const idx of members) {
+      let maxPeerSim = -1;
+      for (const other of members) {
+        if (other === idx) continue;
+        if (sim[idx][other] > maxPeerSim) maxPeerSim = sim[idx][other];
+      }
+      if (maxPeerSim >= 0.08) continue;
+
+      let bestTargetCid = -1;
+      let bestTargetSim = -1;
+      for (const [targetCid, targetMembers] of activeCounts) {
+        if (targetCid === cid || targetMembers.length < 2) continue;
+        let sum = 0;
+        let count = 0;
+        for (const member of targetMembers) {
+          if (member === idx) continue;
+          sum += sim[idx][member];
+          count += 1;
+        }
+        const avg = count > 0 ? sum / count : 0;
+        if (avg > bestTargetSim) {
+          bestTargetSim = avg;
+          bestTargetCid = targetCid;
+        }
+      }
+
+      if (bestTargetCid >= 0 && bestTargetSim >= 0.14) {
+        outlierMoves.push({ idx, targetCid: bestTargetCid, uncertain: false });
+      } else {
+        outlierMoves.push({ idx, targetCid: -1, uncertain: true });
+      }
+    }
+  }
+  for (const move of outlierMoves) {
+    bestLabels[move.idx] = move.targetCid;
+    isUncertainFlags[move.idx] = move.uncertain;
   }
 
   const uniqueIds = Array.from(

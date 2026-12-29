@@ -12,6 +12,7 @@ import { currentLang, detectLang, onLangChange, setLang, t } from "./i18n/index.
 import { buildAnswers } from "./semantic/answers.js";
 import { compareProfiles } from "./semantic/compare.js";
 import { loadProfileInput } from "./semantic/input-loader.js";
+import { hasToken } from "./semantic/token-memory.js";
 import {
   SNAPSHOT_FILE,
   buildSnapshot,
@@ -267,7 +268,11 @@ export async function startAtlasApp(doc) {
    */
   function syncHash(extra = {}) {
     // A shared snapshot keeps its own link (#s=...) as it is.
-    if (appState.source === "snapshot") return;
+    if (
+      appState.source === "snapshot"
+      || appState.source === "token"
+      || doc.documentElement?.dataset?.access === "private"
+    ) return;
     const nextHash = formatAtlasHash({
       profile: appState.source === "file" ? null : appState.profile,
       year: appState.year,
@@ -572,7 +577,9 @@ export async function startAtlasApp(doc) {
       ? (request.fileData?.username || request.fileData?.u || "file")
       : request.mode === "snapshot"
         ? (request.snapshotData?.u || "snapshot")
-        : (request.username || appState.profile);
+        : request.mode === "token" && !request.username
+          ? "your GitHub"
+          : (request.username || appState.profile);
 
     appState.waitingForInput = false;
     appState.loading = true;
@@ -606,7 +613,7 @@ export async function startAtlasApp(doc) {
           token: request.token,
           fileData: request.fileData,
           snapshotData: request.snapshotData,
-          includeForks: Boolean(request.includeForks),
+          includeForks: request.includeForks !== false,
           seed: LAYOUT_SEED,
           baseUrl: baseUrl(),
           disableEmbeddings: true,
@@ -1142,12 +1149,14 @@ export async function startAtlasApp(doc) {
   const snapUrl = onTokenPage || snapText ? null : snapshotUrlFromSearch(globalThis.location?.search || "");
   if (snapText) lastWrittenHash = rawHash;
 
-  const hasExplicitTarget = Boolean(
-    snapText
-    || snapUrl
-    || parsedHash.profile
-    || (parsedHash.compareA && parsedHash.compareB),
-  );
+  const hasExplicitTarget = onTokenPage
+    ? hasToken()
+    : Boolean(
+      snapText
+      || snapUrl
+      || parsedHash.profile
+      || (parsedHash.compareA && parsedHash.compareB),
+    );
 
   // Gate cold loads behind the mandatory 3-mode profile selector before loading Three.js
   if (!hasExplicitTarget) {
@@ -1178,14 +1187,16 @@ export async function startAtlasApp(doc) {
     return overlay;
   }
 
-  const initialSample = matchSample(appState.profile) || (onTokenPage ? DEFAULT_PROFILE : null);
-  const firstLoad = snapText || snapUrl
-    ? runLoad({ mode: "snapshot", snapshotText: snapText, snapshotUrl: snapUrl })
-    : runLoad({
-      mode: initialSample ? "sample" : "public",
-      username: initialSample || appState.profile,
-      view: { year: selection.year, repo: selection.repo, area: selection.area },
-    });
+  const initialSample = onTokenPage ? null : matchSample(appState.profile);
+  const firstLoad = onTokenPage
+    ? runLoad({ mode: "token" })
+    : snapText || snapUrl
+      ? runLoad({ mode: "snapshot", snapshotText: snapText, snapshotUrl: snapUrl })
+      : runLoad({
+        mode: initialSample ? "sample" : "public",
+        username: initialSample || appState.profile,
+        view: { year: selection.year, repo: selection.repo, area: selection.area },
+      });
   await firstLoad;
 
   if (selection.compareA && selection.compareB) {
