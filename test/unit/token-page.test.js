@@ -151,4 +151,94 @@ describe("token page", () => {
     const link = [...root.querySelectorAll("a")].find((a) => a.getAttribute("href") === "private.html");
     expect(link).toBeTruthy();
   });
+
+  it("merges private repos from REST /user/repos when GraphQL omits them", async () => {
+    const calls = [];
+    const publicOnlyPage = structuredClone(PAGES[0]);
+    publicOnlyPage.data.viewer.repositories.nodes = publicOnlyPage.data.viewer.repositories.nodes.filter(
+      (n) => n && !n.isPrivate,
+    );
+    publicOnlyPage.data.viewer.repositories.pageInfo = { hasNextPage: false, endCursor: null };
+
+    const restRepos = [
+      {
+        name: "secret-project",
+        full_name: "tester/secret-project",
+        owner: { login: "tester" },
+        description: "Hidden internal tooling",
+        language: "JavaScript",
+        topics: ["internal"],
+        fork: false,
+        archived: false,
+        private: true,
+        created_at: "2025-01-01T00:00:00Z",
+        pushed_at: "2026-12-01T00:00:00Z",
+        size: 120,
+        stargazers_count: 3,
+        forks_count: 0,
+        open_issues_count: 1,
+        license: { spdx_id: "MIT" },
+        html_url: "https://github.com/tester/secret-project",
+        homepage: null,
+      },
+      {
+        name: "org-vault",
+        full_name: "lab-org/org-vault",
+        owner: { login: "lab-org" },
+        description: "Organization private repo",
+        language: "Python",
+        topics: [],
+        fork: false,
+        archived: false,
+        private: true,
+        created_at: "2025-02-01T00:00:00Z",
+        pushed_at: "2026-11-15T00:00:00Z",
+        size: 64,
+        stargazers_count: 0,
+        forks_count: 0,
+        open_issues_count: 0,
+        license: null,
+        html_url: "https://github.com/lab-org/org-vault",
+        homepage: null,
+      },
+    ];
+
+    const fetchImpl = async (input, init) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method || "GET", auth: new Headers(init?.headers).get("Authorization") });
+      if (url === "https://api.github.com/graphql") {
+        return new Response(JSON.stringify(publicOnlyPage), {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "4995", "x-ratelimit-limit": "5000" },
+        });
+      }
+      if (url.startsWith("https://api.github.com/user/repos?")) {
+        return new Response(JSON.stringify(restRepos), {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "4994", "x-ratelimit-limit": "5000" },
+        });
+      }
+      if (url === "https://api.github.com/repos/tester/secret-project/readme") {
+        return new Response("# Secret Project\n\nPrivate documentation.", { status: 200 });
+      }
+      if (url === "https://api.github.com/repos/lab-org/org-vault/readme") {
+        return new Response("# Org Vault\n\nOrg notes.", { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    holdToken(SECRET);
+    const res = await loadProfileInput({ mode: "token", fetchImpl });
+    expect(res.source).toBe("token");
+    const secretNode = res.atlas.nodes.find((n) => n.repoName === "secret-project");
+    const orgNode = res.atlas.nodes.find((n) => n.repoName === "org-vault");
+    expect(secretNode).toBeTruthy();
+    expect(secretNode.private).toBe(true);
+    expect(orgNode).toBeTruthy();
+    expect(orgNode.private).toBe(true);
+    expect(calls.some((c) => c.url === "https://api.github.com/repos/tester/secret-project/readme")).toBe(true);
+    expect(calls.some((c) => c.url === "https://api.github.com/repos/lab-org/org-vault/readme")).toBe(true);
+    expect(calls.every((c) => new URL(c.url).origin === "https://api.github.com")).toBe(true);
+    expect(JSON.stringify(res.atlas)).not.toContain(SECRET);
+  });
 });

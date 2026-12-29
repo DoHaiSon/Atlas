@@ -11,15 +11,15 @@ import { createInteraction } from "./interaction.js";
  * container
  *     DOM element hosting the Three.js canvas.
  * callbacks
- *     Optional host callbacks including onSelectRepo, onHoverRepo, onHintUsed,
- *     and rendererOptions.
+ *     Optional host callbacks including onSelectRepo, onHoverRepo, onSelectArea,
+ *     onHoverArea, onHintUsed, and rendererOptions.
  *
  * Returns
  * -------
  * kit
- *     WorldKit object exposing renderer, createInteraction, builders, verbs, selectRepo (name, meta with
- *     optional related list for the card), hoverRepo, regroupRepo,
- *     notifyHintUsed, and dispose.
+ *     WorldKit object exposing renderer, createInteraction, builders, verbs,
+ *     selectRepo (name, meta with optional related list for the card),
+ *     hoverRepo, selectArea, hoverArea, regroupRepo, notifyHintUsed, and dispose.
  */
 export function createWorldKit(container, callbacks = {}) {
   const renderer = new SharedRenderer(container, callbacks.rendererOptions ?? {});
@@ -50,6 +50,34 @@ export function createWorldKit(container, callbacks = {}) {
    */
   const hoverRepo = (repoName, meta = null) => {
     callbacks.onHoverRepo?.(repoName, meta);
+  };
+
+  /**
+   * Notify the host UI that an area or district was selected inside a world.
+   *
+   * Parameters
+   * ----------
+   * areaId
+   *     Selected area identifier, or null when cleared.
+   * meta
+   *     Optional supplemental area metadata object.
+   */
+  const selectArea = (areaId, meta = null) => {
+    callbacks.onSelectArea?.(areaId, meta);
+  };
+
+  /**
+   * Notify the host UI that pointer hover changed over an area or district.
+   *
+   * Parameters
+   * ----------
+   * areaId
+   *     Hovered area identifier, or null when pointer leaves the area.
+   * meta
+   *     Optional supplemental hover context object.
+   */
+  const hoverArea = (areaId, meta = null) => {
+    callbacks.onHoverArea?.(areaId, meta);
   };
 
   /**
@@ -109,6 +137,8 @@ export function createWorldKit(container, callbacks = {}) {
     verbs,
     selectRepo,
     hoverRepo,
+    selectArea,
+    hoverArea,
     regroupRepo,
     notifyHintUsed,
     dispose,

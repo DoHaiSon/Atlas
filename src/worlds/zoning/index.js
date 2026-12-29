@@ -2797,7 +2797,9 @@ export function focusRepo(repoName) {
 export function focusArea(areaId) {
   flushPending();
   if (!state) return;
-  const district = state.layout.districts.find((d) => d.cluster?.areaId === areaId);
+  const district = state.layout.districts.find(
+    (d) => d.cluster?.areaId === areaId || (d.id === -1 && areaId === "outskirts") || `cluster-${d.id}` === areaId,
+  );
   if (!district) return;
   const renderer = state.kit.renderer;
   const radius = Math.hypot(district.padWidth, district.padDepth) * 0.5 + 1;
@@ -3313,8 +3315,20 @@ function mount(sourceAtlas, seed, kit, answers) {
     ];
     sign.position.copy(anchors[0]);
     if (sign.center) sign.center.set(0.5, -0.15);
-    // City hook: tap a district sign for its numbers (city/).
-    const subEl = attachDistrictPanel(sign.element, d.buildings.map((b) => b.node), atlas?.nodes ?? []);
+    // City hook: tap a district sign to focus it and open Group Analysis
+    const areaId = d.cluster?.areaId ?? (d.id === -1 ? "outskirts" : `cluster-${d.id}`);
+    const subEl = attachDistrictPanel(
+      sign.element,
+      d.buildings.map((b) => b.node),
+      atlas?.nodes ?? [],
+      {
+        onSelect: () => {
+          focusArea(areaId);
+          kit?.selectArea?.(areaId);
+        },
+        onHover: (on) => kit?.hoverArea?.(on ? areaId : null),
+      },
+    );
     signGroup.add(sign);
     signFit.push({
       x: d.x,

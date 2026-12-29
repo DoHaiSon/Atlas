@@ -504,24 +504,35 @@ export function addServices(batch, items) {
  *     Atlas nodes of the district.
  * ctxNodes
  *     All nodes (for "this year").
+ * options
+ *     Optional { onSelect, onHover } callbacks. When onSelect is provided,
+ *     clicking or pressing Enter/Space calls onSelect instead of toggling
+ *     the inline stats div.
  *
  * Returns
  * -------
  * subEl
  *     The sign's subtitle line, so its count can still be updated.
  */
-export function attachDistrictPanel(element, nodes, ctxNodes) {
+export function attachDistrictPanel(element, nodes, ctxNodes, options = {}) {
   if (!element) return null;
   const sub = element.lastElementChild;
   const doc = element.ownerDocument;
   let panel = null;
+  const useExternalSelect = typeof options?.onSelect === "function";
   element.style.pointerEvents = "auto";
   element.style.cursor = "pointer";
   element.setAttribute("role", "button");
-  element.setAttribute("aria-expanded", "false");
+  if (!useExternalSelect) {
+    element.setAttribute("aria-expanded", "false");
+  }
   element.tabIndex = 0;
-  const toggle = (ev) => {
+  const handleSelect = (ev) => {
     ev?.stopPropagation?.();
+    if (useExternalSelect) {
+      options.onSelect();
+      return;
+    }
     if (panel) {
       panel.remove();
       panel = null;
@@ -542,12 +553,16 @@ export function attachDistrictPanel(element, nodes, ctxNodes) {
     element.appendChild(panel);
     element.setAttribute("aria-expanded", "true");
   };
-  element.addEventListener("click", toggle);
+  element.addEventListener("click", handleSelect);
   element.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+  if (useExternalSelect) {
+    element.addEventListener("pointerenter", () => options?.onHover?.(true));
+    element.addEventListener("pointerleave", () => options?.onHover?.(false));
+  }
   element.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
-      toggle(ev);
+      handleSelect(ev);
     }
   });
   return sub;

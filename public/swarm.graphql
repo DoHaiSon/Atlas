@@ -29,8 +29,6 @@ query($endCursor: String) {
         repositoryTopics(first: 20) { nodes { topic { name } } }
         readme: object(expression: "HEAD:README.md") { ... on Blob { text byteSize } }
         defaultBranchRef { target { ... on Commit { history { totalCount } } } }
-        issues(states: OPEN) { totalCount }
-        pullRequests(states: OPEN) { totalCount }
       }
     }
   }

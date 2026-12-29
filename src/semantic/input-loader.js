@@ -1,5 +1,10 @@
 import SWARM_QUERY from "../../public/swarm.graphql?raw";
-import { fetchViewerGraphql } from "./fetcher.js";
+import {
+  fetchAuthenticatedRepoReadme,
+  fetchAuthenticatedRestRepos,
+  fetchAuthenticatedUser,
+  fetchViewerGraphql,
+} from "./fetcher.js";
 import { normalizeGraphqlResult } from "./graphql-input.js";
 import { buildAtlas, buildAtlasFromRaw } from "./index.js";
 import { heldTokenValue } from "./token-memory.js";
@@ -249,41 +254,244 @@ export function classifyLoadError(err) {
 }
 
 /**
- * Mode B: run public/swarm.graphql as the token's owner, page by page, then
- * the same pipeline as a dropped file. The token is used only for the fetch.
+ * Run an async callback over items with bounded concurrency.
+ *
+ * Parameters
+ * ----------
+ * items
+ *     Array of values to process.
+ * limit
+ *     Maximum number of concurrent workers.
+ * fn
+ *     Async callback receiving each item and its index.
+ *
+ * Returns
+ * -------
+ * Array of resolved results aligned with ``items``.
+ */
+async function mapWithLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  async function worker() {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await fn(items[current], current);
+    }
+  }
+  const workerCount = Math.min(Math.max(1, limit), Math.max(1, items.length));
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
+}
+
+/**
+ * Map a REST /user/repos item into the normalized Atlas repo shape.
+ *
+ * Parameters
+ * ----------
+ * item
+ *     Raw repository object returned by GitHub REST API.
+ * readme
+ *     README text fetched for the repository.
+ *
+ * Returns
+ * -------
+ * Normalized repository object for ``buildAtlasFromRaw``.
+ */
+function mapRestRepo(item, readme) {
+  const fullName = typeof item.full_name === "string" ? item.full_name.trim() : "";
+  const [ownerFromFullName, nameFromFullName] = fullName.split("/");
+  const name = typeof item.name === "string" && item.name.trim()
+    ? item.name.trim()
+    : (nameFromFullName || fullName);
+  const owner = item.owner?.login || ownerFromFullName || "";
+  const language = typeof item.language === "string" ? item.language : null;
+  const sizeKB = Number(item.size || 0);
+  return {
+    name,
+    fullName,
+    owner,
+    description: typeof item.description === "string" ? item.description : "",
+    language,
+    topics: Array.isArray(item.topics) ? item.topics.filter((t) => typeof t === "string") : [],
+    fork: Boolean(item.fork),
+    archived: Boolean(item.archived),
+    private: Boolean(item.private),
+    createdAt: typeof item.created_at === "string" ? item.created_at : "",
+    pushedAt: typeof item.pushed_at === "string" ? item.pushed_at : "",
+    sizeKB,
+    stargazersCount: Number(item.stargazers_count || 0),
+    forksCount: Number(item.forks_count || 0),
+    openIssuesCount: Number(item.open_issues_count || 0),
+    license: typeof item.license?.spdx_id === "string" ? item.license.spdx_id : null,
+    htmlUrl: typeof item.html_url === "string" && item.html_url
+      ? item.html_url
+      : `https://github.com/${fullName}`,
+    homepage: typeof item.homepage === "string" && item.homepage ? item.homepage : null,
+    readme: typeof readme === "string" ? readme : "",
+    files: [],
+    manifests: {},
+    languages: language ? { [language]: Math.max(1, (sizeKB || 1) * 1024) } : {},
+  };
+}
+
+/**
+ * Qualify colliding repository short names with their owner prefix.
+ *
+ * Parameters
+ * ----------
+ * repos
+ *     Normalized repository list mutated in place when names clash.
+ *
+ * Returns
+ * -------
+ * The updated ``repos`` array.
+ */
+function disambiguateRepoNames(repos) {
+  const counts = new Map();
+  for (const repo of repos) {
+    counts.set(repo.name, (counts.get(repo.name) || 0) + 1);
+  }
+  for (const repo of repos) {
+    if (counts.get(repo.name) > 1 && repo.fullName) {
+      repo.name = repo.fullName;
+    }
+  }
+  return repos;
+}
+
+/**
+ * Mode B: run public/swarm.graphql as the token's owner and supplement or fall
+ * back with authenticated REST /user/repos so private and org repos are loaded.
  */
 async function loadWithToken(token, { includeForks, seed, disableEmbeddings, fetchImpl, signal, onStage }) {
   if (!token) throw Object.assign(new Error("No token."), { status: 401 });
   onStage?.("repos", "running", { token: true });
-  const { pages, rateLimit } = await fetchViewerGraphql(token, {
-    query: SWARM_QUERY,
-    fetchImpl,
-    signal,
-    onPage: (page, count) => onStage?.("repos", "running", { page, count }),
-  });
-  const result = normalizeGraphqlResult(pages);
-  if (!result.ok) {
-    const err = new Error(result.errors.join(" "));
-    err.status = /bad credentials/i.test(err.message) ? 401 : undefined;
-    throw err;
+
+  const [gqlSettled, restSettled] = await Promise.allSettled([
+    fetchViewerGraphql(token, {
+      query: SWARM_QUERY,
+      fetchImpl,
+      signal,
+      maxPages: 30,
+      onPage: (page, count) => onStage?.("repos", "running", { page, count }),
+    }),
+    fetchAuthenticatedRestRepos(token, {
+      fetchImpl,
+      signal,
+      maxPages: 20,
+    }),
+  ]);
+
+  if (gqlSettled.status === "rejected" && gqlSettled.reason?.name === "AbortError") {
+    throw gqlSettled.reason;
   }
-  const { normalized } = result;
-  const repos = includeForks ? normalized.repos : normalized.repos.filter((r) => !r.fork);
-  onStage?.("repos", "done", { count: repos.length, rateLimit });
+  if (restSettled.status === "rejected" && restSettled.reason?.name === "AbortError") {
+    throw restSettled.reason;
+  }
+  if (gqlSettled.status === "rejected" && gqlSettled.reason?.status === 401) {
+    throw gqlSettled.reason;
+  }
+  if (restSettled.status === "rejected" && restSettled.reason?.status === 401) {
+    throw restSettled.reason;
+  }
+
+  const restItems = restSettled.status === "fulfilled" && Array.isArray(restSettled.value?.items)
+    ? restSettled.value.items
+    : [];
+  const restRateLimit = restSettled.status === "fulfilled" ? restSettled.value?.rateLimit ?? null : null;
+
+  let gqlError = null;
+  if (gqlSettled.status === "fulfilled") {
+    const { pages, rateLimit } = gqlSettled.value;
+    const result = normalizeGraphqlResult(pages);
+    if (result.ok) {
+      const { normalized } = result;
+      const existingFullNames = new Set(
+        normalized.repos
+          .map((r) => String(r.fullName || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+      const missingItems = restItems.filter((item) => {
+        const fullName = typeof item?.full_name === "string" ? item.full_name.trim().toLowerCase() : "";
+        return fullName && !existingFullNames.has(fullName);
+      });
+
+      if (missingItems.length > 0) {
+        const readmes = await mapWithLimit(missingItems, 6, async (item, idx) => {
+          if (idx >= 80) return "";
+          return fetchAuthenticatedRepoReadme(token, item.full_name, { fetchImpl, signal });
+        });
+        for (let i = 0; i < missingItems.length; i += 1) {
+          normalized.repos.push(mapRestRepo(missingItems[i], readmes[i]));
+        }
+        disambiguateRepoNames(normalized.repos);
+        const publicCount = normalized.repos.filter((r) => !r.private).length;
+        if (normalized.user && typeof normalized.user.public_repos === "number") {
+          normalized.user.public_repos = Math.max(normalized.user.public_repos, publicCount);
+        } else if (normalized.user) {
+          normalized.user.public_repos = publicCount;
+        }
+      }
+
+      const finalRateLimit = rateLimit || restRateLimit;
+      const repos = includeForks ? normalized.repos : normalized.repos.filter((r) => !r.fork);
+      onStage?.("repos", "done", { count: repos.length, rateLimit: finalRateLimit });
+      onStage?.("readmes", "done", { count: repos.length });
+      onStage?.("grouping", "running", { count: repos.length });
+      const atlas = await buildAtlasFromRaw(normalized.username, repos, {
+        seed,
+        disableEmbeddings,
+        user: normalized.user,
+        graphqlStats: normalized.stats,
+        languageBytes: normalized.languageBytes,
+        rateLimit: finalRateLimit,
+        statsSource: "token",
+      });
+      markPrivateRepos(atlas, repos);
+      onStage?.("grouping", "done", { clusters: atlas.clusters.length });
+      return { atlas, source: "token", rateLimit: finalRateLimit };
+    }
+    gqlError = new Error(result.errors.join(" "));
+    gqlError.status = /bad credentials/i.test(gqlError.message) ? 401 : undefined;
+    if (gqlError.status === 401) {
+      throw gqlError;
+    }
+  } else {
+    gqlError = gqlSettled.reason;
+  }
+
+  if (restItems.length === 0) {
+    throw gqlError || new Error("No repositories could be loaded with this token.");
+  }
+
+  const firstFullName = typeof restItems[0]?.full_name === "string" ? restItems[0].full_name : "";
+  const ownerFromFirstRepo = restItems[0]?.owner?.login || firstFullName.split("/")[0] || "unknown";
+  const fetchedUser = await fetchAuthenticatedUser(token, { fetchImpl, signal });
+  const user = fetchedUser || { login: ownerFromFirstRepo };
+  const username = user.login || ownerFromFirstRepo;
+
+  const readmes = await mapWithLimit(restItems, 6, async (item, idx) => {
+    if (idx >= 100) return "";
+    return fetchAuthenticatedRepoReadme(token, item.full_name, { fetchImpl, signal });
+  });
+  const allRepos = disambiguateRepoNames(restItems.map((item, idx) => mapRestRepo(item, readmes[idx])));
+  const repos = includeForks ? allRepos : allRepos.filter((r) => !r.fork);
+  onStage?.("repos", "done", { count: repos.length, rateLimit: restRateLimit });
   onStage?.("readmes", "done", { count: repos.length });
   onStage?.("grouping", "running", { count: repos.length });
-  const atlas = await buildAtlasFromRaw(normalized.username, repos, {
+  const atlas = await buildAtlasFromRaw(username, repos, {
     seed,
     disableEmbeddings,
-    user: normalized.user,
-    graphqlStats: normalized.stats,
-    languageBytes: normalized.languageBytes,
-    rateLimit,
+    user,
+    graphqlStats: null,
+    languageBytes: null,
+    rateLimit: restRateLimit,
     statsSource: "token",
   });
   markPrivateRepos(atlas, repos);
   onStage?.("grouping", "done", { clusters: atlas.clusters.length });
-  return { atlas, source: "token", rateLimit };
+  return { atlas, source: "token", rateLimit: restRateLimit };
 }
 
 /**

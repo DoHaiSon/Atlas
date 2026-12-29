@@ -589,7 +589,7 @@ export async function fetchProfileData(username, options = {}) {
  * ``gh api graphql --paginate --slurp``) and ``rateLimit``.
  */
 export async function fetchViewerGraphql(token, options = {}) {
-  const { query, fetchImpl = fetch, signal, maxPages = 20, onPage } = options;
+  const { query, fetchImpl = fetch, signal, maxPages = 30, onPage } = options;
   if (!token) throw Object.assign(new Error("A token is required."), { status: 401 });
   if (typeof query !== "string" || !query.includes("$endCursor")) {
     throw new Error("GraphQL query with an $endCursor variable is required.");
@@ -626,4 +626,135 @@ export async function fetchViewerGraphql(token, options = {}) {
     endCursor = info.endCursor;
   }
   return { pages, rateLimit };
+}
+
+/**
+ * List repositories visible to the token owner via REST /user/repos (Mode B).
+ *
+ * The token is sent only to api.github.com and is never stored. Non-401 HTTP
+ * errors and non-array JSON bodies return gracefully with the items collected.
+ *
+ * Parameters
+ * ----------
+ * token
+ *     Fine-grained read-only token.
+ * options
+ *     Optional ``fetchImpl``, ``signal``, ``maxPages`` (default 20), and
+ *     ``onPage(pageNumber, repoCount)``.
+ *
+ * Returns
+ * -------
+ * Object with ``items`` (array of REST repo objects) and ``rateLimit``.
+ */
+export async function fetchAuthenticatedRestRepos(token, options = {}) {
+  const { fetchImpl = fetch, signal, maxPages = 20, onPage } = options;
+  if (!token) throw Object.assign(new Error("A token is required."), { status: 401 });
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+  };
+  const items = [];
+  let rateLimit = null;
+  for (let page = 1; page <= maxPages; page += 1) {
+    const url = `https://api.github.com/user/repos?per_page=100&sort=pushed&visibility=all&affiliation=owner,collaborator,organization_member&page=${page}`;
+    const res = await safeFetch(url, { headers, signal }, fetchImpl);
+    rateLimit = parseRateLimit(res.headers) || rateLimit;
+    if (res.status === 401) {
+      const err = new Error("GitHub REST returned 401");
+      err.status = 401;
+      err.rateLimit = rateLimit;
+      throw err;
+    }
+    if (!res.ok) {
+      break;
+    }
+    let pageItems;
+    try {
+      pageItems = await res.json();
+    } catch {
+      return { items, rateLimit };
+    }
+    if (!Array.isArray(pageItems)) {
+      return { items, rateLimit };
+    }
+    if (pageItems.length === 0) break;
+    items.push(...pageItems);
+    onPage?.(page, items.length);
+    if (pageItems.length < 100) break;
+  }
+  return { items, rateLimit };
+}
+
+/**
+ * Fetch the authenticated user profile via REST /user (Mode B).
+ *
+ * Parameters
+ * ----------
+ * token
+ *     Fine-grained read-only token.
+ * options
+ *     Optional ``fetchImpl`` and ``signal``.
+ *
+ * Returns
+ * -------
+ * Parsed user object on success, or null for non-401 failures.
+ */
+export async function fetchAuthenticatedUser(token, { fetchImpl = fetch, signal } = {}) {
+  if (!token) throw Object.assign(new Error("A token is required."), { status: 401 });
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+  };
+  const res = await safeFetch("https://api.github.com/user", { headers, signal }, fetchImpl);
+  if (res.status === 401) {
+    const err = new Error("GitHub REST returned 401");
+    err.status = 401;
+    err.rateLimit = parseRateLimit(res.headers);
+    throw err;
+  }
+  if (!res.ok) {
+    return null;
+  }
+  try {
+    const body = await res.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch a repository README as raw text via REST /repos/{owner}/{repo}/readme.
+ *
+ * Parameters
+ * ----------
+ * token
+ *     Fine-grained read-only token.
+ * fullName
+ *     Repository name in ``owner/repo`` format.
+ * options
+ *     Optional ``fetchImpl`` and ``signal``.
+ *
+ * Returns
+ * -------
+ * README text contents, or an empty string when unavailable or invalid.
+ */
+export async function fetchAuthenticatedRepoReadme(token, fullName, { fetchImpl = fetch, signal } = {}) {
+  if (!token || typeof fullName !== "string") return "";
+  const parts = fullName.trim().split("/");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return "";
+  const [owner, repo] = parts;
+  const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github.raw+json",
+  };
+  try {
+    const res = await safeFetchWithTimeout(url, { headers, signal }, fetchImpl);
+    if (!res.ok) return "";
+    return await res.text();
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return "";
+  }
 }

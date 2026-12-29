@@ -896,6 +896,71 @@ export function OverlayController(root, callbacks = {}) {
   }
 
   /**
+   * Render a compact statistics card for a single repository node.
+   *
+   * Parameters
+   * ----------
+   * node
+   *     Single repository node from ``atlas.nodes``.
+   *
+   * Returns
+   * -------
+   * Section element displaying only that repository's own metrics.
+   */
+  function renderSingleRepoStatsCard(node) {
+    const card = el("section", "stats-card");
+    const head = el("div", "stats-head");
+    const title = el("h3", "section-subhead");
+    bind(title, "read.repo_stats_heading");
+    head.appendChild(title);
+
+    if (node.isPrivate || node.fork) {
+      const badgeRow = el("div", "badge-row");
+      if (node.isPrivate) {
+        const privBadge = el("span", "badge");
+        privBadge.dataset.tone = "muted";
+        bind(privBadge, "card.private");
+        badgeRow.appendChild(privBadge);
+      }
+      if (node.fork) {
+        const forkBadge = el("span", "badge");
+        forkBadge.dataset.tone = "muted";
+        bind(forkBadge, "card.fork");
+        badgeRow.appendChild(forkBadge);
+      }
+      head.appendChild(badgeRow);
+    }
+    card.appendChild(head);
+
+    const grid = el("dl", "stats-grid");
+    const sizeText = Number.isFinite(node.size)
+      ? (node.size >= 1024 ? `${(node.size / 1024).toFixed(1)} MB` : `${Number.isInteger(node.size) ? node.size : node.size.toFixed(1)} KB`)
+      : null;
+    const entries = [
+      ["card.stat.stars", formatMetric(node.stars ?? 0)],
+      ["card.stat.forks", formatMetric(node.forks ?? 0)],
+      ["card.stat.commits", typeof node.commitCount === "number" ? formatMetric(node.commitCount) : null],
+      ["card.stat.issues", typeof node.openIssues === "number" ? formatMetric(node.openIssues) : null],
+      ["card.stat.language", node.language || "—"],
+      ["card.stat.size", sizeText],
+      ["card.stat.created", node.createdAt ? shortDate(node.createdAt) : null],
+      ["card.stat.updated", node.pushedAt ? shortDate(node.pushedAt) : null],
+      ["card.stat.license", node.license || null],
+    ];
+    for (const [labelKey, value] of entries) {
+      if (value === null || value === undefined || value === "") continue;
+      const cell = el("div", "stat-cell");
+      const dt = el("dt", "stat-label");
+      bind(dt, labelKey);
+      const dd = el("dd", "stat-val", String(value));
+      cell.append(dt, dd);
+      grid.appendChild(cell);
+    }
+    card.appendChild(grid);
+    return card;
+  }
+
+  /**
    * Look up a cluster object by id inside the current atlas.
    *
    * Parameters
@@ -1351,14 +1416,14 @@ export function OverlayController(root, callbacks = {}) {
         }
 
         panel.appendChild(repoCard);
+        panel.appendChild(renderSingleRepoStatsCard(node));
       } else {
         const empty = el("p", "muted-note");
         bind(empty, "read.empty");
         panel.appendChild(empty);
-      }
-
-      if (state.atlas?.stats) {
-        panel.appendChild(renderProfileStatsCard(state.atlas.stats));
+        if (state.atlas?.stats) {
+          panel.appendChild(renderProfileStatsCard(state.atlas.stats));
+        }
       }
 
       // Details disclosure is the sole place on / for technical method notes

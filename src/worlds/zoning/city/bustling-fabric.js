@@ -3386,16 +3386,31 @@ varying vec3 vWorldPos;`,
     addStreetAndPlazaProp(parkSolidBatch, parkPoleBatch, parkGlowBatch, pb.cx - 1.6, SIDEWALK_TOP_Y, pb.maxZ - 0.65, 0, "mailbox", edgeAccent);
 
     // Park promenade sidewalk loop
+    const parkUnlock = GROUND_ROAD_RANGES[parkRing][1] + 0.04;
     sidewalkPaths.push({
       points: [
-        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
-        { x: pb.maxX - 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
-        { x: pb.maxX - 0.85, y: SIDEWALK_TOP_Y, z: pb.maxZ - 0.85 },
-        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.maxZ - 0.85 },
-        { x: pb.minX + 0.85, y: SIDEWALK_TOP_Y, z: pb.minZ + 0.85 },
+        { x: pb.minX + 1.2, y: SIDEWALK_TOP_Y, z: pb.minZ + 1.2 },
+        { x: pb.maxX - 1.2, y: SIDEWALK_TOP_Y, z: pb.minZ + 1.2 },
+        { x: pb.maxX - 1.2, y: SIDEWALK_TOP_Y, z: pb.maxZ - 1.2 },
+        { x: pb.minX + 1.2, y: SIDEWALK_TOP_Y, z: pb.maxZ - 1.2 },
+        { x: pb.minX + 1.2, y: SIDEWALK_TOP_Y, z: pb.minZ + 1.2 },
       ],
-      unlockGrowth: GROUND_ROAD_RANGES[parkRing][1] + 0.04,
+      width: 1.85,
+      unlockGrowth: parkUnlock,
     });
+    if (pb.bw >= 9 && pb.bd >= 9) {
+      sidewalkPaths.push({
+        points: [
+          { x: pb.minX + 2.6, y: SIDEWALK_TOP_Y, z: pb.minZ + 2.6 },
+          { x: pb.maxX - 2.6, y: SIDEWALK_TOP_Y, z: pb.minZ + 2.6 },
+          { x: pb.maxX - 2.6, y: SIDEWALK_TOP_Y, z: pb.maxZ - 2.6 },
+          { x: pb.minX + 2.6, y: SIDEWALK_TOP_Y, z: pb.maxZ - 2.6 },
+          { x: pb.minX + 2.6, y: SIDEWALK_TOP_Y, z: pb.minZ + 2.6 },
+        ],
+        width: 1.65,
+        unlockGrowth: parkUnlock,
+      });
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -3567,20 +3582,35 @@ varying vec3 vWorldPos;`,
     // Only pave a full block sidewalk slab if the block itself is obstacle-free and dry
     if (!b.blocked) {
       const bRing = ringFor(b.cx, b.cz);
+      const bUnlock = GROUND_ROAD_RANGES[bRing][1] + 0.04;
       sidewalkBatches[bRing].addBox(b.cx, 0, b.cz, b.bw, SIDEWALK_THICKNESS, b.bd, 0, "#c8c5bd", 0.52);
       sidewalkPaths.push({
         points: [
-          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
-          { x: b.maxX - 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
-          { x: b.maxX - 0.6, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.6 },
-          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.6 },
-          { x: b.minX + 0.6, y: SIDEWALK_TOP_Y, z: b.minZ + 0.6 },
+          { x: b.minX + 0.74, y: SIDEWALK_TOP_Y, z: b.minZ + 0.74 },
+          { x: b.maxX - 0.74, y: SIDEWALK_TOP_Y, z: b.minZ + 0.74 },
+          { x: b.maxX - 0.74, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.74 },
+          { x: b.minX + 0.74, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.74 },
+          { x: b.minX + 0.74, y: SIDEWALK_TOP_Y, z: b.minZ + 0.74 },
         ],
-        unlockGrowth: GROUND_ROAD_RANGES[bRing][1] + 0.04,
+        width: 1.24,
+        unlockGrowth: bUnlock,
       });
+      if (b.bw >= 11 && b.bd >= 11) {
+        sidewalkPaths.push({
+          points: [
+            { x: b.minX + 0.42, y: SIDEWALK_TOP_Y, z: b.minZ + 0.42 },
+            { x: b.maxX - 0.42, y: SIDEWALK_TOP_Y, z: b.minZ + 0.42 },
+            { x: b.maxX - 0.42, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.42 },
+            { x: b.minX + 0.42, y: SIDEWALK_TOP_Y, z: b.maxZ - 0.42 },
+            { x: b.minX + 0.42, y: SIDEWALK_TOP_Y, z: b.minZ + 0.42 },
+          ],
+          width: 0.76,
+          unlockGrowth: bUnlock,
+        });
+      }
     }
 
-    const pad = 1.1;
+    const pad = 1.48;
     const innerMinX = b.minX + pad;
     const innerMaxX = b.maxX - pad;
     const innerMinZ = b.minZ + pad;
@@ -3679,16 +3709,17 @@ varying vec3 vWorldPos;`,
       const pMaxZ = dist.z + padD * 0.5;
 
       // Push dry district-perimeter pedestrian loop so walkers circle hero towers
-      if (isBoxDry(pMinX - 0.5, pMaxX + 0.5, pMinZ - 0.5, pMaxZ + 0.5)) {
+      if (isBoxDry(pMinX - 0.78, pMaxX + 0.78, pMinZ - 0.78, pMaxZ + 0.78)) {
         const dRing = ringFor(dist.x, dist.z);
         sidewalkPaths.push({
           points: [
-            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
-            { x: pMaxX + 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
-            { x: pMaxX + 0.5, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.5 },
-            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.5 },
-            { x: pMinX - 0.5, y: SIDEWALK_TOP_Y, z: pMinZ - 0.5 },
+            { x: pMinX - 0.78, y: SIDEWALK_TOP_Y, z: pMinZ - 0.78 },
+            { x: pMaxX + 0.78, y: SIDEWALK_TOP_Y, z: pMinZ - 0.78 },
+            { x: pMaxX + 0.78, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.78 },
+            { x: pMinX - 0.78, y: SIDEWALK_TOP_Y, z: pMaxZ + 0.78 },
+            { x: pMinX - 0.78, y: SIDEWALK_TOP_Y, z: pMinZ - 0.78 },
           ],
+          width: 1.32,
           unlockGrowth: GROUND_ROAD_RANGES[dRing][1] + 0.04,
         });
       }
@@ -3861,7 +3892,7 @@ varying vec3 vWorldPos;`,
       }
 
       if (bestLegs) {
-        const pathPoints = [];
+        const connSidewalkOffset = connHalfW + 0.18 + 0.425;
         let maxRing = 0;
         for (let l = 0; l < bestLegs.length; l += 1) {
           const leg = bestLegs[l];
@@ -3889,16 +3920,27 @@ varying vec3 vWorldPos;`,
             asphaltBatches[cRing].addFlatRect(leg.bx, ASPHALT_Y, leg.bz, connStreetW, connStreetW, "#20242c", 0.48);
           }
 
-          if (l === 0) {
-            pathPoints.push({ x: leg.ax, y: SIDEWALK_TOP_Y, z: leg.az });
+          const legDx = leg.bx - leg.ax;
+          const legDz = leg.bz - leg.az;
+          const legLen = Math.hypot(legDx, legDz);
+          if (legLen > 0.05) {
+            const nx = -legDz / legLen;
+            const nz = legDx / legLen;
+            const legUnlock = GROUND_ROAD_RANGES[maxRing][1] + 0.04;
+            for (const side of [-1, 1]) {
+              const ox = nx * side * connSidewalkOffset;
+              const oz = nz * side * connSidewalkOffset;
+              sidewalkPaths.push({
+                points: [
+                  { x: leg.ax + ox, y: SIDEWALK_TOP_Y, z: leg.az + oz },
+                  { x: leg.bx + ox, y: SIDEWALK_TOP_Y, z: leg.bz + oz },
+                ],
+                width: 0.82,
+                unlockGrowth: legUnlock,
+              });
+            }
           }
-          pathPoints.push({ x: leg.bx, y: SIDEWALK_TOP_Y, z: leg.bz });
         }
-
-        sidewalkPaths.push({
-          points: pathPoints,
-          unlockGrowth: GROUND_ROAD_RANGES[maxRing][1] + 0.04,
-        });
       }
     }
   }

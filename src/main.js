@@ -408,6 +408,13 @@ export async function startAtlasApp(doc) {
       onHoverRepo: (repoName) => {
         hoverItem(repoName ? { id: repoName, kind: "repo" } : null, lastPointer);
       },
+      onSelectArea: (areaId, meta) => {
+        if (!areaId) return;
+        showItem({ id: areaId, kind: "area" }, meta);
+      },
+      onHoverArea: (areaId) => {
+        hoverItem(areaId ? { id: areaId, kind: "area" } : null, lastPointer);
+      },
       onHintUsed: () => {
         overlay.hideHint();
       },
@@ -945,6 +952,16 @@ export async function startAtlasApp(doc) {
     reading.close();
     overlay.closePanel();
     tip.hide();
+    if (data.kind === "area") {
+      card.hide();
+      appState.selectedRepo = null;
+      appState.selectedArea = data.id;
+      overlay.hideHint();
+      syncHash();
+      pushOverlayState();
+      overlay.openArea(data.id);
+      return true;
+    }
     appState.selectedRepo = data.kind === "repo" ? data.id : null;
     appState.selectedArea = data.kind === "area" ? data.id : null;
     card.show(data);

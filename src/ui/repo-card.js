@@ -392,7 +392,36 @@ function areaAnalysisOf(area, atlas, nodes, answers) {
 export function cardData(item, atlas, answers, meta = null) {
   if (!item?.id) return null;
   if (item.kind === "area") {
-    const area = (answers?.areas || []).find((a) => a.id === item.id);
+    let area = (answers?.areas || []).find((a) => a.id === item.id);
+    if (!area && item.id === "outskirts") {
+      const outNodes = (atlas?.nodes || []).filter((n) => Number(n.clusterId) < 0 || n.isUncertain);
+      if (outNodes.length > 0) {
+        area = {
+          id: "outskirts",
+          name: "Outskirts",
+          summary: "",
+          repos: outNodes.map((n) => n.repoName),
+          repoCount: outNodes.length,
+          clusterIds: [-1],
+          bestRepo: outNodes[0]?.repoName,
+        };
+      }
+    } else if (!area && String(item.id).startsWith("cluster-")) {
+      const cid = Number(String(item.id).slice(8));
+      const c = (atlas?.clusters || []).find((cl) => Number(cl.id) === cid) || null;
+      const members = (atlas?.nodes || []).filter((n) => Number(n.clusterId) === cid);
+      if (c || members.length > 0) {
+        area = {
+          id: item.id,
+          name: c?.label || `Group ${cid + 1}`,
+          summary: "",
+          repos: members.map((n) => n.repoName),
+          repoCount: members.length,
+          clusterIds: [cid],
+          bestRepo: members[0]?.repoName,
+        };
+      }
+    }
     if (!area) return null;
     const best = area.bestRepo;
     const bestUrl = safeUrl(answers?.urls?.[best]);

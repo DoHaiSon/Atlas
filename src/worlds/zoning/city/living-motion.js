@@ -24,7 +24,7 @@ const FIRE_COUNT = 10;
 const VAN_COUNT = 24;
 const BUS_COUNT = 38;
 const PED_COUNT = 1120;
-const PED_ARCHETYPE_COUNT = 3;
+const PED_ARCHETYPE_COUNT = 8;
 const FOUNTAIN_DROP_COUNT = 36;
 const BIRD_COUNT = 24;
 const METRO_CAR_COUNT = 4;
@@ -40,8 +40,8 @@ const VEHICLE_HEADWAY_GAP = 1.25;
 const VEHICLE_BRAKE_ZONE = 3.6;
 const VEHICLE_CROSS_CLEARANCE = 1.6;
 const SPATIAL_CELL_SIZE = 4.0;
-const PED_VEHICLE_YIELD_DIST = 2.0;
-const PED_BUILDING_MARGIN = 0.25;
+const PED_VEHICLE_YIELD_DIST = 0.95;
+const PED_BUILDING_MARGIN = 0.15;
 const PED_LEG_SWING_RAD = 0.62;
 const PED_TORSO_TWIST_RAD = 0.14;
 const PED_SHOULDER_SWAY_RAD = 0.085;
@@ -107,31 +107,55 @@ const BUS_PALETTE = [
 ];
 
 const PED_UPPER_PALETTE = [
-  "#ffffff",
-  "#f4eee6",
-  "#eaeef2",
-  "#f0e4dc",
-  "#e4ece6",
-  "#e6e2dc",
-  "#f5efe4",
-  "#dde3ea",
-  "#ebe0e2",
-  "#e8eadc",
-  "#d8d6d2",
-  "#f2e8da",
+  "#243b5a", // navy
+  "#2f63b8", // royal blue
+  "#68a4d4", // sky blue
+  "#267a7e", // teal
+  "#2a8f63", // emerald
+  "#2f5c3e", // forest green
+  "#7b9a7d", // sage
+  "#636f41", // olive
+  "#b82e36", // crimson
+  "#6e2636", // burgundy
+  "#df6d59", // coral
+  "#d98395", // rose
+  "#d9a734", // mustard
+  "#c68b2c", // ochre
+  "#cc6028", // burnt orange
+  "#b85f45", // terracotta
+  "#b88d62", // camel
+  "#d8c7a6", // sand
+  "#9c8bc4", // lavender
+  "#693c5e", // plum
+  "#383c42", // charcoal
+  "#5a6672", // slate
+  "#6b4f3e", // mocha
+  "#ede6d6", // cream
+  "#f4f5f6", // crisp white
+  "#4c6f94", // denim blue
+  "#6fc2ab", // mint
+  "#9a958e", // warm grey
 ];
 
 const PED_LOWER_PALETTE = [
-  "#2c3138",
-  "#364454",
-  "#4a4742",
-  "#262b30",
-  "#5d584b",
-  "#3f4842",
-  "#525961",
-  "#463838",
-  "#3a4252",
-  "#665e54",
+  "#2b4363", // indigo jeans
+  "#6888ab", // light denim
+  "#34383e", // charcoal
+  "#1e2126", // black
+  "#b5a37e", // khaki
+  "#d4c5a5", // beige
+  "#4e573a", // olive
+  "#223048", // navy
+  "#5c4230", // brown
+  "#7c8288", // grey
+  "#e6dfd0", // cream
+  "#5c2832", // burgundy
+  "#38434d", // dark slate
+  "#9e7c58", // tan
+  "#2c3035", // washed black
+  "#a9a49b", // stone
+  "#2e4736", // forest
+  "#8c4732", // rust
 ];
 
 const PED_HIP_Y = 0.245;
@@ -1290,22 +1314,22 @@ function pushColoredPart(
 }
 
 /**
- * Append a sculpted neck, rounded head, facial features, and hairstyle or cap.
+ * Append a sculpted neck, rounded head, facial features, and hairstyle or headwear.
  *
  * Parameters
  * ----------
  * parts
  *     Target array of normalized BufferGeometry parts.
  * archetype
- *     Archetype index 0 (short cropped), 1 (bob), or 2 (cap and ponytail).
+ *     Archetype index 0 through 7.
  * skinColor
  *     Hex color for face, neck, and ears.
  * hairColor
  *     Hex color for sculpted hair volume.
- * capColor
- *     Optional hex color for cap crown and visor on archetype 2.
+ * headwearColor
+ *     Optional hex color for cap or knit beanie.
  */
-function appendPedHeadAndHair(parts, archetype, skinColor, hairColor, capColor) {
+function appendPedHeadAndHair(parts, archetype, skinColor, hairColor, headwearColor) {
   const eyeColor = "#241d1a";
   const browColor = "#332620";
   const mouthColor = "#ad7464";
@@ -1344,78 +1368,212 @@ function appendPedHeadAndHair(parts, archetype, skinColor, hairColor, capColor) 
   }
 
   if (archetype === 0) {
-    // Short cropped hair cap, sideburns, and tapered back
+    // Cropped side-part hair cap, sideburns, and parted front tuft
     pushColoredPart(parts, new THREE.SphereGeometry(0.064, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.56), hairColor, 0, 0.556, -0.004, -0.18, 0, 0, 0.96, 1.04, 1.0);
     pushColoredPart(parts, new THREE.BoxGeometry(0.098, 0.058, 0.055), hairColor, 0, 0.538, -0.036);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.066, 0.018, 0.034), hairColor, 0.018, 0.606, 0.022, 0.14, 0, -0.14);
     for (const side of [-1, 1]) {
       pushColoredPart(parts, new THREE.BoxGeometry(0.014, 0.044, 0.038), hairColor, side * 0.052, 0.548, -0.006);
     }
   } else if (archetype === 1) {
-    // Shoulder-length bob with framing side curtains and full rear drape
+    // Long wavy hair draping past shoulders with soft side waves
     pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), hairColor, 0, 0.558, -0.006, -0.12, 0, 0, 0.98, 1.05, 1.02);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.118, 0.135, 0.066), hairColor, 0, 0.495, -0.038, 0.1, 0, 0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.122, 0.185, 0.068), hairColor, 0, 0.472, -0.042, 0.08, 0, 0);
     for (const side of [-1, 1]) {
-      pushColoredPart(parts, new THREE.BoxGeometry(0.024, 0.118, 0.06), hairColor, side * 0.052, 0.506, -0.004, 0.04, 0, side * 0.08);
+      pushColoredPart(parts, new THREE.BoxGeometry(0.028, 0.162, 0.056), hairColor, side * 0.054, 0.486, -0.006, 0.05, 0, side * 0.1);
+      pushColoredPart(parts, new THREE.SphereGeometry(0.024, 6, 5), hairColor, side * 0.058, 0.425, -0.012, 0, 0, 0, 0.85, 1.25, 0.95);
     }
-  } else {
+  } else if (archetype === 2) {
     // Baseball cap with curved front brim and rear ponytail
+    const cap = headwearColor || "#2f3d38";
     pushColoredPart(parts, new THREE.SphereGeometry(0.065, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), hairColor, 0, 0.552, -0.006, 0.2, 0, 0, 0.96, 1.0, 0.98);
-    pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.48), capColor, 0, 0.562, 0, -0.14, 0, 0, 0.98, 0.92, 1.02);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.098, 0.012, 0.062), capColor, 0, 0.576, 0.062, 0.12, 0, 0);
-    // Ponytail protruding from back under cap
+    pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.48), cap, 0, 0.562, 0, -0.14, 0, 0, 0.98, 0.92, 1.02);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.098, 0.012, 0.062), cap, 0, 0.576, 0.062, 0.12, 0, 0);
     pushColoredPart(parts, new THREE.CylinderGeometry(0.022, 0.013, 0.105, 6), hairColor, 0, 0.515, -0.072, 0.52, 0, 0);
     pushColoredPart(parts, new THREE.SphereGeometry(0.019, 6, 5), hairColor, 0, 0.55, -0.058);
+  } else if (archetype === 3) {
+    // Full sculpted curly afro silhouette
+    pushColoredPart(parts, new THREE.SphereGeometry(0.088, 10, 8), hairColor, 0, 0.582, -0.012, 0, 0, 0, 1.06, 0.96, 1.02);
+    for (const [ox, oy, oz, r] of [
+      [-0.052, 0.59, 0.02, 0.036],
+      [0.052, 0.59, 0.02, 0.036],
+      [0, 0.635, -0.018, 0.038],
+      [-0.044, 0.548, -0.046, 0.038],
+      [0.044, 0.548, -0.046, 0.038],
+    ]) {
+      pushColoredPart(parts, new THREE.SphereGeometry(r, 7, 6), hairColor, ox, oy, oz);
+    }
+  } else if (archetype === 4) {
+    // Cozy knit beanie with folded cuff and side hair wisps
+    const beanie = headwearColor || "#465868";
+    pushColoredPart(parts, new THREE.SphereGeometry(0.064, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.54), hairColor, 0, 0.552, -0.008, 0.25, 0, 0, 0.95, 1.0, 0.98);
+    pushColoredPart(parts, new THREE.SphereGeometry(0.069, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.56), beanie, 0, 0.57, -0.006, -0.1, 0, 0, 0.98, 1.08, 1.0);
+    pushColoredPart(parts, new THREE.CylinderGeometry(0.066, 0.065, 0.032, 10), beanie, 0, 0.575, 0, -0.1, 0, 0, 0.99, 1.0, 1.01);
+    pushColoredPart(parts, new THREE.SphereGeometry(0.022, 6, 5), beanie, 0, 0.642, -0.02);
+  } else if (archetype === 5) {
+    // Swept-back hair with high top bun and hair tie
+    pushColoredPart(parts, new THREE.SphereGeometry(0.064, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.58), hairColor, 0, 0.558, -0.006, -0.18, 0, 0, 0.96, 1.04, 1.0);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.094, 0.056, 0.048), hairColor, 0, 0.542, -0.034);
+    pushColoredPart(parts, new THREE.SphereGeometry(0.034, 7, 6), hairColor, 0, 0.638, -0.038);
+    pushColoredPart(parts, new THREE.CylinderGeometry(0.022, 0.024, 0.012, 7), "#b85c6a", 0, 0.614, -0.028, -0.45, 0, 0);
+  } else if (archetype === 6) {
+    // Sporty short spiky hair swept slightly forward
+    pushColoredPart(parts, new THREE.SphereGeometry(0.063, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), hairColor, 0, 0.556, -0.004, -0.16, 0, 0, 0.95, 1.02, 0.98);
+    for (const [ox, oy, oz, rx, rz] of [
+      [0, 0.618, 0.012, 0.45, 0],
+      [-0.026, 0.61, 0.004, 0.35, 0.3],
+      [0.026, 0.61, 0.004, 0.35, -0.3],
+      [0, 0.616, -0.022, 0.15, 0],
+    ]) {
+      pushColoredPart(parts, new THREE.ConeGeometry(0.022, 0.046, 5), hairColor, ox, oy, oz, rx, 0, rz);
+    }
+  } else {
+    // Medium bob framing the face with subtle rectangular eyeglasses
+    pushColoredPart(parts, new THREE.SphereGeometry(0.066, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.58), hairColor, 0, 0.558, -0.006, -0.14, 0, 0, 0.98, 1.05, 1.02);
+    pushColoredPart(parts, new THREE.BoxGeometry(0.118, 0.118, 0.064), hairColor, 0, 0.506, -0.036, 0.08, 0, 0);
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.022, 0.104, 0.054), hairColor, side * 0.052, 0.514, -0.004, 0.04, 0, side * 0.07);
+    }
+    const frameColor = "#2c2826";
+    for (const side of [-1, 1]) {
+      pushColoredPart(parts, new THREE.BoxGeometry(0.028, 0.018, 0.006), frameColor, side * 0.022, 0.555, 0.064);
+      pushColoredPart(parts, new THREE.BoxGeometry(0.005, 0.005, 0.058), frameColor, side * 0.048, 0.555, 0.032, 0, -side * 0.24, 0);
+    }
+    pushColoredPart(parts, new THREE.BoxGeometry(0.016, 0.005, 0.006), frameColor, 0, 0.556, 0.065);
   }
 }
 
 /**
- * Append anatomical shoulders, upper arms, forearms, and hands.
+ * Append anatomical shoulders, upper arms, forearms, and hands split across layers.
+ *
+ * Garment sleeves go into garmentParts so instanceColor tints them with the
+ * outfit color, while exposed skin forearms and hands go into detailParts.
  *
  * Parameters
  * ----------
- * parts
- *     Target array of normalized BufferGeometry parts.
- * sleeveColor
- *     Hex color for upper arms and forearms.
+ * garmentParts
+ *     Target array for tintable garment sleeve geometries.
+ * detailParts
+ *     Target array for untinted skin forearm and hand geometries.
+ * garmentColor
+ *     Neutral light vertex color for tintable sleeves.
+ * seamColor
+ *     Slightly darker neutral vertex color for cuffs or sleeve hems.
  * skinColor
- *     Hex color for hands.
+ *     Hex color for exposed forearms and hands.
  * shoulderHalfWidth
  *     Lateral offset from center to shoulder joint.
  * armSwingOffset
  *     Subtle asymmetric angle offset for natural walking pose.
+ * sleeveMode
+ *     One of "long", "threeQuarter", or "short".
  */
-function appendPedArms(parts, sleeveColor, skinColor, shoulderHalfWidth, armSwingOffset) {
+function appendPedArms(
+  garmentParts,
+  detailParts,
+  garmentColor,
+  seamColor,
+  skinColor,
+  shoulderHalfWidth,
+  armSwingOffset,
+  sleeveMode = "long",
+) {
   for (const side of [-1, 1]) {
     const pitch = side * armSwingOffset;
     // Rounded shoulder cap
-    pushColoredPart(parts, new THREE.SphereGeometry(0.031, 6, 5), sleeveColor, side * shoulderHalfWidth, 0.432, 0);
-    // Upper arm
-    pushColoredPart(
-      parts,
-      new THREE.CylinderGeometry(0.024, 0.021, 0.115, 6),
-      sleeveColor,
-      side * (shoulderHalfWidth + 0.012),
-      0.376,
-      0.004 - pitch * 0.04,
-      pitch * 0.85,
-      0,
-      side * 0.12,
-    );
-    // Forearm slightly angled forward
-    pushColoredPart(
-      parts,
-      new THREE.CylinderGeometry(0.02, 0.017, 0.105, 6),
-      sleeveColor,
-      side * (shoulderHalfWidth + 0.019),
-      0.285,
-      0.022 - pitch * 0.06,
-      -0.28 + pitch * 1.1,
-      0,
-      side * 0.06,
-    );
+    pushColoredPart(garmentParts, new THREE.SphereGeometry(0.031, 6, 5), garmentColor, side * shoulderHalfWidth, 0.432, 0);
+    // Upper arm sleeve
+    const upperTarget = sleeveMode === "short" ? detailParts : garmentParts;
+    if (sleeveMode === "short") {
+      pushColoredPart(
+        garmentParts,
+        new THREE.CylinderGeometry(0.025, 0.023, 0.062, 6),
+        garmentColor,
+        side * (shoulderHalfWidth + 0.009),
+        0.402,
+        0.002 - pitch * 0.02,
+        pitch * 0.8,
+        0,
+        side * 0.12,
+      );
+      pushColoredPart(
+        upperTarget,
+        new THREE.CylinderGeometry(0.022, 0.019, 0.064, 6),
+        skinColor,
+        side * (shoulderHalfWidth + 0.015),
+        0.348,
+        0.006 - pitch * 0.04,
+        pitch * 0.85,
+        0,
+        side * 0.12,
+      );
+    } else {
+      pushColoredPart(
+        garmentParts,
+        new THREE.CylinderGeometry(0.024, 0.021, 0.115, 6),
+        garmentColor,
+        side * (shoulderHalfWidth + 0.012),
+        0.376,
+        0.004 - pitch * 0.04,
+        pitch * 0.85,
+        0,
+        side * 0.12,
+      );
+    }
+
+    // Forearm segment
+    if (sleeveMode === "long") {
+      pushColoredPart(
+        garmentParts,
+        new THREE.CylinderGeometry(0.02, 0.017, 0.105, 6),
+        seamColor,
+        side * (shoulderHalfWidth + 0.019),
+        0.285,
+        0.022 - pitch * 0.06,
+        -0.28 + pitch * 1.1,
+        0,
+        side * 0.06,
+      );
+    } else if (sleeveMode === "threeQuarter") {
+      pushColoredPart(
+        garmentParts,
+        new THREE.CylinderGeometry(0.021, 0.019, 0.05, 6),
+        seamColor,
+        side * (shoulderHalfWidth + 0.017),
+        0.312,
+        0.015 - pitch * 0.05,
+        -0.24 + pitch * 0.95,
+        0,
+        side * 0.07,
+      );
+      pushColoredPart(
+        detailParts,
+        new THREE.CylinderGeometry(0.018, 0.016, 0.062, 6),
+        skinColor,
+        side * (shoulderHalfWidth + 0.02),
+        0.264,
+        0.028 - pitch * 0.065,
+        -0.3 + pitch * 1.1,
+        0,
+        side * 0.05,
+      );
+    } else {
+      pushColoredPart(
+        detailParts,
+        new THREE.CylinderGeometry(0.019, 0.016, 0.102, 6),
+        skinColor,
+        side * (shoulderHalfWidth + 0.019),
+        0.285,
+        0.022 - pitch * 0.06,
+        -0.28 + pitch * 1.1,
+        0,
+        side * 0.06,
+      );
+    }
+
     // Hand
     pushColoredPart(
-      parts,
+      detailParts,
       new THREE.SphereGeometry(0.018, 6, 5),
       skinColor,
       side * (shoulderHalfWidth + 0.021),
@@ -1432,114 +1590,208 @@ function appendPedArms(parts, sleeveColor, skinColor, shoulderHalfWidth, armSwin
 }
 
 /**
- * Build one of 3 sculpted multi-part pedestrian upper body geometries.
+ * Build decoupled garment and detail geometries for one of 8 pedestrian archetypes.
  *
- * Archetype 0 wears a collared jacket with short cropped hair and a side bag.
- * Archetype 1 wears a tailored coat/dress with shoulder-length bob and tote.
- * Archetype 2 wears a hoodie with cap, ponytail, and strapped backpack.
+ * The garment mesh uses neutral light vertex colors so InstancedMesh.setColorAt
+ * tints every pedestrian's jacket, shirt, coat, or hoodie independently. The
+ * detail mesh stays untinted to preserve natural skin tones, hair, facial
+ * features, collars, scarves, ties, belts, and bags.
  *
  * Parameters
  * ----------
  * archetype
- *     Archetype index 0, 1, or 2.
+ *     Archetype index 0 through 7.
  *
  * Returns
  * -------
- * geometry
- *     Merged vertex-colored torso, clothing detail, arms, head, and hair.
+ * layers
+ *     Object with merged BufferGeometry instances for garment and detail.
  */
-function createPedUpperArchetypeGeometry(archetype) {
-  const parts = [];
+function createPedUpperArchetypeGeometries(archetype) {
+  const garmentParts = [];
+  const detailParts = [];
+  const baseCloth = "#f2f2f2";
+  const seamCloth = "#d8d8d8";
 
   if (archetype === 0) {
-    const skin = "#e0b695";
-    const hair = "#34241c";
-    const jacket = "#365674";
-    const shirt = "#ece8e0";
-    const belt = "#26201c";
-    const buckle = "#c4c8ce";
-    const bag = "#59402e";
+    // 0: Tailored business blazer + shirt and tie + side-part hair + briefcase
+    const skin = "#ecc4a4";
+    const hair = "#2d211a";
+    const shirt = "#f4f2ee";
+    const tie = "#8c2d34";
+    const belt = "#241e1b";
+    const buckle = "#c6cbd1";
+    const briefcase = "#4a3324";
 
-    appendPedHeadAndHair(parts, 0, skin, hair, null);
-
-    // Tapered collared jacket torso
-    pushColoredPart(parts, new THREE.BoxGeometry(0.158, 0.132, 0.092), jacket, 0, 0.39, 0);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.136, 0.102, 0.084), jacket, 0, 0.295, 0);
-    // Pelvis bridge
-    pushColoredPart(parts, new THREE.BoxGeometry(0.13, 0.048, 0.08), jacket, 0, 0.242, 0);
-    // Inner shirt front and folded lapels
-    pushColoredPart(parts, new THREE.BoxGeometry(0.046, 0.115, 0.016), shirt, 0, 0.395, 0.045);
+    appendPedHeadAndHair(detailParts, 0, skin, hair, null);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.16, 0.132, 0.092), baseCloth, 0, 0.39, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.136, 0.102, 0.084), baseCloth, 0, 0.295, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.13, 0.048, 0.08), seamCloth, 0, 0.242, 0);
     for (const side of [-1, 1]) {
-      pushColoredPart(parts, new THREE.BoxGeometry(0.026, 0.068, 0.018), "#2c4660", side * 0.032, 0.415, 0.044, 0, 0, side * 0.28);
+      pushColoredPart(garmentParts, new THREE.BoxGeometry(0.026, 0.068, 0.018), seamCloth, side * 0.032, 0.415, 0.044, 0, 0, side * 0.28);
     }
-    // Belt and buckle
-    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.022, 0.09), belt, 0, 0.264, 0);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.028, 0.02, 0.014), buckle, 0, 0.264, 0.047);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.046, 0.115, 0.016), shirt, 0, 0.395, 0.045);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.016, 0.096, 0.018), tie, 0, 0.382, 0.052);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.142, 0.022, 0.09), belt, 0, 0.264, 0);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.028, 0.02, 0.014), buckle, 0, 0.264, 0.047);
 
-    appendPedArms(parts, jacket, skin, 0.088, 0.08);
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.088, 0.08, "long");
 
-    // Crossbody messenger bag at left hip
-    pushColoredPart(parts, new THREE.BoxGeometry(0.032, 0.088, 0.096), bag, -0.094, 0.238, -0.008, 0.06, 0, 0.1);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.018, 0.24, 0.096), "#3f2c1f", -0.02, 0.355, 0.002, 0, 0, -0.58);
+    // Handheld briefcase on right side
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.032, 0.098, 0.132), briefcase, 0.112, 0.195, 0.026);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.012, 0.026, 0.044), "#2c1e14", 0.112, 0.252, 0.026);
   } else if (archetype === 1) {
-    const skin = "#d4a17b";
+    // 1: Cinched long trench coat/flared hem + scarf + long wavy hair + shoulder tote
+    const skin = "#d8a682";
     const hair = "#4a2c20";
-    const coat = "#8d444c";
-    const scarf = "#ebe2d4";
-    const belt = "#342224";
-    const tote = "#4a3228";
+    const scarf = "#f0e6d6";
+    const belt = "#382422";
+    const tote = "#5c3b2c";
 
-    appendPedHeadAndHair(parts, 1, skin, hair, null);
+    appendPedHeadAndHair(detailParts, 1, skin, hair, null);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.144, 0.118, 0.086), baseCloth, 0, 0.398, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.122, 0.072, 0.078), baseCloth, 0, 0.312, 0);
+    pushColoredPart(garmentParts, new THREE.CylinderGeometry(0.062, 0.098, 0.14, 8), seamCloth, 0, 0.222, 0, 0, 0, 0, 1.16, 1.0, 0.86);
+    pushColoredPart(detailParts, new THREE.CylinderGeometry(0.048, 0.056, 0.038, 8), scarf, 0, 0.456, 0.006, 0.08, 0, 0, 1.1, 1.0, 0.95);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.026, 0.092, 0.018), scarf, 0.024, 0.4, 0.046, 0, 0, 0.12);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.132, 0.02, 0.086), belt, 0, 0.29, 0);
 
-    // Tailored coat with cinched waist and flared hem skirt
-    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.118, 0.086), coat, 0, 0.398, 0);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.122, 0.072, 0.078), coat, 0, 0.312, 0);
-    // Flared coat/dress skirt overlapping hip pivot smoothly
-    pushColoredPart(parts, new THREE.CylinderGeometry(0.062, 0.092, 0.11, 8), coat, 0, 0.236, 0, 0, 0, 0, 1.15, 1.0, 0.85);
-    // Warm scarf collar around neck
-    pushColoredPart(parts, new THREE.CylinderGeometry(0.048, 0.056, 0.038, 8), scarf, 0, 0.456, 0.006, 0.08, 0, 0, 1.1, 1.0, 0.95);
-    // Scarf tail
-    pushColoredPart(parts, new THREE.BoxGeometry(0.026, 0.092, 0.018), scarf, 0.024, 0.4, 0.046, 0, 0, 0.12);
-    // Waist belt
-    pushColoredPart(parts, new THREE.BoxGeometry(0.132, 0.02, 0.086), belt, 0, 0.29, 0);
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.08, -0.06, "long");
 
-    appendPedArms(parts, coat, skin, 0.08, -0.06);
-
-    // Shoulder tote handbag on right side
-    pushColoredPart(parts, new THREE.BoxGeometry(0.036, 0.092, 0.082), tote, 0.098, 0.242, 0.01, -0.04, 0, -0.08);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.012, 0.16, 0.014), tote, 0.088, 0.345, 0.012);
-  } else {
-    const skin = "#c89268";
-    const hair = "#1f1916";
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.036, 0.096, 0.088), tote, 0.098, 0.242, 0.01, -0.04, 0, -0.08);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.012, 0.16, 0.014), tote, 0.088, 0.345, 0.012);
+  } else if (archetype === 2) {
+    // 2: Streetwear hoodie + front cap + ponytail + backpack
+    const skin = "#c48d63";
+    const hair = "#1e1815";
     const cap = "#2f3d38";
-    const hoodie = "#4f6958";
-    const rib = "#3f5547";
     const backpack = "#394452";
-    const packTrim = "#59687a";
+    const packTrim = "#66768a";
 
-    appendPedHeadAndHair(parts, 2, skin, hair, cap);
+    appendPedHeadAndHair(detailParts, 2, skin, hair, cap);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.158, 0.132, 0.094), baseCloth, 0, 0.388, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.144, 0.104, 0.088), baseCloth, 0, 0.288, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.146, 0.026, 0.09), seamCloth, 0, 0.242, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.12, 0.038, 0.052), seamCloth, 0, 0.456, -0.032, 0.25, 0, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.096, 0.054, 0.016), seamCloth, 0, 0.292, 0.046);
 
-    // Relaxed hoodie torso with hood collar and kangaroo pocket
-    pushColoredPart(parts, new THREE.BoxGeometry(0.156, 0.132, 0.094), hoodie, 0, 0.388, 0);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.142, 0.104, 0.088), hoodie, 0, 0.288, 0);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.144, 0.026, 0.09), rib, 0, 0.242, 0);
-    // Bunched hood behind neck
-    pushColoredPart(parts, new THREE.BoxGeometry(0.118, 0.038, 0.052), rib, 0, 0.456, -0.032, 0.25, 0, 0);
-    // Front kangaroo pocket
-    pushColoredPart(parts, new THREE.BoxGeometry(0.096, 0.054, 0.016), rib, 0, 0.292, 0.046);
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.088, 0.09, "long");
 
-    appendPedArms(parts, hoodie, skin, 0.088, 0.09);
-
-    // Sculpted backpack with top flap and front shoulder straps
-    pushColoredPart(parts, new THREE.BoxGeometry(0.128, 0.165, 0.068), backpack, 0, 0.365, -0.072);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.124, 0.038, 0.072), packTrim, 0, 0.442, -0.074);
-    pushColoredPart(parts, new THREE.BoxGeometry(0.084, 0.056, 0.018), packTrim, 0, 0.322, -0.108);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.128, 0.165, 0.068), backpack, 0, 0.365, -0.072);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.124, 0.038, 0.072), packTrim, 0, 0.442, -0.074);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.084, 0.056, 0.018), packTrim, 0, 0.322, -0.108);
     for (const side of [-1, 1]) {
-      pushColoredPart(parts, new THREE.BoxGeometry(0.02, 0.135, 0.016), backpack, side * 0.048, 0.382, 0.048);
+      pushColoredPart(detailParts, new THREE.BoxGeometry(0.02, 0.135, 0.016), backpack, side * 0.048, 0.382, 0.048);
+    }
+  } else if (archetype === 3) {
+    // 3: Short-sleeve T-shirt/polo (exposed forearms) + curly afro + crossbody sling
+    const skin = "#8f5b3c";
+    const hair = "#1a1412";
+    const collar = "#e6e2dc";
+    const belt = "#2b2623";
+    const sling = "#423a35";
+
+    appendPedHeadAndHair(detailParts, 3, skin, hair, null);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.15, 0.128, 0.088), baseCloth, 0, 0.39, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.134, 0.1, 0.082), baseCloth, 0, 0.294, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.136, 0.022, 0.084), seamCloth, 0, 0.244, 0);
+    pushColoredPart(detailParts, new THREE.CylinderGeometry(0.042, 0.05, 0.022, 8), collar, 0, 0.452, 0.004, 0.06, 0, 0, 1.1, 1.0, 0.92);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.138, 0.018, 0.086), belt, 0, 0.244, 0);
+
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.084, 0.07, "short");
+
+    // Crossbody sling bag across chest
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.032, 0.084, 0.092), sling, -0.094, 0.242, -0.006, 0.08, 0, 0.1);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.018, 0.23, 0.094), "#2c2420", -0.02, 0.356, 0.002, 0, 0, -0.58);
+  } else if (archetype === 4) {
+    // 4: Quilted puffer vest over shirt + knit beanie + messenger bag
+    const skin = "#f0cfb2";
+    const hair = "#6e4b30";
+    const beanie = "#3c4b59";
+    const shirt = "#eae6de";
+    const messenger = "#5a4332";
+
+    appendPedHeadAndHair(detailParts, 4, skin, hair, beanie);
+    // Quilted puffer vest body with horizontal baffle ridges
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.166, 0.062, 0.106), baseCloth, 0, 0.415, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.162, 0.058, 0.104), seamCloth, 0, 0.352, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.154, 0.056, 0.098), baseCloth, 0, 0.292, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.146, 0.036, 0.09), seamCloth, 0, 0.248, 0);
+    pushColoredPart(detailParts, new THREE.CylinderGeometry(0.044, 0.052, 0.026, 8), shirt, 0, 0.456, 0.004, 0.06, 0, 0, 1.08, 1.0, 0.92);
+
+    // Contrasting long shirt sleeves under vest
+    appendPedArms(detailParts, detailParts, shirt, "#d6d2ca", skin, 0.092, -0.05, "long");
+
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.036, 0.094, 0.112), messenger, -0.104, 0.248, -0.004, 0.04, 0, 0.08);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.02, 0.24, 0.102), "#3a2b20", -0.018, 0.358, 0.004, 0, 0, -0.56);
+  } else if (archetype === 5) {
+    // 5: 3/4 sleeve blouse and flared A-line midi skirt + top bun + shopping bag
+    const skin = "#dfae8b";
+    const hair = "#241b17";
+    const skirtTrim = "#2f2c33";
+    const bag = "#d9c2a3";
+    const handle = "#8c694a";
+
+    appendPedHeadAndHair(detailParts, 5, skin, hair, null);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.14, 0.116, 0.084), baseCloth, 0, 0.398, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.122, 0.068, 0.076), baseCloth, 0, 0.312, 0);
+    // Flared A-line midi skirt overlapping hips smoothly
+    pushColoredPart(garmentParts, new THREE.CylinderGeometry(0.064, 0.112, 0.165, 9), seamCloth, 0, 0.205, 0, 0, 0, 0, 1.14, 1.0, 0.9);
+    pushColoredPart(detailParts, new THREE.CylinderGeometry(0.062, 0.064, 0.022, 8), skirtTrim, 0, 0.285, 0, 0, 0, 0, 1.14, 1.0, 0.9);
+
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.078, 0.06, "threeQuarter");
+
+    // Handheld shopping bag
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.036, 0.102, 0.094), bag, 0.108, 0.205, 0.028, 0, 0, -0.05);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.014, 0.042, 0.052), handle, 0.108, 0.268, 0.028);
+  } else if (archetype === 6) {
+    // 6: Sleek athletic runner zip top + sporty spiky hair + trim silhouette
+    const skin = "#6f442a";
+    const hair = "#171412";
+    const zip = "#eef0f4";
+    const armband = "#2f353d";
+
+    appendPedHeadAndHair(detailParts, 6, skin, hair, null);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.146, 0.132, 0.086), baseCloth, 0, 0.39, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.122, 0.1, 0.078), baseCloth, 0, 0.294, 0);
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.126, 0.024, 0.08), seamCloth, 0, 0.242, 0);
+    pushColoredPart(garmentParts, new THREE.CylinderGeometry(0.036, 0.042, 0.026, 7), seamCloth, 0, 0.456, 0.002);
+    // Bright front zipper stripe
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.012, 0.185, 0.01), zip, 0, 0.356, 0.044);
+    pushColoredPart(detailParts, new THREE.CylinderGeometry(0.026, 0.026, 0.022, 7), armband, 0.095, 0.378, 0.002, 0, 0, 0.12);
+
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.082, 0.14, "short");
+  } else {
+    // 7: Open cardigan over bright inner tee + eyeglasses + medium bob + daypack
+    const skin = "#e4bb96";
+    const hair = "#3b2820";
+    const innerTee = "#f4f1ea";
+    const daypack = "#465249";
+    const packAccent = "#827868";
+
+    appendPedHeadAndHair(detailParts, 7, skin, hair, null);
+    // Left and right open cardigan front panels
+    for (const side of [-1, 1]) {
+      pushColoredPart(garmentParts, new THREE.BoxGeometry(0.056, 0.228, 0.09), baseCloth, side * 0.048, 0.342, 0);
+    }
+    pushColoredPart(garmentParts, new THREE.BoxGeometry(0.146, 0.222, 0.054), seamCloth, 0, 0.342, -0.02);
+    // Inner tee showing down the center
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.068, 0.21, 0.018), innerTee, 0, 0.345, 0.036);
+
+    appendPedArms(garmentParts, detailParts, baseCloth, seamCloth, skin, 0.084, -0.07, "threeQuarter");
+
+    // Compact daypack
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.106, 0.132, 0.056), daypack, 0, 0.356, -0.066);
+    pushColoredPart(detailParts, new THREE.BoxGeometry(0.074, 0.044, 0.016), packAccent, 0, 0.322, -0.096);
+    for (const side of [-1, 1]) {
+      pushColoredPart(detailParts, new THREE.BoxGeometry(0.016, 0.118, 0.014), daypack, side * 0.044, 0.382, 0.046);
     }
   }
 
-  return mergeParts(parts);
+  return {
+    garment: mergeParts(garmentParts),
+    detail: mergeParts(detailParts),
+  };
 }
 
 /**
@@ -1551,7 +1803,7 @@ function createPedUpperArchetypeGeometry(archetype) {
  * Parameters
  * ----------
  * archetype
- *     Archetype index 0, 1, or 2.
+ *     Archetype index 0 through 7.
  * side
  *     Lateral side multiplier (-1 for left leg, +1 for right leg).
  *
@@ -1563,14 +1815,16 @@ function createPedUpperArchetypeGeometry(archetype) {
 function createPedLegGeometry(archetype, side) {
   const parts = [];
   const legColor = "#f0f0f0";
-  const shoeColor = archetype === 2 ? "#464c54" : "#221e1b";
-  const soleColor = archetype === 2 ? "#d8dce0" : "#181513";
+  const isSlim = archetype === 1 || archetype === 5 || archetype === 6;
+  const isSport = archetype === 2 || archetype === 3 || archetype === 6;
+  const shoeColor = isSport ? "#4c535c" : (archetype === 4 ? "#4a382b" : "#221e1b");
+  const soleColor = isSport ? "#dfe3e8" : "#181513";
   const hipX = side * 0.04;
 
   // Thigh slightly wider at hip tapering to knee
   pushColoredPart(
     parts,
-    new THREE.CylinderGeometry(archetype === 1 ? 0.03 : 0.035, archetype === 1 ? 0.025 : 0.03, 0.125, 7),
+    new THREE.CylinderGeometry(isSlim ? 0.029 : 0.035, isSlim ? 0.024 : 0.03, 0.125, 7),
     legColor,
     hipX,
     -0.062,
@@ -1579,7 +1833,7 @@ function createPedLegGeometry(archetype, side) {
   // Lower leg/calf from knee to ankle
   pushColoredPart(
     parts,
-    new THREE.CylinderGeometry(archetype === 1 ? 0.024 : 0.029, archetype === 1 ? 0.019 : 0.024, 0.105, 7),
+    new THREE.CylinderGeometry(isSlim ? 0.023 : 0.029, isSlim ? 0.018 : 0.024, 0.105, 7),
     legColor,
     hipX,
     -0.165,
@@ -2548,7 +2802,7 @@ export function createLivingCityMotion(options = {}) {
   const pedDummy = new THREE.Object3D();
   pedDummy.rotation.order = "YXZ";
 
-  const pedArchetypeCounts = [0, 0, 0];
+  const pedArchetypeCounts = new Array(PED_ARCHETYPE_COUNT).fill(0);
   for (let i = 0; i < PED_COUNT; i += 1) {
     pedArchetypeCounts[i % PED_ARCHETYPE_COUNT] += 1;
   }
@@ -2556,23 +2810,28 @@ export function createLivingCityMotion(options = {}) {
   const pedArchetypes = [];
   for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
     const cap = pedArchetypeCounts[a];
-    const upperGeo = trackGeo(createPedUpperArchetypeGeometry(a));
+    const upperLayers = createPedUpperArchetypeGeometries(a);
+    const upperGeo = trackGeo(upperLayers.garment);
+    const detailGeo = trackGeo(upperLayers.detail);
     const leftLegGeo = trackGeo(createPedLegGeometry(a, -1));
     const rightLegGeo = trackGeo(createPedLegGeometry(a, 1));
 
     const upper = new THREE.InstancedMesh(upperGeo, pedUpperMat, cap);
+    const detail = new THREE.InstancedMesh(detailGeo, pedUpperMat, cap);
     const leftLeg = new THREE.InstancedMesh(leftLegGeo, pedLegMat, cap);
     const rightLeg = new THREE.InstancedMesh(rightLegGeo, pedLegMat, cap);
 
     upper.name = `living-pedestrians-arch${a}-upper`;
+    detail.name = `living-pedestrians-arch${a}-detail`;
     leftLeg.name = `living-pedestrians-arch${a}-left-leg`;
     rightLeg.name = `living-pedestrians-arch${a}-right-leg`;
     upper.frustumCulled = false;
+    detail.frustumCulled = false;
     leftLeg.frustumCulled = false;
     rightLeg.frustumCulled = false;
 
-    group.add(upper, leftLeg, rightLeg);
-    pedArchetypes.push({ capacity: cap, upper, leftLeg, rightLeg });
+    group.add(upper, detail, leftLeg, rightLeg);
+    pedArchetypes.push({ capacity: cap, upper, detail, leftLeg, rightLeg });
   }
 
   // Fountain water spray (draw call 7)
@@ -2923,8 +3182,7 @@ export function createLivingCityMotion(options = {}) {
   const buses = buildFleet(BUS_COUNT, 15, 9, 0.75, 0.96, 0.95, 0.08, 1.44, 1.48, busBodies, BUS_PALETTE);
 
   const peds = [];
-  const pedNextSlot = [0, 0, 0];
-  const pedSubLanes = [-0.82, -0.28, 0.28, 0.82];
+  const pedNextSlot = new Array(PED_ARCHETYPE_COUNT).fill(0);
   let pendingPair = null;
   for (let i = 0; i < PED_COUNT; i += 1) {
     const archetype = i % PED_ARCHETYPE_COUNT;
@@ -2952,13 +3210,11 @@ export function createLivingCityMotion(options = {}) {
     } else {
       path = walkPaths[i % walkPaths.length];
       direction = rng() > 0.5 ? 1 : -1;
-      maxPedOffset = path.width ? Math.min(0.82, Math.max(0.45, path.width * 0.44)) : 0.62;
+      maxPedOffset = path.width ? Math.min(0.92, Math.max(0.38, path.width * 0.46)) : 0.56;
       const wrapLen = path.open ? path.totalLen * 2 : path.totalLen;
       dist = rng() * wrapLen;
       speed = 4.2 + rng() * 6.0;
-      const baseLane = pedSubLanes[Math.floor(rng() * pedSubLanes.length)] * maxPedOffset;
-      const jitter = (rng() - 0.5) * Math.min(0.14, maxPedOffset * 0.24);
-      const sharedLane = Math.max(-maxPedOffset, Math.min(maxPedOffset, baseLane + jitter));
+      const sharedLane = (rng() * 2 - 1) * maxPedOffset * 0.94;
 
       // Pair roughly 26 percent of pedestrians into side-by-side walking partners
       if (i + 1 < PED_COUNT && rng() < 0.15) {
@@ -2985,6 +3241,9 @@ export function createLivingCityMotion(options = {}) {
     archMeshes.leftLeg.setColorAt(slot, tmpColor);
     archMeshes.rightLeg.setColorAt(slot, tmpColor);
 
+    const buildX = 0.82 + rng() * 0.4;
+    const heightY = 0.82 + rng() * 0.36;
+    const buildZ = buildX * (0.92 + rng() * 0.16);
     const phase = rng() * Math.PI * 2;
     peds.push({
       archetype,
@@ -3000,10 +3259,16 @@ export function createLivingCityMotion(options = {}) {
       phase,
       stridePhase: phase,
       strideBlend: 1,
-      scale: 0.88 + rng() * 0.26,
+      scale: 0.95 + rng() * 0.1,
+      heightY,
+      buildX,
+      buildZ,
       wanderAmp: 0.08 + rng() * 0.14,
-      wanderFreq: 0.45 + rng() * 0.65,
+      wanderFreq: 0.42 + rng() * 0.58,
       wanderPhase: rng() * Math.PI * 2,
+      wanderAmp2: 0.03 + rng() * 0.07,
+      wanderFreq2: 1.05 + rng() * 0.85,
+      wanderPhase2: rng() * Math.PI * 2,
       avoidOffset: 0,
       x: 0,
       z: 0,
@@ -3304,6 +3569,7 @@ export function createLivingCityMotion(options = {}) {
       const archMeshes = pedArchetypes[a];
       const count = activePeds > 0 ? archMeshes.capacity : 0;
       archMeshes.upper.count = count;
+      archMeshes.detail.count = count;
       archMeshes.leftLeg.count = count;
       archMeshes.rightLeg.count = count;
     }
@@ -3917,6 +4183,7 @@ export function createLivingCityMotion(options = {}) {
         if (gateScale <= 0) {
           ped.active = false;
           hideInstance(archMeshes.upper, slot);
+          hideInstance(archMeshes.detail, slot);
           hideInstance(archMeshes.leftLeg, slot);
           hideInstance(archMeshes.rightLeg, slot);
           continue;
@@ -3924,7 +4191,8 @@ export function createLivingCityMotion(options = {}) {
 
         // Sample current position to check proximity to live vehicles and nearby pedestrians
         sampleLoop(ped.path, ped.dist, ped.direction, sample);
-        const wander = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp;
+        const wander = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
+          + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
         const preLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, ped.laneOffset + wander + ped.avoidOffset));
         let checkX = sample.x + sample.rx * preLat;
         let checkZ = sample.z + sample.rz * preLat;
@@ -3934,30 +4202,41 @@ export function createLivingCityMotion(options = {}) {
           checkZ = pedOutPos.z;
         }
 
-        // Steer laterally around slower pedestrians ahead on the same sidewalk
+        // Cross-path 2D separation combining forward overtaking and isotropic close-range spread
         let avoidAccum = 0;
         let avoidWeight = 0;
-        pedGrid.query(checkX, checkZ, 1.25, (otherIdx) => {
+        pedGrid.query(checkX, checkZ, 1.35, (otherIdx) => {
           if (otherIdx === i || otherIdx === ped.partnerIdx) return false;
           const other = peds[otherIdx];
-          if (!other.active || other.path !== ped.path) return false;
+          if (!other.active) return false;
           const dx = other.x - checkX;
           const dz = other.z - checkZ;
+          const distSq = dx * dx + dz * dz;
           const forward = dx * sample.tx + dz * sample.tz;
-          if (forward <= 0 || forward > 1.15) return false;
           const lateral = dx * sample.rx + dz * sample.rz;
-          if (Math.abs(lateral) > 0.48) return false;
-          const urgency = 1 - forward / 1.15;
+
+          const inForwardCone = forward > 0 && forward < 1.35 && Math.abs(lateral) < 0.54;
+          const inCloseRange = distSq < 0.64 * 0.64;
+          if (!inForwardCone && !inCloseRange) return false;
+
+          let urgency = 0;
+          if (inForwardCone) {
+            urgency = Math.max(urgency, 1 - forward / 1.35);
+          }
+          if (inCloseRange) {
+            const dist = Math.sqrt(distSq);
+            urgency = Math.max(urgency, (1 - dist / 0.64) * 1.15);
+          }
           const pushSign = lateral > 0.02
             ? -1
             : lateral < -0.02
               ? 1
               : (ped.laneOffset <= 0 ? 1 : -1);
           let chosenSign = pushSign;
-          const desired = ped.laneOffset + pushSign * 0.52 * urgency;
+          const desired = ped.laneOffset + pushSign * 0.56 * urgency;
           if (desired > ped.maxPedOffset) chosenSign = -1;
           else if (desired < -ped.maxPedOffset) chosenSign = 1;
-          const stepMag = 0.34 + 0.28 * urgency;
+          const stepMag = 0.36 + 0.3 * urgency;
           avoidAccum += chosenSign * stepMag * urgency;
           avoidWeight += urgency;
           return false;
@@ -3969,7 +4248,7 @@ export function createLivingCityMotion(options = {}) {
           const v = allVehicles[vIdx];
           if (!v.active) return false;
           const vr = v.radius * v.sz * v.gateScale;
-          const yieldThreshold = Math.max(PED_VEHICLE_YIELD_DIST, vr + 0.35);
+          const yieldThreshold = Math.max(PED_VEHICLE_YIELD_DIST, vr * 0.72 + 0.24);
           const dx = v.x - checkX;
           const dz = v.z - checkZ;
           return (dx * dx + dz * dz) < (yieldThreshold * yieldThreshold);
@@ -3996,14 +4275,21 @@ export function createLivingCityMotion(options = {}) {
         const shoulderSway = sinStride * PED_SHOULDER_SWAY_RAD * strideAmt;
         const leanX = 0.055 * strideAmt;
 
-        const rawLat = ped.laneOffset + Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp + ped.avoidOffset;
+        const weave = Math.sin(timeRef * ped.wanderFreq + ped.wanderPhase) * ped.wanderAmp
+          + Math.sin(timeRef * ped.wanderFreq2 + ped.wanderPhase2) * ped.wanderAmp2;
+        const rawLat = ped.laneOffset + weave + ped.avoidOffset;
         const clampedLat = Math.max(-ped.maxPedOffset, Math.min(ped.maxPedOffset, rawLat)) + sway;
-        let px = sample.x + sample.rx * clampedLat;
-        let pz = sample.z + sample.rz * clampedLat;
+        const rawPx = sample.x + sample.rx * clampedLat;
+        const rawPz = sample.z + sample.rz * clampedLat;
+        let px = rawPx;
+        let pz = rawPz;
         if (hasBuildings) {
           pushOutOfBuildingBoxes(px, pz, normalizedBuildings, PED_BUILDING_MARGIN, pedOutPos);
           px = pedOutPos.x;
           pz = pedOutPos.z;
+          if (Math.hypot(px - rawPx, pz - rawPz) > 0.015) {
+            ped.laneOffset *= (1 - Math.min(0.25, safeDt * 1.8));
+          }
         }
         ped.x = px;
         ped.z = pz;
@@ -4011,29 +4297,34 @@ export function createLivingCityMotion(options = {}) {
 
         const yaw = Math.atan2(sample.tx, sample.tz);
         const ps = ped.scale * gateScale;
-        const hipY = sample.y + (PED_HIP_Y * ps) + bob * 0.45;
+        const sx = ps * ped.buildX;
+        const sy = ps * ped.heightY;
+        const sz = ps * ped.buildZ;
+        const hipY = sample.y + (PED_HIP_Y * sy) + bob * 0.45;
 
         pedDummy.position.set(px, sample.y + bob, pz);
         pedDummy.rotation.set(leanX, yaw + torsoTwist, shoulderSway);
-        pedDummy.scale.setScalar(ps);
+        pedDummy.scale.set(sx, sy, sz);
         pedDummy.updateMatrix();
         archMeshes.upper.setMatrixAt(slot, pedDummy.matrix);
+        archMeshes.detail.setMatrixAt(slot, pedDummy.matrix);
 
         pedDummy.position.set(px, hipY, pz);
         pedDummy.rotation.set(legSwing, yaw, 0);
-        pedDummy.scale.setScalar(ps);
+        pedDummy.scale.set(sx, sy, sz);
         pedDummy.updateMatrix();
         archMeshes.leftLeg.setMatrixAt(slot, pedDummy.matrix);
 
         pedDummy.position.set(px, hipY, pz);
         pedDummy.rotation.set(-legSwing, yaw, 0);
-        pedDummy.scale.setScalar(ps);
+        pedDummy.scale.set(sx, sy, sz);
         pedDummy.updateMatrix();
         archMeshes.rightLeg.setMatrixAt(slot, pedDummy.matrix);
       }
       for (let a = 0; a < PED_ARCHETYPE_COUNT; a += 1) {
         const archMeshes = pedArchetypes[a];
         archMeshes.upper.instanceMatrix.needsUpdate = true;
+        archMeshes.detail.instanceMatrix.needsUpdate = true;
         archMeshes.leftLeg.instanceMatrix.needsUpdate = true;
         archMeshes.rightLeg.instanceMatrix.needsUpdate = true;
       }
