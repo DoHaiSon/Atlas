@@ -22,10 +22,10 @@ export const PAGES = {
     image: "og/index.png",
     title: "Atlas",
     description:
-      "Turn any GitHub profile into an interactive 3D semantic world, right in your browser. Explore clusters, bridges, and repo roles with no backend.",
-    heading: "Explore any GitHub profile in 3D",
-    sub: "3 worlds · TF-IDF, MiniLM & Louvain · Runs in your browser",
-    alt: "Atlas: turn any GitHub profile into an interactive 3D semantic world",
+      "Turn any GitHub profile into a living 3D city right in your browser. Watch repositories grow from forest to skyline with no backend.",
+    heading: "Your GitHub profile as a 3D city",
+    sub: "Living 3D city · Growth timeline · Runs in your browser",
+    alt: "Atlas: turn any GitHub profile into a living 3D city",
   },
   "how.html": {
     key: "how",
@@ -33,10 +33,10 @@ export const PAGES = {
     image: "og/how.png",
     title: "How it works — Atlas",
     description:
-      "How Atlas fetches public GitHub data in your browser, clusters repositories with TF-IDF, optional MiniLM, and Louvain, and renders three 3D worlds.",
-    heading: "How Atlas maps a GitHub profile",
-    sub: "GitHub REST, raw & jsDelivr · TF-IDF, MiniLM & Louvain · 3D Worlds",
-    alt: "How Atlas maps a GitHub profile into 3D semantic worlds",
+      "How Atlas fetches public GitHub data in your browser, groups repositories by meaning and links, and grows them into a living 3D city.",
+    heading: "How Atlas builds your 3D city",
+    sub: "GitHub REST, raw & jsDelivr · Forest-to-city timeline · Client-side",
+    alt: "How Atlas turns a GitHub profile into a living 3D city",
   },
   "about.html": {
     key: "about",
@@ -44,10 +44,10 @@ export const PAGES = {
     image: "og/about.png",
     title: "About — Atlas",
     description:
-      "About Atlas: a free, open source, browser-only 3D GitHub semantic explorer by Do Hai Son. GPL-3.0, zero backend servers, no tracking.",
+      "About Atlas: a free, open source, browser-only 3D GitHub city generator by Do Hai Son. GPL-3.0, zero backend servers, no tracking.",
     heading: "About Atlas",
     sub: "Free, open source & 100% in your browser · GPL-3.0",
-    alt: "About Atlas: free and open source 3D GitHub semantic explorer",
+    alt: "About Atlas: free and open source 3D GitHub city generator",
   },
 };
 
@@ -153,7 +153,7 @@ function wrap(text, max) {
 }
 
 /**
- * Mini semantic constellation sketch placed outside the center square crop.
+ * Stylized 3D city skyline card placed outside the center square crop.
  *
  * Parameters
  * ----------
@@ -166,44 +166,45 @@ function wrap(text, max) {
  * -------
  * SVG markup string.
  */
-function constellationSketch(x, y) {
-  const edges = [
-    [48, 84, 96, 62],
-    [96, 62, 146, 92],
-    [96, 62, 114, 134],
-    [48, 84, 68, 144],
-    [68, 144, 114, 134],
-    [114, 134, 152, 178],
-    [146, 92, 152, 178],
-    [54, 192, 114, 134],
-  ];
-  const stars = [
-    { cx: 48, cy: 84, r: 8, fill: "#0060d0" },
-    { cx: 96, cy: 62, r: 10, fill: "#0060d0" },
-    { cx: 146, cy: 92, r: 7, fill: "#1a7f37" },
-    { cx: 68, cy: 144, r: 7.5, fill: "#7a3fd1" },
-    { cx: 114, cy: 134, r: 9.5, fill: "#1a7f37" },
-    { cx: 152, cy: 178, r: 7.5, fill: "#9a5800" },
-    { cx: 54, cy: 192, r: 6.5, fill: "#7a3fd1" },
+function citySketch(x, y) {
+  const towers = [
+    { tx: 14, ty: 108, w: 28, h: 72, fill: "#7a3fd1" },
+    { tx: 46, ty: 82, w: 30, h: 98, fill: "#0060d0" },
+    { tx: 80, ty: 56, w: 36, h: 124, fill: "#34d399" },
+    { tx: 120, ty: 90, w: 28, h: 90, fill: "#4da3ff" },
+    { tx: 152, ty: 122, w: 22, h: 58, fill: "#f59e0b" },
   ];
   const parts = [
     `<g transform="translate(${x} ${y})">`,
     `<rect width="196" height="236" rx="18" fill="#ffffff" stroke="#d1d1d6" stroke-width="2"/>`,
     `<rect x="16" y="16" width="94" height="10" rx="5" fill="#1c1c1e"/>`,
-    `<circle cx="98" cy="128" r="68" fill="#f5f5f8" stroke="#e5e5ea" stroke-width="1.5"/>`,
+    `<rect x="12" y="38" width="172" height="182" rx="12" fill="#161b24"/>`,
+    `<circle cx="150" cy="64" r="14" fill="#fde68a" fill-opacity="0.22"/>`,
+    `<circle cx="150" cy="64" r="8" fill="#fde68a"/>`,
   ];
-  for (const [x1, y1, x2, y2] of edges) {
-    parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c7c7cc" stroke-width="2" stroke-linecap="round"/>`);
+  for (const t of towers) {
+    parts.push(`<rect x="${t.tx}" y="${t.ty}" width="${t.w}" height="${t.h}" rx="3" fill="${t.fill}"/>`);
+    const cols = t.w >= 32 ? 3 : 2;
+    const rows = Math.floor((t.h - 14) / 14);
+    const gapX = t.w / (cols + 1);
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if ((r + c + t.tx) % 3 === 0) continue;
+        const wx = (t.tx + gapX * (c + 1) - 2).toFixed(1);
+        const wy = t.ty + 10 + r * 14;
+        parts.push(`<rect x="${wx}" y="${wy}" width="4" height="6" rx="1" fill="#ffffff" fill-opacity="0.72"/>`);
+      }
+    }
   }
-  for (const star of stars) {
-    parts.push(`<circle cx="${star.cx}" cy="${star.cy}" r="${star.r}" fill="${star.fill}" stroke="#ffffff" stroke-width="2"/>`);
-  }
+  parts.push(`<rect x="12" y="180" width="172" height="40" rx="0" fill="#242830"/>`);
+  parts.push(`<line x1="22" y1="200" x2="174" y2="200" stroke="#eceae2" stroke-width="2.5" stroke-dasharray="12 10" stroke-linecap="round"/>`);
+  parts.push(`<rect x="12" y="178" width="172" height="3" fill="#a8a39b"/>`);
   parts.push("</g>");
   return parts.join("");
 }
 
 /**
- * Summary metric card and engine pills placed outside the center square crop.
+ * Summary metric card and runtime pills placed outside the center square crop.
  *
  * Parameters
  * ----------
@@ -216,20 +217,20 @@ function constellationSketch(x, y) {
  * -------
  * SVG markup string.
  */
-function worldsSketch(x, y) {
+function cityMetricsSketch(x, y) {
   return `<g transform="translate(${x} ${y})">
     <rect width="196" height="132" rx="18" fill="#ffffff" stroke="#d1d1d6" stroke-width="2"/>
-    <text x="20" y="38" font-family="Inter" font-weight="500" font-size="16" fill="#5f6368">3D WORLDS</text>
-    <text x="20" y="88" font-family="Inter" font-weight="700" font-size="48" fill="#161b24">3</text>
-    <text x="20" y="114" font-family="Inter" font-weight="500" font-size="15" fill="#55555c">5 shared verbs</text>
+    <text x="20" y="38" font-family="Inter" font-weight="500" font-size="16" fill="#5f6368">3D CITY</text>
+    <text x="20" y="88" font-family="Inter" font-weight="700" font-size="44" fill="#161b24">Live</text>
+    <text x="20" y="114" font-family="Inter" font-weight="500" font-size="15" fill="#55555c">Forest to skyline</text>
   </g>
   <g transform="translate(${x} ${y + 152})">
     <rect width="98" height="38" rx="19" fill="#eff6ff" stroke="#0060d0" stroke-width="2"/>
-    <text x="49" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="15" fill="#0060d0">TF-IDF</text>
+    <text x="49" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="14" fill="#0060d0">3D WebGL</text>
   </g>
-  <g transform="translate(${x + 110} ${y + 152})">
-    <rect width="86" height="38" rx="19" fill="#f1f5f9" stroke="#161b24" stroke-width="2"/>
-    <text x="43" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="15" fill="#161b24">MiniLM</text>
+  <g transform="translate(${x + 108} ${y + 152})">
+    <rect width="88" height="38" rx="19" fill="#f1f5f9" stroke="#161b24" stroke-width="2"/>
+    <text x="44" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="14" fill="#161b24">No server</text>
   </g>`;
 }
 
@@ -272,8 +273,8 @@ export function previewSvg(page, siteLabel) {
   ${renderLines(head, 600, headY, headStep, `font-family="Inter" font-weight="700" font-size="${headSize}" fill="#1c1c1e"`)}
   ${renderLines(sub, 600, subY, 36, 'font-family="Inter" font-weight="500" font-size="25" fill="#55555c"')}
   <text x="600" y="548" text-anchor="middle" font-family="Inter" font-weight="500" font-size="22" fill="#5f6368">${esc(siteLabel)}</text>
-  ${constellationSketch(76, 197)}
-  ${worldsSketch(928, 218)}
+  ${citySketch(76, 197)}
+  ${cityMetricsSketch(928, 218)}
 </svg>`;
 }
 

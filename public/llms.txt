@@ -1,13 +1,13 @@
 # Atlas
 
-> Turn any GitHub profile into an interactive 3D semantic world, right in your browser. Static site on GitHub Pages with no backend, no account, and no logs.
+> Turn any GitHub profile into a living 3D city right in your browser. Static site on GitHub Pages with no backend, no account, and no logs.
 
-Atlas loads a GitHub profile via public APIs, an optional in-memory read-only token, or an offline exported JSON file, then computes topic clusters, repository kinds, shared dependency links, bridge repositories, and profile statistics directly in the browser. It presents the shared data as one 3D city (Zoning) with a controllable character and five exploration verbs (Read, Follow, Compare, Regroup, and Journal). Atlas supports English and Vietnamese, light and dark themes, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
+Atlas loads a GitHub profile via public APIs, an optional in-memory read-only token, or an offline exported JSON file, then computes topic clusters, repository kinds, shared dependency links, bridge repositories, and profile statistics directly in the browser. It presents the profile as a living 3D city with a forest-to-city growth timeline, seed-randomized architecture and streets, multi-lane pedestrians and traffic, random weather, and per-repo and per-group stats cards. Atlas supports English and Vietnamese, light and dark themes, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
 
 ## Pages
 
-- [Atlas](https://dohaison.github.io/Atlas/): Explore bundled sample profiles or load any GitHub profile in 3D.
-- [How it works](https://dohaison.github.io/Atlas/how.html): Overview of the three input modes, the three 3D worlds, and browser limits.
+- [Atlas](https://dohaison.github.io/Atlas/): Explore bundled sample profiles or load any GitHub profile as a living 3D city.
+- [How it works](https://dohaison.github.io/Atlas/how.html): Overview of the three input modes, the living 3D city, and browser limits.
 - [About](https://dohaison.github.io/Atlas/about.html): Privacy model, author homepage, source repository, license, and disclaimer links.
 
 ## Data and Source

@@ -144,18 +144,22 @@ describe("OG metadata tags", () => {
     }
   });
 
-  it("embeds the Atlas logo, site label, and world badges in every preview SVG", () => {
+  it("embeds the Atlas logo, site label, and 3D city badges in every preview SVG", () => {
     for (const file of PAGE_FILES) {
-      const svg = previewSvg(PAGES[file], "dohaison.github.io/Atlas");
+      const page = PAGES[file];
+      const svg = previewSvg(page, "dohaison.github.io/Atlas");
       expect(svg).toContain('width="1200" height="630"');
       expect(svg).toContain("dohaison.github.io/Atlas");
       expect(svg).toContain(SITE_NAME);
       expect(svg).toContain("#161b24");
       expect(svg).toContain("#34d399");
       expect(svg).toContain("#0060d0");
-      expect(svg).toContain("3D WORLDS");
-      expect(svg).toContain("TF-IDF");
-      expect(svg).toContain("MiniLM");
+      expect(svg).toContain("3D CITY");
+      expect(svg).toContain("3D WebGL");
+      expect(svg).toContain("No server");
+      expect(svg).not.toContain("3 worlds");
+      expect(svg).not.toContain("3D WORLDS");
+      expect(page.description).not.toContain("three 3D worlds");
     }
   });
 
